@@ -139,3 +139,100 @@ func TestGetPlaylistsIncludesTrackCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaylistCRUDAndCleanup(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/music/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.CreatePlaylist("Road Trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if in, err := st.IsTrackInPlaylist(pl.ID, "a"); err != nil || !in {
+		t.Fatalf("IsTrackInPlaylist = %v, %v; want true", in, err)
+	}
+	if in, err := st.IsTrackInPlaylist(pl.ID, "missing"); err != nil || in {
+		t.Fatalf("IsTrackInPlaylist missing = %v, %v; want false", in, err)
+	}
+	if err := st.RenamePlaylist(pl.ID, "Day Trip"); err != nil {
+		t.Fatal(err)
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed := false
+	for _, p := range pls {
+		if p.ID == pl.ID {
+			renamed = p.Name == "Day Trip"
+		}
+	}
+	if !renamed {
+		t.Fatalf("playlist not renamed: %+v", pls)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 1 {
+		t.Fatalf("duplicate add count = %d, %v; want 1", n, err)
+	}
+	if err := st.DeletePlaylist(pl.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 0 {
+		t.Fatalf("count after delete = %d, %v; want 0", n, err)
+	}
+	if in, err := st.IsTrackInPlaylist(pl.ID, "a"); err != nil || in {
+		t.Fatalf("IsTrackInPlaylist after delete = %v, %v; want false", in, err)
+	}
+}
+
+func TestInsertTrackAtNegativeAndOrphan(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertTrackAt(pl.ID, "b", -5); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "ghost", 2); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 2 || tracks[0].ID != "b" || tracks[1].ID != "a" {
+		t.Fatalf("tracks = %+v, want [b a]", tracks)
+	}
+}
+
+func TestMoveTrackUnknownIDAndEmptyPlaylist(t *testing.T) {
+	st := openTestStore(t)
+	pl, err := st.CreatePlaylist("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MoveTrack(pl.ID, "nope", 1); err != nil {
+		t.Fatalf("move in empty playlist: %v", err)
+	}
+	if err := st.InsertTrackAt(pl.ID, "nope", 0); err != nil {
+		t.Fatalf("insert track not in library: %v", err)
+	}
+	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 1 {
+		t.Fatalf("count = %d, %v; want 1", n, err)
+	}
+}
