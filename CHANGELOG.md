@@ -30,6 +30,7 @@
 
 ### Fixed
 
+- 修正 README 功能表、依赖列表与数据存储表与实现不一致的过时描述。
 - 修复 `applyFormatPreference` 在 lossless-only / MP3-only 偏好下原地过滤、污染曲库顺序的问题。
 - 修复 `tea.Cmd` 闭包直接写 `App` 字段导致的数据竞争。
 - 修复 `internal/audio` 测试硬编码本机路径、无音频设备时 panic 的问题。

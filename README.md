@@ -1,8 +1,8 @@
 # music-tui
 
-终端音乐播放器，基于 Go + Bubble Tea，支持本地 MP3 文件、SQLite 曲库持久化和芯片音乐风格转换。
+终端音乐播放器，基于 Go + Bubble Tea，支持本地 MP3 / FLAC / WAV / OGG、SQLite 曲库持久化、歌词与芯片音乐风格转换。
 
-A terminal music player built with Go and Bubble Tea. Plays local MP3 files, persists the library in SQLite, and can convert tracks to chiptune style via [p2chip](https://github.com/lonsty/p2chip).
+A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV and OGG files, persists the library in SQLite, shows synced lyrics, and can convert tracks to chiptune style via [p2chip](https://github.com/lonsty/p2chip).
 
 ---
 
@@ -10,18 +10,22 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3 files, per
 
 | 功能 | 说明 |
 |------|------|
-| 本地 MP3 播放 | 支持暂停、继续、上一曲/下一曲，切歌时自动播放 |
-| 曲库持久化 | SQLite 存储曲目及全量 ID3 标签（专辑艺术家、年份、曲目编号、流派等），启动无需重新扫描 |
+| 多格式本地播放 | 支持 MP3 / FLAC / WAV / OGG；暂停、继续、上一曲/下一曲，切歌时自动播放 |
+| 曲库持久化 | SQLite 存储曲目及完整标签（专辑艺术家、年份、曲目编号、流派等），启动无需重新扫描 |
 | 排序 | 按专辑艺术家 → 年份 → 专辑 → 曲目编号排列 |
-| 会话恢复 | 退出后再次打开自动恢复播放位置、音量、播放模式、光标位置等 |
+| 浏览视图 | 曲目 / 专辑 / 艺术家三种层级，支持下钻与返回 |
+| 格式偏好 | 全部 / 无损优先 / 仅无损 / 仅 MP3，偏好持久化 |
+| 会话恢复 | 退出后再次打开自动恢复播放位置、音量、播放模式、Tab 与光标位置等 |
 | 芯片音乐模式 | `b` 键调用 p2chip 将当前曲目转换为 8-bit 风格，1.2 秒淡入淡出切换 |
 | Lo-Fi 效果 | `r`/`R` 键实时切换 7 档虚拟采样率（含关闭，IIR 低通 + 采样保持） |
-| 渐变高亮 | 播放中行和播放器标题使用 Catppuccin `blue→mauve→pink` 渐变色 |
-| 跑马灯 | 过长的专辑 · 艺术家 · 标题在列表和播放器中自动滚动 |
-| 封面艺术 | 读取 ID3 APIC 帧渲染为终端色块图，懒加载并缓存到磁盘 |
-| 全屏播放器 | `f` 键切换（封面 + 进度条 + 歌词占位 + 控制条） |
+| 歌词 | 本地 `.lrc`/`.srt` 与内嵌 USLT 优先，在线来源兜底并缓存；支持时间偏移与全屏歌词浏览 |
+| 播放队列 | 临时队列支持“下一首播放”与“加入队尾”，队列面板可移除与清空 |
+| 渐变色与跑马灯 | 播放中行和播放器标题使用 Catppuccin 渐变；过长文本在列表与播放器中自动滚动 |
+| 封面艺术 | 读取内嵌封面渲染为终端色块图，懒加载并缓存到磁盘 |
+| 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
 | 搜索过滤 | `/` 键实时搜索，支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 前缀 |
-| 设置面板 | `,` 键配置音乐目录和 p2chip 参数，`Ctrl+R` 触发增量扫描 |
+| 歌单与收藏 | 新建/重命名/删除歌单、排序、移除撤销、内置收藏歌单 |
+| 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好与图标集，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 |
 
 ---
@@ -46,7 +50,8 @@ brew install fluidsynth
 
 - [Bubble Tea](https://github.com/charmbracelet/bubbletea) — TUI 框架
 - [Beep v2](https://github.com/gopxl/beep) — 音频播放
-- [id3v2](https://github.com/bogem/id3v2) — MP3 标签读取
+- [dhowden/tag](https://github.com/dhowden/tag) — 音频标签读取
+- [id3v2](https://github.com/bogem/id3v2) — 读取内嵌 USLT 歌词
 - [go-sqlite3](https://github.com/mattn/go-sqlite3) — SQLite（**需要 CGO**）
 
 ---
@@ -426,7 +431,8 @@ pkill xbindkeys; xbindkeys
 | 路径 | 内容 |
 |------|------|
 | `~/.local/share/music-tui/music-tui.db` | SQLite 数据库：曲库、配置、会话状态 |
-| `~/.cache/music-tui/covers/` | ID3 封面图缓存（按文件路径 SHA256 命名） |
+| `~/.cache/music-tui/covers/` | 封面图缓存（按文件路径 SHA256 命名） |
+| `~/.cache/music-tui/lyrics/` | 在线歌词缓存（30 天有效） |
 | `$TMPDIR/music-tui-*/` | 8-bit 转换临时文件（退出时自动清理） |
 
 XDG 环境变量 `XDG_DATA_HOME` / `XDG_CACHE_HOME` 受支持。
