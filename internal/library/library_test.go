@@ -3,8 +3,10 @@ package library
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -486,5 +488,102 @@ func TestSanitizeDisplayText(t *testing.T) {
 	tr := Track{Title: "Line1\nLine2", Artist: "Art\nist", AlbumArtist: "Alb\tArt"}
 	if tr.DisplayTitle() != "Line1 Line2" || tr.DisplayArtist() != "Art ist" || tr.DisplayAlbumArtist() != "Alb Art" {
 		t.Errorf("display methods not sanitized: %q %q %q", tr.DisplayTitle(), tr.DisplayArtist(), tr.DisplayAlbumArtist())
+	}
+}
+
+func TestSortByArtistAlbumMatchesOldComparator(t *testing.T) {
+	oldLess := func(a, b *Track) bool {
+		aa, ba := sortArtistKey(a), sortArtistKey(b)
+		if aa != ba {
+			return aa < ba
+		}
+		ay, by := normaliseYear(a.Year), normaliseYear(b.Year)
+		if ay != by {
+			if ay == 0 {
+				return false
+			}
+			if by == 0 {
+				return true
+			}
+			return ay < by
+		}
+		alb, blb := foldASCII(a.Album), foldASCII(b.Album)
+		if alb != blb {
+			return alb < blb
+		}
+		at, bt := trackNum(a.TrackNumber), trackNum(b.TrackNumber)
+		if at != bt {
+			if at == 0 {
+				return false
+			}
+			if bt == 0 {
+				return true
+			}
+			return at < bt
+		}
+		return foldASCII(a.Title) < foldASCII(b.Title)
+	}
+
+	artists := []string{"", "Adele", "adele", "Beta", "Élodie", "Zed"}
+	albums := []string{"", "Alpha", "alpha", "Beta"}
+	years := []string{"", "1999", "2000", "2000-05-01", "unknown"}
+	tracks := []string{"", "1", "2", "10", "3/12", "x"}
+	titles := []string{"", "One", "one", "Two"}
+	var list []Track
+	idx := 0
+	for _, ar := range artists {
+		for _, al := range albums {
+			for _, yr := range years {
+				for _, tn := range tracks {
+					for _, ti := range titles {
+						if idx%7 != 0 {
+							idx++
+							continue
+						}
+						list = append(list, Track{
+							ID:          fmt.Sprintf("t%d", idx),
+							Artist:      ar,
+							Album:       al,
+							Year:        yr,
+							TrackNumber: tn,
+							Title:       ti,
+						})
+						idx++
+					}
+				}
+			}
+		}
+	}
+	want := append([]Track(nil), list...)
+	sort.SliceStable(want, func(i, j int) bool { return oldLess(&want[i], &want[j]) })
+
+	got := append([]Track(nil), list...)
+	SortByArtistAlbum(got)
+	for i := range want {
+		if got[i].ID != want[i].ID {
+			t.Fatalf("order mismatch at %d: got %s want %s", i, got[i].ID, want[i].ID)
+		}
+	}
+}
+
+func BenchmarkSortByArtistAlbum10K(b *testing.B) {
+	base := make([]Track, 10000)
+	for i := range base {
+		base[i] = Track{
+			ID:          fmt.Sprintf("id-%d", i),
+			Title:       fmt.Sprintf("Track %d", (i*7919)%10000),
+			Artist:      fmt.Sprintf("Artist %d", i%250),
+			AlbumArtist: fmt.Sprintf("Artist %d", i%250),
+			Album:       fmt.Sprintf("Album %d", i%500),
+			Year:        fmt.Sprintf("%d", 1980+(i%40)),
+			TrackNumber: fmt.Sprintf("%d", i%20+1),
+			Duration:    3 * time.Minute,
+		}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		tracks := append([]Track(nil), base...)
+		SortByArtistAlbum(tracks)
 	}
 }

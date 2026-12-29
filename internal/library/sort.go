@@ -19,52 +19,85 @@ import (
 // ASCII-only case folding matching SQLite LOWER()), so a list loaded from the
 // database is already in this order and never reorders on the next sort.
 func SortByArtistAlbum(tracks []Track) {
-	sort.SliceStable(tracks, func(i, j int) bool {
-		a, b := &tracks[i], &tracks[j]
-
-		// 1. Album artist
-		aa := sortArtistKey(a)
-		ba := sortArtistKey(b)
-		if aa != ba {
-			return aa < ba
-		}
-
-		// 2. Year (ascending; empty year sorts after real years)
-		ay := normaliseYear(a.Year)
-		by := normaliseYear(b.Year)
-		if ay != by {
-			if ay == 0 {
-				return false // a has no year → sort later
-			}
-			if by == 0 {
-				return true // b has no year → sort later
-			}
-			return ay < by
-		}
-
-		// 3. Album
-		alb := foldASCII(a.Album)
-		blb := foldASCII(b.Album)
-		if alb != blb {
-			return alb < blb
-		}
-
-		// 4. Track number
-		at := trackNum(a.TrackNumber)
-		bt := trackNum(b.TrackNumber)
-		if at != bt {
-			if at == 0 {
-				return false
-			}
-			if bt == 0 {
-				return true
-			}
-			return at < bt
-		}
-
-		// 5. Title
-		return foldASCII(a.Title) < foldASCII(b.Title)
+	if len(tracks) < 2 {
+		return
+	}
+	keys := make([]sortKey, len(tracks))
+	for i := range tracks {
+		keys[i] = makeSortKey(&tracks[i])
+	}
+	order := make([]int, len(tracks))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		return sortKeyLess(&keys[order[i]], &keys[order[j]])
 	})
+	sorted := make([]Track, len(tracks))
+	for i, src := range order {
+		sorted[i] = tracks[src]
+	}
+	copy(tracks, sorted)
+}
+
+// sortKey holds the pre-computed comparison keys for one track.  Computing
+// them once before sorting avoids rebuilding strings and parsing numbers on
+// every one of the O(n log n) comparisons.
+type sortKey struct {
+	artist string
+	album  string
+	title  string
+	year   int
+	track  int
+}
+
+func makeSortKey(t *Track) sortKey {
+	return sortKey{
+		artist: sortArtistKey(t),
+		album:  foldASCII(t.Album),
+		title:  foldASCII(t.Title),
+		year:   normaliseYear(t.Year),
+		track:  trackNum(t.TrackNumber),
+	}
+}
+
+// sortKeyLess implements the standard music-library ordering on pre-computed
+// keys, matching the SQLite ORDER BY expressions in allTracksQuery.
+func sortKeyLess(a, b *sortKey) bool {
+	// 1. Album artist
+	if a.artist != b.artist {
+		return a.artist < b.artist
+	}
+
+	// 2. Year (ascending; empty year sorts after real years)
+	if a.year != b.year {
+		if a.year == 0 {
+			return false // a has no year → sort later
+		}
+		if b.year == 0 {
+			return true // b has no year → sort later
+		}
+		return a.year < b.year
+	}
+
+	// 3. Album
+	if a.album != b.album {
+		return a.album < b.album
+	}
+
+	// 4. Track number
+	if a.track != b.track {
+		if a.track == 0 {
+			return false
+		}
+		if b.track == 0 {
+			return true
+		}
+		return a.track < b.track
+	}
+
+	// 5. Title
+	return a.title < b.title
 }
 
 // sortArtistKey mirrors the SQL sort expression
