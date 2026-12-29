@@ -232,3 +232,37 @@ func TestTrackRightColumnExpandsForLongDurations(t *testing.T) {
 		t.Fatalf("normal trackRightColW = %d, want 10", w)
 	}
 }
+
+func TestGroupListCountColumnExpandsForLongCounts(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	tracks := make([]library.Track, 100000)
+	for i := range tracks {
+		tracks[i] = library.Track{ID: "x", Path: "/m/x.mp3", Title: "T", Artist: "A", Album: "Big"}
+	}
+	a := testApp(tracks...)
+	a.view = libraryViewAlbums
+	a.rebuildGroups()
+	a.W, a.H = 100, 30
+	const innerW = 50
+	out := auditANSI.ReplaceAllString(a.renderGroupList(innerW, 10), "")
+	if !strings.Contains(out, "100000 tracks") {
+		t.Fatalf("large group count is missing or wrapped:\n%s", out)
+	}
+	rows := 0
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "│") {
+			continue
+		}
+		rows++
+		if got := strWidth(line); got != innerW+2 {
+			t.Errorf("row width %d, want panel outer width %d: %q", got, innerW+2, line)
+		}
+		if strings.Trim(strings.Trim(line, "│ "), " ") == "tracks" {
+			t.Errorf("count text wrapped onto its own row: %q", line)
+		}
+	}
+	if rows != 10 {
+		t.Fatalf("panel rows = %d, want 10 (no wrapped extra row):\n%s", rows, out)
+	}
+}

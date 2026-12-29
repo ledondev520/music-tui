@@ -63,7 +63,21 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	if leftFixW < 2 {
 		leftFixW = 2
 	}
-	const rightColW = 10
+	// Right count column: wide enough for the widest localized count text in
+	// this view (at least 10 cols), shrunk when the panel is narrow so the
+	// middle title column keeps at least 4 cols.
+	rightColW := 10
+	for _, g := range groups {
+		if w := strWidth(fmt.Sprintf(T("library_count"), len(g.IDs))); w > rightColW {
+			rightColW = w
+		}
+	}
+	if maxW := innerW - leftFixW - 4; rightColW > maxW {
+		rightColW = maxW
+	}
+	if rightColW < 0 {
+		rightColW = 0
+	}
 	midAvail := innerW - leftFixW - rightColW
 	if midAvail < 4 {
 		midAvail = 4
