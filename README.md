@@ -67,7 +67,11 @@ CGO_ENABLED=1 go build -o music-tui ./cmd/music-tui
 
 ./music-tui ~/Music   # 首次运行指定目录
 ./music-tui           # 后续直接运行，目录从数据库读取
+./music-tui --version # 查看版本
+./music-tui --help    # 查看用法
 ```
+
+`--version` / `-v` 输出版本号（本地默认构建显示 `dev`，`build.sh` 与正式发布注入 tag 版本号）后退出；`--help` / `-h` 输出用法后退出。
 
 ### 交叉编译 / Cross-compilation
 

@@ -2,7 +2,9 @@
 package main
 
 import (
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -14,7 +16,16 @@ import (
 	"github.com/lonsty/music-tui/internal/tui"
 )
 
+// version is the program version, injected at build time via
+// -ldflags "-X main.version=vX.Y.Z". Development builds show "dev".
+var version = "dev"
+
 func main() {
+	run, musicDirArg, code := parseArgs(os.Args[1:], os.Stdout, os.Stderr)
+	if !run {
+		os.Exit(code)
+	}
+
 	if err := tui.ValidateKeyRegistry(); err != nil {
 		fmt.Fprintf(os.Stderr, "invalid key registry: %v\n", err)
 		os.Exit(1)
@@ -36,7 +47,7 @@ func main() {
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
 	if musicDir == "" {
-		musicDir = resolveMusicDir()
+		musicDir = resolveMusicDir(musicDirArg)
 		_ = st.SetSetting(store.KeyMusicDir, musicDir)
 	}
 
@@ -123,10 +134,52 @@ func loadSession(st *store.Store) *tui.SessionState {
 	}
 }
 
+// parseArgs parses command-line arguments. It returns run=false with an exit
+// code when the process should exit without starting the TUI (version, help
+// or an invalid option). On success musicDir is the optional positional
+// music directory argument (empty when absent).
+func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
+	fs := flag.NewFlagSet("music-tui", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	showVersion := fs.Bool("version", false, "print version and exit")
+	fs.BoolVar(showVersion, "v", false, "print version and exit")
+	showHelp := fs.Bool("help", false, "print usage and exit")
+	fs.BoolVar(showHelp, "h", false, "print usage and exit")
+	fs.Usage = func() {
+		fmt.Fprintf(out, "Usage: music-tui [music-dir]\n\n")
+		fmt.Fprintf(out, "Options:\n")
+		fmt.Fprintf(out, "  -h, --help       print this help and exit\n")
+		fmt.Fprintf(out, "  -v, --version    print version and exit\n")
+	}
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return false, "", 0
+		}
+		return false, "", 2
+	}
+	if *showHelp {
+		fs.Usage()
+		return false, "", 0
+	}
+	if *showVersion {
+		fmt.Fprintf(out, "music-tui %s\n", version)
+		return false, "", 0
+	}
+	rest := fs.Args()
+	if len(rest) > 1 {
+		fmt.Fprintf(errOut, "music-tui: too many arguments\n")
+		return false, "", 2
+	}
+	if len(rest) == 1 {
+		musicDir = rest[0]
+	}
+	return true, musicDir, 0
+}
+
 // resolveMusicDir returns a sensible default music directory.
-func resolveMusicDir() string {
-	if len(os.Args) >= 2 {
-		return os.Args[1]
+func resolveMusicDir(arg string) string {
+	if arg != "" {
+		return arg
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

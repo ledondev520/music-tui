@@ -34,7 +34,8 @@ set -euo pipefail
 APP="music-tui"
 PKG="./cmd/music-tui"
 BIN="bin"
-LDFLAGS="-s -w"
+VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
+LDFLAGS="-s -w -X main.version=$VERSION"
 
 # Auto-skip Linux when not on Linux: ALSA pkg-config headers are unavailable.
 if [[ "$(uname -s)" != "Linux" ]]; then

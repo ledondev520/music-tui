@@ -51,7 +51,7 @@ jobs:
       - name: Build (Linux amd64 native)
         run: |
           mkdir -p bin
-          CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" \
+          CGO_ENABLED=1 go build -trimpath -ldflags="-s -w -X main.version=${GITHUB_REF_NAME}" \
             -o bin/music-tui-linux-amd64 ./cmd/music-tui
 
       - uses: actions/upload-artifact@v4
