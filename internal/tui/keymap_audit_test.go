@@ -67,6 +67,25 @@ func TestStatusBarFitsWidthWithStatusMessage(t *testing.T) {
 	}
 }
 
+// Truncated status messages must end with a single ellipsis, not "……".
+func TestStatusBarTruncatesWithSingleEllipsis(t *testing.T) {
+	for _, w := range []int{80, 100, 120} {
+		a := testApp(library.Track{ID: "t1", Title: "one"})
+		a.W, a.H = w, 30
+		a.statusMsg = strings.Repeat("very long status message ", 8)
+		line := auditANSI.ReplaceAllString(a.renderStatusBar(), "")
+		if !strings.Contains(line, "…") {
+			t.Errorf("W=%d status bar did not truncate a long message: %q", w, line)
+		}
+		if strings.Contains(line, "……") {
+			t.Errorf("W=%d status bar rendered a double ellipsis: %q", w, line)
+		}
+		if got := strWidth(line); got > w {
+			t.Errorf("W=%d status bar visible width %d", w, got)
+		}
+	}
+}
+
 // Playlist track headers must not wrap at narrow widths.
 func TestHeaderDoesNotWrapAtNarrowWidth(t *testing.T) {
 	a := testApp(

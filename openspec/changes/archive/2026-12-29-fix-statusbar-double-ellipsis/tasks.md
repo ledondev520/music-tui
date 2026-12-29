@@ -1,0 +1,3 @@
+- [x] 1. 修复状态栏状态消息截断为单省略号。
+- [x] 2. 新增长状态消息单省略号与宽度约束测试。
+- [x] 3. 更新 `keybinding-system` 规格并运行 `openspec validate` 与全套 CI 门禁。

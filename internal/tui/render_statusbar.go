@@ -96,7 +96,7 @@ func (a *App) renderStatusBar() string {
 		maxMsgW := a.W - strWidth(basePrefix) - pinnedW - 2
 		if maxMsgW >= 4 {
 			if strWidth(msgText) > maxMsgW {
-				msgText = truncate(msgText, maxMsgW-1) + "…"
+				msgText = truncate(msgText, maxMsgW)
 			}
 			msgChip = " " + styleStatusState.Render(" "+msgText+" ")
 		}
