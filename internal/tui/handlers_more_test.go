@@ -782,3 +782,26 @@ func TestGroupListRowsMatchPanelWidthForIconSets(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenPlaylistClearsPreviousPlaylistTracks(t *testing.T) {
+	a := testApp()
+	a.mqRow = NewMarquee("", marqueeSep)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthList
+	a.playlists = []store.Playlist{{ID: "p1", Name: "One"}, {ID: "p2", Name: "Two"}}
+	a.plTracks = []library.Track{{ID: "old", Title: "Old Song"}}
+	a.trackCursor = 0
+	a.syncPlaylistTrackMarquee()
+	a.listCursor = 1
+
+	cmd := a.handlePlaylistListAction(actionOpenPlaylist, tea.KeyMsg{})
+	if cmd == nil {
+		t.Fatal("open playlist returned no load command")
+	}
+	if len(a.plTracks) != 0 {
+		t.Fatalf("plTracks after open = %d tracks, want cleared", len(a.plTracks))
+	}
+	if a.mqRow.text != "" {
+		t.Fatalf("row marquee after open = %q, want empty", a.mqRow.text)
+	}
+}

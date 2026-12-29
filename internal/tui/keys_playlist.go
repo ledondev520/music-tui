@@ -65,6 +65,10 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		a.depth = playlistDepthTracks
 		a.trackCursor = 0
 		a.pendingTrackAnchor = true
+		// Drop the previously opened playlist's cached tracks so the target
+		// playlist does not briefly render the wrong songs while loading.
+		a.plTracks = nil
+		a.syncPlaylistTrackMarquee()
 		pl := a.currentPlaylist()
 		return a.cmdLoadPlaylistTracks(pl.ID)
 	case actionPlaylistNew:

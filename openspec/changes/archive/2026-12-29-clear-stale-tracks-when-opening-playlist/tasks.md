@@ -1,0 +1,3 @@
+- [x] 1. 打开歌单时清空缓存曲目与选中行跑马灯。
+- [x] 2. 新增打开歌单不显示上一个歌单曲目的回归测试。
+- [x] 3. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。
