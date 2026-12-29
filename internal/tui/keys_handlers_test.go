@@ -874,3 +874,35 @@ func TestFormatPreferenceToggleRefreshesRowMarqueeAndAddPanel(t *testing.T) {
 		t.Fatalf("addResults = %v, want [1 2]", a.addResults)
 	}
 }
+
+func TestAddTracksInputKeepsCursorOnNavigationKeys(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Title: "one"},
+		library.Track{ID: "t2", Title: "two"},
+		library.Track{ID: "t3", Title: "three"},
+	)
+	a.playlists = nil
+	a.addingTracks = true
+	a.addInput = textinput.New()
+	a.addInput.Focus()
+	a.addDelta = map[string]int{}
+	a.applyAddFilter()
+	a.addCursor = 1
+
+	// Moving the text cursor inside the input must not reset the result
+	// selection.
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyLeft})
+	if a.addCursor != 1 {
+		t.Fatalf("addCursor after left arrow = %d, want 1", a.addCursor)
+	}
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if a.addCursor != 1 {
+		t.Fatalf("addCursor after ctrl+a = %d, want 1", a.addCursor)
+	}
+
+	// A real query change resets the cursor to the first match.
+	a.handleAddTracksKey(runeMsg("t"))
+	if a.addCursor != 0 {
+		t.Fatalf("addCursor after query change = %d, want 0", a.addCursor)
+	}
+}

@@ -400,9 +400,14 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		a.applyFilter()
 		a.syncRowMarquee()
 	case scopeInputAddTracks:
+		// Only reset the cursor when the query actually changed: arrow keys
+		// and other navigation-only updates must keep the selected row.
+		before := a.addInput.Value()
 		a.addInput, cmd = a.addInput.Update(msg)
+		if a.addInput.Value() != before {
+			a.addCursor = 0
+		}
 		a.applyAddFilter()
-		a.addCursor = 0
 	case scopeInputName, scopeOverlayAddCreate:
 		a.nameInput, cmd = a.nameInput.Update(msg)
 	case scopeOverlaySettingsEdit:
