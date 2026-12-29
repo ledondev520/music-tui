@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -34,5 +36,31 @@ func TestStrWidthASCIIFastPathAllocFree(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Errorf("ASCII strWidth allocated %v times, want 0", allocs)
+	}
+}
+
+func TestSettingsDirValueKeepsTailWithoutBreakingUTF8(t *testing.T) {
+	a := newGoldenApp(t)
+	a.W, a.H = 80, 24
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = false
+
+	dirs := []string{
+		"/Users/music/Albums/Very/Long/Path/That/Exceeds/The/Input/Width",
+		"/音乐/专辑/一生所爱/大话西游之大圣娶亲原声带/超长目录名称",
+		"/music/🎵/👨‍👩‍👧/very/long/emoji/path",
+		"/short",
+		"/a",
+	}
+	for _, dir := range dirs {
+		a.musicDirInput.SetValue(dir)
+		out := a.renderSettingsOverlay()
+		if !utf8.ValidString(out) {
+			t.Errorf("dir %q produced invalid UTF-8", dir)
+		}
+		if strings.Contains(out, "\ufffd") {
+			t.Errorf("dir %q produced replacement char", dir)
+		}
 	}
 }

@@ -45,6 +45,8 @@
 
 ### Fixed
 
+- 设置面板浏览态截断音乐目录时改用显示宽度感知的左侧省略（`ansi.TruncateLeft`），不再按字节切片切断中文/emoji 导致乱码或非法 UTF-8。
+
 - 为 `saveSession`、`adjustVolume`、`cmdTogglePause` 与媒体停止动作补 nil player 守卫，避免测试/离屏路径 panic。
 - 歌词缓存写入改用唯一临时文件 + rename，避免并发写同一 key 时临时文件互相覆盖导致缓存损坏。
 - 在线歌词请求的 User-Agent 修正为 `music-tui (https://github.com/lonsty/music-tui)`；README 补充歌词来源、缓存与偏移说明。

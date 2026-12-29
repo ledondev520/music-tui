@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Pre-declared settings-row styles.  The selected variants paint the row with
@@ -263,7 +264,7 @@ func (a *App) renderSettingsOverlay() string {
 	} else {
 		val := a.musicDirInput.Value()
 		if strWidth(val) > inputW {
-			val = "…" + val[len(val)-inputW+1:]
+			val = ansi.TruncateLeft(val, strWidth(val)-inputW+1, "…")
 		}
 		dirView = valueStyle(dirActive).Render(val)
 	}
