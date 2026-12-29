@@ -49,8 +49,9 @@ func TestToggleAndCheckFavorite(t *testing.T) {
 
 func TestFavoriteWithNilStore(t *testing.T) {
 	a := &App{}
-	if msg := a.cmdToggleFavorite(library.Track{ID: "t"})().(noopMsg); msg == (noopMsg{}) {
-		// noopMsg is an empty struct; just ensure the call returns safely
+	// noopMsg is an empty struct; just ensure the call returns safely.
+	if _, ok := a.cmdToggleFavorite(library.Track{ID: "t"})().(noopMsg); !ok {
+		t.Fatal("cmdToggleFavorite with nil store did not return noopMsg")
 	}
 	chk := a.cmdCheckFavorite("t")().(favoriteChangedMsg)
 	if chk.isFavorite || chk.trackID != "t" {

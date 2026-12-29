@@ -1,6 +1,7 @@
 package lyrics
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -249,7 +250,7 @@ func TestFetch_PriorityOrder(t *testing.T) {
 	}
 
 	p := LocalLRCProvider{}
-	lines, err := p.Fetch(nil, library.Track{Path: songPath})
+	lines, err := p.Fetch(context.Background(), library.Track{Path: songPath})
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -270,7 +271,7 @@ func TestFetch_FallsBackToSubdir(t *testing.T) {
 	}
 
 	p := LocalLRCProvider{}
-	lines, err := p.Fetch(nil, library.Track{Path: songPath})
+	lines, err := p.Fetch(context.Background(), library.Track{Path: songPath})
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -290,7 +291,7 @@ func TestFetch_SRT(t *testing.T) {
 	}
 
 	p := LocalLRCProvider{}
-	lines, err := p.Fetch(nil, library.Track{Path: songPath})
+	lines, err := p.Fetch(context.Background(), library.Track{Path: songPath})
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
@@ -304,7 +305,7 @@ func TestFetch_NoLyrics(t *testing.T) {
 	songPath := filepath.Join(dir, "song.mp3")
 
 	p := LocalLRCProvider{}
-	lines, err := p.Fetch(nil, library.Track{Path: songPath})
+	lines, err := p.Fetch(context.Background(), library.Track{Path: songPath})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -418,7 +419,7 @@ func TestLoadUSLT_ReadsEmbeddedLyrics(t *testing.T) {
 	assertLines(t, want, lines)
 
 	// Full provider path: no sibling .lrc/.srt, so it falls back to USLT.
-	got, err := (LocalLRCProvider{}).Fetch(nil, library.Track{Path: path})
+	got, err := (LocalLRCProvider{}).Fetch(context.Background(), library.Track{Path: path})
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}

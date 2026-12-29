@@ -25,13 +25,6 @@ const lyricRuleMargin = 4
 // and the lyric text on each side.
 const lyricRuleGap = 1
 
-// lyricBrowseDecW is the display width of the browse-cursor left decoration
-// when the active icon is one terminal cell wide (the Nerd Font default):
-// space(1) + icon(1) + space(1) + space(1) = 4 cols.  renderBrowseCursorLine
-// computes the actual width from the active icon so Emoji / Plain sets stay
-// aligned.
-const lyricBrowseDecW = 4
-
 func maxLineWidth(lines []lyrics.Line) int {
 	maxW := 0
 	for _, l := range lines {

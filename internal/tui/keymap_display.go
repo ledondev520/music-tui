@@ -229,7 +229,7 @@ func ReadmeKeyTables() string {
 		{"设置编辑 / Settings edit", []Scope{scopeOverlaySettingsEdit}},
 	}
 	for _, s := range scopes {
-		sb.WriteString(fmt.Sprintf("### %s\n\n| 键 | 功能 |\n|----|------|\n", s.title))
+		fmt.Fprintf(&sb, "### %s\n\n| 键 | 功能 |\n|----|------|\n", s.title)
 		seen := map[string]bool{}
 		for _, scope := range s.scopes {
 			for _, bd := range registry.sortedBindings(scope, nil) {
@@ -237,7 +237,7 @@ func ReadmeKeyTables() string {
 					continue
 				}
 				seen[bd.DisplayKey] = true
-				sb.WriteString(fmt.Sprintf("| `%s` | %s |\n", bd.DisplayKey, T(bd.DescKey)))
+				fmt.Fprintf(&sb, "| `%s` | %s |\n", bd.DisplayKey, T(bd.DescKey))
 			}
 		}
 		sb.WriteString("\n")

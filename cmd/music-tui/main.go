@@ -173,10 +173,11 @@ func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string,
 	showHelp := fs.Bool("help", false, "print usage and exit")
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	fs.Usage = func() {
-		fmt.Fprintf(out, "Usage: music-tui [music-dir]\n\n")
-		fmt.Fprintf(out, "Options:\n")
-		fmt.Fprintf(out, "  -h, --help       print this help and exit\n")
-		fmt.Fprintf(out, "  -v, --version    print version and exit\n")
+		usage := "Usage: music-tui [music-dir]\n\n" +
+			"Options:\n" +
+			"  -h, --help       print this help and exit\n" +
+			"  -v, --version    print version and exit\n"
+		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -189,12 +190,12 @@ func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string,
 		return false, "", 0
 	}
 	if *showVersion {
-		fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
+		_, _ = fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
 		return false, "", 0
 	}
 	rest := fs.Args()
 	if len(rest) > 1 {
-		fmt.Fprintf(errOut, "music-tui: too many arguments\n")
+		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
 		return false, "", 2
 	}
 	if len(rest) == 1 {
