@@ -415,6 +415,17 @@ func (a *App) scrollOverlayToCursor(cursor int) {
 }
 
 func (a *App) renderScrollableOverlay(titleRows, bodyRows, hintRows []string, innerW int) string {
+	return a.renderScrollableOverlayLazy(titleRows, len(bodyRows), func(i int) string {
+		return bodyRows[i]
+	}, hintRows, innerW)
+}
+
+// renderScrollableOverlayLazy renders a scrollable modal overlay whose body
+// rows are produced on demand: rowAt is only called for indices inside the
+// visible window, so large lists (e.g. a long play queue) do not pay the cost
+// of styling every row on each frame.  total is the number of logical body
+// rows; when total is 0, rowAt is called with 0 to render the empty-state line.
+func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt func(int) string, hintRows []string, innerW int) string {
 	const boxBorderH = 2  // top + bottom rounded-border lines
 	const boxPadV = 2     // styleOverlayBox.Padding(1, 2) → 1 top + 1 bottom
 	const outerMargin = 2 // keep 1 blank line above and below the box
@@ -433,8 +444,11 @@ func (a *App) renderScrollableOverlay(titleRows, bodyRows, hintRows []string, in
 		return out
 	}
 	titleRows = clip(titleRows)
-	bodyRows = clip(bodyRows)
 	hintRows = clip(hintRows)
+
+	if total == 0 {
+		total = 1
+	}
 
 	// Maximum usable rows inside the box (excluding the box's own border+padding).
 	maxInner := a.H - boxBorderH - boxPadV - outerMargin
@@ -449,7 +463,6 @@ func (a *App) renderScrollableOverlay(titleRows, bodyRows, hintRows []string, in
 	}
 
 	// Clamp scroll offset.
-	total := len(bodyRows)
 	maxOffset := total - bodyAvail
 	if maxOffset < 0 {
 		maxOffset = 0
@@ -463,12 +476,15 @@ func (a *App) renderScrollableOverlay(titleRows, bodyRows, hintRows []string, in
 	}
 	a.ovlScrollRow = offset // write back clamped value
 
-	// Visible body slice.
+	// Visible body slice: only these rows are rendered.
 	end := offset + bodyAvail
 	if end > total {
 		end = total
 	}
-	visibleBody := bodyRows[offset:end]
+	visibleBody := make([]string, 0, end-offset)
+	for i := offset; i < end; i++ {
+		visibleBody = append(visibleBody, clipRow(rowAt(i)))
+	}
 
 	// Build scroll indicator glyphs to embed in the hint row (no extra line).
 	var scrollIndicator string
@@ -517,29 +533,27 @@ func (a *App) renderQueueOverlay() string {
 		div,
 	}
 
-	var bodyRows []string
-	if len(a.ids) == 0 {
-		bodyRows = append(bodyRows, centerEmptyLines([]string{T("queue_empty")}, innerW, 1))
-	} else {
-		for i, id := range a.ids {
-			t := a.findTrackByID(id)
-			text := T("queue_missing_track")
-			if t != nil {
-				text = t.DisplayTitle() + " · " + displayArtist(*t)
-			}
-			isSelected := i == a.cursor
-			row := fmt.Sprintf("%2d  %s", i+1, text)
-			if isSelected {
-				bodyRows = append(bodyRows, styleTrackRowSelected.Render(padRight(row, innerW)))
-			} else {
-				bodyRows = append(bodyRows, styleTrackRowDefault.Render(padRight(row, innerW)))
-			}
+	total := len(a.ids)
+	rowAt := func(i int) string {
+		if total == 0 {
+			return centerEmptyLines([]string{T("queue_empty")}, innerW, 1)
 		}
+		id := a.ids[i]
+		text := T("queue_missing_track")
+		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
+			t := a.tracks[pos]
+			text = t.DisplayTitle() + " · " + displayArtist(t)
+		}
+		row := fmt.Sprintf("%2d  %s", i+1, text)
+		if i == a.cursor {
+			return styleTrackRowSelected.Render(padRight(row, innerW))
+		}
+		return styleTrackRowDefault.Render(padRight(row, innerW))
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayQueue)}
 
-	return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
+	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
 }
 
 // ── Delete-playlist confirm overlay ──────────────────────────────────────────

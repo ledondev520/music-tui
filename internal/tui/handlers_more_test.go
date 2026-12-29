@@ -1265,6 +1265,58 @@ func TestViewTracksAfterDrilldownRefreshesRowMarquee(t *testing.T) {
 	}
 }
 
+func TestQueueOverlayRendersOnlyVisibleRows(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	tracks := make([]library.Track, 50)
+	ids := make([]string, 50)
+	for i := range tracks {
+		tracks[i] = library.Track{ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Track %d", i), Artist: "A"}
+		ids[i] = tracks[i].ID
+	}
+	a := testApp(tracks...)
+	a.W, a.H = 80, 16
+	a.activeOvl = overlayQueue
+	a.ids = ids
+	a.cursor = 0
+	a.ovlScrollRow = 0
+
+	out := auditANSI.ReplaceAllString(a.renderQueueOverlay(), "")
+	if !strings.Contains(out, "Track 0 ") {
+		t.Fatalf("first visible row missing:\n%s", out)
+	}
+	if strings.Contains(out, "Track 49") {
+		t.Fatalf("off-screen row rendered in queue overlay:\n%s", out)
+	}
+
+	// Scrolling to the last item renders the tail and drops the head.
+	a.cursor = len(a.ids) - 1
+	a.keepQueueCursorVisible()
+	out = auditANSI.ReplaceAllString(a.renderQueueOverlay(), "")
+	if !strings.Contains(out, "Track 49") {
+		t.Fatalf("last row missing after scrolling:\n%s", out)
+	}
+	if strings.Contains(out, "Track 0 ") {
+		t.Fatalf("off-screen head row rendered after scrolling:\n%s", out)
+	}
+}
+
+func TestScrollableOverlayLazyOnlyBuildsVisibleRows(t *testing.T) {
+	a := testApp()
+	a.W, a.H = 80, 12
+	calls := 0
+	a.renderScrollableOverlayLazy(
+		[]string{"TITLE", "DIV"},
+		100,
+		func(i int) string { calls++; return fmt.Sprintf("row %d", i) },
+		[]string{"DIV", "HINT"},
+		40,
+	)
+	if calls < 1 || calls > 4 {
+		t.Fatalf("rowAt called %d times for a 12-row terminal, want only visible rows", calls)
+	}
+}
+
 func TestQueuePopClampsCursor(t *testing.T) {
 	a := testApp(
 		library.Track{ID: "t1", Title: "One"},
