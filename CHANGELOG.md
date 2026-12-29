@@ -32,6 +32,7 @@
 
 ### Removed
 
+- 删除无调用者且语义已过时的 `library.MatchesQuery`。
 - 移除未在文档、构建或 CI 中引用的 `cmd/playtest` 临时命令。
 - **BREAKING**：删除运行时未使用的 `internal/provider`、`internal/provider/local` 包，以及 `library.ScanDir`、`audio.Player.PlayAt`、`store.Store.DeleteTrack`、`TrackListContext.ExtraHints`。仓库以应用形式发布，不承诺外部导入兼容。
 

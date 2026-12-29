@@ -86,13 +86,3 @@ func (t *Track) Format() string {
 	ext := strings.TrimPrefix(filepath.Ext(t.Path), ".")
 	return strings.ToUpper(ext)
 }
-
-// MatchesQuery reports whether t matches a case-insensitive substring query
-// against Title, Artist, AlbumArtist, and Album fields.
-func MatchesQuery(t Track, query string) bool {
-	q := strings.ToLower(query)
-	return strings.Contains(strings.ToLower(t.DisplayTitle()), q) ||
-		strings.Contains(strings.ToLower(t.DisplayArtist()), q) ||
-		strings.Contains(strings.ToLower(t.AlbumArtist), q) ||
-		strings.Contains(strings.ToLower(t.Album), q)
-}
