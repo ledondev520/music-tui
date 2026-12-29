@@ -891,3 +891,50 @@ func TestInfoOverlayShowsSelectedTrack(t *testing.T) {
 		t.Fatalf("infoTarget = %+v, want t2", a.infoTarget())
 	}
 }
+
+func TestAddToPlaylistPickerNavigation(t *testing.T) {
+	a := testApp()
+	a.W, a.H = 100, 20
+	a.activeOvl = overlayAddToPlaylist
+	page := a.overlayBodyAvail()
+	if page < 2 {
+		t.Fatalf("overlayBodyAvail = %d, want >= 2", page)
+	}
+	for i := 0; i < page+3; i++ {
+		a.ovlPlaylists = append(a.ovlPlaylists, store.Playlist{ID: "p" + string(rune('a'+i)), Name: "P" + string(rune('a'+i))})
+	}
+	a.ovlPlCursor = 0
+
+	a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.ovlPlCursor != page {
+		t.Fatalf("ovlPlCursor after PgDn = %d, want %d", a.ovlPlCursor, page)
+	}
+	a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.ovlPlCursor != len(a.ovlPlaylists)-1 {
+		t.Fatalf("ovlPlCursor after Ctrl+D = %d, want clamped %d", a.ovlPlCursor, len(a.ovlPlaylists)-1)
+	}
+	a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.ovlPlCursor != len(a.ovlPlaylists)-1-page {
+		t.Fatalf("ovlPlCursor after Ctrl+U = %d, want %d", a.ovlPlCursor, len(a.ovlPlaylists)-1-page)
+	}
+	a.handleAddToPlaylistKey(runeMsg("g"))
+	if a.ovlPlCursor != 0 {
+		t.Fatalf("ovlPlCursor after g = %d, want 0", a.ovlPlCursor)
+	}
+	a.handleAddToPlaylistKey(runeMsg("G"))
+	if a.ovlPlCursor != len(a.ovlPlaylists)-1 {
+		t.Fatalf("ovlPlCursor after G = %d, want %d", a.ovlPlCursor, len(a.ovlPlaylists)-1)
+	}
+	// Selected row must stay visible after jumping to the last item.
+	if a.ovlScrollRow == 0 {
+		t.Fatal("overlay scroll did not follow the cursor to the last item")
+	}
+	// Empty list is a safe no-op.
+	b := testApp()
+	b.activeOvl = overlayAddToPlaylist
+	b.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	b.handleAddToPlaylistKey(runeMsg("G"))
+	if b.ovlPlCursor != 0 {
+		t.Fatalf("empty picker cursor = %d, want 0", b.ovlPlCursor)
+	}
+}

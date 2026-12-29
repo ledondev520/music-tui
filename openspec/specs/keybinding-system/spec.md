@@ -145,6 +145,12 @@
 - **WHEN** 歌单列表 scope 解析 `nav.page_down` / `nav.page_up`
 - **THEN** 分别匹配 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U`
 
+#### Scenario: 添加到歌单浮层导航绑定
+
+- **WHEN** 「添加到歌单」浮层 scope 解析 `nav.page_down` / `nav.page_up` 或 `nav.top` / `nav.bottom`
+- **THEN** 翻页键分别匹配 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U`
+- **AND** 首尾键匹配 `g` 与 `G`
+
 #### Scenario: 帮助与信息浮层翻页绑定
 
 - **WHEN** 帮助浮层或信息浮层 scope 解析 `nav.page_down` / `nav.page_up`

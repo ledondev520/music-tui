@@ -270,6 +270,30 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 			a.ovlPlCursor--
 			a.keepOvlCursorVisible()
 		}
+	case actionNavTop:
+		a.ovlPlCursor = 0
+		a.keepOvlCursorVisible()
+	case actionNavBottom:
+		if len(a.ovlPlaylists) > 0 {
+			a.ovlPlCursor = len(a.ovlPlaylists) - 1
+			a.keepOvlCursorVisible()
+		}
+	case actionNavPageDown:
+		if len(a.ovlPlaylists) > 0 {
+			a.ovlPlCursor += a.overlayBodyAvail()
+			if a.ovlPlCursor >= len(a.ovlPlaylists) {
+				a.ovlPlCursor = len(a.ovlPlaylists) - 1
+			}
+			a.keepOvlCursorVisible()
+		}
+	case actionNavPageUp:
+		if len(a.ovlPlaylists) > 0 {
+			a.ovlPlCursor -= a.overlayBodyAvail()
+			if a.ovlPlCursor < 0 {
+				a.ovlPlCursor = 0
+			}
+			a.keepOvlCursorVisible()
+		}
 	case actionConfirm:
 		if a.ovlPlCursor < 0 || a.ovlPlCursor >= len(a.ovlPlaylists) {
 			a.closeOverlay()

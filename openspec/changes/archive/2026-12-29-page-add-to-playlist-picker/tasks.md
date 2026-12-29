@@ -1,0 +1,3 @@
+- [x] 1. 为「添加到歌单」浮层绑定并实现首尾跳转与整页翻页。
+- [x] 2. 新增浮层首尾与翻页导航回归测试。
+- [x] 3. 更新 `keybinding-system` 与 `playlist-management` 规格、重新生成 README 并运行门禁。
