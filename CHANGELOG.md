@@ -6,6 +6,7 @@
 
 ### Added
 
+- tui: 可滚动浮层（队列、帮助、信息、设置等）对已适配宽度的单行行文本跳过 lipgloss MaxWidth 渲染。
 - tui: 歌单添加曲目面板的列宽计算移出行循环，与曲目列表保持一致。
 - queue: 队列浮层支持 `J`/`K` 上下移动选中待播曲目，光标跟随移动，队列少于 2 项时不显示移动提示。
 - tui: 曲目行渲染把列宽计算移出循环，并以单次测量的 `fitWidth`/`fitWidthLeft` 替代重复 `truncate`+补齐，`formatDuration` 去掉 fmt 分配。

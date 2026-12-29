@@ -425,6 +425,17 @@ func (a *App) renderScrollableOverlay(titleRows, bodyRows, hintRows []string, in
 // visible window, so large lists (e.g. a long play queue) do not pay the cost
 // of styling every row on each frame.  total is the number of logical body
 // rows; when total is 0, rowAt is called with 0 to render the empty-state line.
+// clipOverlayRow clips a pre-rendered overlay row to innerW visible columns.
+// A single-line row that already fits is returned unchanged without going
+// through lipgloss; everything else uses the MaxWidth style so the output is
+// identical (ANSI-aware truncation, wrapping/control-character handling).
+func clipOverlayRow(s string, innerW int, style lipgloss.Style) string {
+	if !strings.ContainsAny(s, "\n\t\r") && strWidth(s) <= innerW {
+		return s
+	}
+	return style.Render(s)
+}
+
 func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt func(int) string, hintRows []string, innerW int) string {
 	const boxBorderH = 2  // top + bottom rounded-border lines
 	const boxPadV = 2     // styleOverlayBox.Padding(1, 2) → 1 top + 1 bottom
@@ -434,7 +445,7 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	// visible columns.  This prevents any single row from stretching the box
 	// beyond the intended width.
 	clipStyle := lipgloss.NewStyle().MaxWidth(innerW)
-	clipRow := func(s string) string { return clipStyle.Render(s) }
+	clipRow := func(s string) string { return clipOverlayRow(s, innerW, clipStyle) }
 
 	clip := func(rows []string) []string {
 		out := make([]string, len(rows))
