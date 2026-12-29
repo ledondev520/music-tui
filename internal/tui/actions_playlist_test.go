@@ -108,3 +108,87 @@ func TestShellSplit(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaylistCommandsRoundTrip(t *testing.T) {
+	st := openActionTestStore(t)
+	a := &App{st: st}
+
+	msg := a.cmdCreatePlaylist("Road")().(playlistsLoadedMsg)
+	if msg.err != nil {
+		t.Fatalf("create err: %v", msg.err)
+	}
+	var id string
+	for _, p := range msg.playlists {
+		if p.Name == "Road" {
+			id = p.ID
+		}
+	}
+	if id == "" {
+		t.Fatalf("created playlist missing: %+v", msg.playlists)
+	}
+
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/t1.mp3", Title: "T"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(id, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	tracks := a.cmdLoadPlaylistTracks(id)().(playlistTracksLoadedMsg)
+	if tracks.err != nil || len(tracks.tracks) != 1 || tracks.count != 1 {
+		t.Fatalf("load tracks msg = %+v", tracks)
+	}
+
+	ren := a.cmdRenamePlaylist(id, "Trip")().(playlistsLoadedMsg)
+	if ren.err != nil || ren.successMsg == "" {
+		t.Fatalf("rename msg = %+v", ren)
+	}
+	found := false
+	for _, p := range ren.playlists {
+		if p.ID == id && p.Name == "Trip" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("renamed playlist missing: %+v", ren.playlists)
+	}
+
+	del := a.cmdDeletePlaylist(id)().(playlistsLoadedMsg)
+	if del.err != nil {
+		t.Fatalf("delete err: %v", del.err)
+	}
+	for _, p := range del.playlists {
+		if p.ID == id {
+			t.Fatalf("deleted playlist still listed: %+v", del.playlists)
+		}
+	}
+}
+
+func TestPlaylistCommandsNilStore(t *testing.T) {
+	a := &App{}
+	if msg, ok := a.cmdCreatePlaylist("x")().(playlistsLoadedMsg); !ok || msg.err != nil {
+		t.Fatalf("nil store create = %+v", msg)
+	}
+	if msg, ok := a.cmdDeletePlaylist("x")().(playlistsLoadedMsg); !ok || msg.err != nil {
+		t.Fatalf("nil store delete = %+v", msg)
+	}
+	if msg, ok := a.cmdRenamePlaylist("x", "y")().(playlistsLoadedMsg); !ok || msg.err != nil {
+		t.Fatalf("nil store rename = %+v", msg)
+	}
+	if msg, ok := a.cmdLoadPlaylistTracks("x")().(playlistTracksLoadedMsg); !ok || msg.err != nil {
+		t.Fatalf("nil store load = %+v", msg)
+	}
+}
+
+func TestChip8CacheKey(t *testing.T) {
+	a := chip8CacheKey("/music/one.mp3")
+	b := chip8CacheKey("/music/two.mp3")
+	if len(a) != 16 || len(b) != 16 {
+		t.Fatalf("key lengths = %d, %d; want 16", len(a), len(b))
+	}
+	if a == b {
+		t.Fatal("different paths should produce different keys")
+	}
+	if chip8CacheKey("/music/one.mp3") != a {
+		t.Fatal("cache key must be deterministic")
+	}
+}

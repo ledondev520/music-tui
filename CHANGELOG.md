@@ -12,6 +12,7 @@
 - OpenSpec baseline 规格补齐：曲库摄入、播放控制、音频效果、歌词来源链、设置与会话恢复。
 - 渲染 golden 测试与 10k 曲库基准，锁定行为并暴露热路径回归。
 - `internal/library`、`internal/store` 的关键路径单测。
+- `internal/tui` 歌单命令（创建/加载/重命名/删除）、nil store 分支与 chip8 缓存键单测。
 - MIT `LICENSE`、CI 工作流、`Makefile`、`CONTRIBUTING.md`。
 - 歌单曲目排序索引与曲库排序表达式索引。
 - 扫描取消与防重入。
