@@ -133,8 +133,14 @@ func parseLRCReader(r io.Reader) ([]Line, error) {
 	var plainLines []string
 
 	scanner := bufio.NewScanner(r)
+	first := true
 	for scanner.Scan() {
-		raw := strings.TrimSpace(scanner.Text())
+		lineText := scanner.Text()
+		if first {
+			lineText = stripUTF8BOM(lineText)
+			first = false
+		}
+		raw := strings.TrimSpace(lineText)
 		if raw == "" {
 			continue
 		}
@@ -172,6 +178,13 @@ func parseLRCReader(r io.Reader) ([]Line, error) {
 	}
 
 	return nil, nil // file was effectively empty
+}
+
+// stripUTF8BOM removes a leading UTF-8 byte-order mark from s.  Only the
+// start of the input is trimmed so a zero-width no-break space in lyrics
+// text is preserved.
+func stripUTF8BOM(s string) string {
+	return strings.TrimPrefix(s, "\ufeff")
 }
 
 // parseLRCLine parses one raw LRC line and returns the resulting timed lines.
@@ -363,8 +376,14 @@ func parseSRT(f *os.File) ([]Line, error) {
 		}
 	}
 
+	first := true
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+		lineText := scanner.Text()
+		if first {
+			lineText = stripUTF8BOM(lineText)
+			first = false
+		}
+		line := strings.TrimSpace(lineText)
 
 		switch cur {
 		case stateIndex:
@@ -372,7 +391,7 @@ func parseSRT(f *os.File) ([]Line, error) {
 				continue
 			}
 			// Expect a block index (integer).  Skip non-numeric lines
-			// gracefully (e.g. BOM or byte-order marks at file start).
+			// gracefully.
 			if _, err := strconv.Atoi(line); err == nil {
 				cur = stateTimestamp
 			}

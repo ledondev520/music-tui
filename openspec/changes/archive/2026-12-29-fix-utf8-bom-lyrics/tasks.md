@@ -1,0 +1,3 @@
+- [x] 1. 新增 `stripUTF8BOM` 并在 LRC/SRT 解析首行应用。
+- [x] 2. 新增 BOM LRC/SRT 解析测试。
+- [x] 3. 更新 `lyrics-providers` 规格并运行 `openspec validate` 与全套 CI 门禁。

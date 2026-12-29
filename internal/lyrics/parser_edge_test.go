@@ -179,3 +179,42 @@ func TestLoadUSLTValidTagWithoutUSLT(t *testing.T) {
 		t.Fatalf("loadUSLT = (%v, %v), want (nil, nil)", lines, err)
 	}
 }
+
+func TestParseUTF8BOMLyrics(t *testing.T) {
+	lrc := "\ufeff[00:01.00]first line\n[00:05.00]second line"
+	lines := ParseLRCString(lrc)
+	if len(lines) != 2 {
+		t.Fatalf("BOM LRC lines = %d, want 2: %+v", len(lines), lines)
+	}
+	if lines[0].Text != "first line" || lines[0].Time != time.Second {
+		t.Fatalf("BOM LRC first line = %+v, want timed first line", lines[0])
+	}
+
+	srt := "\ufeff1\n00:00:01,000 --> 00:00:02,000\nfirst subtitle\n\n2\n00:00:03,000 --> 00:00:04,000\nsecond subtitle\n"
+	f, err := os.CreateTemp(t.TempDir(), "bom*.srt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(srt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	slines, err := parseSRT(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	if len(slines) != 2 || slines[0].Text != "first subtitle" {
+		t.Fatalf("BOM SRT lines = %+v, want first block parsed", slines)
+	}
+
+	// A zero-width no-break space in the middle of a line is preserved.
+	if got := stripUTF8BOM("mid\ufeffline"); got != "mid\ufeffline" {
+		t.Fatalf("stripUTF8BOM altered middle text: %q", got)
+	}
+	if got := stripUTF8BOM("\ufeffabc"); got != "abc" {
+		t.Fatalf("stripUTF8BOM = %q, want abc", got)
+	}
+}

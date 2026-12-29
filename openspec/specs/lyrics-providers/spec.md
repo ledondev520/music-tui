@@ -84,6 +84,11 @@
 - **THEN** 所有行以静态方式显示
 - **AND** 不进行当前行高亮
 
+#### Scenario: UTF-8 BOM 文件
+
+- **WHEN** LRC 或 SRT 歌词文件以 UTF-8 BOM 开头
+- **THEN** 解析器忽略 BOM 并正常解析首行/首块时间戳与文本
+
 ### Requirement: 歌词显示与滚动
 
 播放器歌词面板 SHALL 按当前播放位置高亮当前行并滚动使其可见；全屏歌词视图 SHALL 支持手动浏览执行 `lyrics.browse_up` / `lyrics.browse_down`，手动浏览 SHALL 在数秒内自动恢复跟随播放；触发 `lyrics.seek_line` SHALL 跳转到选中歌词行对应的播放时间。
