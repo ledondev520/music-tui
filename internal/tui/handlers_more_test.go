@@ -968,3 +968,48 @@ func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 		t.Fatalf("filteredLen = %d after cancel, want 3", a.filteredLen())
 	}
 }
+
+func TestQueueOpenKeepsAndClampsCursor(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Title: "One"},
+		library.Track{ID: "t2", Title: "Two"},
+		library.Track{ID: "t3", Title: "Three"},
+	)
+	a.ids = []string{"t1", "t2", "t3"}
+	a.W, a.H = 100, 20
+
+	// Select the second item, close, and reopen: selection is preserved.
+	a.handleKey(runeMsg("4"))
+	a.handleQueueKey(runeMsg("j"))
+	if a.cursor != 1 {
+		t.Fatalf("cursor after j = %d, want 1", a.cursor)
+	}
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("Esc did not close queue overlay")
+	}
+	a.handleKey(runeMsg("4"))
+	if a.activeOvl != overlayQueue {
+		t.Fatalf("4 did not reopen queue overlay")
+	}
+	if a.cursor != 1 {
+		t.Fatalf("cursor after reopen = %d, want 1", a.cursor)
+	}
+
+	// A queue that shrank below the saved cursor is clamped on open.
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyEsc})
+	a.cursor = 5
+	a.ids = a.ids[:2]
+	a.handleKey(runeMsg("4"))
+	if a.cursor != 1 {
+		t.Fatalf("cursor after clamp = %d, want 1", a.cursor)
+	}
+
+	// An empty queue resets the cursor to 0.
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyEsc})
+	a.ids = nil
+	a.handleKey(runeMsg("4"))
+	if a.cursor != 0 || a.ovlScrollRow != 0 {
+		t.Fatalf("empty queue open: cursor=%d scroll=%d, want 0/0", a.cursor, a.ovlScrollRow)
+	}
+}

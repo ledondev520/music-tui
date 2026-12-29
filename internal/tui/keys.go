@@ -282,8 +282,11 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return a.switchTab(), true
 	case actionQueueOpen:
 		a.activeOvl = overlayQueue
-		a.cursor = 0
 		a.ovlScrollRow = 0
+		// Keep the previously selected queue item, clamped to the current
+		// queue length, and scroll so it is visible.
+		a.clampQueueCursor()
+		a.keepQueueCursorVisible()
 		return nil, true
 	case actionSettingsOpen:
 		a.openSettings()
