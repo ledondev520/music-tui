@@ -78,6 +78,9 @@ type LibraryState struct {
 	groupsDirty  bool
 	groupsPref   formatPreference // format preference the group caches were built with
 	drilldown    *groupRef        // non-nil while showing one album/artist's tracks
+	// searchDrilldown remembers the drilldown that was active when a search
+	// started so cancelling or clearing the search can return to it.
+	searchDrilldown *groupRef
 
 	// trackRightColMaxW is the cached width of the widest "FORMAT mm:ss"
 	// right column across a.tracks, with a floor of trackRightColMinW.

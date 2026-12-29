@@ -172,7 +172,21 @@ func (a *App) syncSearchLibraryView(active bool) {
 			a.prevView = a.view
 			a.view = libraryViewTracks
 		}
+		// Remember a drilldown so cancelling the search returns to it.
+		if a.drilldown != nil {
+			a.searchDrilldown = a.drilldown
+		}
 		a.drilldown = nil
+		return
+	}
+	if a.searchDrilldown != nil {
+		a.drilldown = a.searchDrilldown
+		a.searchDrilldown = nil
+		a.view = libraryViewTracks
+		a.prevView = libraryViewTracks
+		a.cursorPos = 0
+		a.applyFilter()
+		a.syncRowMarquee()
 		return
 	}
 	if a.prevView != libraryViewTracks {

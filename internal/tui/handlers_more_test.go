@@ -1030,6 +1030,39 @@ func TestSearchAndAddResultsPageNavigation(t *testing.T) {
 	}
 }
 
+func TestSearchCancelRestoresDrilldown(t *testing.T) {
+	a := groupTestApp()
+	a.mqRow = NewMarquee("", marqueeSep)
+	a.groupCursor = 1 // Beta -> b1 (Three)
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.drilldown == nil || a.filteredLen() != 1 {
+		t.Fatalf("drilldown=%v len=%d, want Beta tracks", a.drilldown, a.filteredLen())
+	}
+	// Search the whole library from inside the drilldown.
+	a.handleKey(runeMsg("/"))
+	for _, k := range []string{"o", "n", "e"} {
+		a.handleKey(runeMsg(k))
+	}
+	if a.filteredLen() != 1 || a.filteredTrack(0).ID != "a1" {
+		t.Fatalf("search results = %d %+v, want whole-library match a1", a.filteredLen(), a.filteredTrack(0))
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v after Esc, want none", a.activeOvl)
+	}
+	if a.drilldown == nil || a.view != libraryViewTracks {
+		t.Fatalf("drilldown=%v view=%v after cancel, want restored drilldown", a.drilldown, a.view)
+	}
+	if a.filteredLen() != 1 || a.filteredTrack(0).ID != "b1" {
+		t.Fatalf("restored drilldown tracks = %d %+v, want b1 only", a.filteredLen(), a.filteredTrack(0))
+	}
+	// Esc again leaves the drilldown back to the Albums view.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.drilldown != nil || a.view != libraryViewAlbums {
+		t.Fatalf("second Esc: drilldown=%v view=%v, want albums", a.drilldown, a.view)
+	}
+}
+
 func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 	a := groupTestApp()
 	if got, ok := a.resolveAction(runeMsg("/")); !ok || got != actionSearch {
