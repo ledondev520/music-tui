@@ -1,0 +1,3 @@
+- [x] 1. 修正 `settingsReloadLibrary` 无效目录失败分支恢复输入框。
+- [x] 2. 新增无效目录重扫输入框恢复测试。
+- [x] 3. 更新 `settings-session` 规格并运行 `openspec validate` 与全套 CI 门禁。

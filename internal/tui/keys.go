@@ -429,6 +429,10 @@ func (a *App) settingsReloadLibrary() tea.Cmd {
 	if info, err := os.Stat(candidate); err != nil || !info.IsDir() {
 		a.statusMsg = fmt.Sprintf(T("dir_not_found"), candidate)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		// The browse view renders the input values; restore the effective
+		// values so the rejected path is not left on screen.
+		a.musicDirInput.SetValue(a.musicDir)
+		a.settingsInput.SetValue(a.chip8Options)
 		return nil
 	}
 	a.musicDir = candidate

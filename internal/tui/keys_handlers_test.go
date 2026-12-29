@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -460,6 +461,39 @@ func TestSettingsReloadRejectsInvalidDirAndKeepsState(t *testing.T) {
 	}
 	if a.activeOvl != overlaySettings {
 		t.Fatalf("activeOvl = %v, want settings overlay kept open", a.activeOvl)
+	}
+}
+
+func TestSettingsReloadInvalidDirRestoresInput(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	oldDir := a.musicDir
+	oldOpts := a.chip8Options
+	if err := st.SetSetting(store.KeyMusicDir, oldDir); err != nil {
+		t.Fatal(err)
+	}
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = true
+	a.musicDirInput.SetValue(filepath.Join(t.TempDir(), "missing"))
+
+	if cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd != nil {
+		t.Fatal("invalid dir reload returned a command")
+	}
+	if got := a.musicDirInput.Value(); got != oldDir {
+		t.Fatalf("music dir input after failed reload = %q, want %q", got, oldDir)
+	}
+	if got := a.settingsInput.Value(); got != oldOpts {
+		t.Fatalf("chip options input = %q, want %q", got, oldOpts)
+	}
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, oldDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != oldDir {
+		t.Fatalf("persisted music dir = %q, want %q", got, oldDir)
+	}
+	if !strings.Contains(a.statusMsg, "missing") {
+		t.Fatalf("statusMsg = %q, want dir-not-found hint", a.statusMsg)
 	}
 }
 
