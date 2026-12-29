@@ -1131,6 +1131,58 @@ func TestSearchCancelRestoresDrilldown(t *testing.T) {
 	}
 }
 
+func TestSearchOpenFromGroupViewShowsInputImmediately(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := groupTestApp()
+	a.activeTab = tabLocal
+	a.W, a.H = 100, 24
+	a.groupCursor = 1
+	a.handleKey(runeMsg("/"))
+	if a.activeOvl != overlaySearch {
+		t.Fatalf("activeOvl = %v, want search overlay", a.activeOvl)
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v after opening search, want tracks immediately", a.view)
+	}
+	out := auditANSI.ReplaceAllString(a.render(), "")
+	if !strings.Contains(out, "❮Enter❯ Play") {
+		t.Fatalf("search input footer not visible right after opening search:\n%s", out)
+	}
+	// Cancelling without typing restores the grouped view and cursor.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v after Esc, want none", a.activeOvl)
+	}
+	if a.view != libraryViewAlbums {
+		t.Fatalf("view = %v after cancel, want albums", a.view)
+	}
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor = %d after cancel, want 1", a.groupCursor)
+	}
+
+	// Opening search from a drilldown shows the full library results at once.
+	b := groupTestApp()
+	b.activeTab = tabLocal
+	b.W, b.H = 100, 24
+	b.groupCursor = 1 // Beta -> b1
+	b.handleGroupKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if b.drilldown == nil || b.filteredLen() != 1 {
+		t.Fatalf("setup: drilldown=%v len=%d", b.drilldown, b.filteredLen())
+	}
+	b.handleKey(runeMsg("/"))
+	if b.view != libraryViewTracks || b.drilldown != nil {
+		t.Fatalf("view=%v drilldown=%v after opening search", b.view, b.drilldown)
+	}
+	if b.filteredLen() != 3 {
+		t.Fatalf("filteredLen = %d after opening search from drilldown, want full library 3", b.filteredLen())
+	}
+	b.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if b.drilldown == nil || b.filteredLen() != 1 || b.filteredTrack(0).ID != "b1" {
+		t.Fatalf("after cancel: drilldown=%v len=%d, want restored Beta drilldown", b.drilldown, b.filteredLen())
+	}
+}
+
 func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 	a := groupTestApp()
 	if got, ok := a.resolveAction(runeMsg("/")); !ok || got != actionSearch {

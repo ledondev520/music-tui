@@ -297,6 +297,16 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case actionSearch:
 		a.activeOvl = overlaySearch
+		// Opening search from a grouped or drilled view switches to the flat
+		// track list immediately so the search input and footer are visible
+		// before the first character is typed. The previous view/drilldown is
+		// remembered and restored when the search is cancelled or cleared.
+		hadDrilldown := a.drilldown != nil
+		a.syncSearchLibraryView(true)
+		if hadDrilldown {
+			a.applyFilter()
+			a.syncRowMarquee()
+		}
 		cmd := a.searchInput.Focus()
 		a.searchInput.CursorEnd()
 		return cmd, true
