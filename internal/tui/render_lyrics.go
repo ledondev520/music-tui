@@ -25,9 +25,11 @@ const lyricRuleMargin = 4
 // and the lyric text on each side.
 const lyricRuleGap = 1
 
-// lyricBrowseDecW is the display width of the browse-cursor left decoration:
-// space(1) + U+F144 nf-fa-play icon(1) + space(1) + space(1) = 4 cols.
-// Assumes the Nerd Font glyph renders as 1 terminal cell wide.
+// lyricBrowseDecW is the display width of the browse-cursor left decoration
+// when the active icon is one terminal cell wide (the Nerd Font default):
+// space(1) + icon(1) + space(1) + space(1) = 4 cols.  renderBrowseCursorLine
+// computes the actual width from the active icon so Emoji / Plain sets stay
+// aligned.
 const lyricBrowseDecW = 4
 
 func maxLineWidth(lines []lyrics.Line) int {
@@ -316,12 +318,17 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	lyricW := strWidth(lyric)
 
+	// Left decoration replaces the left margin: space + icon + space + space.
+	// Its width depends on the active icon set.
+	ic := iconBrowseCursor()
+	decW := 1 + strWidth(ic) + 2
+
 	// Available width after the left decoration for the rule+text block.
 	// We reuse the same rule-length formula as renderActiveLyricLine so
 	// the horizontal rules are the same width as the playback line.
 	ruleLen := (w - 2*lyricRuleMargin - 2*lyricRuleGap - maxTextW) / 2
 
-	if ruleLen < 2 || w-lyricBrowseDecW < 4 {
+	if ruleLen < 2 || w-decW < 4 {
 		// Not enough room for the decorative rules — centre the text only.
 		return styleLyricBrowseText.Width(w).Align(lipgloss.Center).Render(lyric)
 	}
@@ -346,7 +353,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 		rightRule
 
 	// Left decoration replaces the left margin.
-	leftDec := styleLyricBrowseBorder.Render(" ") + " " + styleLyricBrowseIcon.Render("") + " "
+	leftDec := styleLyricBrowseBorder.Render(" "+ic) + " " + styleLyricBrowseIcon.Render("") + " "
 
 	// Right margin.
 	rightMargin := strings.Repeat(" ", lyricRuleMargin)
@@ -357,7 +364,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	//       + maxTextW(text+padding) + gap(lyricRuleGap) + rightRule(ruleLen)
 	//       + rightMargin(lyricRuleMargin).
 	// padL+padR = maxTextW - lyricW is already folded into maxTextW.
-	lineW := lyricBrowseDecW + 2*ruleLen + 2*lyricRuleGap + maxTextW + lyricRuleMargin
+	lineW := decW + 2*ruleLen + 2*lyricRuleGap + maxTextW + lyricRuleMargin
 	if lineW < w {
 		pad := w - lineW
 		line = strings.Repeat(" ", pad/2) + line + strings.Repeat(" ", pad-pad/2)

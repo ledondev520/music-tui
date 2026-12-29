@@ -1,0 +1,4 @@
+- [x] 1. 新增 `iconBrowseCursor()` 与 `iconCheck()` 并接入歌词浏览游标行与添加曲目面板。
+- [x] 2. 动态计算浏览游标行左侧装饰宽度，保证三种图标集下行宽一致。
+- [x] 3. 新增三种图标集的渲染测试。
+- [x] 4. 更新 `settings-session` 规格并运行 `openspec validate` 与全套 CI 门禁。

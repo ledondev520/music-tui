@@ -165,6 +165,16 @@ func iconBreadcrumb() string { return icon("»", "▸", ">") }
 // NF: ▶  Emoji: ▸  Plain: >
 func iconCursor() string { return icon("\u25b6", "\u25b8", ">") }
 
+// iconBrowseCursor returns the marker shown to the left of the lyric line
+// under the browse cursor in the fullscreen lyrics panel.
+// NF: nf-fa-play (U+F144)  Emoji: ▶  Plain: >
+func iconBrowseCursor() string { return icon("\uf144", "\u25b6", ">") }
+
+// iconCheck returns the "already in playlist" marker shown in the add-tracks
+// panel.
+// NF/E: ✓  Plain: +
+func iconCheck() string { return icon("\u2713", "\u2713", "+") }
+
 // iconWithSpace returns the icon followed by a single space when the icon is
 // non-empty, or an empty string when the icon is empty (Plain mode).
 // Use this instead of icon() + " " to avoid orphaned spaces in Plain mode.

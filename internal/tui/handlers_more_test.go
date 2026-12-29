@@ -302,6 +302,48 @@ func TestRenderBrowseCursorLine(t *testing.T) {
 	}
 }
 
+func TestRenderBrowseCursorLineHonorsIconSet(t *testing.T) {
+	oldIcons := ActiveIconSet()
+	t.Cleanup(func() { setIconSet(oldIcons) })
+
+	cases := []struct {
+		set  iconSet
+		icon string
+	}{
+		{iconSetNerdFont, "\uf144"},
+		{iconSetEmoji, "▶"},
+		{iconSetPlain, ">"},
+	}
+	for _, tc := range cases {
+		setIconSet(tc.set)
+		out := auditANSI.ReplaceAllString(renderBrowseCursorLine("Hello world", 60, 11), "")
+		if !strings.Contains(out, tc.icon) {
+			t.Errorf("icon set %v: browse line missing %q: %q", tc.set, tc.icon, out)
+		}
+		if w := strWidth(out); w != 60 {
+			t.Errorf("icon set %v: browse line width = %d, want 60", tc.set, w)
+		}
+	}
+}
+
+func TestIconCheckHonorsIconSet(t *testing.T) {
+	oldIcons := ActiveIconSet()
+	t.Cleanup(func() { setIconSet(oldIcons) })
+
+	setIconSet(iconSetNerdFont)
+	if got := iconCheck(); got != "✓" {
+		t.Errorf("nerd iconCheck = %q, want ✓", got)
+	}
+	setIconSet(iconSetEmoji)
+	if got := iconCheck(); got != "✓" {
+		t.Errorf("emoji iconCheck = %q, want ✓", got)
+	}
+	setIconSet(iconSetPlain)
+	if got := iconCheck(); got != "+" {
+		t.Errorf("plain iconCheck = %q, want +", got)
+	}
+}
+
 func TestRetroLabel(t *testing.T) {
 	if got := retroLabel(0); got != "off" {
 		t.Errorf("retroLabel(0) = %q, want off", got)

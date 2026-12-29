@@ -230,7 +230,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			// fills the entire row, including the checkmark icon column.
 			var leftIcon string
 			if inPlaylist[t.ID] {
-				leftIcon = fgColorBoldBg("✓", mauve, surface0) + " "
+				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
 			} else {
 				leftIcon = "  "
 			}
@@ -238,7 +238,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		} else {
 			var leftIcon string
 			if inPlaylist[t.ID] {
-				leftIcon = fgColorBold("✓", mauve) + " "
+				leftIcon = fgColorBold(iconCheck(), mauve) + " "
 			} else {
 				leftIcon = "  "
 			}
