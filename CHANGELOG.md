@@ -12,6 +12,7 @@
 - OpenSpec baseline 规格补齐：曲库摄入、播放控制、音频效果、歌词来源链、设置与会话恢复。
 - 渲染 golden 测试与 10k 曲库基准，锁定行为并暴露热路径回归。
 - `internal/library`、`internal/store` 的关键路径单测。
+- 新增 `App.Update` 消息分支单测：曲库同步、播放结果、歌词、歌单、收藏、队列播放、tick 与 chip 状态（tui 覆盖率 73.3% → 78.1%）。
 - 新增歌单曲目命令（移动/插入/移除）往返、nil store 与歌单键位入口单测。
 - 新增分组视图导航/收藏、帮助与信息浮层、设置开关、Tab 切换、歌单列表动作、渲染缓存辅助与浏览游标行单测（tui 覆盖率 69.2% → 73.3%）。
 - 新增封面渲染（PNG/JPEG/GIF、尺寸边界）与右侧歌词面板、纯文本歌词滚动单测（tui 覆盖率 66.5% → 69.2%）。
@@ -53,6 +54,7 @@
 
 ### Fixed
 
+- `scanDoneMsg` 在当前曲目被移除时改用 `stopPlayer()`，修复无 player 时 panic。
 - `cmdLoadLyrics` 与 `playResultMsg` 对 nil `netCancel`/`provider` 守卫；未构造 Provider 链的测试/离屏 App 收到播放结果不再 panic。
 - 数据库曲库排序与内存排序对齐：新增迁移 v3 重建 `idx_tracks_order`，缺失年份与缺失/无效曲目编号排在已知值之后，查询仍走索引无临时排序。
 - 歌单计数与 `GetPlaylistTracks` 口径对齐（仅统计曲库仍存在的曲目）；`PruneMissing` 同步清理孤儿 `playlist_tracks` 引用。

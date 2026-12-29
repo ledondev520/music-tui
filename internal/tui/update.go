@@ -45,7 +45,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.cursorPos = pos
 				} else {
 					// Track no longer exists — stop immediately.
-					a.player.Stop()
+					a.stopPlayer()
 					a.currentTrack = nil
 					a.cursorPos = 0
 					a.statusMsg = T("track_removed")

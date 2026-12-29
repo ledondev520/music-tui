@@ -1,0 +1,372 @@
+package tui
+
+import (
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/lyrics"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func updateApp(t *testing.T) *App {
+	t.Helper()
+	a := newGoldenApp(t)
+	a.searchInput = textinput.New()
+	return a
+}
+
+func TestUpdateScanDoneMsg(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.cursorPos = 4
+
+	newTracks := []library.Track{
+		{ID: "t1", Path: "/music/01.flac", Title: "Blue in Green", Artist: "Miles Davis", AlbumArtist: "Miles Davis", Album: "Kind of Blue", FileFormat: "FLAC"},
+		{ID: "new", Path: "/music/new.mp3", Title: "New Song", Artist: "X", Album: "Y", FileFormat: "MP3"},
+	}
+	a.Update(scanDoneMsg{tracks: newTracks})
+	if len(a.tracks) != 2 {
+		t.Fatalf("tracks = %d, want 2", len(a.tracks))
+	}
+	if a.loading {
+		t.Fatal("loading still true after scanDoneMsg")
+	}
+	if a.currentTrack == nil || a.currentTrack.ID != "t1" {
+		t.Fatalf("currentTrack = %v, want retained t1", a.currentTrack)
+	}
+	if pos := a.filteredPos("t1"); pos < 0 {
+		t.Fatal("retained track missing from filtered list")
+	}
+
+	// Reload flag shows the loaded-tracks status.
+	b := updateApp(t)
+	b.libScanFromReload = true
+	b.Update(scanDoneMsg{tracks: newTracks})
+	if b.libScanFromReload {
+		t.Fatal("libScanFromReload not cleared")
+	}
+	if !strings.Contains(b.statusMsg, "Loaded 2 tracks") {
+		t.Fatalf("statusMsg = %q, want loaded count", b.statusMsg)
+	}
+
+	// Error surfaces sync_error.
+	c := updateApp(t)
+	c.Update(scanDoneMsg{tracks: newTracks, err: errors.New("disk failure")})
+	if !strings.Contains(c.statusMsg, "disk failure") {
+		t.Fatalf("statusMsg = %q, want sync error", c.statusMsg)
+	}
+}
+
+func TestUpdateScanDoneMsgRemovedCurrentTrack(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.Update(scanDoneMsg{tracks: []library.Track{
+		{ID: "other", Path: "/music/other.mp3", Title: "Other"},
+	}})
+	if a.currentTrack != nil {
+		t.Fatalf("currentTrack = %v, want nil after track removed", a.currentTrack)
+	}
+	if a.statusMsg != T("track_removed") {
+		t.Fatalf("statusMsg = %q, want track_removed", a.statusMsg)
+	}
+}
+
+func TestUpdateLyricsLoadedMsg(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.lyricsLoading = true
+	lines := []lyrics.Line{
+		{Time: 0, Text: "one"},
+		{Time: time.Second, Text: "two"},
+	}
+	a.Update(lyricsLoadedMsg{trackID: a.currentTrack.ID, lines: lines, offset: 500 * time.Millisecond})
+	if a.lyricsLoading {
+		t.Fatal("lyricsLoading still true")
+	}
+	if !a.synced || len(a.lines) != 2 {
+		t.Fatalf("synced=%v lines=%d, want synced 2 lines", a.synced, len(a.lines))
+	}
+	if a.offset != 500*time.Millisecond {
+		t.Fatalf("offset = %v, want 500ms", a.offset)
+	}
+	if a.maxTextW != strWidth("tor") && a.maxTextW != strWidth("two") && a.maxTextW != strWidth("one") {
+		t.Fatalf("maxTextW = %d, unexpected", a.maxTextW)
+	}
+
+	// Stale trackID is ignored.
+	a.Update(lyricsLoadedMsg{trackID: "other-track", lines: []lyrics.Line{{Text: "stale"}}})
+	if len(a.lines) != 2 || a.lines[0].Text == "stale" {
+		t.Fatal("stale lyrics overwrote current track lines")
+	}
+
+	// Error clears lyrics and synced flag.
+	a.Update(lyricsLoadedMsg{trackID: a.currentTrack.ID, err: errors.New("boom")})
+	if a.lines != nil || a.synced {
+		t.Fatalf("error left lines=%v synced=%v, want nil/false", a.lines, a.synced)
+	}
+}
+
+func TestUpdatePlaylistsLoadedMsg(t *testing.T) {
+	a := updateApp(t)
+	a.listCursor = 10
+	a.Update(playlistsLoadedMsg{playlists: []store.Playlist{{ID: "p1", Name: "One"}, {ID: "p2", Name: "Two"}}, successMsg: "Created X"})
+	if len(a.playlists) != 2 {
+		t.Fatalf("playlists = %d, want 2", len(a.playlists))
+	}
+	if a.listCursor != 1 {
+		t.Fatalf("listCursor = %d, want clamped to 1", a.listCursor)
+	}
+	if a.statusMsg != "Created X" {
+		t.Fatalf("statusMsg = %q, want success message", a.statusMsg)
+	}
+
+	b := updateApp(t)
+	b.Update(playlistsLoadedMsg{err: errors.New("load failed")})
+	if !strings.Contains(b.statusMsg, T("playlist_load_error")) {
+		t.Fatalf("statusMsg = %q, want playlist load error", b.statusMsg)
+	}
+}
+
+func TestUpdatePlaylistTracksLoadedMsgOnlyCurrentPlaylist(t *testing.T) {
+	a := updateApp(t)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "One", TrackCount: 0}, {ID: "p2", Name: "Two", TrackCount: 0}}
+	a.pendingTrackAnchor = false
+	tracks := []library.Track{{ID: "t1", Title: "One"}, {ID: "t2", Title: "Two"}}
+
+	a.Update(playlistTracksLoadedMsg{playlistID: "p1", tracks: tracks, count: 2})
+	if len(a.plTracks) != 2 {
+		t.Fatalf("plTracks = %d, want 2", len(a.plTracks))
+	}
+	if a.playlists[0].TrackCount != 2 {
+		t.Fatalf("playlist count = %d, want 2", a.playlists[0].TrackCount)
+	}
+
+	// Another playlist's load does not replace the visible list but updates its count.
+	other := []library.Track{{ID: "t9", Title: "Nine"}}
+	a.Update(playlistTracksLoadedMsg{playlistID: "p2", tracks: other, count: 1})
+	if len(a.plTracks) != 2 || a.plTracks[0].ID != "t1" {
+		t.Fatal("other playlist load replaced the visible track list")
+	}
+	if a.playlists[1].TrackCount != 1 {
+		t.Fatalf("p2 count = %d, want 1", a.playlists[1].TrackCount)
+	}
+
+	// Duplicate flag sets the duplicate status message.
+	a.Update(playlistTracksLoadedMsg{playlistID: "p1", tracks: tracks, count: 2, duplicate: true})
+	if a.statusMsg != T("playlist_duplicate") {
+		t.Fatalf("statusMsg = %q, want duplicate", a.statusMsg)
+	}
+}
+
+func TestUpdateFavoriteChangedMsg(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.Update(favoriteChangedMsg{trackID: a.currentTrack.ID, trackTitle: "Blue in Green", isFavorite: true})
+	if !a.isFavorite {
+		t.Fatal("isFavorite not updated to true")
+	}
+	if a.statusMsg == "" {
+		t.Fatal("missing favorite status feedback")
+	}
+
+	// Check-only message (empty title) updates flag without feedback.
+	b := updateApp(t)
+	b.currentTrack = &b.tracks[0]
+	b.statusMsg = ""
+	b.Update(favoriteChangedMsg{trackID: b.currentTrack.ID, isFavorite: true})
+	if !b.isFavorite || b.statusMsg != "" {
+		t.Fatalf("isFavorite=%v status=%q, want true and no message", b.isFavorite, b.statusMsg)
+	}
+
+	// Unfavoriting shows the empty-heart label.
+	a.Update(favoriteChangedMsg{trackID: a.currentTrack.ID, trackTitle: "Blue in Green", isFavorite: false})
+	if a.isFavorite {
+		t.Fatal("isFavorite not updated to false")
+	}
+}
+
+func TestUpdateFavoriteInFavoritesPlaylistReloads(t *testing.T) {
+	a := updateApp(t)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: store.FavoritesPlaylistID, Name: "Favorites"}}
+	a.listCursor = 0
+	a.currentTrack = &a.tracks[0]
+	cmd := func() tea.Cmd {
+		_, c := a.Update(favoriteChangedMsg{trackID: a.currentTrack.ID, trackTitle: "T", isFavorite: true})
+		return c
+	}()
+	if cmd == nil {
+		t.Fatal("favorite change in Favorites view returned no reload command")
+	}
+}
+
+func TestUpdatePlaylistPlayMsg(t *testing.T) {
+	a := updateApp(t)
+	a.cursorPos = 0
+	_, cmd := a.Update(playlistPlayMsg{tracks: []library.Track{
+		{ID: "t3", Title: "So What"},
+		{ID: "missing", Title: "Missing"},
+	}})
+	if cmd == nil {
+		t.Fatal("playlist play did not return a play command")
+	}
+	if a.filteredLen() != 1 || a.filteredTrack(0).ID != "t3" {
+		t.Fatalf("filtered = %d, want only t3", a.filteredLen())
+	}
+	if !strings.Contains(a.statusMsg, "1 track") {
+		t.Fatalf("statusMsg = %q, want missing-track warning", a.statusMsg)
+	}
+
+	// Empty/missing tracks leave the list unchanged.
+	b := updateApp(t)
+	before := b.filteredLen()
+	b.Update(playlistPlayMsg{tracks: []library.Track{{ID: "nope"}}})
+	if b.filteredLen() != before {
+		t.Fatal("no-match playlist play replaced the filtered list")
+	}
+	if b.statusMsg != T("no_tracks_hint") {
+		t.Fatalf("statusMsg = %q, want no-tracks hint", b.statusMsg)
+	}
+
+	// Error surfaces playlist load error.
+	c := updateApp(t)
+	c.Update(playlistPlayMsg{err: errors.New("db down")})
+	if !strings.Contains(c.statusMsg, T("playlist_load_error")) {
+		t.Fatalf("statusMsg = %q, want playlist load error", c.statusMsg)
+	}
+}
+
+func TestUpdatePlaybackEndedAndModeMessages(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.isFavorite = true
+	a.Update(playbackEndedMsg{})
+	if a.currentTrack != nil || a.isFavorite {
+		t.Fatalf("playbackEnded: currentTrack=%v isFavorite=%v", a.currentTrack, a.isFavorite)
+	}
+
+	a.Update(playModeChangedMsg{mode: playModeRandom})
+	if a.playMode != playModeRandom {
+		t.Fatalf("playMode = %v, want random", a.playMode)
+	}
+	if len(a.shuffleIDs) != len(a.filteredIdxs) {
+		t.Fatalf("shuffleIDs = %d, want %d", len(a.shuffleIDs), len(a.filteredIdxs))
+	}
+
+	a.Update(retroChangedMsg{idx: 2})
+	if a.retroIdx != 2 {
+		t.Fatalf("retroIdx = %d, want 2", a.retroIdx)
+	}
+}
+
+func TestUpdateChipMessages(t *testing.T) {
+	a := updateApp(t)
+	a.chipBusy = true
+	a.chipConverting = true
+	a.Update(chip8DoneMsg{err: errors.New("p2chip missing")})
+	if a.chipBusy || a.chipConverting {
+		t.Fatal("chip flags not released on error")
+	}
+	if !strings.Contains(a.statusMsg, "p2chip missing") {
+		t.Fatalf("statusMsg = %q, want chip failure", a.statusMsg)
+	}
+
+	b := updateApp(t)
+	b.chipBusy = true
+	b.chipConverting = true
+	b.Update(chip8DoneMsg{originPath: "/a.mp3", chipPath: "/tmp/a.mp3"})
+	if b.chipBusy {
+		t.Fatal("chipBusy not released when no player")
+	}
+	if b.chipPath != "/tmp/a.mp3" || b.chipOrigin != "/a.mp3" {
+		t.Fatalf("chip cache = %q/%q", b.chipPath, b.chipOrigin)
+	}
+	b.Update(chipCrossfadeDoneMsg{chipMode: true})
+	if !b.chipMode {
+		t.Fatal("chipMode not set on crossfade done")
+	}
+}
+
+func TestUpdateTickExpiresStatusAndBrowse(t *testing.T) {
+	a := updateApp(t)
+	a.statusMsg = "temporary"
+	a.statusMsgExpiry = time.Now().Add(-time.Second)
+	a.browseCenterIdx = 1
+	a.Update(tickMsg(time.Now()))
+	if a.statusMsg != "" {
+		t.Fatalf("statusMsg = %q, want cleared after expiry", a.statusMsg)
+	}
+	if a.browseTicks != 1 {
+		t.Fatalf("browseTicks = %d, want 1", a.browseTicks)
+	}
+	a.browseTicks = browseFadeOutTicks - 1
+	a.Update(tickMsg(time.Now()))
+	if !a.browseExpired {
+		t.Fatal("browseExpired not set after fade-out ticks")
+	}
+}
+
+func TestUpdateTrackDoneAdvancesQueue(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.ids = []string{a.tracks[1].ID}
+	_, cmd := a.Update(trackDoneMsg{})
+	if cmd == nil {
+		t.Fatal("trackDoneMsg did not return an advance command")
+	}
+	if len(a.ids) != 0 {
+		t.Fatalf("queue = %v, want drained", a.ids)
+	}
+}
+
+func TestUpdateRetroChangedNilPlayerSafe(t *testing.T) {
+	a := updateApp(t)
+	a.Update(retroChangedMsg{idx: 3})
+	if a.retroIdx != 3 {
+		t.Fatalf("retroIdx = %d, want 3", a.retroIdx)
+	}
+}
+
+func TestUpdateProgressAndViewportMessages(t *testing.T) {
+	a := updateApp(t)
+	if _, cmd := a.Update(struct{}{}); cmd != nil {
+		t.Fatal("unknown message returned a command")
+	}
+}
+
+func TestUpdateSearchOverlayForwardsNonText(t *testing.T) {
+	a := updateApp(t)
+	a.activeOvl = overlaySearch
+	a.searchInput.Focus()
+	a.searchInput.SetValue("blue")
+	a.applyFilter()
+	before := a.filteredLen()
+	a.Update(struct{}{})
+	if a.filteredLen() != before {
+		t.Fatalf("non-search message changed filter: %d -> %d", before, a.filteredLen())
+	}
+}
+
+func TestUpdateScanDoneWithStorePath(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	a := updateApp(t)
+	a.st = st
+	_, cmd := a.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}})
+	if cmd != nil {
+		t.Fatalf("scanDoneMsg returned unexpected command %v", cmd)
+	}
+}
