@@ -624,6 +624,32 @@ func TestSettingsReloadAcceptsValidDir(t *testing.T) {
 	}
 }
 
+func TestSettingsReloadNormalizesInputs(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	newDir := t.TempDir()
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = true
+	a.musicDirInput.SetValue("  " + newDir + "  ")
+
+	if cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd == nil {
+		t.Fatal("valid dir reload did not return a command")
+	}
+	if a.musicDir != newDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, newDir)
+	}
+	if got := a.musicDirInput.Value(); got != newDir {
+		t.Fatalf("music dir input after reload = %q, want %q", got, newDir)
+	}
+	if got := a.settingsInput.Value(); got != a.chip8Options {
+		t.Fatalf("chip options input after reload = %q, want %q", got, a.chip8Options)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != newDir {
+		t.Fatalf("persisted music dir = %q, want %q", got, newDir)
+	}
+}
+
 func TestSettingsReloadEmptyInputKeepsCurrentDir(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)

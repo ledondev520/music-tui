@@ -443,6 +443,10 @@ func (a *App) settingsReloadLibrary() tea.Cmd {
 	if a.st != nil {
 		a.saveSetting(store.KeyMusicDir, a.musicDir)
 	}
+	// Normalise both text inputs to the effective values so the browse view
+	// (which renders the input values) cannot show raw whitespace input.
+	a.musicDirInput.SetValue(a.musicDir)
+	a.settingsInput.SetValue(a.chip8Options)
 	// The settings overlay stays open while the incremental scan runs.
 	return a.reloadLibrary()
 }
