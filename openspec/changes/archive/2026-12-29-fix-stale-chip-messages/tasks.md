@@ -1,0 +1,4 @@
+- [x] 1. `ChipState` 增加 `chipGen`，`playResultMsg` 切歌时递增，消息结构携带 `gen`。
+- [x] 2. `Update` 忽略世代不匹配的 `chip8DoneMsg` 与 `chipCrossfadeDoneMsg`，淡入淡出 Cmd 传递世代号。
+- [x] 3. 新增单测覆盖过期转换/淡入淡出消息被忽略、当前世代消息仍生效。
+- [x] 4. 更新 `audio-effects` 规格并运行 `openspec validate` 与全套 CI 门禁。

@@ -398,6 +398,7 @@ type favoriteChangedMsg struct {
 // chip8DoneMsg is sent by the background goroutine that runs p2chip.
 // On success chipPath holds the converted mp3 path; err is non-nil on failure.
 type chip8DoneMsg struct {
+	gen        uint64 // chipGen captured when the conversion started
 	originPath string // Track.Path of the source file
 	chipPath   string // path to the generated 8-bit mp3
 	err        error
@@ -405,7 +406,10 @@ type chip8DoneMsg struct {
 
 // chipCrossfadeDoneMsg is sent after a chip-mode crossfade (on or off) completes.
 // chipMode is the new desired state: true = now playing 8-bit, false = back to original.
-type chipCrossfadeDoneMsg struct{ chipMode bool }
+type chipCrossfadeDoneMsg struct {
+	gen      uint64 // chipGen captured when the crossfade started
+	chipMode bool
+}
 
 // lyricsLoadedMsg is sent by cmdLoadLyrics when lyrics have been fetched.
 // lines is nil when no lyrics are available (not an error).

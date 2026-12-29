@@ -105,6 +105,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.chipMode = false
 		a.chipBusy = false
 		a.chipConverting = false
+		a.chipGen++
 
 		a.currentTrack = msg.track
 		// Position the cursor on the newly playing track.
@@ -305,6 +306,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case chip8DoneMsg:
+		// Ignore results from a previous track: the chip state was reset
+		// when the track changed and must not be overwritten.
+		if msg.gen != a.chipGen {
+			return a, nil
+		}
 		if msg.err != nil {
 			// Conversion failed — unlock and surface the error.
 			a.chipBusy = false
@@ -323,14 +329,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		pos := a.player.Position()
+		gen := a.chipGen
 		// Crossfade runs in a tea.Cmd goroutine; state mutations happen via
 		// chipCrossfadeDoneMsg so we never write App fields from a goroutine.
 		return a, func() tea.Msg {
 			_ = a.player.CrossfadeTo(msg.chipPath, pos)
-			return chipCrossfadeDoneMsg{chipMode: true}
+			return chipCrossfadeDoneMsg{gen: gen, chipMode: true}
 		}
 
 	case chipCrossfadeDoneMsg:
+		if msg.gen != a.chipGen {
+			return a, nil
+		}
 		a.chipMode = msg.chipMode
 		a.chipBusy = false
 		return a, nil

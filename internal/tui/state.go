@@ -95,6 +95,12 @@ type ChipState struct {
 	// conversion stops promptly instead of waiting for its timeout.
 	chipCtx    context.Context
 	chipCancel context.CancelFunc
+
+	// chipGen is a monotonic generation counter incremented whenever the
+	// playing track changes.  Chip conversion / crossfade commands capture
+	// the generation they were started for; results arriving after a track
+	// change are discarded so stale chip state never leaks onto the new track.
+	chipGen uint64
 }
 
 // undoRemove records a removed playlist track so it can be restored within

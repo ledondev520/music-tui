@@ -478,3 +478,50 @@ func TestPlaybackEndedAndRemovedTrackClearLyrics(t *testing.T) {
 		t.Fatalf("removed current track left state: %+v %+v", c.currentTrack, c.LyricsState)
 	}
 }
+
+func TestStaleChipMessagesIgnoredAfterTrackChange(t *testing.T) {
+	a := updateApp(t)
+	tr := library.Track{ID: "t1", Path: "/music/a.mp3", Title: "A"}
+	a.currentTrack = &tr
+	a.chipBusy = true
+	a.chipConverting = true
+	gen := a.chipGen
+
+	// Track changes via playResultMsg: chip state resets and generation bumps.
+	next := library.Track{ID: "t2", Path: "/music/b.mp3", Title: "B"}
+	a.Update(playResultMsg{track: &next})
+	if a.chipGen == gen {
+		t.Fatal("chipGen did not advance on track change")
+	}
+	if a.chipMode || a.chipBusy || a.chipConverting {
+		t.Fatalf("chip state not reset: mode=%v busy=%v converting=%v", a.chipMode, a.chipBusy, a.chipConverting)
+	}
+
+	// The old track's successful conversion result must be ignored.
+	a.Update(chip8DoneMsg{gen: gen, originPath: tr.Path, chipPath: "/tmp/old.mp3"})
+	if a.chipPath != "" || a.chipOrigin != "" {
+		t.Fatalf("stale chip result cached: %q/%q", a.chipPath, a.chipOrigin)
+	}
+	// The old track's failure must not overwrite the status or flags.
+	a.chipBusy = false
+	a.Update(chip8DoneMsg{gen: gen, err: errors.New("old failed")})
+	if strings.Contains(a.statusMsg, "old failed") {
+		t.Fatalf("stale chip error surfaced: %q", a.statusMsg)
+	}
+	// A stale crossfade completion must not turn on chip mode for the new track.
+	a.Update(chipCrossfadeDoneMsg{gen: gen, chipMode: true})
+	if a.chipMode {
+		t.Fatal("stale crossfade enabled chipMode on the new track")
+	}
+
+	// A result for the current generation still works.
+	a.chipBusy = true
+	a.chipConverting = true
+	a.Update(chip8DoneMsg{gen: a.chipGen, originPath: next.Path, chipPath: "/tmp/new.mp3"})
+	if a.chipPath != "/tmp/new.mp3" || a.chipOrigin != next.Path {
+		t.Fatalf("current chip result not cached: %q/%q", a.chipPath, a.chipOrigin)
+	}
+	if a.chipConverting || a.chipBusy {
+		t.Fatalf("current result flags: busy=%v converting=%v", a.chipBusy, a.chipConverting)
+	}
+}

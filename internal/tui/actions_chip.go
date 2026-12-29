@@ -42,6 +42,7 @@ func (a *App) cmdToggleChip() tea.Cmd {
 	a.chipBusy = true
 	// chipConverting is set only when we actually invoke p2chip.
 	// Cache-hit and crossfade-back paths leave it false.
+	gen := a.chipGen
 
 	if a.chipMode {
 		// ── Turn off: crossfade back to original ──────────────────────────
@@ -51,7 +52,7 @@ func (a *App) cmdToggleChip() tea.Cmd {
 			_ = a.player.CrossfadeTo(originPath, pos)
 			// State mutations happen in Update via chipCrossfadeDoneMsg,
 			// not here — tea.Cmd goroutines must not write App fields directly.
-			return chipCrossfadeDoneMsg{chipMode: false}
+			return chipCrossfadeDoneMsg{gen: gen, chipMode: false}
 		}
 	}
 
@@ -64,7 +65,7 @@ func (a *App) cmdToggleChip() tea.Cmd {
 		return func() tea.Msg {
 			pos := a.player.Position()
 			_ = a.player.CrossfadeTo(cachedPath, pos)
-			return chipCrossfadeDoneMsg{chipMode: true}
+			return chipCrossfadeDoneMsg{gen: gen, chipMode: true}
 		}
 	}
 
@@ -93,9 +94,9 @@ func (a *App) cmdToggleChip() tea.Cmd {
 		if err := cmd.Run(); err != nil {
 			// A failed or cancelled run may have left a partial output file.
 			_ = os.Remove(outPath)
-			return chip8DoneMsg{err: fmt.Errorf("p2chip: %w", err)}
+			return chip8DoneMsg{gen: gen, err: fmt.Errorf("p2chip: %w", err)}
 		}
-		return chip8DoneMsg{originPath: track.Path, chipPath: outPath}
+		return chip8DoneMsg{gen: gen, originPath: track.Path, chipPath: outPath}
 	}
 }
 
