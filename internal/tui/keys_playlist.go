@@ -279,6 +279,7 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		}
 		a.closeOverlay()
 		a.statusMsg = fmt.Sprintf(T("playlist_added"), pl.Name)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a.cmdAddTrackToPlaylist(pl.ID, ct.ID)
 	}
 	return nil

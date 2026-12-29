@@ -1,9 +1,11 @@
 package tui
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -483,6 +485,30 @@ func TestGroupPageNavigation(t *testing.T) {
 	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyCtrlU})
 	if a.groupCursor != 0 {
 		t.Fatalf("groupCursor after Ctrl+U = %d, want 0", a.groupCursor)
+	}
+}
+
+func TestAddToPlaylistConfirmSetsToastExpiry(t *testing.T) {
+	a := updateApp(t)
+	a.ovlPlaylists = []store.Playlist{{ID: "p1", Name: "Road Trip"}}
+	a.ovlTrackID = "t1"
+	a.ovlPlCursor = 0
+
+	cmd := a.handleAddToPlaylistAction(actionConfirm, tea.KeyMsg{}, scopeOverlayAddList)
+	if cmd == nil {
+		t.Fatal("confirm did not return an add command")
+	}
+	if a.statusMsg != fmt.Sprintf(T("playlist_added"), "Road Trip") {
+		t.Fatalf("statusMsg = %q", a.statusMsg)
+	}
+	if a.statusMsgExpiry.IsZero() {
+		t.Fatal("confirm toast did not set an expiry")
+	}
+	// A tick after expiry clears the toast.
+	a.statusMsgExpiry = time.Now().Add(-time.Second)
+	a.Update(tickMsg(time.Now()))
+	if a.statusMsg != "" {
+		t.Fatalf("statusMsg = %q, want cleared after expiry", a.statusMsg)
 	}
 }
 
