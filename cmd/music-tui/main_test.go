@@ -2,8 +2,12 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 func TestParseArgsVersion(t *testing.T) {
@@ -86,5 +90,123 @@ func TestParseArgsTooManyArgs(t *testing.T) {
 	run, _, code := parseArgs([]string{"/a", "/b"}, &out, &errOut)
 	if run || code == 0 {
 		t.Fatalf("too many args should fail: run=%v code=%d", run, code)
+	}
+}
+
+func openTestStore(t *testing.T) *store.Store {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st
+}
+
+func TestLoadSessionEmptyStore(t *testing.T) {
+	st := openTestStore(t)
+	sess := loadSession(st)
+	if sess == nil {
+		t.Fatal("loadSession returned nil")
+	}
+	if sess.LastTrackID != "" {
+		t.Errorf("LastTrackID = %q, want empty", sess.LastTrackID)
+	}
+	if sess.Volume != 1.0 {
+		t.Errorf("Volume = %v, want 1.0 default", sess.Volume)
+	}
+	if sess.WasPlaying {
+		t.Error("WasPlaying = true, want false")
+	}
+}
+
+func TestLoadSessionRestoresFields(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLastTrackID:    "track-123",
+		store.KeyLastPositionMs: "42000",
+		store.KeyWasPlaying:     store.ValWasPlayingYes,
+		store.KeyVolume:         "1.5",
+		store.KeyPlayMode:       "2",
+		store.KeyRetroIdx:       "4",
+		store.KeyChip8Options:   "--sf2 nes --gain 3",
+	}); err != nil {
+		t.Fatalf("SetSettings: %v", err)
+	}
+
+	sess := loadSession(st)
+	if sess.LastTrackID != "track-123" {
+		t.Errorf("LastTrackID = %q", sess.LastTrackID)
+	}
+	if sess.LastPositionMs != 42000 {
+		t.Errorf("LastPositionMs = %d, want 42000", sess.LastPositionMs)
+	}
+	if !sess.WasPlaying {
+		t.Error("WasPlaying = false, want true")
+	}
+	if sess.Volume != 1.5 {
+		t.Errorf("Volume = %v, want 1.5", sess.Volume)
+	}
+	if sess.PlayMode != 2 {
+		t.Errorf("PlayMode = %d, want 2", sess.PlayMode)
+	}
+	if sess.RetroIdx != 4 {
+		t.Errorf("RetroIdx = %d, want 4", sess.RetroIdx)
+	}
+	if sess.Chip8Options != "--sf2 nes --gain 3" {
+		t.Errorf("Chip8Options = %q", sess.Chip8Options)
+	}
+}
+
+func TestLoadSessionFallsBackOnInvalidValues(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLastTrackID:    "track-x",
+		store.KeyLastPositionMs: "not-a-number",
+		store.KeyWasPlaying:     "no",
+		store.KeyVolume:         "loud",
+		store.KeyPlayMode:       "nine",
+		store.KeyRetroIdx:       "??",
+	}); err != nil {
+		t.Fatalf("SetSettings: %v", err)
+	}
+
+	sess := loadSession(st)
+	if sess.LastPositionMs != 0 {
+		t.Errorf("LastPositionMs = %d, want 0 fallback", sess.LastPositionMs)
+	}
+	if sess.WasPlaying {
+		t.Error("WasPlaying = true, want false for non-yes value")
+	}
+	if sess.Volume != 1.0 {
+		t.Errorf("Volume = %v, want 1.0 fallback", sess.Volume)
+	}
+	if sess.PlayMode != 0 || sess.RetroIdx != 0 {
+		t.Errorf("PlayMode=%d RetroIdx=%d, want 0/0", sess.PlayMode, sess.RetroIdx)
+	}
+}
+
+func TestResolveMusicDirExplicitArg(t *testing.T) {
+	if got := resolveMusicDir("/custom/music"); got != "/custom/music" {
+		t.Errorf("resolveMusicDir = %q, want /custom/music", got)
+	}
+}
+
+func TestResolveMusicDirDefaults(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	// No $HOME/Music directory → fall back to current directory.
+	if got := resolveMusicDir(""); got != "." {
+		t.Errorf("resolveMusicDir(no Music dir) = %q, want .", got)
+	}
+
+	// With $HOME/Music present → use it.
+	music := filepath.Join(home, "Music")
+	if err := os.Mkdir(music, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if got := resolveMusicDir(""); got != music {
+		t.Errorf("resolveMusicDir = %q, want %q", got, music)
 	}
 }
