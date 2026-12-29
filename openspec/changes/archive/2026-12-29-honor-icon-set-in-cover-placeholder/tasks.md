@@ -1,0 +1,4 @@
+- [x] 1. 新增 `iconCoverPlaceholder()` 并接入 `buildCoverPlaceholderSized`。
+- [x] 2. 切换图标集时清空封面缓存。
+- [x] 3. 新增三种图标集封面占位框测试。
+- [x] 4. 更新 `settings-session` 规格并运行 `openspec validate` 与全套 CI 门禁。

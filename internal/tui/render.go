@@ -766,7 +766,7 @@ func buildCoverPlaceholderSized(outerCols, outerRows int) string {
 		innerRows = 1
 	}
 	icon := lipgloss.NewStyle().
-		Foreground(lipgloss.Color(blue)).Bold(true).Render("󰎄")
+		Foreground(lipgloss.Color(blue)).Bold(true).Render(iconCoverPlaceholder())
 	inner := lipgloss.Place(innerCols, innerRows, lipgloss.Center, lipgloss.Center, icon)
 	return styleCoverBorder.Width(innerCols).Height(innerRows).Render(inner)
 }

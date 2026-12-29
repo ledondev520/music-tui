@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/lyrics"
 )
@@ -71,6 +73,48 @@ func TestGetCoverArtFallsBackToPlaceholderOnBadData(t *testing.T) {
 	b.currentTrack = &library.Track{ID: "t2", Path: "/m/b.mp3", CoverPath: filepath.Join(t.TempDir(), "missing.png")}
 	if out := b.getCoverArt(20, 10); out == "" || !b.coverPlaceholder {
 		t.Fatal("missing CoverPath did not fall back to placeholder")
+	}
+}
+
+func TestCoverPlaceholderHonorsIconSet(t *testing.T) {
+	oldIcons := ActiveIconSet()
+	t.Cleanup(func() { setIconSet(oldIcons) })
+
+	cases := []struct {
+		set  iconSet
+		icon string
+	}{
+		{iconSetNerdFont, "\U000f0384"},
+		{iconSetEmoji, "♪"},
+		{iconSetPlain, "#"},
+	}
+	for _, tc := range cases {
+		setIconSet(tc.set)
+		out := buildCoverPlaceholderSized(20, 10)
+		if !strings.Contains(out, tc.icon) {
+			t.Errorf("icon set %v: placeholder missing %q: %q", tc.set, tc.icon, out)
+		}
+	}
+}
+
+func TestIconSetToggleInvalidatesCoverPlaceholderCache(t *testing.T) {
+	restoreLangIcons(t)
+	setIconSet(iconSetNerdFont)
+	a, _ := newSettingsTestApp(t)
+	a.settingsActive = settingsFieldIconSet
+	a.activeOvl = overlaySettings
+	if out := a.getCoverArt(20, 10); !strings.Contains(out, "\U000f0384") {
+		t.Fatalf("initial placeholder missing nerd glyph: %q", out)
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveIconSet() == iconSetNerdFont {
+		t.Fatal("icon set did not advance")
+	}
+	if a.coverRendered != "" {
+		t.Fatal("icon set toggle did not invalidate cached cover render")
+	}
+	if out := a.getCoverArt(20, 10); !strings.Contains(out, iconCoverPlaceholder()) {
+		t.Fatalf("placeholder did not re-render with new icon: %q", out)
 	}
 }
 

@@ -175,6 +175,11 @@ func iconBrowseCursor() string { return icon("\uf144", "\u25b6", ">") }
 // NF/E: ✓  Plain: +
 func iconCheck() string { return icon("\u2713", "\u2713", "+") }
 
+// iconCoverPlaceholder returns the glyph shown inside the cover-art
+// placeholder box when a track has no embedded cover.
+// NF: nf-md-music (U+F0384)  Emoji: ♪  Plain: #
+func iconCoverPlaceholder() string { return icon("\U000f0384", "\u266a", "#") }
+
 // iconWithSpace returns the icon followed by a single space when the icon is
 // non-empty, or an empty string when the icon is empty (Plain mode).
 // Use this instead of icon() + " " to avoid orphaned spaces in Plain mode.

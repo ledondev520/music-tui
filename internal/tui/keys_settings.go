@@ -120,6 +120,9 @@ func (a *App) settingsActivateField() tea.Cmd {
 		if a.st != nil {
 			a.saveSetting(store.KeyIconSet, iconSetKey(next))
 		}
+		// The cached cover placeholder renders an icon-set glyph; drop it so
+		// the next frame re-renders with the new set.
+		a.coverRendered = ""
 		return nil
 	}
 	return nil
