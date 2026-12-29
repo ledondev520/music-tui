@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	id3v2 "github.com/bogem/id3v2/v2"
 )
 
 func TestIsSupportedAudio(t *testing.T) {
@@ -193,5 +195,127 @@ func TestParseTrackWithCoverGracefulDegradation(t *testing.T) {
 	}
 	if again.ID != track.ID {
 		t.Errorf("ID changed between parses: %q vs %q", track.ID, again.ID)
+	}
+}
+
+// writeTaggedMP3 writes an ID3v2 tag with metadata, USLT lyrics and an APIC
+// picture followed by a few dummy bytes (so the file is not a valid MPEG
+// stream; duration parsing degrades to 0).  It returns the file path.
+func writeTaggedMP3(t *testing.T, dir, name string, withCover bool) string {
+	t.Helper()
+	tag := id3v2.NewEmptyTag()
+	tag.SetTitle("Blue in Green")
+	tag.SetArtist("Miles Davis")
+	tag.SetAlbum("Kind of Blue")
+	tag.SetYear("1959")
+	tag.SetGenre("Jazz")
+	tag.AddUnsynchronisedLyricsFrame(id3v2.UnsynchronisedLyricsFrame{
+		Encoding:          id3v2.EncodingUTF8,
+		Language:          "eng",
+		ContentDescriptor: "",
+		Lyrics:            "First lyric line\n\nSecond lyric line\n",
+	})
+	if withCover {
+		tag.AddAttachedPicture(id3v2.PictureFrame{
+			Encoding:    id3v2.EncodingUTF8,
+			MimeType:    "image/jpeg",
+			PictureType: id3v2.PTFrontCover,
+			Description: "cover",
+			Picture:     []byte("\xff\xd8\xff\xe0fake-jpeg"),
+		})
+	}
+	path := filepath.Join(dir, name)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create %s: %v", name, err)
+	}
+	if _, err := tag.WriteTo(f); err != nil {
+		_ = f.Close()
+		t.Fatalf("write tag: %v", err)
+	}
+	if _, err := f.Write([]byte("dummy audio payload")); err != nil {
+		_ = f.Close()
+		t.Fatalf("write payload: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	return path
+}
+
+func TestParseTrackWithCoverReadsTags(t *testing.T) {
+	dir := t.TempDir()
+	mp3 := writeTaggedMP3(t, dir, "song.mp3", false)
+
+	track, err := ParseTrackWithCover(mp3, filepath.Join(dir, "covers"))
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover: %v", err)
+	}
+	if track.Title != "Blue in Green" {
+		t.Errorf("Title = %q", track.Title)
+	}
+	if track.Artist != "Miles Davis" {
+		t.Errorf("Artist = %q", track.Artist)
+	}
+	if track.Album != "Kind of Blue" {
+		t.Errorf("Album = %q", track.Album)
+	}
+	if track.Year != "1959" {
+		t.Errorf("Year = %q", track.Year)
+	}
+	if track.Genre != "Jazz" {
+		t.Errorf("Genre = %q", track.Genre)
+	}
+	if track.FileFormat != "MP3" {
+		t.Errorf("FileFormat = %q", track.FileFormat)
+	}
+	if track.Comment != "First lyric line\n\nSecond lyric line\n" {
+		t.Errorf("Comment (embedded lyrics) = %q", track.Comment)
+	}
+	if track.CoverPath != "" {
+		t.Errorf("CoverPath = %q, want empty without APIC", track.CoverPath)
+	}
+}
+
+func TestParseTrackWithCoverWritesCoverCache(t *testing.T) {
+	dir := t.TempDir()
+	coverDir := filepath.Join(dir, "covers")
+	if err := os.MkdirAll(coverDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mp3 := writeTaggedMP3(t, dir, "with-cover.mp3", true)
+
+	track, err := ParseTrackWithCover(mp3, coverDir)
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover: %v", err)
+	}
+	if track.CoverPath == "" {
+		t.Fatal("CoverPath is empty, want cached cover file")
+	}
+	if filepath.Dir(track.CoverPath) != coverDir {
+		t.Errorf("CoverPath dir = %q, want %q", filepath.Dir(track.CoverPath), coverDir)
+	}
+	if len(track.CoverArt) != 0 {
+		t.Errorf("CoverArt should be released after caching, got %d bytes", len(track.CoverArt))
+	}
+	data, err := os.ReadFile(track.CoverPath)
+	if err != nil {
+		t.Fatalf("read cached cover: %v", err)
+	}
+	if string(data) != "\xff\xd8\xff\xe0fake-jpeg" {
+		t.Errorf("cached cover bytes = %q", data)
+	}
+
+	// Without a cover cache directory the bytes stay in memory and no file
+	// is written.
+	noCoverDir, err := ParseTrackWithCover(mp3, "")
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(no cover dir): %v", err)
+	}
+	if len(noCoverDir.CoverArt) == 0 {
+		t.Error("CoverArt should stay in memory when coverCacheDir is empty")
+	}
+	if noCoverDir.CoverPath != "" {
+		t.Errorf("CoverPath = %q, want empty without cache dir", noCoverDir.CoverPath)
 	}
 }

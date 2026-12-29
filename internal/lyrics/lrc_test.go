@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	id3v2 "github.com/bogem/id3v2/v2"
+
 	"github.com/lonsty/music-tui/internal/library"
 )
 
@@ -381,5 +383,76 @@ func assertLines(t *testing.T, want, got []Line) {
 		if got[i].Time != want[i].Time || got[i].Text != want[i].Text {
 			t.Errorf("line[%d]: want %v, got %v", i, want[i], got[i])
 		}
+	}
+}
+
+func TestLoadUSLT_ReadsEmbeddedLyrics(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.mp3")
+
+	tag := id3v2.NewEmptyTag()
+	tag.AddUnsynchronisedLyricsFrame(id3v2.UnsynchronisedLyricsFrame{
+		Encoding:          id3v2.EncodingUTF8,
+		Language:          "eng",
+		ContentDescriptor: "",
+		Lyrics:            "First line\r\n\nSecond line\n",
+	})
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := tag.WriteTo(f); err != nil {
+		_ = f.Close()
+		t.Fatalf("write tag: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	// Direct loadUSLT.
+	lines, err := loadUSLT(path)
+	if err != nil {
+		t.Fatalf("loadUSLT: %v", err)
+	}
+	want := []Line{{Time: 0, Text: "First line"}, {Time: 0, Text: "Second line"}}
+	assertLines(t, want, lines)
+
+	// Full provider path: no sibling .lrc/.srt, so it falls back to USLT.
+	got, err := (LocalLRCProvider{}).Fetch(nil, library.Track{Path: path})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	assertLines(t, want, got)
+}
+
+func TestLoadUSLT_EmptyLyrics(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "empty.mp3")
+
+	tag := id3v2.NewEmptyTag()
+	tag.AddUnsynchronisedLyricsFrame(id3v2.UnsynchronisedLyricsFrame{
+		Encoding:          id3v2.EncodingUTF8,
+		Language:          "eng",
+		ContentDescriptor: "",
+		Lyrics:            "   \n\n",
+	})
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := tag.WriteTo(f); err != nil {
+		_ = f.Close()
+		t.Fatalf("write tag: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	lines, err := loadUSLT(path)
+	if err != nil {
+		t.Fatalf("loadUSLT: %v", err)
+	}
+	if lines != nil {
+		t.Errorf("expected nil for whitespace-only lyrics, got %v", lines)
 	}
 }

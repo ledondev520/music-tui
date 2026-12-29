@@ -12,6 +12,7 @@
 - OpenSpec baseline 规格补齐：曲库摄入、播放控制、音频效果、歌词来源链、设置与会话恢复。
 - 渲染 golden 测试与 10k 曲库基准，锁定行为并暴露热路径回归。
 - `internal/library`、`internal/store` 的关键路径单测。
+- `internal/library` ID3v2 标签/APIC 封面缓存成功路径与 `internal/lyrics` USLT 内嵌歌词回读测试（覆盖率 72.7%→85.0%、78.8%→83.2%）。
 - `cmd/music-tui` 会话恢复解析与默认音乐目录单测（覆盖率 32% → 58%）。
 - `internal/audio` 无设备依赖的纯逻辑与 `LocalSource.Open` 错误路径单测（覆盖率 0.7% → 18%）。
 - `internal/tui` 歌单命令（创建/加载/重命名/删除）、nil store 分支与 chip8 缓存键单测。
