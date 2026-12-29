@@ -125,36 +125,36 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 
 	start, end := visibleWindow(cursor, total, maxRows)
 
+	// Column widths are identical for every row; compute them once.
+	const leftFixW = 2
+	rightColW := a.trackRightColW(innerW, leftFixW)
+	midAvail := innerW - leftFixW - rightColW
+	if midAvail < 4 {
+		midAvail = 4
+		// The panel is too narrow for the minimum middle column plus the
+		// right column: shrink the right column so the row never wraps.
+		if rest := innerW - leftFixW - midAvail; rest < rightColW {
+			rightColW = rest
+		}
+		if rightColW < 0 {
+			rightColW = 0
+		}
+	}
+
 	for i := start; i < end; i++ {
 		t := ctx.TrackAt(i)
 		isSelected := i == cursor
 		isPlaying := a.currentTrack != nil && a.currentTrack.ID == t.ID
 
 		// ── Left: playing icon (fixed 2 cols) ─────────────────────────────
-		const leftFixW = 2
 		icon := "  "
 		if isPlaying {
 			icon = iconPlaying() + " "
 		}
 
 		// ── Right: format + duration (sized to widest track, min 10) ──────
-		rightColW := a.trackRightColW(innerW, leftFixW)
 		rightText := trackRightColText(&t)
-
-		// ── Middle: Album · Artist · Title (elastic) ──────────────────────
-		midAvail := innerW - leftFixW - rightColW
-		if midAvail < 4 {
-			midAvail = 4
-			// The panel is too narrow for the minimum middle column plus the
-			// right column: shrink the right column so the row never wraps.
-			if rest := innerW - leftFixW - midAvail; rest < rightColW {
-				rightColW = rest
-			}
-			if rightColW < 0 {
-				rightColW = 0
-			}
-		}
-		rightPadded := padLeft(truncate(rightText, rightColW), rightColW)
+		rightPadded := fitWidthLeft(rightText, rightColW)
 
 		midText := rowMidText(t)
 		var midPadded string
@@ -174,7 +174,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 				midPadded = gradientText(cut, true, gradientColors...) +
 					padRight("", midAvail-strWidth(cut))
 			default:
-				midPadded = padRight(truncate(midText, midAvail), midAvail)
+				midPadded = fitWidth(midText, midAvail)
 			}
 		} else {
 			// Playlist / Online tab: static truncation.
@@ -187,7 +187,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 				midPadded = gradientText(cut, true, gradientColors...) +
 					padRight("", midAvail-strWidth(cut))
 			default:
-				midPadded = padRight(cut, midAvail)
+				midPadded = fitWidth(cut, midAvail)
 			}
 		}
 

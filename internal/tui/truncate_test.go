@@ -33,3 +33,25 @@ func TestTruncate(t *testing.T) {
 		})
 	}
 }
+
+func TestFitWidthMatchesPadTruncate(t *testing.T) {
+	inputs := []string{"", "abc", "abcdef", "一二三四五", "a中文b", "🎉🎉🎉", "Kind of Blue · Miles Davis"}
+	for _, s := range inputs {
+		for _, w := range []int{-1, 0, 1, 2, 3, 5, 8, 20} {
+			wantR := padRight(truncate(s, w), w)
+			if w <= 0 {
+				wantR = ""
+			}
+			if got := fitWidth(s, w); got != wantR {
+				t.Errorf("fitWidth(%q,%d) = %q, want %q", s, w, got, wantR)
+			}
+			wantL := padLeft(truncate(s, w), w)
+			if w <= 0 {
+				wantL = ""
+			}
+			if got := fitWidthLeft(s, w); got != wantL {
+				t.Errorf("fitWidthLeft(%q,%d) = %q, want %q", s, w, got, wantL)
+			}
+		}
+	}
+}

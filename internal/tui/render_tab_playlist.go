@@ -108,7 +108,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			// the column so narrow panels never wrap the count onto a second
 			// line.
 			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)
-			rightStr := fgColor(padLeft(truncate(countStr, rightColW), rightColW), overlay0)
+			rightStr := fgColor(fitWidthLeft(countStr, rightColW), overlay0)
 
 			// Middle: playlist name (elastic, marquee on selected row).
 			var namePadded string
@@ -116,7 +116,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 				// Use the marquee scroller for the selected row.
 				namePadded = a.mqPlRow.Render(midAvail)
 			} else {
-				namePadded = padRight(truncate(a.playlistDisplayName(pl), midAvail), midAvail)
+				namePadded = fitWidth(a.playlistDisplayName(pl), midAvail)
 			}
 
 			line := leftIcon + namePadded + rightStr
@@ -224,9 +224,9 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			}
 		}
 		midText := rowMidText(t)
-		midPadded := padRight(truncate(midText, midAvail), midAvail)
+		midPadded := fitWidth(midText, midAvail)
 		rightText := trackRightColText(&t)
-		rightPadded := padLeft(truncate(rightText, rightColW), rightColW)
+		rightPadded := fitWidthLeft(rightText, rightColW)
 
 		var line string
 		if isSelected {

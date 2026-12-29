@@ -666,6 +666,57 @@ func padLeft(s string, targetW int) string {
 	return strings.Repeat(" ", targetW-w) + s
 }
 
+// fitWidth truncates or right-pads s so its display width equals w.  It is
+// equivalent to padRight(truncate(s, w), w) but measures the string once in
+// the common case where it already fits.
+func fitWidth(s string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	sw := strWidth(s)
+	if sw > w {
+		var cut string
+		if w == 1 {
+			cut = "…"
+		} else {
+			cut = ansi.Truncate(s, w, "…")
+		}
+		if cw := strWidth(cut); cw < w {
+			return cut + strings.Repeat(" ", w-cw)
+		}
+		return cut
+	}
+	if sw == w {
+		return s
+	}
+	return s + strings.Repeat(" ", w-sw)
+}
+
+// fitWidthLeft is the left-padded counterpart of fitWidth, equivalent to
+// padLeft(truncate(s, w), w).
+func fitWidthLeft(s string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	sw := strWidth(s)
+	if sw > w {
+		var cut string
+		if w == 1 {
+			cut = "…"
+		} else {
+			cut = ansi.Truncate(s, w, "…")
+		}
+		if cw := strWidth(cut); cw < w {
+			return strings.Repeat(" ", w-cw) + cut
+		}
+		return cut
+	}
+	if sw == w {
+		return s
+	}
+	return strings.Repeat(" ", w-sw) + s
+}
+
 // wrapText splits s into lines of at most maxW display columns.
 // It tries to break at '/' or ' ' boundaries; if no such boundary exists
 // within a segment it hard-breaks at maxW.
@@ -758,13 +809,36 @@ func displayArtist(t library.Track) string {
 	return T("unknown_artist")
 }
 
-// formatDuration converts a duration to mm:ss.
+// formatDuration converts a duration to mm:ss without fmt allocations.
 func formatDuration(d time.Duration) string {
 	if d < 0 {
 		d = 0
 	}
 	t := int(d.Seconds())
-	return fmt.Sprintf("%02d:%02d", t/60, t%60)
+	var buf [32]byte
+	n := writeTwoDigits(buf[:], 0, t/60)
+	buf[n] = ':'
+	n++
+	n = writeTwoDigits(buf[:], n, t%60)
+	return string(buf[:n])
+}
+
+// writeTwoDigits writes decimal n (at least two digits, wider if needed) to
+// buf at off and returns the next write offset.
+func writeTwoDigits(buf []byte, off, n int) int {
+	if n < 10 {
+		buf[off] = '0'
+		buf[off+1] = byte('0' + n)
+		return off + 2
+	}
+	var tmp [24]byte
+	k := len(tmp)
+	for n > 0 {
+		k--
+		tmp[k] = byte('0' + n%10)
+		n /= 10
+	}
+	return off + copy(buf[off:], tmp[k:])
 }
 
 // progressPct returns a value in [0, 1] for the progress bar.

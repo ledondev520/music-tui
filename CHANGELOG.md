@@ -6,6 +6,7 @@
 
 ### Added
 
+- tui: 曲目行渲染把列宽计算移出循环，并以单次测量的 `fitWidth`/`fitWidthLeft` 替代重复 `truncate`+补齐，`formatDuration` 去掉 fmt 分配。
 - tui: 下钻视图过滤不再复制曲目切片和构建整库映射表，10K 曲库基准约 1.4ms/3MB → 0.3–0.4ms/12–63KB。
 - store: 歌单位置重写复用预编译语句，`MoveTrack` / `InsertTrackAt` 在 1000 首曲目歌单上约提速 2.2 倍；补充位置间隙规整的等价测试。
 - 优化 lossless-first 格式偏好去重键计算：`formatDedupKey` 改为单缓冲拼接并对纯 ASCII 字段内联小写折叠，减少每条曲目的多次 `strings.ToLower` 分配；`BenchmarkApplyFilter10K/LosslessFirst` 由约 5.5ms / 4.0 万次分配降至约 3.9ms / 1.0 万次分配，去重结果保持一致。

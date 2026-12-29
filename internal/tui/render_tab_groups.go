@@ -118,9 +118,9 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		if sub := a.groupSubtitle(g); sub != "" && a.view == libraryViewAlbums {
 			mid += " · " + sub
 		}
-		mid = padRight(truncate(mid, midAvail), midAvail)
+		mid = fitWidth(mid, midAvail)
 
-		countStr := padLeft(truncate(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW), rightColW)
+		countStr := fitWidthLeft(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW)
 
 		line := iconCol + mid + countStr
 		style := styleTrackRowDefault

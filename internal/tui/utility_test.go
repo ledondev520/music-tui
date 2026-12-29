@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -199,5 +200,21 @@ func TestColorHelpers(t *testing.T) {
 	}
 	if got := interpolateStops(stops, 0.5); got.r != 0.5 {
 		t.Errorf("interpolateStops(0.5) = %+v, want 0.5", got)
+	}
+}
+
+func TestFormatDurationMatchesSprintf(t *testing.T) {
+	for _, sec := range []int{-5, 0, 1, 59, 60, 61, 599, 3599, 3600, 359999, 1234567} {
+		d := time.Duration(sec) * time.Second
+		got := formatDuration(d)
+		clamped := d
+		if clamped < 0 {
+			clamped = 0
+		}
+		t2 := int(clamped.Seconds())
+		want := fmt.Sprintf("%02d:%02d", t2/60, t2%60)
+		if got != want {
+			t.Errorf("formatDuration(%v) = %q, want %q", d, got, want)
+		}
 	}
 }
