@@ -21,78 +21,10 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		chip8Opts = sess.Chip8Options
 	}
 
-	// Restore UI language from the database before any rendering occurs.
-	if st != nil {
-		if lang, _ := st.GetSetting(store.KeyLanguage); lang == store.ValLanguageZH {
-			SetLang(LangZH)
-		}
-	}
-
-	// Restore format preference from the database.
-	var fmtPref formatPreference
-	if st != nil {
-		if raw, _ := st.GetSetting(store.KeyFormatPreference); raw != "" {
-			fmtPref = parseFormatPref(raw)
-		}
-	}
-
-	// Restore right-panel layout preferences.
-	var rightCollapsed bool
-	var rightMode rightPanelMode
-	if st != nil {
-		if v, _ := st.GetSetting(store.KeyRightCollapsed); v == store.ValRightCollapsed {
-			rightCollapsed = true
-		}
-		if v, _ := st.GetSetting(store.KeyRightPanelMode); v != "" {
-			rightMode = parseRightPanelMode(v)
-		}
-	}
-
-	// Restore icon set preference.
-	if st != nil {
-		if v, _ := st.GetSetting(store.KeyIconSet); v != "" {
-			setIconSet(parseIconSet(v))
-		}
-	}
-
-	// Restore last active tab. Default to tabLocal on first run.
-	initialTab := tabLocal
-	if st != nil {
-		if v, _ := st.GetSetting(store.KeyLastActiveTab); v != "" {
-			if id, err := strconv.Atoi(v); err == nil && id >= 0 && id < int(tabCount) {
-				initialTab = tabID(id)
-			}
-		}
-	}
-
-	// Restore playlist view depth if the last active tab was Playlists.
-	var initialDepth playlistDepth
-	var initialListCursor int
-	var initialTrackCursor int
-	var initialPlaylistID string
-	if initialTab == tabPlaylist && st != nil {
-		if v, _ := st.GetSetting(store.KeyPlaylistDepth); v == "tracks" {
-			initialDepth = playlistDepthTracks
-			if c, _ := st.GetSetting(store.KeyPlaylistCursor); c != "" {
-				if n, err := strconv.Atoi(c); err == nil && n >= 0 {
-					initialListCursor = n
-				}
-			}
-			if c, _ := st.GetSetting(store.KeyPlaylistTrackCursor); c != "" {
-				if n, err := strconv.Atoi(c); err == nil && n >= 0 {
-					initialTrackCursor = n
-				}
-			}
-			initialPlaylistID, _ = st.GetSetting(store.KeyPlaylistID)
-		} else {
-			initialDepth = playlistDepthList
-			if c, _ := st.GetSetting(store.KeyPlaylistCursor); c != "" {
-				if n, err := strconv.Atoi(c); err == nil && n >= 0 {
-					initialListCursor = n
-				}
-			}
-		}
-	}
+	// Restore global process preferences (language, icon set) before any
+	// rendering occurs; then restore per-view preferences.
+	applyGlobalPrefs(st)
+	prefs := restorePreferences(st)
 
 	ti := textinput.New()
 	ti.Placeholder = T("search_placeholder")
@@ -153,7 +85,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		player:         player,
 		st:             st,
 		musicDir:       musicDir,
-		activeTab:      initialTab,
+		activeTab:      prefs.tab,
 		searchInput:    ti,
 		settingsInput:  si,
 		musicDirInput:  di,
@@ -167,14 +99,14 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		mqPlRow:        NewMarquee("", marqueeSep),
 		session:        sess,
 		netCancel:      func() {}, // no-op until a network request is started
-		rightCollapsed: rightCollapsed,
-		rightMode:      rightMode,
+		rightCollapsed: prefs.rightCollapsed,
+		rightMode:      prefs.rightMode,
 		PlaylistState: PlaylistState{
-			depth:             initialDepth,
-			listCursor:        initialListCursor,
-			trackCursor:       initialTrackCursor,
+			depth:             prefs.depth,
+			listCursor:        prefs.listCursor,
+			trackCursor:       prefs.trackCursor,
 			nameInput:         ni,
-			restorePlaylistID: initialPlaylistID,
+			restorePlaylistID: prefs.playlistID,
 		},
 		OverlayState: OverlayState{
 			addInput: ai,
@@ -185,7 +117,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 			retroIdx: rIdx,
 		},
 		LibraryState: LibraryState{
-			formatPref: fmtPref,
+			formatPref: prefs.formatPref,
 		},
 		ChipState: ChipState{
 			tmpDir:       tmpDir,
@@ -204,47 +136,140 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 	// Apply retro preset.
 	player.SetRetroPreset(rIdx)
 
-	if len(tracks) > 0 {
-		library.SortByArtistAlbum(tracks)
-		app.tracks = tracks
-		app.rebuildTrackPos()
-		app.groupsDirty = true
-		// Apply format preference and any existing search query so the initial
-		// filtered list is consistent with the user's persisted settings.
-		app.applyFilter()
-		app.rebuildShuffleIDs()
-		// DO NOT set statusMsg here — the "Loaded N tracks" message should
-		// only appear after an explicit reload action (scanDoneMsg).
-		// Setting it on every startup causes a visible status-bar flash/jump.
-		// Pre-populate currentTrack so the first rendered frame already shows
-		// the correct playing state (no flash/blank period while the async
-		// restore Cmd is in flight).
-		// Prefer ID lookup (stable since v0.4); fall back to path for legacy sessions.
-		if sess != nil && sess.LastTrackID != "" {
-			for _, t := range app.tracks {
-				if t.ID != sess.LastTrackID {
-					continue
-				}
-				tc := t
-				app.currentTrack = &tc
-				// Position the cursor on the current track.
-				if pos := app.filteredPos(t.ID); pos >= 0 {
-					app.cursorPos = pos
-				}
-				app.syncMarquees()
-				app.syncRowMarquee()
-				break
-			}
-		}
-		// Always initialise mqRow for the cursor position so that row 0 is
-		// never blank on startup (e.g. after sequential playback ended and
-		// currentTrack was cleared before the last quit).
-		if app.currentTrack == nil {
-			app.syncRowMarquee()
-		}
-	} else {
-		app.statusMsg = T("no_tracks_hint")
+	app.seedLibraryTracks(tracks, sess)
+	return app
+}
+
+// restoredPrefs holds the persisted UI preferences read from the settings
+// table at startup.
+type restoredPrefs struct {
+	tab            tabID
+	formatPref     formatPreference
+	rightCollapsed bool
+	rightMode      rightPanelMode
+	depth          playlistDepth
+	listCursor     int
+	trackCursor    int
+	playlistID     string
+}
+
+// applyGlobalPrefs restores process-global preferences (UI language and icon
+// set) from st. It is a no-op when st is nil.
+func applyGlobalPrefs(st *store.Store) {
+	if st == nil {
+		return
+	}
+	if lang, _ := st.GetSetting(store.KeyLanguage); lang == store.ValLanguageZH {
+		SetLang(LangZH)
+	}
+	if v, _ := st.GetSetting(store.KeyIconSet); v != "" {
+		setIconSet(parseIconSet(v))
+	}
+}
+
+// restorePreferences reads the persisted view preferences from st, falling
+// back to defaults on missing or malformed values. It has no global side
+// effects and returns zero-value defaults when st is nil.
+func restorePreferences(st *store.Store) restoredPrefs {
+	prefs := restoredPrefs{tab: tabLocal, depth: playlistDepthList}
+	if st == nil {
+		return prefs
 	}
 
-	return app
+	if raw, _ := st.GetSetting(store.KeyFormatPreference); raw != "" {
+		prefs.formatPref = parseFormatPref(raw)
+	}
+	if v, _ := st.GetSetting(store.KeyRightCollapsed); v == store.ValRightCollapsed {
+		prefs.rightCollapsed = true
+	}
+	if v, _ := st.GetSetting(store.KeyRightPanelMode); v != "" {
+		prefs.rightMode = parseRightPanelMode(v)
+	}
+
+	// Restore last active tab. Default to tabLocal on first run.
+	if v, _ := st.GetSetting(store.KeyLastActiveTab); v != "" {
+		if id, err := strconv.Atoi(v); err == nil && id >= 0 && id < int(tabCount) {
+			prefs.tab = tabID(id)
+		}
+	}
+
+	// Restore playlist view depth if the last active tab was Playlists.
+	if prefs.tab == tabPlaylist {
+		if v, _ := st.GetSetting(store.KeyPlaylistDepth); v == "tracks" {
+			prefs.depth = playlistDepthTracks
+			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistCursor); ok {
+				prefs.listCursor = n
+			}
+			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistTrackCursor); ok {
+				prefs.trackCursor = n
+			}
+			prefs.playlistID, _ = st.GetSetting(store.KeyPlaylistID)
+		} else {
+			prefs.depth = playlistDepthList
+			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistCursor); ok {
+				prefs.listCursor = n
+			}
+		}
+	}
+	return prefs
+}
+
+// settingNonNegativeInt reads an integer setting, reporting false when the key
+// is missing, malformed, or negative.
+func settingNonNegativeInt(st *store.Store, key string) (int, bool) {
+	v, _ := st.GetSetting(key)
+	if v == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+// seedLibraryTracks populates app.tracks from tracks, sorts them, applies the
+// current filter, and pre-selects the last session track. When tracks is empty
+// it sets the empty-library hint status message.
+func (a *App) seedLibraryTracks(tracks []library.Track, sess *SessionState) {
+	if len(tracks) == 0 {
+		a.statusMsg = T("no_tracks_hint")
+		return
+	}
+	library.SortByArtistAlbum(tracks)
+	a.tracks = tracks
+	a.rebuildTrackPos()
+	a.groupsDirty = true
+	// Apply format preference and any existing search query so the initial
+	// filtered list is consistent with the user's persisted settings.
+	a.applyFilter()
+	a.rebuildShuffleIDs()
+	// DO NOT set statusMsg here — the "Loaded N tracks" message should
+	// only appear after an explicit reload action (scanDoneMsg).
+	// Setting it on every startup causes a visible status-bar flash/jump.
+	// Pre-populate currentTrack so the first rendered frame already shows
+	// the correct playing state (no flash/blank period while the async
+	// restore Cmd is in flight).
+	if sess != nil && sess.LastTrackID != "" {
+		for _, t := range a.tracks {
+			if t.ID != sess.LastTrackID {
+				continue
+			}
+			tc := t
+			a.currentTrack = &tc
+			// Position the cursor on the current track.
+			if pos := a.filteredPos(t.ID); pos >= 0 {
+				a.cursorPos = pos
+			}
+			a.syncMarquees()
+			a.syncRowMarquee()
+			break
+		}
+	}
+	// Always initialise mqRow for the cursor position so that row 0 is
+	// never blank on startup (e.g. after sequential playback ended and
+	// currentTrack was cleared before the last quit).
+	if a.currentTrack == nil {
+		a.syncRowMarquee()
+	}
 }
