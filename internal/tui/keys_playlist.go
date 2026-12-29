@@ -224,6 +224,22 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.addCursor--
 		}
 		return nil
+	case actionNavPageDown:
+		if n := len(a.addResults); n > 0 {
+			a.addCursor += a.trackPageSize()
+			if a.addCursor >= n {
+				a.addCursor = n - 1
+			}
+		}
+		return nil
+	case actionNavPageUp:
+		if n := len(a.addResults); n > 0 {
+			a.addCursor -= a.trackPageSize()
+			if a.addCursor < 0 {
+				a.addCursor = 0
+			}
+		}
+		return nil
 	}
 	return a.forwardToInput(msg, []Scope{scopeInputAddTracks})
 }

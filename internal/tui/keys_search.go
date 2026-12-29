@@ -46,6 +46,24 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.syncRowMarquee()
 		}
 		return nil
+	case actionNavPageDown:
+		if n := a.filteredLen(); n > 0 {
+			a.cursorPos += a.trackPageSize()
+			if a.cursorPos >= n {
+				a.cursorPos = n - 1
+			}
+			a.syncRowMarquee()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.filteredLen(); n > 0 {
+			a.cursorPos -= a.trackPageSize()
+			if a.cursorPos < 0 {
+				a.cursorPos = 0
+			}
+			a.syncRowMarquee()
+		}
+		return nil
 	}
 	return a.forwardToInput(msg, []Scope{scopeInputSearch})
 }

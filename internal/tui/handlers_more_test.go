@@ -939,6 +939,97 @@ func TestAddToPlaylistPickerNavigation(t *testing.T) {
 	}
 }
 
+func TestSearchAndAddResultsPageNavigation(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	var tracks []library.Track
+	for i := 0; i < 30; i++ {
+		tracks = append(tracks, library.Track{
+			ID: fmt.Sprintf("t%d", i), Title: fmt.Sprintf("Song %02d", i),
+		})
+	}
+	a := testApp(tracks...)
+	a.activeTab = tabLocal
+	a.W, a.H = 120, 20
+	page := a.trackPageSize()
+	if page < 2 {
+		t.Fatalf("trackPageSize = %d, want >= 2", page)
+	}
+	a.handleKey(runeMsg("/"))
+	a.handleKey(runeMsg("s"))
+	if a.searchInput.Value() != "s" {
+		t.Fatalf("search value after typing = %q, want s", a.searchInput.Value())
+	}
+	if a.filteredLen() != 30 {
+		t.Fatalf("filteredLen = %d, want 30", a.filteredLen())
+	}
+	// PgDn in the search input moves the result cursor by a viewport.
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.cursorPos != page {
+		t.Fatalf("cursorPos after PgDn = %d, want %d", a.cursorPos, page)
+	}
+	if want := rowMidText(a.filteredTrack(a.cursorPos)); a.mqRow.text != want {
+		t.Fatalf("mqRow after PgDn = %q, want %q", a.mqRow.text, want)
+	}
+	// Ctrl+D is equivalent; a second page clamps at the last result.
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.cursorPos != 2*page {
+		t.Fatalf("cursorPos after Ctrl+D = %d, want %d", a.cursorPos, 2*page)
+	}
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.cursorPos != len(tracks)-1 {
+		t.Fatalf("cursorPos after clipping Ctrl+D = %d, want clamped %d", a.cursorPos, len(tracks)-1)
+	}
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.cursorPos != len(tracks)-1-page {
+		t.Fatalf("cursorPos after Ctrl+U = %d, want %d", a.cursorPos, len(tracks)-1-page)
+	}
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	a.handleSearchKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.cursorPos != 0 {
+		t.Fatalf("cursorPos after paging to top = %d, want 0", a.cursorPos)
+	}
+	// The input text is untouched by paging keys.
+	if a.searchInput.Value() != "s" {
+		t.Fatalf("search value changed to %q", a.searchInput.Value())
+	}
+
+	// Add-tracks panel pages through its results the same way.
+	b := testApp(tracks...)
+	b.W, b.H = 120, 20
+	b.activeTab = tabPlaylist
+	b.depth = playlistDepthTracks
+	b.playlists = []store.Playlist{{ID: "p", Name: "P"}}
+	b.addingTracks = true
+	b.addInput = textinput.New()
+	b.applyAddFilter()
+	b.addCursor = 0
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if b.addCursor != page {
+		t.Fatalf("addCursor after PgDn = %d, want %d", b.addCursor, page)
+	}
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if b.addCursor != 2*page {
+		t.Fatalf("addCursor after second PgDn = %d, want %d", b.addCursor, 2*page)
+	}
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if b.addCursor != len(tracks)-1 {
+		t.Fatalf("addCursor after clipping PgDn = %d, want clamped %d", b.addCursor, len(tracks)-1)
+	}
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if b.addCursor != len(tracks)-1-page {
+		t.Fatalf("addCursor after PgUp = %d, want %d", b.addCursor, len(tracks)-1-page)
+	}
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if b.addCursor != 0 {
+		t.Fatalf("addCursor after paging to top = %d, want 0", b.addCursor)
+	}
+	if b.addInput.Value() != "" {
+		t.Fatalf("add input value changed to %q", b.addInput.Value())
+	}
+}
+
 func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 	a := groupTestApp()
 	if got, ok := a.resolveAction(runeMsg("/")); !ok || got != actionSearch {
