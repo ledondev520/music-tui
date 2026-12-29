@@ -1,0 +1,3 @@
+- [x] 1. `actionPlaylistUndo` 校验撤销记录的来源歌单与当前歌单一致。
+- [x] 2. 新增跨歌单撤销隔离测试。
+- [x] 3. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。

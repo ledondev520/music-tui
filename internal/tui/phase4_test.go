@@ -83,6 +83,40 @@ func TestPlaylistUndoWindow(t *testing.T) {
 	}
 }
 
+func TestPlaylistUndoScopedToSourcePlaylist(t *testing.T) {
+	a := testApp(library.Track{ID: "a", Title: "a"})
+	a.playlists = []store.Playlist{{ID: "p1", Name: "One"}, {ID: "p2", Name: "Two"}}
+	a.listCursor = 0
+	a.plTracks = []library.Track{{ID: "a", Title: "a"}}
+	a.trackCursor = 0
+	ctx := a.playlistTrackCtx()
+
+	_, cmd := ctx.OnExtraKeys(a, actionPlaylistRemove, keyMsg("x"))
+	if cmd == nil || a.undoRemove == nil {
+		t.Fatal("x did not arm undo")
+	}
+
+	// Switch to playlist 2 within the undo window and press u.
+	a.listCursor = 1
+	_, cmd = ctx.OnExtraKeys(a, actionPlaylistUndo, keyMsg("u"))
+	if cmd != nil {
+		t.Fatal("undo in a different playlist issued a restore command")
+	}
+	if a.undoRemove != nil {
+		t.Fatal("cross-playlist undo did not clear the undo record")
+	}
+	if a.statusMsg != T("undo_expired") {
+		t.Fatalf("status = %q, want undo_expired", a.statusMsg)
+	}
+
+	// Back in playlist 1 the record is gone, so nothing is restored.
+	a.listCursor = 0
+	_, cmd = ctx.OnExtraKeys(a, actionPlaylistUndo, keyMsg("u"))
+	if cmd != nil {
+		t.Fatal("undo after cross-playlist clear issued a restore command")
+	}
+}
+
 func TestCreatePlaylistFromAddOverlay(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {

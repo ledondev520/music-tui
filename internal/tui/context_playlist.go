@@ -78,7 +78,12 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				return true, nil
 			case actionPlaylistUndo:
 				undo := a.undoRemove
-				if undo == nil || time.Now().After(undo.expiresAt) {
+				// Undo is scoped to the playlist where the removal happened:
+				// restoring into another playlist would silently edit a
+				// playlist the user is no longer looking at.
+				cur := a.currentPlaylist().ID
+				if undo == nil || time.Now().After(undo.expiresAt) ||
+					(cur != "" && undo.playlistID != cur) {
 					a.undoRemove = nil
 					a.statusMsg = T("undo_expired")
 					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
