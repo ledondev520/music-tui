@@ -1,6 +1,7 @@
 package library
 
 import (
+	"strings"
 	"bytes"
 	"encoding/binary"
 	"os"
@@ -272,11 +273,59 @@ func TestParseTrackWithCoverReadsTags(t *testing.T) {
 	if track.FileFormat != "MP3" {
 		t.Errorf("FileFormat = %q", track.FileFormat)
 	}
-	if track.Comment != "First lyric line\n\nSecond lyric line\n" {
-		t.Errorf("Comment (embedded lyrics) = %q", track.Comment)
+	if track.Comment != "" {
+		t.Errorf("Comment = %q, want empty without a COMM tag (embedded lyrics must not fill it)", track.Comment)
 	}
 	if track.CoverPath != "" {
 		t.Errorf("CoverPath = %q, want empty without APIC", track.CoverPath)
+	}
+}
+
+// TestParseTrackCommentTagSeparateFromLyrics verifies that the track comment
+// comes from the COMM tag and that embedded USLT lyrics never leak into it.
+func TestParseTrackCommentTagSeparateFromLyrics(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "comment.mp3")
+	tg := id3v2.NewEmptyTag()
+	tg.SetTitle("So What")
+	tg.SetArtist("Miles Davis")
+	tg.AddCommentFrame(id3v2.CommentFrame{
+		Encoding:    id3v2.EncodingUTF8,
+		Language:    "eng",
+		Description: "",
+		Text:        "Mono pressing remaster",
+	})
+	tg.AddUnsynchronisedLyricsFrame(id3v2.UnsynchronisedLyricsFrame{
+		Encoding:          id3v2.EncodingUTF8,
+		Language:          "eng",
+		ContentDescriptor: "",
+		Lyrics:            "[00:01.00]lyric line",
+	})
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tg.WriteTo(f); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if _, err := f.Write([]byte("dummy audio payload")); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	track, err := ParseTrackWithCover(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if track.Comment != "Mono pressing remaster" {
+		t.Fatalf("Comment = %q, want COMM tag text", track.Comment)
+	}
+	if strings.Contains(track.Comment, "lyric line") {
+		t.Fatalf("Comment = %q leaked embedded lyrics", track.Comment)
 	}
 }
 

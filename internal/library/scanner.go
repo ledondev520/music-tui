@@ -74,8 +74,10 @@ func parseTrack(path string) (Track, error) {
 			trackNum = fmt.Sprintf("%d", tn)
 		}
 
-		// Lyrics — dhowden/tag exposes embedded lyrics for some formats.
-		comment = m.Lyrics()
+		// Comment — the human-readable comment tag (ID3 COMM / Vorbis
+		// COMMENT).  Embedded lyrics (USLT / LYRICS) are a separate tag and
+		// are loaded by the lyrics provider, not stored as the comment.
+		comment = m.Comment()
 
 		// Cover art — returns nil when no embedded picture is found.
 		if pic := m.Picture(); pic != nil && len(pic.Data) > 0 {

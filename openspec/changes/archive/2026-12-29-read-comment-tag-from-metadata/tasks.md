@@ -1,0 +1,3 @@
+- [x] 1. 扫描器注释字段改读 `Metadata.Comment()`，不再读取内嵌歌词。
+- [x] 2. 更新并新增扫描标签测试：仅 USLT 时注释为空，COMM 与 USLT 共存时注释取 COMM。
+- [x] 3. 更新 `library-ingestion` 规格并运行 `openspec validate` 与全套 CI 门禁。
