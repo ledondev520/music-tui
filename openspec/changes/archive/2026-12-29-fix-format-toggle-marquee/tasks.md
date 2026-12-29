@@ -1,0 +1,3 @@
+- [x] 1. 格式偏好切换分支在 `applyFilter()` 后同步 `mqRow` 与打开的添加曲目面板。
+- [x] 2. 新增单元测试覆盖光标曲目变化后的 marquee 文本与添加面板结果刷新。
+- [x] 3. 更新 `settings-session` 规格并运行 `openspec validate` 与全套 CI 门禁。

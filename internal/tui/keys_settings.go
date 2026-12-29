@@ -105,6 +105,13 @@ func (a *App) settingsActivateField() tea.Cmd {
 			a.saveSetting(store.KeyFormatPreference, formatPrefKey(a.formatPref))
 		}
 		a.applyFilter()
+		// The filtered list changed and cursorPos may now point to a
+		// different track; refresh cached selected-row text and any open
+		// add-tracks panel that also honours the format preference.
+		a.syncRowMarquee()
+		if a.addingTracks {
+			a.applyAddFilter()
+		}
 		return nil
 
 	case settingsFieldIconSet:

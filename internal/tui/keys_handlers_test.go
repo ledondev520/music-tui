@@ -581,3 +581,48 @@ func TestLanguageToggleRefreshesLocalizedDisplayCaches(t *testing.T) {
 		t.Errorf("empty app row marquee = %q, want empty", b.mqRow.text)
 	}
 }
+
+func TestFormatPreferenceToggleRefreshesRowMarqueeAndAddPanel(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a, _ := newSettingsTestApp(t)
+
+	tracks := []library.Track{
+		{ID: "t1", Title: "Lost", Artist: "A", Album: "X", Path: "/m/a.mp3", FileFormat: "MP3"},
+		{ID: "t2", Title: "Lost", Artist: "A", Album: "X", Path: "/m/a.flac", FileFormat: "FLAC"},
+		{ID: "t3", Title: "Other", Artist: "B", Album: "Y", Path: "/m/b.mp3", FileFormat: "MP3"},
+	}
+	a.tracks = tracks
+	a.formatPref = formatPrefAll
+	a.applyFilter()
+	a.cursorPos = 1
+	a.syncRowMarquee()
+	if a.mqRow.text != rowMidText(tracks[1]) {
+		t.Fatalf("initial row marquee = %q", a.mqRow.text)
+	}
+
+	// Open add-tracks panel; it also filters by format preference.
+	a.addingTracks = true
+	a.addInput = textinput.New()
+	a.addDelta = map[string]int{}
+	a.applyAddFilter()
+
+	a.settingsActive = settingsFieldFormat
+	a.activeOvl = overlaySettings
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+
+	if a.formatPref != formatPrefLosslessFirst {
+		t.Fatalf("formatPref = %v, want lossless first", a.formatPref)
+	}
+	// Lossless-first dedup keeps the FLAC copy at index 0, then "Other";
+	// cursor 1 now points at a different track than before the toggle.
+	if a.cursorPos != 1 {
+		t.Fatalf("cursorPos = %d, want 1", a.cursorPos)
+	}
+	if a.mqRow.text != rowMidText(tracks[2]) {
+		t.Fatalf("row marquee = %q, want %q", a.mqRow.text, rowMidText(tracks[2]))
+	}
+	if len(a.addResults) != 2 || a.addResults[0] != 1 || a.addResults[1] != 2 {
+		t.Fatalf("addResults = %v, want [1 2]", a.addResults)
+	}
+}
