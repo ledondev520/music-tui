@@ -78,6 +78,11 @@ type LibraryState struct {
 	groupsDirty  bool
 	groupsPref   formatPreference // format preference the group caches were built with
 	drilldown    *groupRef        // non-nil while showing one album/artist's tracks
+
+	// trackRightColMaxW is the cached width of the widest "FORMAT mm:ss"
+	// right column across a.tracks, with a floor of trackRightColMinW.
+	// Recomputed by rebuildTrackPos whenever the track set changes.
+	trackRightColMaxW int
 }
 
 // ChipState holds the 8-bit chip conversion state.

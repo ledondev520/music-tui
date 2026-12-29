@@ -213,7 +213,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		isSelected := i == a.addCursor
 
 		const leftFixW = 2
-		const rightColW = 10
+		rightColW := a.trackRightColW(innerW, leftFixW)
 
 		midAvail := innerW - leftFixW - rightColW
 		if midAvail < 4 {
@@ -221,7 +221,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		}
 		midText := rowMidText(t)
 		midPadded := padRight(truncate(midText, midAvail), midAvail)
-		rightText := t.Format() + " " + formatDuration(t.Duration)
+		rightText := trackRightColText(&t)
 		rightPadded := padLeft(rightText, rightColW)
 
 		var line string

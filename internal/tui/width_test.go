@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -192,5 +193,42 @@ func TestNarrowTerminalMainViewsDoNotPanicOrOverflow(t *testing.T) {
 	}
 	if maxW != a.W {
 		t.Fatalf("W=100 render width = %d, want %d", maxW, a.W)
+	}
+}
+
+func TestTrackRightColumnExpandsForLongDurations(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	long := library.Track{ID: "t1", Path: "/m/1.flac", Title: "Long", Artist: "A", Album: "B", FileFormat: "FLAC", Duration: 100*60*1e9 + 5e9}
+	a := testApp(
+		library.Track{ID: "t0", Path: "/m/0.mp3", Title: "Short", Artist: "A", Album: "B", FileFormat: "MP3", Duration: 3 * 60 * 1e9},
+		long,
+	)
+	a.W, a.H = 80, 30
+	a.rightCollapsed = true
+	const innerW = 78
+	out := auditANSI.ReplaceAllString(a.renderSharedTrackList(a.localTrackListCtx(), innerW, 10), "")
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" {
+			continue
+		}
+		if got := strWidth(line); got != innerW+2 {
+			t.Errorf("row width %d, want panel outer width %d: %q", got, innerW+2, line)
+		}
+	}
+	if !strings.Contains(out, "FLAC 100:05") {
+		t.Fatalf("long duration row missing its full right column:\n%s", out)
+	}
+	if got := a.tracks[0].Format() + " " + formatDuration(a.tracks[0].Duration); got != "MP3 03:00" {
+		t.Fatalf("sanity right text = %q", got)
+	}
+	if a.trackRightColMaxW < 11 {
+		t.Fatalf("trackRightColMaxW = %d, want >= 11", a.trackRightColMaxW)
+	}
+
+	// Libraries without long durations keep the original 10-column column.
+	b := testApp(library.Track{ID: "s", Path: "/m/s.mp3", Title: "S", FileFormat: "MP3", Duration: 3 * 60 * 1e9})
+	if w := b.trackRightColW(80, 2); w != 10 {
+		t.Fatalf("normal trackRightColW = %d, want 10", w)
 	}
 }

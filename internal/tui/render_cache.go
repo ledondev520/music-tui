@@ -133,7 +133,7 @@ func (a *App) cachedPlaceholder(outerCols, outerRows int) string {
 func (a *App) tickMarquees() {
 	listW := a.trackListInnerW()
 	const leftFixW = 2
-	const rightColW = 10
+	rightColW := a.trackRightColW(listW, leftFixW)
 	midAvail := listW - leftFixW - rightColW
 	if midAvail < 4 {
 		midAvail = 4

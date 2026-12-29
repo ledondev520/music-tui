@@ -26,6 +26,7 @@ func (a *App) rebuildFilteredPos() {
 	for pos, idx := range a.filteredIdxs {
 		a.posByID[a.tracks[idx].ID] = pos
 	}
+	a.rebuildTrackRightColW()
 }
 
 // identityIndices returns the cached 0..len(tracks)-1 table used when no
@@ -50,6 +51,45 @@ func (a *App) rebuildTrackPos() {
 	for i := range a.tracks {
 		a.trackPosByID[a.tracks[i].ID] = i
 	}
+	a.rebuildTrackRightColW()
+}
+
+// rebuildTrackRightColW recomputes the cached right-column width from the
+// full track set.
+func (a *App) rebuildTrackRightColW() {
+	maxW := trackRightColMinW
+	for i := range a.tracks {
+		if w := strWidth(trackRightColText(&a.tracks[i])); w > maxW {
+			maxW = w
+		}
+	}
+	a.trackRightColMaxW = maxW
+}
+
+// trackRightColMinW is the minimum width of the format + duration column.
+const trackRightColMinW = 10
+
+// trackRightColText returns the right-column text for a track row.
+func trackRightColText(t *library.Track) string {
+	return t.Format() + " " + formatDuration(t.Duration)
+}
+
+// trackRightColW returns the width of the right format/duration column for a
+// panel of innerW columns: at least trackRightColMinW, sized to the widest
+// track when the library contains long durations, shrunk where necessary so
+// the elastic middle column keeps at least 4 columns.
+func (a *App) trackRightColW(innerW, leftFixW int) int {
+	w := a.trackRightColMaxW
+	if w < trackRightColMinW {
+		w = trackRightColMinW
+	}
+	if maxW := innerW - leftFixW - 4; w > maxW {
+		w = maxW
+	}
+	if w < 0 {
+		w = 0
+	}
+	return w
 }
 
 // trackPos returns the position of id in a.tracks, or -1 when absent.

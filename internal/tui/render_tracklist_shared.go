@@ -134,9 +134,9 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			icon = iconPlaying() + " "
 		}
 
-		// ── Right: format + duration (fixed 10 cols) ──────────────────────
-		const rightColW = 10
-		rightText := t.Format() + " " + formatDuration(t.Duration)
+		// ── Right: format + duration (sized to widest track, min 10) ──────
+		rightColW := a.trackRightColW(innerW, leftFixW)
+		rightText := trackRightColText(&t)
 		rightPadded := padLeft(rightText, rightColW)
 
 		// ── Middle: Album · Artist · Title (elastic) ──────────────────────
