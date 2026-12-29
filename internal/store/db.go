@@ -150,6 +150,22 @@ func migrate(db *sql.DB) error {
 					LOWER(title)
 				);
 		`},
+		{4, `
+			-- Align the SQL sort with library.SortByArtistAlbum: leading 4-digit
+			-- year integer (YYYY-MM-DD and unparseable values), trimmed track
+			-- number integer; unparseable values sort last on both sides.
+			DROP INDEX IF EXISTS idx_tracks_order;
+			CREATE INDEX idx_tracks_order
+				ON tracks(
+					LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
+					CASE WHEN CAST(SUBSTR(TRIM(year), 1, 4) AS INTEGER) = 0 THEN 1 ELSE 0 END,
+					CAST(SUBSTR(TRIM(year), 1, 4) AS INTEGER),
+					LOWER(album),
+					CASE WHEN CAST(SUBSTR(TRIM(track_number), 1, INSTR(TRIM(track_number)||'/', '/')-1) AS INTEGER) = 0 THEN 1 ELSE 0 END,
+					CAST(SUBSTR(TRIM(track_number), 1, INSTR(TRIM(track_number)||'/', '/')-1) AS INTEGER),
+					LOWER(title)
+				);
+		`},
 	}
 
 	for _, m := range migrations {
@@ -244,11 +260,11 @@ const allTracksQuery = `
 		FROM tracks
 		ORDER BY
 			LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
-			CASE WHEN year = '' THEN 1 ELSE 0 END,
-			year,
+			CASE WHEN CAST(SUBSTR(TRIM(year), 1, 4) AS INTEGER) = 0 THEN 1 ELSE 0 END,
+			CAST(SUBSTR(TRIM(year), 1, 4) AS INTEGER),
 			LOWER(album),
-			CASE WHEN CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER) = 0 THEN 1 ELSE 0 END,
-			CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER),
+			CASE WHEN CAST(SUBSTR(TRIM(track_number), 1, INSTR(TRIM(track_number)||'/', '/')-1) AS INTEGER) = 0 THEN 1 ELSE 0 END,
+			CAST(SUBSTR(TRIM(track_number), 1, INSTR(TRIM(track_number)||'/', '/')-1) AS INTEGER),
 			LOWER(title)
 	`
 

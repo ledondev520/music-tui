@@ -206,7 +206,7 @@ func TestMigrationUpgradeFromV1(t *testing.T) {
 	if _, err := st.db.Exec(`
 		DROP INDEX IF EXISTS idx_tracks_order;
 		DROP INDEX IF EXISTS idx_playlist_tracks_pos;
-		DELETE FROM schema_migrations WHERE version IN (2, 3);
+		DELETE FROM schema_migrations WHERE version IN (2, 3, 4);
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -408,5 +408,47 @@ func TestSyncDirRootIsFileKeepsTracks(t *testing.T) {
 	}
 	if len(tracks) != 1 || tracks[0].ID != "keep" {
 		t.Fatalf("tracks = %+v, want keep preserved", tracks)
+	}
+}
+
+func TestAllTracksOrderMatchesInMemorySort(t *testing.T) {
+	st := openTestStore(t)
+	rows := []library.Track{
+		{ID: "bare", Path: "/1.mp3", Title: "Bare", Artist: "A", Album: "Same", Year: "2003", TrackNumber: "3"},
+		{ID: "iso", Path: "/2.mp3", Title: "ISO", Artist: "A", Album: "Same", Year: "2003-01-15", TrackNumber: "03"},
+		{ID: "spaced", Path: "/3.mp3", Title: "Spaced", Artist: "A", Album: "Same", Year: " 2003 ", TrackNumber: " 4/10"},
+		{ID: "unknown-year", Path: "/4.mp3", Title: "UnknownYear", Artist: "A", Album: "Same", Year: "unknown", TrackNumber: "1"},
+		{ID: "empty-year", Path: "/5.mp3", Title: "EmptyYear", Artist: "A", Album: "Same", Year: "", TrackNumber: "2"},
+		{ID: "bad-track", Path: "/6.mp3", Title: "BadTrack", Artist: "A", Album: "Same", Year: "2003", TrackNumber: "abc"},
+	}
+	for _, row := range rows {
+		if err := st.UpsertTrack(row, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotIDs := make([]string, len(got))
+	for i, tr := range got {
+		gotIDs[i] = tr.ID
+	}
+
+	mem := append([]library.Track(nil), rows...)
+	library.SortByArtistAlbum(mem)
+	wantIDs := make([]string, len(mem))
+	for i, tr := range mem {
+		wantIDs[i] = tr.ID
+	}
+	for i := range wantIDs {
+		if gotIDs[i] != wantIDs[i] {
+			t.Fatalf("SQL order = %v, in-memory order = %v", gotIDs, wantIDs)
+		}
+	}
+
+	plan := queryPlan(t, st, allTracksQuery)
+	if !strings.Contains(plan, "idx_tracks_order") || strings.Contains(plan, "TEMP B-TREE") {
+		t.Fatalf("query plan not on order index:\n%s", plan)
 	}
 }
