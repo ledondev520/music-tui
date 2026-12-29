@@ -1386,3 +1386,78 @@ func TestQueueOpenKeepsAndClampsCursor(t *testing.T) {
 		t.Fatalf("empty queue open: cursor=%d scroll=%d, want 0/0", a.cursor, a.ovlScrollRow)
 	}
 }
+
+func TestSearchClearingQueryKeepsSearchOpen(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := groupTestApp()
+	a.activeTab = tabLocal
+	a.W, a.H = 100, 24
+	a.groupCursor = 1 // Beta
+	a.handleKey(runeMsg("/"))
+	a.handleKey(runeMsg("B"))
+	a.handleKey(runeMsg("e"))
+	if a.filteredLen() != 1 {
+		t.Fatalf("filteredLen after Be = %d, want 1", a.filteredLen())
+	}
+	// Backspace the query away: the search box stays open and the flat view
+	// stays active until the user cancels.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyBackspace})
+	a.handleKey(tea.KeyMsg{Type: tea.KeyBackspace})
+	if a.searchInput.Value() != "" {
+		t.Fatalf("search input = %q, want empty", a.searchInput.Value())
+	}
+	if a.activeOvl != overlaySearch {
+		t.Fatalf("activeOvl = %v, want search overlay while input is focused", a.activeOvl)
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v after clearing query, want tracks (search still open)", a.view)
+	}
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen after clearing query = %d, want full library 3", a.filteredLen())
+	}
+	out := auditANSI.ReplaceAllString(a.render(), "")
+	if !strings.Contains(out, "❮Enter❯ Play") {
+		t.Fatalf("search footer disappeared after clearing the query:\n%s", out)
+	}
+	// Esc then restores the grouped view and cursor.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v after Esc, want none", a.activeOvl)
+	}
+	if a.view != libraryViewAlbums || a.groupCursor != 1 {
+		t.Fatalf("after Esc: view=%v groupCursor=%d, want albums/1", a.view, a.groupCursor)
+	}
+}
+
+func TestSearchClearingQueryInDrilldownKeepsSearchOpen(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := groupTestApp()
+	a.activeTab = tabLocal
+	a.W, a.H = 100, 24
+	a.groupCursor = 1 // Beta -> b1
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.drilldown == nil || a.filteredLen() != 1 {
+		t.Fatalf("setup: drilldown=%v len=%d", a.drilldown, a.filteredLen())
+	}
+	a.handleKey(runeMsg("/"))
+	a.handleKey(runeMsg("o"))
+	if a.view != libraryViewTracks || a.drilldown != nil {
+		t.Fatalf("view=%v drilldown=%v while searching from drilldown", a.view, a.drilldown)
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyBackspace})
+	if a.activeOvl != overlaySearch {
+		t.Fatalf("activeOvl = %v after clearing query, want search overlay", a.activeOvl)
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v after clearing query, want tracks", a.view)
+	}
+	if a.drilldown != nil || a.filteredLen() != 3 {
+		t.Fatalf("after clearing query: drilldown=%v len=%d, want nil/3 (full library in search)", a.drilldown, a.filteredLen())
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.drilldown == nil || a.filteredLen() != 1 || a.filteredTrack(0).ID != "b1" {
+		t.Fatalf("after Esc: drilldown=%v len=%d, want restored Beta drilldown", a.drilldown, a.filteredLen())
+	}
+}

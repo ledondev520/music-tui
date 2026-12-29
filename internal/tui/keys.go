@@ -418,7 +418,12 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		// bubbles can scroll long queries horizontally with the cursor visible.
 		a.syncSearchInputWidth(a.trackListInnerW())
 		a.searchInput, cmd = a.searchInput.Update(msg)
-		a.syncSearchLibraryView(strings.TrimSpace(a.searchInput.Value()) != "")
+		// Only switch to the flat search view while a query is present; an
+		// emptied query keeps the search input open (the previous view is
+		// restored only when the search is cancelled or the filter is cleared).
+		if strings.TrimSpace(a.searchInput.Value()) != "" {
+			a.syncSearchLibraryView(true)
+		}
 		a.applyFilter()
 		a.syncRowMarquee()
 	case scopeInputAddTracks:
