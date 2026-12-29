@@ -136,9 +136,6 @@ func iconSpinner() string { return icon("󰔟", "⟳", "~") }
 
 // ── Status / feedback ─────────────────────────────────────────────────────────
 
-// iconError returns the error / alert-circle glyph.
-func iconError() string { return icon("󰅚", "✗", "!") }
-
 // iconHelp returns the help-circle glyph used as the help overlay title icon.
 func iconHelp() string { return icon("󰋼", "?", "?") }
 

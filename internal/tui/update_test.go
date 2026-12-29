@@ -734,6 +734,13 @@ func TestScanProgressUpdatesStatusBar(t *testing.T) {
 }
 
 func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
+	// A short blink interval keeps the real focus -> BlinkCmd -> BlinkMsg
+	// chain intact while avoiding the default 530 ms wait per case.
+	newFastInput := func() textinput.Model {
+		ti := textinput.New()
+		ti.Cursor.BlinkSpeed = time.Millisecond
+		return ti
+	}
 	// Each case focuses the input through its real command chain, then feeds
 	// the resulting cursor.BlinkMsg back through Update.  The input must
 	// toggle its cursor visibility and return a follow-up blink command.
@@ -749,7 +756,7 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 				a := testApp()
 				a.activeTab = tabPlaylist
 				a.inputMode = playlistInputCreate
-				a.nameInput = textinput.New()
+				a.nameInput = newFastInput()
 				return a
 			},
 			focus: func(a *App) tea.Cmd { return a.nameInput.Focus() },
@@ -762,7 +769,7 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 				a.activeTab = tabPlaylist
 				a.depth = playlistDepthTracks
 				a.addingTracks = true
-				a.addInput = textinput.New()
+				a.addInput = newFastInput()
 				return a
 			},
 			focus: func(a *App) tea.Cmd { return a.addInput.Focus() },
@@ -775,7 +782,7 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 				a.activeOvl = overlaySettings
 				a.settingsEditing = true
 				a.settingsActive = settingsFieldChipOpts
-				a.settingsInput = textinput.New()
+				a.settingsInput = newFastInput()
 				return a
 			},
 			focus: func(a *App) tea.Cmd { return a.settingsInput.Focus() },
@@ -787,7 +794,7 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 				a := testApp()
 				a.activeOvl = overlayAddToPlaylist
 				a.overlayCreating = true
-				a.nameInput = textinput.New()
+				a.nameInput = newFastInput()
 				return a
 			},
 			focus: func(a *App) tea.Cmd { return a.nameInput.Focus() },
@@ -798,7 +805,7 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 			build: func(t *testing.T) *App {
 				a := testApp()
 				a.activeOvl = overlaySearch
-				a.searchInput = textinput.New()
+				a.searchInput = newFastInput()
 				return a
 			},
 			focus: func(a *App) tea.Cmd { return a.searchInput.Focus() },
