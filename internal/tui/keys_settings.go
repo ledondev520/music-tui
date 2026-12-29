@@ -139,13 +139,23 @@ func (a *App) settingsCommitField() tea.Cmd {
 		}
 	}
 
-	if a.settingsActive == settingsFieldChipOpts && newOpts != a.chip8Options {
-		a.chip8Options = newOpts
-		if a.st != nil {
-			a.saveSetting(store.KeyChip8Options, newOpts)
-		}
-		a.chipPath = ""
-		a.chipOrigin = ""
+	if a.settingsActive == settingsFieldChipOpts {
+		a.saveChipOptions(newOpts)
 	}
 	return nil
+}
+
+// saveChipOptions stores p2chip options and invalidates cached conversions
+// when the value changed.  Used by both Enter commit and Ctrl+R reload while
+// editing the options field.
+func (a *App) saveChipOptions(opts string) {
+	if opts == a.chip8Options {
+		return
+	}
+	a.chip8Options = opts
+	if a.st != nil {
+		a.saveSetting(store.KeyChip8Options, opts)
+	}
+	a.chipPath = ""
+	a.chipOrigin = ""
 }

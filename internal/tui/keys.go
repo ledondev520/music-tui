@@ -413,10 +413,14 @@ func (a *App) settingsReloadLibrary() tea.Cmd {
 	a.musicDirInput.Blur()
 	a.settingsInput.Blur()
 
-	// Resolve and validate the candidate directory before touching a.musicDir:
-	// a failed stat must leave the in-memory directory in sync with the saved
-	// one.  An empty input keeps the current directory (matching Enter commit)
-	// instead of treating the placeholder hint as a real path.
+	// Save the field currently being edited before reloading.  For p2chip
+	// options that is simply the trimmed input; for the music directory the
+	// candidate is validated first so a failed stat leaves the in-memory
+	// directory in sync with the saved one.  An empty directory input keeps
+	// the current directory instead of treating the placeholder as a path.
+	if a.settingsActive == settingsFieldChipOpts {
+		a.saveChipOptions(strings.TrimSpace(a.settingsInput.Value()))
+	}
 	candidate := strings.TrimSpace(a.musicDirInput.Value())
 	if candidate == "" {
 		candidate = a.musicDir

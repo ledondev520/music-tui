@@ -464,3 +464,33 @@ func TestSettingsReloadEmptyInputKeepsCurrentDir(t *testing.T) {
 		t.Fatal("empty input was treated as a missing path")
 	}
 }
+
+func TestSettingsReloadSavesChipOptions(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	a.chipPath = "/tmp/old.mp3"
+	a.chipOrigin = "/music/old.mp3"
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldChipOpts
+	a.settingsEditing = true
+	a.settingsInput.SetValue("--sf2 gameboy")
+
+	if cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd == nil {
+		t.Fatal("reload did not return a scan command")
+	}
+	if a.chip8Options != "--sf2 gameboy" {
+		t.Fatalf("chip8Options = %q, want gameboy", a.chip8Options)
+	}
+	if got, _ := st.GetSetting(store.KeyChip8Options); got != "--sf2 gameboy" {
+		t.Fatalf("persisted chip options = %q", got)
+	}
+	if a.chipPath != "" || a.chipOrigin != "" {
+		t.Fatalf("chip cache not invalidated: %q/%q", a.chipPath, a.chipOrigin)
+	}
+	if a.activeOvl != overlaySettings {
+		t.Fatalf("activeOvl = %v, want settings kept open", a.activeOvl)
+	}
+	if a.settingsEditing {
+		t.Fatal("reload should exit settings edit mode")
+	}
+}
