@@ -206,6 +206,9 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 	start, end := visibleWindow(a.addCursor, len(results), maxRows)
 	for i := start; i < end; i++ {
 		idx := results[i]
+		if idx < 0 || idx >= len(a.tracks) {
+			continue
+		}
 		t := a.tracks[idx]
 		isSelected := i == a.addCursor
 

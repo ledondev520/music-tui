@@ -370,3 +370,58 @@ func TestUpdateScanDoneWithStorePath(t *testing.T) {
 		t.Fatalf("scanDoneMsg returned unexpected command %v", cmd)
 	}
 }
+
+func TestScanDoneRefreshesOpenAddTracksPanel(t *testing.T) {
+	a := updateApp(t)
+	a.addingTracks = true
+	a.addDelta = make(map[string]int)
+	a.addInput.SetValue("")
+	a.applyAddFilter()
+	a.addCursor = len(a.addResults) - 1
+
+	// Library shrinks: results must be rebuilt against the new slice and the
+	// cursor clamped.
+	a.Update(scanDoneMsg{tracks: []library.Track{
+		{ID: "new", Path: "/music/new.mp3", Title: "New", Artist: "X"},
+	}})
+	if len(a.addResults) != 1 || a.addResults[0] != 0 {
+		t.Fatalf("addResults = %v, want [0]", a.addResults)
+	}
+	if a.addCursor != 0 {
+		t.Fatalf("addCursor = %d, want 0", a.addCursor)
+	}
+
+	// Toggling the only result must not panic and must target track 0.
+	a.plTracks = nil
+	cmd := a.handleAddTracksAction(actionAddTracksToggle, keyMsg(""))
+	if cmd == nil {
+		t.Fatal("toggle returned nil for visible result")
+	}
+	if a.addDelta["new"] != 1 {
+		t.Fatalf("addDelta = %v, want new:+1", a.addDelta)
+	}
+
+	// Library grows: results reflect the query on the new slice.
+	a.addInput.SetValue("beta")
+	a.Update(scanDoneMsg{tracks: []library.Track{
+		{ID: "1", Path: "/1.mp3", Title: "alpha"},
+		{ID: "2", Path: "/2.mp3", Title: "beta"},
+	}})
+	if len(a.addResults) != 1 || a.addResults[0] != 1 {
+		t.Fatalf("addResults = %v, want [1]", a.addResults)
+	}
+}
+
+func TestAddTracksPanelIgnoresStaleIndices(t *testing.T) {
+	a := updateApp(t)
+	a.addingTracks = true
+	a.addResults = []int{99}
+	a.addCursor = 0
+	a.W, a.H = 100, 30
+	// Rendering must not panic on an out-of-range index.
+	_ = a.renderPlaylistAddPanel(60, 20)
+	// Toggling must also be a safe no-op.
+	if cmd := a.handleAddTracksAction(actionAddTracksToggle, keyMsg("")); cmd != nil {
+		t.Fatal("stale index produced an add command")
+	}
+}

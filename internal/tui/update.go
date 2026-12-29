@@ -67,6 +67,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.cursorPos = 0
 				a.mqRow.SetText("")
 			}
+			// The inline add-tracks panel holds indices into the old track
+			// slice; rebuild them so it never renders or toggles stale rows.
+			if a.addingTracks {
+				a.applyAddFilter()
+			}
 		}
 		if msg.err != nil {
 			a.statusMsg = fmt.Sprintf(T("sync_error"), msg.err.Error())

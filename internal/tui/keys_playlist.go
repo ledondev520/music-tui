@@ -155,6 +155,9 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		idx := a.addResults[a.addCursor]
+		if idx < 0 || idx >= len(a.tracks) {
+			return nil
+		}
 		t := a.tracks[idx]
 		pl := a.currentPlaylist()
 		inPlaylist := false
