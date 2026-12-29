@@ -12,6 +12,12 @@ import (
 // rows) at the given dimensions and is the single source of truth for track-
 // list rendering shared between the Local and Playlist tabs.
 func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) string {
+	if innerW < 1 {
+		innerW = 1
+	}
+	if innerH < 1 {
+		innerH = 1
+	}
 	var sb strings.Builder
 
 	// ── Header ───────────────────────────────────────────────────────────────

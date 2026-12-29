@@ -77,9 +77,24 @@ func (a *App) trackListOuterW() int {
 // miniPlayerOuterW returns the outer width of the mini player panel.
 func (a *App) miniPlayerOuterW() int { return a.W - a.trackListOuterW() }
 
-// trackListInnerW / miniPlayerW are inner content widths.
-func (a *App) trackListInnerW() int { return a.trackListOuterW() - borderW }
-func (a *App) miniPlayerW() int     { return a.miniPlayerOuterW() - borderW }
+// trackListInnerW / miniPlayerW are inner content widths.  They are clamped
+// to at least one column so extremely narrow terminals never produce negative
+// widths (which would panic in strings.Repeat or stretch the panel).
+func (a *App) trackListInnerW() int {
+	w := a.trackListOuterW() - borderW
+	if w < 1 {
+		return 1
+	}
+	return w
+}
+
+func (a *App) miniPlayerW() int {
+	w := a.miniPlayerOuterW() - borderW
+	if w < 1 {
+		return 1
+	}
+	return w
+}
 
 // Fullscreen layout
 func (a *App) fullBodyH() int {

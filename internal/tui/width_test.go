@@ -134,3 +134,63 @@ func TestOverlaysStayWithinNarrowTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestNarrowTerminalMainViewsDoNotPanicOrOverflow(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	layouts := []struct {
+		name string
+		prep func(a *App)
+	}{
+		{"local", func(a *App) {}},
+		{"albums", func(a *App) { a.view = libraryViewAlbums; a.rebuildGroups() }},
+		{"artists", func(a *App) { a.view = libraryViewArtists; a.rebuildGroups() }},
+		{"playlist-list", func(a *App) {
+			a.activeTab = tabPlaylist
+			a.depth = playlistDepthList
+			a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+		}},
+		{"playlist-tracks", func(a *App) {
+			a.activeTab = tabPlaylist
+			a.depth = playlistDepthTracks
+			a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+			a.plTracks = a.tracks
+		}},
+		{"fullscreen", func(a *App) { a.currentView = viewFullscreen }},
+	}
+	for w := 1; w <= 13; w++ {
+		for _, layout := range layouts {
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Errorf("W=%d %s panicked: %v", w, layout.name, r)
+					}
+				}()
+				a := newGoldenApp(t)
+				a.W, a.H = w, 24
+				layout.prep(a)
+				out := auditANSI.ReplaceAllString(a.render(), "")
+				for _, line := range strings.Split(out, "\n") {
+					if got := strWidth(line); got > w {
+						t.Errorf("W=%d %s line width %d exceeds terminal: %q", w, layout.name, got, line)
+						break
+					}
+				}
+			}()
+		}
+	}
+
+	// Wide terminals are unaffected by the clipping guard.
+	a := newGoldenApp(t)
+	a.W, a.H = 100, 30
+	out := auditANSI.ReplaceAllString(a.render(), "")
+	maxW := 0
+	for _, line := range strings.Split(out, "\n") {
+		if got := strWidth(line); got > maxW {
+			maxW = got
+		}
+	}
+	if maxW != a.W {
+		t.Fatalf("W=100 render width = %d, want %d", maxW, a.W)
+	}
+}

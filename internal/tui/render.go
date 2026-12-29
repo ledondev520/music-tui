@@ -229,7 +229,33 @@ func (a *App) snapshotPlayback() playbackFrame {
 	}
 }
 
+// clipToTerminal truncates every rendered line to at most a.W visible
+// columns.  It is the final guard for extremely narrow terminals where even
+// the smallest fixed chrome (tab bar, status chips, panel borders) cannot fit;
+// wider terminals are unaffected because their lines already fit.
+func (a *App) clipToTerminal(s string) string {
+	if a.W <= 0 {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	changed := false
+	for i, line := range lines {
+		if strWidth(line) > a.W {
+			lines[i] = ansi.Truncate(line, a.W, "")
+			changed = true
+		}
+	}
+	if !changed {
+		return s
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (a *App) render() string {
+	return a.clipToTerminal(a.renderUnclipped())
+}
+
+func (a *App) renderUnclipped() string {
 	a.framePlayback = a.snapshotPlayback()
 
 	// Overlays are rendered above every view, including fullscreen. The key
@@ -477,6 +503,9 @@ func centeredGradientText(text string, avail int) string {
 	core := strings.TrimSpace(text)
 	grad := gradientText(core, true, gradientColors...)
 	pad := avail - strWidth(core)
+	if pad < 0 {
+		pad = 0
+	}
 	return strings.Repeat(" ", pad/2) + grad + strings.Repeat(" ", pad-pad/2)
 }
 

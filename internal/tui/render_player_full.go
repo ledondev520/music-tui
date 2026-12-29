@@ -59,6 +59,9 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 
 	// Track info lines — Marquee scrolling for overflow.
 	avail := w - 2
+	if avail < 0 {
+		avail = 0
+	}
 	// Title with gradient.
 	title := centeredGradientText(a.mqTitle.RenderCentered(avail), avail)
 	artist := stylePlayerArtist.Width(w).Align(lipgloss.Center).
@@ -73,6 +76,9 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	// -6 = same as mini player (-4) plus the fullscreen player panel has 1 extra col
 	//      of interior padding on each side compared to the mini panel (-2 more).
 	a.progressBar.Width = w - 6
+	if a.progressBar.Width < 0 {
+		a.progressBar.Width = 0
+	}
 	barLine := styleCentered.Width(w).Render(a.progressBar.ViewAs(pct))
 	timeLine := styleTime.Width(w).Align(lipgloss.Center).
 		Render(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)))
