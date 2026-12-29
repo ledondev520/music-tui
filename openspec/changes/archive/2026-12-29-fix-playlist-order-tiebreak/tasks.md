@@ -1,0 +1,3 @@
+- [x] 1. `GetPlaylists` 增加 `p.rowid ASC` 稳定次级排序。
+- [x] 2. 新增同秒创建顺序稳定测试。
+- [x] 3. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。

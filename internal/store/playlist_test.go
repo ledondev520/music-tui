@@ -17,6 +17,43 @@ func openTestStore(t *testing.T) *Store {
 	return st
 }
 
+func TestGetPlaylistsStableOrderForEqualCreatedAt(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	// Insert playlists with identical created_at values as happens when
+	// several playlists are created within the same second.
+	for _, name := range []string{"Alpha", "Bravo", "Charlie"} {
+		id := "same-" + name
+		if _, err := st.db.Exec(
+			`INSERT INTO playlists(id, name, created_at) VALUES (?, ?, ?)`,
+			id, name, 1700000000,
+		); err != nil {
+			t.Fatalf("insert %s: %v", name, err)
+		}
+	}
+	want := []string{FavoritesPlaylistID, "same-Alpha", "same-Bravo", "same-Charlie"}
+	for attempt := 0; attempt < 5; attempt++ {
+		pls, err := st.GetPlaylists()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pls) != len(want) {
+			t.Fatalf("playlists = %d, want %d", len(pls), len(want))
+		}
+		for i, id := range want {
+			if pls[i].ID != id {
+				got := make([]string, len(pls))
+				for j := range pls {
+					got[j] = pls[j].ID
+				}
+				t.Fatalf("attempt %d order = %v, want %v", attempt, got, want)
+			}
+		}
+	}
+}
+
 func TestMoveAndInsertTrack(t *testing.T) {
 	st := openTestStore(t)
 	for _, id := range []string{"a", "b", "c"} {

@@ -75,7 +75,9 @@ func (s *Store) CreatePlaylist(name string) (Playlist, error) {
 	return Playlist{ID: id, Name: name, CreatedAt: now}, nil
 }
 
-// GetPlaylists returns all playlists ordered by creation time (oldest first).
+// GetPlaylists returns all playlists ordered by creation time (oldest first),
+// breaking ties by insertion order (rowid) so equal-second timestamps keep a
+// stable order across loads.
 // Track counts are included in the same query.
 func (s *Store) GetPlaylists() ([]Playlist, error) {
 	// COUNT(t.id) only counts tracks that still exist in the library, matching
@@ -87,7 +89,7 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 		LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
 		LEFT JOIN tracks t ON t.id = pt.track_id
 		GROUP BY p.id, p.name, p.created_at
-		ORDER BY p.created_at ASC
+		ORDER BY p.created_at ASC, p.rowid ASC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("get playlists: %w", err)
