@@ -202,11 +202,11 @@ func TestMigrationUpgradeFromV1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Roll the database back to the v1 shape: drop v2 objects and its marker.
+	// Roll the database back to the v1 shape: drop v2/v3 objects and markers.
 	if _, err := st.db.Exec(`
 		DROP INDEX IF EXISTS idx_tracks_order;
 		DROP INDEX IF EXISTS idx_playlist_tracks_pos;
-		DELETE FROM schema_migrations WHERE version = 2;
+		DELETE FROM schema_migrations WHERE version IN (2, 3);
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -302,6 +302,34 @@ func TestAllTracksOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"c", "a", "b"}
+	if len(got) != len(want) {
+		t.Fatalf("got %d tracks, want %d", len(got), len(want))
+	}
+	for i, id := range want {
+		if got[i].ID != id {
+			t.Fatalf("order[%d] = %q, want %q", i, got[i].ID, id)
+		}
+	}
+}
+
+func TestAllTracksOrderMissingYearLast(t *testing.T) {
+	st := openTestStore(t)
+	rows := []library.Track{
+		{ID: "no-year", Path: "/n.mp3", Title: "N", Artist: "A", Album: "Same", TrackNumber: "1", Year: ""},
+		{ID: "t10", Path: "/10.mp3", Title: "Ten", Artist: "A", Album: "Same", TrackNumber: "10/12", Year: "2000"},
+		{ID: "t2", Path: "/2.mp3", Title: "Two", Artist: "A", Album: "Same", TrackNumber: "2/12", Year: "2000"},
+		{ID: "bare", Path: "/b.mp3", Title: "Bare", Artist: "A", Album: "Same", TrackNumber: "", Year: "2000"},
+	}
+	for _, row := range rows {
+		if err := st.UpsertTrack(row, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"t2", "t10", "bare", "no-year"}
 	if len(got) != len(want) {
 		t.Fatalf("got %d tracks, want %d", len(got), len(want))
 	}

@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- 数据库曲库排序与内存排序对齐：新增迁移 v3 重建 `idx_tracks_order`，缺失年份与缺失/无效曲目编号排在已知值之后，查询仍走索引无临时排序。
 - 歌单计数与 `GetPlaylistTracks` 口径对齐（仅统计曲库仍存在的曲目）；`PruneMissing` 同步清理孤儿 `playlist_tracks` 引用。
 - 歌单追加曲目改为使用 `MAX(position)+1`，修复移除曲目后以曲目数作为 position 造成的重复位置与顺序不稳定。
 - 设置面板浏览态截断音乐目录时改用显示宽度感知的左侧省略（`ansi.TruncateLeft`），不再按字节切片切断中文/emoji 导致乱码或非法 UTF-8。

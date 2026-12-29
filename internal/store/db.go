@@ -134,6 +134,22 @@ func migrate(db *sql.DB) error {
 					LOWER(title)
 				);
 		`},
+		{3, `
+			-- Missing years and missing/invalid track numbers must sort after
+			-- known values ('' / 0 would otherwise sort first). Rebuild the
+			-- order index to match the updated AllTracks ORDER BY expression.
+			DROP INDEX IF EXISTS idx_tracks_order;
+			CREATE INDEX idx_tracks_order
+				ON tracks(
+					LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
+					CASE WHEN year = '' THEN 1 ELSE 0 END,
+					year,
+					LOWER(album),
+					CASE WHEN CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER) = 0 THEN 1 ELSE 0 END,
+					CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER),
+					LOWER(title)
+				);
+		`},
 	}
 
 	for _, m := range migrations {
@@ -228,8 +244,10 @@ const allTracksQuery = `
 		FROM tracks
 		ORDER BY
 			LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
+			CASE WHEN year = '' THEN 1 ELSE 0 END,
 			year,
 			LOWER(album),
+			CASE WHEN CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER) = 0 THEN 1 ELSE 0 END,
 			CAST(SUBSTR(track_number, 1, INSTR(track_number||'/', '/')-1) AS INTEGER),
 			LOWER(title)
 	`
