@@ -21,6 +21,10 @@ func (a *App) handleOverlayScrollAction(action ActionID, msg tea.KeyMsg) tea.Cmd
 		a.scrollOverlay(1)
 	case actionNavUp, actionSettingsScrollUp:
 		a.scrollOverlay(-1)
+	case actionNavPageDown:
+		a.scrollOverlay(a.overlayBodyAvail())
+	case actionNavPageUp:
+		a.scrollOverlay(a.overlayBodyAvail() * -1)
 	}
 	return nil
 }

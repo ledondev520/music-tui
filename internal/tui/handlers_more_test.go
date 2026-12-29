@@ -117,6 +117,45 @@ func TestHelpAndInfoOverlayKeys(t *testing.T) {
 	}
 }
 
+func TestHelpAndInfoOverlayPageScroll(t *testing.T) {
+	a := testApp()
+	a.W, a.H = 100, 20
+	page := a.overlayBodyAvail()
+	if page < 2 {
+		t.Fatalf("overlayBodyAvail = %d, want >= 2", page)
+	}
+	a.activeOvl = overlayHelp
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.ovlScrollRow != page {
+		t.Fatalf("help ovlScrollRow after PgDn = %d, want %d", a.ovlScrollRow, page)
+	}
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.ovlScrollRow != 2*page {
+		t.Fatalf("help ovlScrollRow after Ctrl+D = %d, want %d", a.ovlScrollRow, 2*page)
+	}
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.ovlScrollRow != page {
+		t.Fatalf("help ovlScrollRow after PgUp = %d, want %d", a.ovlScrollRow, page)
+	}
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.ovlScrollRow != 0 {
+		t.Fatalf("help ovlScrollRow after PgUps = %d, want 0", a.ovlScrollRow)
+	}
+
+	b := testApp()
+	b.W, b.H = 100, 20
+	b.activeOvl = overlayInfo
+	b.handleInfoKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if b.ovlScrollRow != page {
+		t.Fatalf("info ovlScrollRow after PgDn = %d, want %d", b.ovlScrollRow, page)
+	}
+	b.handleInfoKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if b.ovlScrollRow != 0 {
+		t.Fatalf("info ovlScrollRow after PgUp = %d, want 0", b.ovlScrollRow)
+	}
+}
+
 func TestOpenAndCloseSettings(t *testing.T) {
 	a := testApp()
 	a.musicDir = "/music"

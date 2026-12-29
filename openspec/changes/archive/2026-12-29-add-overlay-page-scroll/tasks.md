@@ -1,0 +1,4 @@
+- [x] 1. `handleOverlayScrollAction` 支持 `actionNavPageDown` / `actionNavPageUp` 整页滚动。
+- [x] 2. 键位注册表为 `nav.page_down` / `nav.page_up` 增加 `scopeOverlayHelp` 与 `scopeOverlayInfo`。
+- [x] 3. 新增帮助/信息浮层翻页测试。
+- [x] 4. 更新 `keybinding-system` 规格并运行 `openspec validate` 与全套 CI 门禁。
