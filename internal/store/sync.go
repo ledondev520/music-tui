@@ -38,10 +38,22 @@ func SyncDir(
 	coverCacheDir string,
 	onProgress func(done, total int),
 ) (added, updated, deleted int, firstErr error) {
+	// ── Verify the root directory exists before touching the database ────
+	// A missing or replaced music directory must never look like an empty
+	// library: pruning against an incomplete walk would delete every track
+	// and playlist reference in the database.
+	if info, statErr := os.Stat(dir); statErr != nil {
+		return 0, 0, 0, statErr
+	} else if !info.IsDir() {
+		return 0, 0, 0, fmt.Errorf("sync dir %q: not a directory", dir)
+	}
+
 	// ── Collect all audio files ───────────────────────────────────────────
 	var paths []string
+	walkComplete := true
 	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			walkComplete = false
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -251,7 +263,9 @@ func SyncDir(
 	}
 
 	// ── Prune deleted files ───────────────────────────────────────────────
-	if ctx.Err() == nil {
+	// Only prune after a complete, uncancelled walk; a partial file list
+	// would delete tracks that merely live in an unreadable subtree.
+	if ctx.Err() == nil && walkComplete {
 		n, pruneErr := s.PruneMissing(existingPaths)
 		if pruneErr != nil && firstErr == nil {
 			firstErr = pruneErr

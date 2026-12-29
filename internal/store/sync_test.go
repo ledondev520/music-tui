@@ -339,3 +339,74 @@ func TestAllTracksOrderMissingYearLast(t *testing.T) {
 		}
 	}
 }
+
+func TestSyncDirMissingRootKeepsTracks(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "music.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	track := library.Track{ID: "keep", Path: "/music/keep.mp3", Title: "Keep"}
+	if err := st.UpsertTrack(track, 1); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, track.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+	added, updated, deleted, syncErr := SyncDir(context.Background(), missing, st, "", nil)
+	if syncErr == nil {
+		t.Fatal("expected an error for a missing music directory")
+	}
+	if added != 0 || updated != 0 || deleted != 0 {
+		t.Fatalf("counts = (%d,%d,%d), want all zero", added, updated, deleted)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].ID != "keep" {
+		t.Fatalf("tracks = %+v, want keep preserved", tracks)
+	}
+	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 1 {
+		t.Fatalf("playlist count = %d, %v; want 1", n, err)
+	}
+}
+
+func TestSyncDirRootIsFileKeepsTracks(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "music.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	track := library.Track{ID: "keep", Path: "/music/keep.mp3", Title: "Keep"}
+	if err := st.UpsertTrack(track, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	filePath := filepath.Join(t.TempDir(), "not-a-dir.mp3")
+	if err := os.WriteFile(filePath, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, deleted, syncErr := SyncDir(context.Background(), filePath, st, "", nil)
+	if syncErr == nil {
+		t.Fatal("expected an error when the music root is a file")
+	}
+	if deleted != 0 {
+		t.Fatalf("deleted = %d, want 0", deleted)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].ID != "keep" {
+		t.Fatalf("tracks = %+v, want keep preserved", tracks)
+	}
+}

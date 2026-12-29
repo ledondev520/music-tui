@@ -56,6 +56,7 @@
 
 ### Fixed
 
+- 曲库同步在音乐根目录不存在、不是目录或遍历出错时不再执行缺失曲目清理，避免目录暂时不可用时误删曲库与歌单引用。
 - `playback.next` 在当前曲目不在过滤列表（被搜索或格式偏好隐藏）或尚未播放时从列表首项继续：顺序模式不再跳过首项或误判列表结束，随机模式从洗牌序列首项开始。
 - `scanDoneMsg` 在当前曲目被移除时改用 `stopPlayer()`，修复无 player 时 panic。
 - `cmdLoadLyrics` 与 `playResultMsg` 对 nil `netCancel`/`provider` 守卫；未构造 Provider 链的测试/离屏 App 收到播放结果不再 panic。
