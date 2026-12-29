@@ -136,6 +136,10 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.clampQueueCursor()
 			a.keepQueueCursorVisible()
 		}
+	case actionQueueMoveDown:
+		a.moveQueueCursor(1)
+	case actionQueueMoveUp:
+		a.moveQueueCursor(-1)
 	case actionQueueClear:
 		a.ids = nil
 		a.cursor = 0
@@ -148,4 +152,16 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 // inside the visible rows.
 func (a *App) keepQueueCursorVisible() {
 	a.scrollOverlayToCursor(a.cursor)
+}
+
+// moveQueueCursor swaps the selected queue entry with its neighbour delta
+// positions away and moves the cursor with it.  Boundary moves are no-ops.
+func (a *App) moveQueueCursor(delta int) {
+	next := a.cursor + delta
+	if a.cursor < 0 || a.cursor >= len(a.ids) || next < 0 || next >= len(a.ids) {
+		return
+	}
+	a.ids[a.cursor], a.ids[next] = a.ids[next], a.ids[a.cursor]
+	a.cursor = next
+	a.keepQueueCursorVisible()
 }

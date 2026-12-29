@@ -183,3 +183,57 @@ func TestQueueOverlayPageNavigation(t *testing.T) {
 		t.Fatalf("Ctrl+U cursor = %d, want 0", a.cursor)
 	}
 }
+
+func TestQueueMoveKeysSwapAndFollowCursor(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "a", Title: "a"},
+		library.Track{ID: "b", Title: "b"},
+		library.Track{ID: "c", Title: "c"},
+	)
+	a.ids = []string{"a", "b", "c"}
+	a.cursor = 0
+	a.activeOvl = overlayQueue
+	a.W, a.H = 80, 30
+
+	a.handleQueueKey(keyMsg("J"))
+	if got := strings.Join(a.ids, ""); got != "bac" || a.cursor != 1 {
+		t.Fatalf("after J: ids=%v cursor=%d, want bac/1", a.ids, a.cursor)
+	}
+	a.handleQueueKey(keyMsg("K"))
+	if got := strings.Join(a.ids, ""); got != "abc" || a.cursor != 0 {
+		t.Fatalf("after K: ids=%v cursor=%d, want abc/0", a.ids, a.cursor)
+	}
+	// Boundary moves are no-ops.
+	a.handleQueueKey(keyMsg("K"))
+	if got := strings.Join(a.ids, ""); got != "abc" || a.cursor != 0 {
+		t.Fatalf("K at top changed queue: %v cursor=%d", a.ids, a.cursor)
+	}
+	a.cursor = 2
+	a.handleQueueKey(keyMsg("J"))
+	if got := strings.Join(a.ids, ""); got != "abc" || a.cursor != 2 {
+		t.Fatalf("J at bottom changed queue: %v cursor=%d", a.ids, a.cursor)
+	}
+}
+
+func TestQueueFooterHidesMoveForShortQueue(t *testing.T) {
+	hasMove := func(hints []keyHint) bool {
+		for _, h := range hints {
+			if h.action == actionQueueMoveDown || h.action == actionQueueMoveUp {
+				return true
+			}
+		}
+		return false
+	}
+	a := testApp()
+	if hasMove(a.footerHints(scopeOverlayQueue)) {
+		t.Fatal("empty queue footer offers move")
+	}
+	a.ids = []string{"a"}
+	if hasMove(a.footerHints(scopeOverlayQueue)) {
+		t.Fatal("single-item queue footer offers move")
+	}
+	a.ids = []string{"a", "b"}
+	if !hasMove(a.footerHints(scopeOverlayQueue)) {
+		t.Fatal("multi-item queue footer missing move hint")
+	}
+}

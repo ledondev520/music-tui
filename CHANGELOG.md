@@ -6,6 +6,7 @@
 
 ### Added
 
+- queue: 队列浮层支持 `J`/`K` 上下移动选中待播曲目，光标跟随移动，队列少于 2 项时不显示移动提示。
 - tui: 曲目行渲染把列宽计算移出循环，并以单次测量的 `fitWidth`/`fitWidthLeft` 替代重复 `truncate`+补齐，`formatDuration` 去掉 fmt 分配。
 - tui: 下钻视图过滤不再复制曲目切片和构建整库映射表，10K 曲库基准约 1.4ms/3MB → 0.3–0.4ms/12–63KB。
 - store: 歌单位置重写复用预编译语句，`MoveTrack` / `InsertTrackAt` 在 1000 首曲目歌单上约提速 2.2 倍；补充位置间隙规整的等价测试。

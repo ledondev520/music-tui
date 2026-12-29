@@ -269,6 +269,8 @@ git tag v1.0.0 && git push origin v1.0.0
 | `PgUp / Ctrl+U` | 向上翻页 |
 | `x` | 移除曲目 |
 | `C` | 清空播放队列 |
+| `J` | 曲目下移一位 |
+| `K` | 曲目上移一位 |
 
 ### 设置浏览 / Settings browse
 
