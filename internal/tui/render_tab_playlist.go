@@ -201,6 +201,20 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		return ok
 	}
 
+	// Column widths are identical for every row; compute them once.
+	const leftFixW = 2
+	rightColW := a.trackRightColW(innerW, leftFixW)
+	midAvail := innerW - leftFixW - rightColW
+	if midAvail < 4 {
+		midAvail = 4
+		if rest := innerW - leftFixW - midAvail; rest < rightColW {
+			rightColW = rest
+		}
+		if rightColW < 0 {
+			rightColW = 0
+		}
+	}
+
 	start, end := visibleWindow(a.addCursor, len(results), maxRows)
 	for i := start; i < end; i++ {
 		idx := results[i]
@@ -210,19 +224,6 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		t := a.tracks[idx]
 		isSelected := i == a.addCursor
 
-		const leftFixW = 2
-		rightColW := a.trackRightColW(innerW, leftFixW)
-
-		midAvail := innerW - leftFixW - rightColW
-		if midAvail < 4 {
-			midAvail = 4
-			if rest := innerW - leftFixW - midAvail; rest < rightColW {
-				rightColW = rest
-			}
-			if rightColW < 0 {
-				rightColW = 0
-			}
-		}
 		midText := rowMidText(t)
 		midPadded := fitWidth(midText, midAvail)
 		rightText := trackRightColText(&t)
