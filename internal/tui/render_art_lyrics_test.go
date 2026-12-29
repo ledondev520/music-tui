@@ -172,3 +172,30 @@ func TestRenderLyricsPlainScrollsWithProgress(t *testing.T) {
 		t.Error("short plain lyrics should not scroll away the first line")
 	}
 }
+
+func TestMiniPlayerTruncatesLongLyricLine(t *testing.T) {
+	a := newGoldenApp(t)
+	a.W, a.H = 100, 30
+	a.lines = []lyrics.Line{{Time: time.Second, Text: strings.Repeat("超长歌词", 80)}}
+	a.synced = true
+	a.activeIdx = 0
+
+	panelW := a.miniPlayerW()
+	out := a.renderMiniPlayer()
+	plain := auditANSI.ReplaceAllString(out, "")
+	for _, line := range strings.Split(plain, "\n") {
+		if w := strWidth(line); w > panelW+2 {
+			t.Fatalf("line width %d exceeds panel width %d:\n%s", w, panelW+2, line)
+		}
+	}
+	if !strings.Contains(plain, "…") {
+		t.Fatal("long lyric line was not truncated with ellipsis")
+	}
+
+	// Short lines are unchanged.
+	a.lines = []lyrics.Line{{Time: time.Second, Text: "short line"}}
+	plain = auditANSI.ReplaceAllString(a.renderMiniPlayer(), "")
+	if !strings.Contains(plain, "short line") {
+		t.Fatal("short lyric line missing from mini player")
+	}
+}

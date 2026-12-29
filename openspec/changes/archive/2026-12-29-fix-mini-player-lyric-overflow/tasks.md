@@ -1,0 +1,3 @@
+- [x] 1. 抽取 `currentLyricPreview()` 并在 `buildMiniPlayerContent` 中对歌词截断到面板宽度。
+- [x] 2. 新增单测覆盖超长歌词行宽度不溢出与短行不变。
+- [x] 3. 更新 `playback-control` 规格并运行 `openspec validate` 与全套 CI 门禁。

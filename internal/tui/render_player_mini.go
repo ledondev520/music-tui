@@ -64,22 +64,9 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	metaText := a.mqMeta.RenderCentered(metaAvail)
 	meta := stylePlayerArtist.Render(metaText)
 
-	// Current lyric line — three states:
-	//   loading:    provider fetch in-flight → show spinner text
-	//   no lyrics:  provider returned nil   → show placeholder
-	//   has lyrics: show active line or "…" before first timed line
-	var lyricText string
-	switch {
-	case a.lyricsLoading:
-		lyricText = lyricsLoadingText()
-	case a.activeIdx >= 0 && a.activeIdx < len(a.lines):
-		lyricText = a.lines[a.activeIdx].Text
-	case len(a.lines) > 0:
-		// Has lyrics but no active line yet (plain-text or before first stamp).
-		lyricText = a.lines[0].Text
-	default:
-		lyricText = lyricsNoneText()
-	}
+	// Current lyric line — truncated to the panel width so a long line can
+	// never stretch or misalign the mini player layout.
+	lyricText := truncate(a.currentLyricPreview(), w)
 	lyric := styleLyricNormal.Align(lipgloss.Center).Width(w).Render(lyricText)
 
 	// Progress
@@ -111,6 +98,25 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 		"",
 		controls,
 	)
+}
+
+// currentLyricPreview returns the single lyric line shown in the mini player:
+// the loading spinner text while fetching, the placeholder when there are no
+// lyrics, the active line when one is highlighted, or the first line before
+// the first timestamp (plain-text lyrics).  Callers truncate to the panel
+// width before rendering.
+func (a *App) currentLyricPreview() string {
+	switch {
+	case a.lyricsLoading:
+		return lyricsLoadingText()
+	case a.activeIdx >= 0 && a.activeIdx < len(a.lines):
+		return a.lines[a.activeIdx].Text
+	case len(a.lines) > 0:
+		// Has lyrics but no active line yet (plain-text or before first stamp).
+		return a.lines[0].Text
+	default:
+		return lyricsNoneText()
+	}
 }
 
 func (a *App) buildControls(w int) string {
