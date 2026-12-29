@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -199,5 +200,105 @@ func TestPlainTextToLines(t *testing.T) {
 		if l.Time != 0 {
 			t.Errorf("plain line should have Time=0")
 		}
+	}
+}
+
+// withTestBase points lrcLibBaseURL at a test server for the duration of a test.
+func withTestBase(t *testing.T, url string) {
+	t.Helper()
+	old := lrcLibBaseURL
+	lrcLibBaseURL = url
+	t.Cleanup(func() { lrcLibBaseURL = old })
+}
+
+func TestLrcLibProvider_Fetch_UsesBaseURLAndUserAgent(t *testing.T) {
+	var gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		_ = json.NewEncoder(w).Encode(lrcLibResponse{
+			TrackName:    "Hello",
+			ArtistName:   "Adele",
+			SyncedLyrics: "[00:01.00]Hello\n",
+		})
+	}))
+	defer srv.Close()
+	withTestBase(t, srv.URL+"/api")
+
+	p := NewLrcLibProvider()
+	track := library.Track{Title: "Hello", Artist: "Adele"}
+	lines, err := p.Fetch(context.Background(), track)
+	if err != nil {
+		t.Fatalf("Fetch error: %v", err)
+	}
+	if len(lines) != 1 || lines[0].Text != "Hello" {
+		t.Fatalf("lines = %v", lines)
+	}
+	if gotUA != lrcLibUserAgent {
+		t.Fatalf("User-Agent = %q, want %q", gotUA, lrcLibUserAgent)
+	}
+	if !strings.Contains(gotUA, "music-tui") || !strings.Contains(gotUA, "github.com/lonsty/music-tui") {
+		t.Fatalf("User-Agent should identify music-tui and the repo: %q", gotUA)
+	}
+}
+
+func TestLrcLibProvider_Fetch_SearchFallback(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path == "/api/get" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]lrcLibResponse{
+			{ID: 1, ArtistName: "Other", SyncedLyrics: "[00:01.00]Wrong\n"},
+			{ID: 2, ArtistName: "Adele", SyncedLyrics: "[00:02.00]Right\n"},
+		})
+	}))
+	defer srv.Close()
+	withTestBase(t, srv.URL+"/api")
+
+	p := NewLrcLibProvider()
+	lines, err := p.Fetch(context.Background(), library.Track{Title: "Hello", Artist: "Adele"})
+	if err != nil {
+		t.Fatalf("Fetch error: %v", err)
+	}
+	if len(lines) != 1 || lines[0].Text != "Right" {
+		t.Fatalf("lines = %v, want Right", lines)
+	}
+	if len(paths) != 2 || paths[0] != "/api/get" || paths[1] != "/api/search" {
+		t.Fatalf("request paths = %v", paths)
+	}
+}
+
+func TestLrcLibProvider_Fetch_AllMissReturnsNil(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/get" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]lrcLibResponse{})
+	}))
+	defer srv.Close()
+	withTestBase(t, srv.URL+"/api")
+
+	lines, err := NewLrcLibProvider().Fetch(context.Background(), library.Track{Title: "X", Artist: "Y"})
+	if err != nil || lines != nil {
+		t.Fatalf("lines=%v err=%v, want nil,nil", lines, err)
+	}
+}
+
+func TestLrcLibProvider_Fetch_Timeout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	withTestBase(t, srv.URL+"/api")
+
+	p := &LrcLibProvider{client: &http.Client{Timeout: 10 * time.Millisecond}}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := p.Fetch(ctx, library.Track{Title: "Hello", Artist: "Adele"})
+	if err == nil {
+		t.Fatal("expected timeout error")
 	}
 }

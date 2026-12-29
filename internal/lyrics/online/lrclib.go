@@ -16,12 +16,15 @@ import (
 	"github.com/lonsty/music-tui/internal/lyrics"
 )
 
+// lrcLibBaseURL is the API base; it is a variable so tests can point it at
+// an httptest server.
+var lrcLibBaseURL = "https://lrclib.net/api"
+
 const (
-	lrcLibBaseURL = "https://lrclib.net/api"
 	// lrcLibTimeout is the per-request HTTP timeout.
 	lrcLibTimeout = 10 * time.Second
 	// lrcLibUserAgent identifies the client to lrclib.net.
-	lrcLibUserAgent = "music-tui/0.1 (https://github.com/eilianxiao/music-tui)"
+	lrcLibUserAgent = "music-tui (https://github.com/lonsty/music-tui)"
 )
 
 // LrcLibProvider fetches lyrics from lrclib.net.

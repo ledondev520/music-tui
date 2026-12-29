@@ -34,6 +34,7 @@
 
 ### Fixed
 
+- 在线歌词请求的 User-Agent 修正为 `music-tui (https://github.com/lonsty/music-tui)`；README 补充歌词来源、缓存与偏移说明。
 - 移除 `internal/audio` 测试中硬编码的个人本机音频路径；未设置 `MUSIC_TUI_TEST_MP3` 时直接跳过，README 补充该环境变量说明。
 - 修正 README 功能表、依赖列表与数据存储表与实现不一致的过时描述。
 - 修复 `applyFormatPreference` 在 lossless-only / MP3-only 偏好下原地过滤、污染曲库顺序的问题。
