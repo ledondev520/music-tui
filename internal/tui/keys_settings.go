@@ -77,15 +77,15 @@ func (a *App) settingsActivateField() tea.Cmd {
 	switch a.settingsActive {
 	case settingsFieldMusicDir:
 		a.settingsEditing = true
-		a.musicDirInput.Focus()
+		cmd := a.musicDirInput.Focus()
 		a.musicDirInput.CursorEnd()
-		return nil
+		return cmd
 
 	case settingsFieldChipOpts:
 		a.settingsEditing = true
-		a.settingsInput.Focus()
+		cmd := a.settingsInput.Focus()
 		a.settingsInput.CursorEnd()
-		return nil
+		return cmd
 
 	case settingsFieldLanguage:
 		if ActiveLang() == LangEN {

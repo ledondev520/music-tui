@@ -840,3 +840,48 @@ func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
 		t.Fatal("idle blinkActiveInput returned a command")
 	}
 }
+
+func TestInputActionsStartCursorBlink(t *testing.T) {
+	// Search action must return the Focus command so the cursor blinks
+	// immediately.
+	a := testApp()
+	a.searchInput.Cursor.BlinkSpeed = time.Millisecond
+	cmd, handled := a.globalAction(actionSearch, runeMsg("/"))
+	if !handled {
+		t.Fatal("library.search not handled")
+	}
+	if cmd == nil {
+		t.Fatal("library.search returned nil command, cursor blink not started")
+	}
+	if _, ok := cmd().(cursor.BlinkMsg); !ok {
+		t.Fatal("library.search focus cmd did not produce cursor.BlinkMsg")
+	}
+
+	// Entering settings edit mode must return the Focus command as well.
+	for _, field := range []settingsField{settingsFieldMusicDir, settingsFieldChipOpts} {
+		b := testApp()
+		b.activeOvl = overlaySettings
+		b.settingsActive = field
+		b.musicDirInput = textinput.New()
+		b.musicDirInput.Cursor.BlinkSpeed = time.Millisecond
+		b.settingsInput = textinput.New()
+		b.settingsInput.Cursor.BlinkSpeed = time.Millisecond
+		cmd := b.settingsActivateField()
+		if cmd == nil {
+			t.Fatalf("settings field %v edit returned nil command, cursor blink not started", field)
+		}
+		msg := cmd()
+		if _, ok := msg.(cursor.BlinkMsg); !ok {
+			t.Fatalf("settings field %v focus cmd produced %T, want cursor.BlinkMsg", field, msg)
+		}
+	}
+
+	// Playlist new-name input keeps returning a blink command.
+	p := testApp()
+	p.activeTab = tabPlaylist
+	p.nameInput = textinput.New()
+	p.nameInput.Cursor.BlinkSpeed = time.Millisecond
+	if cmd := p.handlePlaylistListAction(actionPlaylistNew, runeMsg("N")); cmd == nil {
+		t.Fatal("playlist.new returned nil command, cursor blink not started")
+	}
+}

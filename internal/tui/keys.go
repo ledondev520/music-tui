@@ -297,9 +297,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case actionSearch:
 		a.activeOvl = overlaySearch
-		a.searchInput.Focus()
+		cmd := a.searchInput.Focus()
 		a.searchInput.CursorEnd()
-		return nil, true
+		return cmd, true
 	case actionLike:
 		if target := a.likeTarget(); target != nil {
 			return a.cmdToggleFavorite(*target), true

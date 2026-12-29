@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
@@ -76,16 +75,14 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		a.renamePlaylistID = ""
 		a.nameInput.SetValue("")
 		a.nameInput.Placeholder = T("playlist_new_prompt")
-		a.nameInput.Focus()
-		return textinput.Blink
+		return a.nameInput.Focus()
 	case actionPlaylistRename:
 		if pl := a.currentPlaylist(); pl.ID != "" && pl.ID != store.FavoritesPlaylistID {
 			a.inputMode = playlistInputRename
 			a.renamePlaylistID = pl.ID
 			a.nameInput.SetValue(pl.Name)
 			a.nameInput.Placeholder = T("playlist_rename_prompt")
-			a.nameInput.Focus()
-			return textinput.Blink
+			return a.nameInput.Focus()
 		}
 	case actionPlaylistDelete:
 		if pl := a.currentPlaylist(); pl.ID != "" && pl.ID != store.FavoritesPlaylistID {
@@ -258,8 +255,7 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		a.ovlNewTrackID = ct.ID
 		a.nameInput.Placeholder = T("playlist_new_prompt")
 		a.nameInput.SetValue("")
-		a.nameInput.Focus()
-		return textinput.Blink
+		return a.nameInput.Focus()
 	case actionNavDown:
 		if a.ovlPlCursor < len(a.ovlPlaylists)-1 {
 			a.ovlPlCursor++

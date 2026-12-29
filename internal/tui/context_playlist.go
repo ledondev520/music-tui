@@ -6,7 +6,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/lonsty/music-tui/internal/library"
 )
 
@@ -113,10 +112,10 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				a.addingTracks = true
 				a.addDelta = make(map[string]int)
 				a.addInput.SetValue("")
-				a.addInput.Focus()
+				cmd := a.addInput.Focus()
 				a.applyAddFilter()
 				a.addCursor = 0
-				return true, textinput.Blink
+				return true, cmd
 			}
 			return false, nil
 		},
