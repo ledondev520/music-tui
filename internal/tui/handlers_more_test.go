@@ -969,6 +969,28 @@ func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 	}
 }
 
+func TestGroupSearchCancelPreservesGroupCursor(t *testing.T) {
+	a := groupTestApp()
+	a.groupCursor = 1 // Beta
+	a.handleKey(runeMsg("/"))
+	for _, k := range []string{"t", "h"} {
+		a.handleKey(runeMsg(k))
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view during group search = %v, want tracks", a.view)
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.view != libraryViewAlbums {
+		t.Fatalf("view after cancel = %v, want albums", a.view)
+	}
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor after cancel = %d, want preserved 1", a.groupCursor)
+	}
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen after cancel = %d, want 3", a.filteredLen())
+	}
+}
+
 func TestViewTracksAfterDrilldownRefreshesRowMarquee(t *testing.T) {
 	a := groupTestApp()
 	a.mqRow = NewMarquee("", marqueeSep)

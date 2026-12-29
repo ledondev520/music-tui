@@ -178,7 +178,8 @@ func (a *App) syncSearchLibraryView(active bool) {
 	if a.prevView != libraryViewTracks {
 		a.view = a.prevView
 		a.prevView = libraryViewTracks
-		a.groupCursor = 0
+		// Keep the group cursor so searching from a selected album/artist
+		// returns to that same group instead of jumping back to the top.
 	}
 }
 
