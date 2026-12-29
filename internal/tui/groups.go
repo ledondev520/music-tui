@@ -74,15 +74,20 @@ func (a *App) activeGroups() []trackGroup {
 
 func (a *App) activeGroupCount() int { return len(a.activeGroups()) }
 
-// groupTitle localises empty album/artist names.
+// groupTitle localises empty album/artist names and the untagged-artist
+// sentinel so group titles follow the active UI language.
 func (a *App) groupTitle(g trackGroup) string {
-	if strings.TrimSpace(g.Title) != "" {
+	title := strings.TrimSpace(g.Title)
+	if a.view == libraryViewAlbums {
+		if title == "" {
+			return T("unknown_album")
+		}
 		return g.Title
 	}
-	if a.view == libraryViewAlbums {
-		return T("unknown_album")
+	if title == "" || title == "Unknown Artist" {
+		return T("unknown_artist")
 	}
-	return T("unknown_artist")
+	return g.Title
 }
 
 // groupSubtitle localises the unspecified artist sentinel.

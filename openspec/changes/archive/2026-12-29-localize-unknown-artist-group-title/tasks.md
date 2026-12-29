@@ -1,0 +1,3 @@
+- [x] 1. Artists 分组未知艺术家标题按当前语言本地化。
+- [x] 2. 新增中文界面下 Artists 未知分组标题本地化的测试。
+- [x] 3. 更新 `app-shell` 规格并运行 `openspec validate` 与全套 CI 门禁。

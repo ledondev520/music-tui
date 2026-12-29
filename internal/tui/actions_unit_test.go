@@ -169,6 +169,36 @@ func TestGroupTitleAndSubtitleFallback(t *testing.T) {
 	}
 }
 
+func TestGroupTitleLocalizesUnknownArtist(t *testing.T) {
+	old := ActiveLang()
+	t.Cleanup(func() { SetLang(old) })
+	a := testApp()
+	a.view = libraryViewArtists
+
+	SetLang(LangZH)
+	if got := a.groupTitle(trackGroup{Title: "Unknown Artist"}); got != "未知艺术家" {
+		t.Fatalf("ZH unknown artist title = %q, want 未知艺术家", got)
+	}
+	SetLang(LangEN)
+	if got := a.groupTitle(trackGroup{Title: "Unknown Artist"}); got != "Unknown Artist" {
+		t.Fatalf("EN unknown artist title = %q, want Unknown Artist", got)
+	}
+	if got := a.groupTitle(trackGroup{Title: "Miles Davis"}); got != "Miles Davis" {
+		t.Fatalf("known artist title = %q", got)
+	}
+
+	// Album view localises only an empty title; a real album named
+	// "Unknown Artist" keeps its name.
+	a.view = libraryViewAlbums
+	SetLang(LangZH)
+	if got := a.groupTitle(trackGroup{}); got != "未知专辑" {
+		t.Fatalf("ZH unknown album title = %q, want 未知专辑", got)
+	}
+	if got := a.groupTitle(trackGroup{Title: "Unknown Artist"}); got != "Unknown Artist" {
+		t.Fatalf("album literally titled Unknown Artist = %q", got)
+	}
+}
+
 func TestCmdPlayPrevEmptyReturnsNil(t *testing.T) {
 	a := testApp()
 	if cmd := a.cmdPlayPrev(); cmd != nil {
