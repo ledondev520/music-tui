@@ -226,7 +226,7 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionNavPageDown:
 		if n := len(a.addResults); n > 0 {
-			a.addCursor += a.trackPageSize()
+			a.addCursor += a.addTracksPageSize()
 			if a.addCursor >= n {
 				a.addCursor = n - 1
 			}
@@ -234,7 +234,7 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionNavPageUp:
 		if n := len(a.addResults); n > 0 {
-			a.addCursor -= a.trackPageSize()
+			a.addCursor -= a.addTracksPageSize()
 			if a.addCursor < 0 {
 				a.addCursor = 0
 			}

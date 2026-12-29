@@ -54,7 +54,7 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionNavPageDown:
 		if n := a.filteredLen(); n > 0 {
-			a.cursorPos += a.trackPageSize()
+			a.cursorPos += a.searchPageSize()
 			if a.cursorPos >= n {
 				a.cursorPos = n - 1
 			}
@@ -63,7 +63,7 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionNavPageUp:
 		if n := a.filteredLen(); n > 0 {
-			a.cursorPos -= a.trackPageSize()
+			a.cursorPos -= a.searchPageSize()
 			if a.cursorPos < 0 {
 				a.cursorPos = 0
 			}

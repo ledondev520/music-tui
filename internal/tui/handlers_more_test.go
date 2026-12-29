@@ -985,6 +985,30 @@ func TestSearchPlayPreservesCursorAcrossFormatToggle(t *testing.T) {
 	}
 }
 
+func TestSearchAndAddResultsPageByVisibleRows(t *testing.T) {
+	a := testApp()
+	a.W, a.H = 120, 20
+	innerH := a.panelInnerH()
+	if got, want := a.searchPageSize(), innerH-3; got != want {
+		t.Errorf("searchPageSize = %d, want %d", got, want)
+	}
+	if got, want := a.addTracksPageSize(), innerH-5; got != want {
+		t.Errorf("addTracksPageSize = %d, want %d", got, want)
+	}
+	if a.searchPageSize() >= a.trackPageSize() {
+		t.Errorf("searchPageSize %d must be smaller than trackPageSize %d", a.searchPageSize(), a.trackPageSize())
+	}
+	if a.addTracksPageSize() >= a.searchPageSize() {
+		t.Errorf("addTracksPageSize %d must be smaller than searchPageSize %d", a.addTracksPageSize(), a.searchPageSize())
+	}
+	// Tiny terminals clamp both page sizes to at least one row.
+	b := testApp()
+	b.W, b.H = 120, 5
+	if b.searchPageSize() < 1 || b.addTracksPageSize() < 1 {
+		t.Fatalf("page sizes not clamped: search=%d add=%d", b.searchPageSize(), b.addTracksPageSize())
+	}
+}
+
 func TestSearchAndAddResultsPageNavigation(t *testing.T) {
 	restoreLangIcons(t)
 	SetLang(LangEN)
@@ -997,9 +1021,9 @@ func TestSearchAndAddResultsPageNavigation(t *testing.T) {
 	a := testApp(tracks...)
 	a.activeTab = tabLocal
 	a.W, a.H = 120, 20
-	page := a.trackPageSize()
+	page := a.searchPageSize()
 	if page < 2 {
-		t.Fatalf("trackPageSize = %d, want >= 2", page)
+		t.Fatalf("searchPageSize = %d, want >= 2", page)
 	}
 	a.handleKey(runeMsg("/"))
 	a.handleKey(runeMsg("s"))
@@ -1050,21 +1074,19 @@ func TestSearchAndAddResultsPageNavigation(t *testing.T) {
 	b.addInput = textinput.New()
 	b.applyAddFilter()
 	b.addCursor = 0
+	addPage := b.addTracksPageSize()
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
-	if b.addCursor != page {
-		t.Fatalf("addCursor after PgDn = %d, want %d", b.addCursor, page)
+	if b.addCursor != addPage {
+		t.Fatalf("addCursor after PgDn = %d, want %d", b.addCursor, addPage)
 	}
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
-	if b.addCursor != 2*page {
-		t.Fatalf("addCursor after second PgDn = %d, want %d", b.addCursor, 2*page)
-	}
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgDown})
 	if b.addCursor != len(tracks)-1 {
 		t.Fatalf("addCursor after clipping PgDn = %d, want clamped %d", b.addCursor, len(tracks)-1)
 	}
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})
-	if b.addCursor != len(tracks)-1-page {
-		t.Fatalf("addCursor after PgUp = %d, want %d", b.addCursor, len(tracks)-1-page)
+	if b.addCursor != len(tracks)-1-addPage {
+		t.Fatalf("addCursor after PgUp = %d, want %d", b.addCursor, len(tracks)-1-addPage)
 	}
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})
 	b.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyPgUp})

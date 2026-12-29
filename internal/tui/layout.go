@@ -58,6 +58,28 @@ func (a *App) trackPageSize() int {
 	return n
 }
 
+// searchPageSize is the number of result rows visible in the search panel:
+// the inner panel height minus the search input row, the input footer and
+// the divider (3 rows).
+func (a *App) searchPageSize() int {
+	n := a.panelInnerH() - 3
+	if n < 1 {
+		return 1
+	}
+	return n
+}
+
+// addTracksPageSize is the number of result rows visible in the playlist
+// add-tracks panel: the inner panel height minus its fixed 5 header rows
+// (title, divider, input, footer, divider).
+func (a *App) addTracksPageSize() int {
+	n := a.panelInnerH() - 5
+	if n < 1 {
+		return 1
+	}
+	return n
+}
+
 // showMiniPlayer returns true when the terminal is wide enough and the right
 // panel is not collapsed.
 func (a *App) showMiniPlayer() bool { return !a.rightCollapsed && a.W >= miniPlayerMinWidth }
