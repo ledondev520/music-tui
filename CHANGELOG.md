@@ -18,6 +18,7 @@
 
 ### Changed
 
+- lossless-first 格式过滤改为每曲目一次 dedup key 计算与 bool 标记输出；10k ApplyFilter 分配 80,070 → 40,071。
 - 搜索匹配改为无分配的 ASCII 大小写折叠路径（`containsFold`），非 ASCII 回退到原实现；10k 曲库 Title 搜索分配从 10,001 次降到 1 次。
 - `truncate` 渲染辅助改为基于 `ansi.Truncate`（grapheme/ANSI 感知），替换逐 rune 宽度计算。
 - `--version` 在未注入版本时回退读取 Go 模块构建信息（支持 `go install ...@vX.Y.Z`），仍无则显示 `dev`；`.gitignore` 的二进制规则改为仅匹配仓库根，补回并跟踪 `cmd/music-tui/main_test.go`。

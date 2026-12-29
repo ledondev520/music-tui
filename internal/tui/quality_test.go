@@ -191,3 +191,36 @@ func (a *App) cleanupNoPanic(t *testing.T) {
 	}()
 	a.Cleanup()
 }
+
+func TestLosslessFirstKeepsBestPerGroupInOrder(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Song", Artist: "A", Album: "Al", FileFormat: "MP3"},
+		{ID: "2", Title: "Song", Artist: "A", Album: "Al", FileFormat: "FLAC"},
+		{ID: "3", Title: "Other", Artist: "A", Album: "Al", FileFormat: "OGG"},
+		{ID: "4", Title: "Solo", Artist: "B", Album: "B", FileFormat: "MP3"},
+	}
+	got := applyFormatPreference(tracks, formatPrefLosslessFirst)
+	var ids []string
+	for _, tr := range got {
+		ids = append(ids, tr.ID)
+	}
+	want := []string{"2", "3", "4"}
+	if len(ids) != len(want) {
+		t.Fatalf("ids = %v, want %v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("ids = %v, want %v", ids, want)
+		}
+	}
+
+	idxs := applyFormatPreferenceIndices(tracks, []int{0, 1, 2, 3}, formatPrefLosslessFirst)
+	if len(idxs) != 3 || idxs[0] != 1 || idxs[1] != 2 || idxs[2] != 3 {
+		t.Fatalf("idxs = %v, want [1 2 3]", idxs)
+	}
+	// A filtered subset must still be handled.
+	sub := applyFormatPreferenceIndices(tracks, []int{0, 2}, formatPrefLosslessFirst)
+	if len(sub) != 2 || sub[0] != 0 || sub[1] != 2 {
+		t.Fatalf("subset idxs = %v, want [0 2]", sub)
+	}
+}

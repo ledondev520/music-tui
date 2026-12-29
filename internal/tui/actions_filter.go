@@ -114,9 +114,13 @@ func applyFormatPreferenceIndices(tracks []library.Track, idxs []int, pref forma
 				best[key] = entry{pos: i, quality: q}
 			}
 		}
+		keep := make([]bool, len(tracks))
+		for _, e := range best {
+			keep[e.pos] = true
+		}
 		out := make([]int, 0, len(best))
 		for _, i := range idxs {
-			if e := best[formatDedupKey(&tracks[i])]; e.pos == i {
+			if keep[i] {
 				out = append(out, i)
 			}
 		}
@@ -177,8 +181,8 @@ func applyFormatPreference(tracks []library.Track, pref formatPreference) []libr
 				best[key] = entry{idx: i, quality: q}
 			}
 		}
-		// Collect winners in original order using an index set.
-		keep := make(map[int]bool, len(best))
+		// Collect winners in original order using a bool index.
+		keep := make([]bool, len(tracks))
 		for _, e := range best {
 			keep[e.idx] = true
 		}
