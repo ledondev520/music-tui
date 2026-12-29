@@ -308,6 +308,48 @@ func TestSettingsCommitNormalizesInputs(t *testing.T) {
 	}
 }
 
+func TestLanguageToggleRefreshesSelectedRowMarquee(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a, _ := newSettingsTestApp(t)
+
+	// Local list: track with an empty Artist gets the localised
+	// unknown-artist label in rowMidText.
+	untagged := library.Track{ID: "t1", Title: "One", Album: "X", Path: "/m/a.mp3", FileFormat: "MP3"}
+	a.tracks = []library.Track{untagged}
+	a.applyFilter()
+	a.cursorPos = 0
+	a.syncRowMarquee()
+
+	a.settingsActive = settingsFieldLanguage
+	a.activeOvl = overlaySettings
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+
+	if ActiveLang() != LangZH {
+		t.Fatalf("language = %v, want ZH", ActiveLang())
+	}
+	if a.mqRow.text != rowMidText(untagged) {
+		t.Fatalf("row marquee after language toggle = %q, want %q", a.mqRow.text, rowMidText(untagged))
+	}
+
+	// Playlist track level refreshes the playlist selection, not Local.
+	plTrack := library.Track{ID: "pt", Title: "Song", Album: "P", Path: "/m/p.mp3", FileFormat: "MP3"}
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+	a.plTracks = []library.Track{plTrack}
+	a.trackCursor = 0
+	a.syncPlaylistTrackMarquee()
+
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveLang() != LangEN {
+		t.Fatalf("language = %v, want EN", ActiveLang())
+	}
+	if a.mqRow.text != rowMidText(plTrack) {
+		t.Fatalf("playlist row marquee after language toggle = %q, want %q", a.mqRow.text, rowMidText(plTrack))
+	}
+}
+
 func TestSettingsCloseOnEsc(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)

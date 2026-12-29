@@ -203,6 +203,13 @@ func (a *App) refreshLocalizedUI() {
 	a.setTrackMarqueeTexts()
 	a.syncPlaylistRowMarquee()
 	a.refreshPlListMaxColW()
+	// The selected track row's marquee text is cached and may include the
+	// localised unknown-artist label; refresh it for the view on screen.
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		a.syncPlaylistTrackMarquee()
+	} else {
+		a.syncRowMarquee()
+	}
 }
 
 // refreshLocalizedPlaceholders updates every textinput placeholder that is
