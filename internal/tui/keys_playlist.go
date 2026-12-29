@@ -42,6 +42,22 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			a.listCursor = len(a.playlists) - 1
 			a.syncPlaylistRowMarquee()
 		}
+	case actionNavPageDown:
+		if len(a.playlists) > 0 {
+			a.listCursor += a.trackPageSize()
+			if a.listCursor >= len(a.playlists) {
+				a.listCursor = len(a.playlists) - 1
+			}
+			a.syncPlaylistRowMarquee()
+		}
+	case actionNavPageUp:
+		if len(a.playlists) > 0 {
+			a.listCursor -= a.trackPageSize()
+			if a.listCursor < 0 {
+				a.listCursor = 0
+			}
+			a.syncPlaylistRowMarquee()
+		}
 	case actionOpenPlaylist:
 		if len(a.playlists) == 0 {
 			return nil

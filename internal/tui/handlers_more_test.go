@@ -444,6 +444,60 @@ func TestGroupPageNavigation(t *testing.T) {
 	}
 }
 
+func TestPlaylistListPageNavigation(t *testing.T) {
+	a := testApp()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthList
+	a.W, a.H = 120, 12
+	page := a.trackPageSize()
+	if page < 3 {
+		t.Fatalf("trackPageSize = %d, want >= 3", page)
+	}
+	for i := 0; i < page+4; i++ {
+		a.playlists = append(a.playlists, store.Playlist{ID: "p" + string(rune('a'+i)), Name: "P" + string(rune('a'+i))})
+	}
+
+	// PgDown moves one viewport height and syncs the selected-row marquee.
+	a.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.listCursor != page {
+		t.Fatalf("listCursor after PgDn = %d, want %d", a.listCursor, page)
+	}
+	if got := a.playlists[a.listCursor].Name; a.mqPlRow.text != got {
+		t.Fatalf("mqPlRow after PgDn = %q, want %q", a.mqPlRow.text, got)
+	}
+	// Second PgDown clamps to the last playlist.
+	a.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.listCursor != len(a.playlists)-1 {
+		t.Fatalf("listCursor after second PgDn = %d, want %d", a.listCursor, len(a.playlists)-1)
+	}
+	// Ctrl+U is equivalent to PgUp.
+	a.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.listCursor != len(a.playlists)-1-page {
+		t.Fatalf("listCursor after Ctrl+U = %d, want %d", a.listCursor, len(a.playlists)-1-page)
+	}
+	a.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.listCursor != 0 {
+		t.Fatalf("listCursor after PgUp = %d, want 0", a.listCursor)
+	}
+	// Page up on the first item clamps at 0.
+	a.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.listCursor != 0 {
+		t.Fatalf("listCursor after PgUp at top = %d, want 0", a.listCursor)
+	}
+
+	// Empty list is a safe no-op.
+	b := testApp()
+	b.mqPlRow = NewMarquee("", marqueeSep)
+	b.activeTab = tabPlaylist
+	b.depth = playlistDepthList
+	b.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	b.handlePlaylistListKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if b.listCursor != 0 {
+		t.Fatalf("empty playlist list cursor = %d, want 0", b.listCursor)
+	}
+}
+
 func TestDeletePlaylistConfirmLocksTarget(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {

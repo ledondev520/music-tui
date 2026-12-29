@@ -1,0 +1,4 @@
+- [x] 1. 在 `handlePlaylistListAction` 实现歌单列表翻页并与 `trackPageSize` 对齐。
+- [x] 2. 键位注册表为 `nav.page_down` / `nav.page_up` 增加 `scopePlaylistList`，重新生成 README。
+- [x] 3. 新增歌单列表翻页与夹紧测试。
+- [x] 4. 更新 `keybinding-system` / `library-browsing` / `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。
