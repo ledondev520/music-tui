@@ -21,10 +21,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.lyricsVP.Height = a.fullBodyH() - 4
 		return a, nil
 
+	case scanProgressMsg:
+		if !a.loading {
+			return a, nil
+		}
+		a.scanDone = msg.done
+		a.scanTotal = msg.total
+		return a, nil
+
 	case scanDoneMsg:
 		a.loading = false
 		a.scanCancel = nil
 		a.scanErr = msg.err
+		a.scanDone = 0
+		a.scanTotal = 0
 		// Update tracks regardless of error: cmdSyncLibrary always returns
 		// whatever is in the DB even when syncErr is non-nil, so we show
 		// the existing library and surface the error in the status bar.

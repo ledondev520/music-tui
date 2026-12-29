@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/lonsty/music-tui/internal/library"
@@ -19,6 +20,7 @@ func (a *App) cmdSyncLibrary() tea.Cmd {
 	}
 	dir := a.musicDir
 	st := a.st
+	send := a.scanSend
 
 	// Cancel any previous scan before starting a new one.
 	if a.scanCancel != nil {
@@ -30,7 +32,19 @@ func (a *App) cmdSyncLibrary() tea.Cmd {
 	return func() tea.Msg {
 		defer cancel()
 		coverDir, _ := store.CoverCacheDir()
-		_, _, _, syncErr := store.SyncDir(ctx, dir, st, coverDir, nil)
+		var lastSend time.Time
+		onProgress := func(done, total int) {
+			if send == nil {
+				return
+			}
+			now := time.Now()
+			if done < total && !lastSend.IsZero() && now.Sub(lastSend) < scanProgressInterval {
+				return
+			}
+			lastSend = now
+			send(scanProgressMsg{done: done, total: total})
+		}
+		_, _, _, syncErr := store.SyncDir(ctx, dir, st, coverDir, onProgress)
 		tracks, dbErr := st.AllTracks()
 		if dbErr != nil {
 			return scanDoneMsg{err: dbErr}
@@ -42,4 +56,14 @@ func (a *App) cmdSyncLibrary() tea.Cmd {
 		}
 		return scanDoneMsg{tracks: tracks, err: syncErr}
 	}
+}
+
+// scanProgressInterval throttles scan progress messages so large libraries do
+// not flood the update loop.
+const scanProgressInterval = 200 * time.Millisecond
+
+// scanProgressMsg reports how many files the active scan has processed.
+type scanProgressMsg struct {
+	done  int
+	total int
 }

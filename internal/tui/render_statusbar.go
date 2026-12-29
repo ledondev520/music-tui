@@ -44,7 +44,11 @@ func (a *App) currentHintScope() Scope {
 // narrow terminals drop slots 4, 3, 2 in that order.
 func (a *App) renderStatusBar() string {
 	if a.loading {
-		return styleStatusLine.Render("  " + iconSpinner() + "  " + T("scanning_library"))
+		text := T("scanning_library")
+		if a.scanTotal > 0 {
+			text = fmt.Sprintf(T("scanning_progress"), a.scanDone, a.scanTotal)
+		}
+		return styleStatusLine.Render("  " + iconSpinner() + "  " + text)
 	}
 	if a.scanErr != nil {
 		return styleStatusLine.Render("  " + iconError() + "  " + fmt.Sprintf(T("sync_error"), a.scanErr.Error()))

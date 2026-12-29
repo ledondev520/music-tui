@@ -675,3 +675,42 @@ func TestScanDoneKeepsPlayingTrackHiddenByFilter(t *testing.T) {
 		t.Fatal("hidden-but-present track reported as removed")
 	}
 }
+
+func TestScanProgressUpdatesStatusBar(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := updateApp(t)
+	a.W, a.H = 100, 30
+	a.loading = true
+
+	a.Update(scanProgressMsg{done: 3, total: 10})
+	if a.scanDone != 3 || a.scanTotal != 10 {
+		t.Fatalf("scan progress = %d/%d, want 3/10", a.scanDone, a.scanTotal)
+	}
+	bar := auditANSI.ReplaceAllString(a.renderStatusBar(), "")
+	if !strings.Contains(bar, "3/10") {
+		t.Fatalf("status bar missing scan progress: %q", bar)
+	}
+
+	// Progress is ignored once loading finished.
+	b := updateApp(t)
+	b.loading = false
+	b.Update(scanProgressMsg{done: 1, total: 2})
+	if b.scanTotal != 0 {
+		t.Fatalf("progress applied while not loading: %d/%d", b.scanDone, b.scanTotal)
+	}
+
+	// scanDoneMsg clears the counters and shows the result message.
+	a.libScanFromReload = true
+	a.Update(scanDoneMsg{tracks: a.tracks})
+	if a.scanDone != 0 || a.scanTotal != 0 {
+		t.Fatalf("scan counters not reset: %d/%d", a.scanDone, a.scanTotal)
+	}
+	if a.loading {
+		t.Fatal("loading still true after scanDoneMsg")
+	}
+	bar = auditANSI.ReplaceAllString(a.renderStatusBar(), "")
+	if strings.Contains(bar, "/10") {
+		t.Fatalf("status bar still shows stale progress: %q", bar)
+	}
+}

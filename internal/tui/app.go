@@ -77,8 +77,14 @@ type App struct {
 	quitArmedAt       time.Time // first q press; a second q within the window quits
 
 	// ── Loading ──────────────────────────────────────────────────────────────
-	loading bool
-	scanErr error
+	loading   bool
+	scanErr   error
+	scanDone  int // files processed by the active scan (0 when unknown)
+	scanTotal int // files discovered by the active scan (0 when unknown)
+
+	// scanSend forwards scan progress messages to the running tea.Program.
+	// It is nil in tests and headless usage.
+	scanSend func(tea.Msg)
 
 	// ── Network request cancellation ─────────────────────────────────────────
 	// netCancel cancels the most recent in-flight network request (lyrics fetch,
@@ -225,6 +231,7 @@ func (a *App) reportPersistErr(err error) {
 // WithProgram wires the audio "done" callback to send a trackDoneMsg.
 // Must be called after tea.NewProgram is created.
 func (a *App) WithProgram(p *tea.Program) {
+	a.scanSend = p.Send
 	if a.player == nil {
 		return
 	}
