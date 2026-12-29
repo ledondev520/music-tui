@@ -252,7 +252,22 @@ func (a *App) clipToTerminal(s string) string {
 }
 
 func (a *App) render() string {
-	return a.clipToTerminal(a.renderUnclipped())
+	return a.clipToTerminalHeight(a.clipToTerminal(a.renderUnclipped()))
+}
+
+// clipToTerminalHeight truncates a rendered frame to at most a.H lines.  It is
+// the final guard for very short terminals where even an overlay's fixed
+// chrome (border, padding, title, hints) is taller than the screen; frames
+// that already fit are returned unchanged.
+func (a *App) clipToTerminalHeight(s string) string {
+	if a.H <= 0 {
+		return s
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) <= a.H {
+		return s
+	}
+	return strings.Join(lines[:a.H], "\n")
 }
 
 func (a *App) renderUnclipped() string {

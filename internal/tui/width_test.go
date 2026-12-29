@@ -266,3 +266,40 @@ func TestGroupListCountColumnExpandsForLongCounts(t *testing.T) {
 		t.Fatalf("panel rows = %d, want 10 (no wrapped extra row):\n%s", rows, out)
 	}
 }
+
+func TestOverlaysStayWithinTerminalHeight(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	overlays := []overlay{
+		overlayHelp, overlayInfo, overlaySettings, overlayQueue,
+		overlayAddToPlaylist, overlayDeletePlaylist,
+	}
+	for _, h := range []int{1, 2, 3, 4, 5, 6, 8, 10, 12} {
+		for _, ovl := range overlays {
+			a := testApp(library.Track{ID: "t1", Title: "T"})
+			a.W, a.H = 80, h
+			a.activeOvl = ovl
+			a.ids = []string{"t1"}
+			a.ovlPlaylists = []store.Playlist{{ID: "p", Name: "P"}}
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Errorf("overlay=%v H=%d panicked: %v", ovl, h, r)
+					}
+				}()
+				out := a.render()
+				if got := len(strings.Split(out, "\n")); got > h {
+					t.Errorf("overlay=%v H=%d rendered %d lines, exceeds terminal height", ovl, h, got)
+				}
+			}()
+		}
+	}
+	// Generous heights are unchanged.
+	a := newGoldenApp(t)
+	a.W, a.H = 100, 30
+	a.activeOvl = overlayQueue
+	a.ids = []string{"t2"}
+	if got := len(strings.Split(a.render(), "\n")); got != a.H {
+		t.Errorf("H=30 queue overlay rendered %d lines, want %d", got, a.H)
+	}
+}
