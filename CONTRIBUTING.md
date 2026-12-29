@@ -16,6 +16,7 @@ make fmt      # gofmt -l 必须无输出
 make build
 make vet
 make test
+make verify   # go generate + git diff，校验 README 键位表等内容是最新的
 ```
 
 `make` 已注入 `CGO_ENABLED=1` 与 `GOTOOLCHAIN=auto`；等价的手动命令为：
