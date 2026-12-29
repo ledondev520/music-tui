@@ -34,10 +34,13 @@ func TestGroupScopeHasNoTracklistLeak(t *testing.T) {
 			t.Fatalf("group scope stack leaks %s", s)
 		}
 	}
-	for _, key := range []string{"a", "i", "e", "E"} {
+	for _, key := range []string{"a", "e", "E"} {
 		if action, ok := registry.Resolve(scopes, runeMsg(key), a); ok {
 			t.Errorf("group view still resolves %q to %s", key, action)
 		}
+	}
+	if got, ok := registry.Resolve(scopes, runeMsg("i"), a); !ok || got != actionTrackInfo {
+		t.Errorf("group view key i resolved to %q, want %s", got, actionTrackInfo)
 	}
 	if got := a.likeTarget(); got == nil || got.ID != "t1" {
 		t.Fatalf("group like target = %v, want selected group's t1", got)

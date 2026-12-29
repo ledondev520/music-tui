@@ -1,0 +1,3 @@
+- [x] 1. 在 group scope 绑定 `library.track_info`。
+- [x] 2. 更新分组视图键位审计测试并新增分组视图 `i` 解析与信息目标测试。
+- [x] 3. 更新 `keybinding-system` 规格、重新生成 README 并运行 `openspec validate` 与全套 CI 门禁。

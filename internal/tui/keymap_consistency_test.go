@@ -240,10 +240,14 @@ func TestDispatchGroupActionsResolve(t *testing.T) {
 	scopes := scopesForPage(a, scopeGroup)
 	// Flat track-list actions must not leak into grouped views: they would
 	// operate on the hidden cursorPos instead of the selected group.
-	for _, key := range []string{"a", "i", "e", "E"} {
+	for _, key := range []string{"a", "e", "E"} {
 		if got, ok := registry.Resolve(scopes, runeMsg(key), a); ok {
 			t.Errorf("group key %q leaked flat action %s", key, got)
 		}
+	}
+	// Track info is read-only and intentionally available in grouped views.
+	if got, ok := registry.Resolve(scopes, runeMsg("i"), a); !ok || got != actionTrackInfo {
+		t.Errorf("group key i resolved to %q, want %s", got, actionTrackInfo)
 	}
 	if got, ok := registry.Resolve(scopes, runeMsg("L"), a); !ok || got != actionLike {
 		t.Errorf("group like action resolved to %q, want library.like", got)
