@@ -6,6 +6,7 @@
 
 ### Added
 
+- 新增 `internal/store` XDG 目录解析（显式环境变量/默认 home 回退与目录创建）、`TrackID`、`TrackMtime`、`SetSettings` 批量往返与 `Open` 错误路径单测。
 - 持久化本地曲库列表光标（`local_cursor`）：退出保存，启动恢复并夹紧；可见的会话曲目仍优先定位。
 - 新增歌词解析器边界测试：LRC/SRT 时间戳、仅元数据/空文件、畸形 HTML/括号、损坏与未过期负缓存、有效 ID3 无 USLT，以及 lrclib instrumental/非 2xx/搜索跳过分支。
 - 队列面板支持 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U` 按可见高度翻页，与曲库列表翻页键一致。
