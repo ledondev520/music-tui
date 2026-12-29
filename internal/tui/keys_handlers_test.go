@@ -1,0 +1,392 @@
+package tui
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/lyrics"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func newSettingsTestApp(t *testing.T) (*App, *store.Store) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	dir := t.TempDir()
+	a := testApp()
+	a.st = st
+	a.musicDir = dir
+	a.activeOvl = overlaySettings
+	a.musicDirInput = textinput.New()
+	a.settingsInput = textinput.New()
+	a.musicDirInput.SetValue(dir)
+	a.settingsInput.SetValue("--sf2 nes")
+	a.activeTab = tabLocal
+	return a, st
+}
+
+func restoreLangIcons(t *testing.T) {
+	t.Helper()
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() {
+		SetLang(oldLang)
+		setIconSet(oldIcons)
+	})
+}
+
+func TestSettingsOverlayNavigationAndToggle(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+
+	a, st := newSettingsTestApp(t)
+	a.settingsActive = settingsFieldMusicDir
+
+	// Down moves to chip options, up wraps back to music dir.
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if a.settingsActive != settingsFieldChipOpts {
+		t.Fatalf("settingsActive = %v, want chip options", a.settingsActive)
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	if a.settingsActive != settingsFieldMusicDir {
+		t.Fatalf("settingsActive = %v, want music dir after wrap", a.settingsActive)
+	}
+	// Up from the first field wraps to the last (icon set).
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
+	if a.settingsActive != settingsFieldIconSet {
+		t.Fatalf("settingsActive = %v, want icon set on wrap", a.settingsActive)
+	}
+
+	// Enter on icon set cycles and persists.
+	before := ActiveIconSet()
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveIconSet() == before {
+		t.Fatal("icon set did not cycle on Enter")
+	}
+	if got, _ := st.GetSetting(store.KeyIconSet); got == "" {
+		t.Fatal("icon set was not persisted")
+	}
+
+	// Language toggle.
+	a.settingsActive = settingsFieldLanguage
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveLang() != LangZH {
+		t.Fatalf("language = %v, want ZH after toggle", ActiveLang())
+	}
+	if got, _ := st.GetSetting(store.KeyLanguage); got != store.ValLanguageZH {
+		t.Fatalf("persisted language = %q, want ZH", got)
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveLang() != LangEN {
+		t.Fatalf("language = %v, want EN after second toggle", ActiveLang())
+	}
+
+	// Format preference cycles and persists.
+	a.settingsActive = settingsFieldFormat
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.formatPref != formatPrefLosslessFirst {
+		t.Fatalf("formatPref = %v, want lossless first", a.formatPref)
+	}
+	if got, _ := st.GetSetting(store.KeyFormatPreference); got != formatPrefKey(formatPrefLosslessFirst) {
+		t.Fatalf("persisted format pref = %q", got)
+	}
+}
+
+func TestSettingsCommitAndCancelTextFields(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+
+	// Chip options edit: Enter enters edit mode, commit persists.
+	a.settingsActive = settingsFieldChipOpts
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if !a.settingsEditing {
+		t.Fatal("Enter did not enter edit mode on chip options")
+	}
+	a.settingsInput.SetValue("--sf2 gameboy")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.settingsEditing {
+		t.Fatal("commit did not exit edit mode")
+	}
+	if a.chip8Options != "--sf2 gameboy" {
+		t.Fatalf("chip8Options = %q, want gameboy", a.chip8Options)
+	}
+	if got, _ := st.GetSetting(store.KeyChip8Options); got != "--sf2 gameboy" {
+		t.Fatalf("persisted chip options = %q", got)
+	}
+
+	// Cancel discards the pending input.
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.settingsInput.SetValue("--sf2 nes")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.settingsEditing {
+		t.Fatal("Esc did not exit edit mode")
+	}
+	if a.chip8Options != "--sf2 gameboy" {
+		t.Fatalf("cancel changed chip8Options to %q", a.chip8Options)
+	}
+
+	// Music dir edit with a non-existent path reports an error and keeps old dir.
+	oldDir := a.musicDir
+	a.settingsActive = settingsFieldMusicDir
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.musicDirInput.SetValue(filepath.Join(t.TempDir(), "missing-dir"))
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir changed to %q on invalid path", a.musicDir)
+	}
+	if a.statusMsg == "" {
+		t.Fatal("expected dir-not-found status message")
+	}
+
+	// Valid dir commits and persists.
+	newDir := t.TempDir()
+	a.settingsActive = settingsFieldMusicDir
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.musicDirInput.SetValue(newDir)
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.musicDir != newDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, newDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != newDir {
+		t.Fatalf("persisted music dir = %q", got)
+	}
+}
+
+func TestSettingsCloseOnEsc(t *testing.T) {
+	restoreLangIcons(t)
+	a, _ := newSettingsTestApp(t)
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v, want none after Esc", a.activeOvl)
+	}
+}
+
+func TestFullscreenLyricBrowseAndSeek(t *testing.T) {
+	a := testApp()
+	a.currentView = viewFullscreen
+	a.lines = []lyrics.Line{
+		{Time: time.Second, Text: "one"},
+		{Time: 3 * time.Second, Text: "two"},
+	}
+	a.synced = true
+	a.activeIdx = 0
+
+	// Browse up clamps at 0.
+	a.handleFullscreenKey(runeMsg("k"))
+	if a.browseCenterIdx != 0 {
+		t.Fatalf("browseCenterIdx = %d, want 0", a.browseCenterIdx)
+	}
+	// Browse down moves to 1 then clamps at the last line.
+	a.handleFullscreenKey(runeMsg("j"))
+	a.handleFullscreenKey(runeMsg("j"))
+	if a.browseCenterIdx != 1 {
+		t.Fatalf("browseCenterIdx = %d, want 1 (clamped)", a.browseCenterIdx)
+	}
+	// Enter seeks to the browsed line and exits browse mode.
+	cmd := a.handleFullscreenKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("Enter did not produce a seek command")
+	}
+	if a.browseCenterIdx != -1 {
+		t.Fatalf("browseCenterIdx = %d, want -1 after seek", a.browseCenterIdx)
+	}
+	// Plain-text lyrics ignore browse actions.
+	a.synced = false
+	a.handleFullscreenKey(runeMsg("j"))
+	if a.browseCenterIdx != -1 {
+		t.Fatalf("plain lyrics browseCenterIdx = %d, want -1", a.browseCenterIdx)
+	}
+}
+
+func TestSearchActionPlayAndCancel(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "1", Title: "alpha"},
+		library.Track{ID: "2", Title: "beta"},
+	)
+	a.activeOvl = overlaySearch
+	a.searchInput.Focus()
+	a.searchInput.SetValue("alpha")
+	a.applyFilter()
+
+	cmd := a.handleSearchKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("Enter in search did not issue a play command")
+	}
+	if a.activeOvl != overlayNone {
+		t.Fatal("Enter did not close the search overlay")
+	}
+
+	// Arrow keys are selectable in search input.
+	a2 := testApp(
+		library.Track{ID: "1", Title: "alpha"},
+		library.Track{ID: "2", Title: "alpha two"},
+	)
+	a2.activeOvl = overlaySearch
+	a2.handleSearchAction(actionNavDown, tea.KeyMsg{Type: tea.KeyDown})
+	if a2.cursorPos != 1 {
+		t.Fatalf("cursorPos after down = %d, want 1", a2.cursorPos)
+	}
+	a2.handleSearchAction(actionNavUp, tea.KeyMsg{Type: tea.KeyUp})
+	if a2.cursorPos != 0 {
+		t.Fatalf("cursorPos after up = %d, want 0", a2.cursorPos)
+	}
+
+	// Cancel clears the query and restores the list.
+	b := testApp(
+		library.Track{ID: "1", Title: "alpha"},
+		library.Track{ID: "2", Title: "beta"},
+	)
+	b.activeOvl = overlaySearch
+	b.searchInput.Focus()
+	b.searchInput.SetValue("beta")
+	b.applyFilter()
+	// Enter through the registry path (scopeInputSearch is modal).
+	b.handleSearchKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if b.activeOvl != overlayNone || b.searchInput.Value() != "" || b.filteredLen() != 2 {
+		t.Fatalf("cancel left state: ovl=%v query=%q len=%d", b.activeOvl, b.searchInput.Value(), b.filteredLen())
+	}
+}
+
+func TestPlaylistNameInputActions(t *testing.T) {
+	a := testApp()
+	a.nameInput = textinput.New()
+	a.inputMode = playlistInputCreate
+	a.nameInput.SetValue("  ")
+	// Empty name is ignored.
+	if cmd := a.handleInputAction(actionCommitName, tea.KeyMsg{Type: tea.KeyEnter}, scopeInputName); cmd != nil {
+		t.Fatal("empty name should not issue a command")
+	}
+	if a.inputMode != playlistInputNone {
+		t.Fatalf("inputMode = %v, want none after commit", a.inputMode)
+	}
+
+	a.inputMode = playlistInputCreate
+	a.nameInput.SetValue("Mix")
+	cmd := a.handleInputAction(actionCommitName, tea.KeyMsg{Type: tea.KeyEnter}, scopeInputName)
+	if cmd == nil {
+		t.Fatal("valid name did not issue create command")
+	}
+	if _, ok := cmd().(playlistsLoadedMsg); !ok {
+		t.Fatalf("unexpected message type %T", cmd())
+	}
+
+	// Cancel clears the input.
+	a.inputMode = playlistInputCreate
+	a.nameInput.SetValue("Draft")
+	a.handleInputAction(actionCancel, tea.KeyMsg{Type: tea.KeyEsc}, scopeInputName)
+	if a.inputMode != playlistInputNone || a.nameInput.Value() != "" {
+		t.Fatalf("cancel left inputMode=%v value=%q", a.inputMode, a.nameInput.Value())
+	}
+}
+
+func TestAddTracksPanelToggleAndSummary(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Title: "one"},
+		library.Track{ID: "t2", Title: "two"},
+	)
+	a.playlists = []store.Playlist{{ID: "p1", Name: "Mix"}}
+	a.plTracks = []library.Track{{ID: "t1", Title: "one"}}
+	a.addingTracks = true
+	a.addInput = textinput.New()
+	a.addDelta = map[string]int{}
+	a.applyAddFilter()
+	a.addCursor = 0
+
+	// Toggle a track already in the playlist → remove delta.
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.addDelta["t1"] != -1 {
+		t.Fatalf("addDelta[t1] = %d, want -1", a.addDelta["t1"])
+	}
+	// Toggle again to cancel.
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.addDelta["t1"] != 0 {
+		t.Fatalf("addDelta[t1] = %d, want 0", a.addDelta["t1"])
+	}
+	// Move down (arrow key binding) and toggle the other track → add delta.
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyDown})
+	if a.addCursor != 1 {
+		t.Fatalf("addCursor = %d, want 1", a.addCursor)
+	}
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.addDelta["t2"] != 1 {
+		t.Fatalf("addDelta[t2] = %d, want 1", a.addDelta["t2"])
+	}
+	// Cancel shows the add/remove summary and resets delta.
+	a.handleAddTracksKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.addingTracks {
+		t.Fatal("Esc did not close add-tracks panel")
+	}
+	if a.statusMsg == "" || a.addDelta != nil {
+		t.Fatalf("status=%q delta=%v, want summary and nil delta", a.statusMsg, a.addDelta)
+	}
+}
+
+func TestEnqueueCursorFrontBackAndDuplicate(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "a", Title: "A"},
+		library.Track{ID: "b", Title: "B"},
+	)
+	ctx := a.localTrackListCtx()
+	a.cursorPos = 1
+	if cmd := a.enqueueCursor(ctx, true); cmd != nil {
+		t.Fatal("enqueueCursor returned a command")
+	}
+	if len(a.ids) != 1 || a.ids[0] != "b" {
+		t.Fatalf("ids = %v, want [b]", a.ids)
+	}
+	a.cursorPos = 0
+	a.enqueueCursor(ctx, false)
+	if len(a.ids) != 2 || a.ids[1] != "a" {
+		t.Fatalf("ids = %v, want [b a]", a.ids)
+	}
+	// Duplicate reports and leaves the queue unchanged.
+	a.enqueueCursor(ctx, true)
+	if len(a.ids) != 2 {
+		t.Fatalf("duplicate changed queue: %v", a.ids)
+	}
+	if a.statusMsg != T("queue_duplicate") {
+		t.Fatalf("status = %q, want duplicate hint", a.statusMsg)
+	}
+}
+
+func TestMarqueeTickScrollsAndWraps(t *testing.T) {
+	m := NewMarquee("A very long track title that certainly overflows", "  •  ")
+	for i := 0; i < marqueePauseTicks; i++ {
+		m.Tick(40)
+		if m.offset != 0 {
+			t.Fatalf("offset moved during pause tick %d: %d", i, m.offset)
+		}
+	}
+	m.Tick(40)
+	if m.offset == 0 {
+		t.Fatal("offset did not advance after pause")
+	}
+	// Short text never scrolls.
+	short := NewMarquee("ok", "  •  ")
+	short.Tick(40)
+	short.Tick(40)
+	if short.offset != 0 {
+		t.Fatalf("short text scrolled to %d", short.offset)
+	}
+}
+
+func TestNextColBoundaryAdvances(t *testing.T) {
+	if got := nextColBoundary("abcdef", 0, 2); got != 2 {
+		t.Fatalf("nextColBoundary(ascii) = %d, want 2", got)
+	}
+	if got := nextColBoundary("世界", 0, 2); got != 2 {
+		t.Fatalf("nextColBoundary(cjk) = %d, want 2", got)
+	}
+	if got := nextColBoundary("", 0, 2); got != 0 {
+		t.Fatalf("nextColBoundary(empty) = %d, want 0", got)
+	}
+}

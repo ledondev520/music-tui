@@ -12,6 +12,7 @@
 - OpenSpec baseline 规格补齐：曲库摄入、播放控制、音频效果、歌词来源链、设置与会话恢复。
 - 渲染 golden 测试与 10k 曲库基准，锁定行为并暴露热路径回归。
 - `internal/library`、`internal/store` 的关键路径单测。
+- 新增 `internal/tui` 键位处理单测：设置面板导航/切换/提交、全屏歌词浏览、搜索动作、歌单命名输入、内联添加面板、队列入队与跑马灯推进（tui 覆盖率 61.1% → 66.5%）。
 - `cmd/genkeys` 替换逻辑抽取为 `replaceGeneratedBlock` 并补充单测（覆盖率 0% → 全覆盖），支持 `-readme` 指定目标文件。
 - 合成 PCM WAV 夹具覆盖 `ParseTrackWithCover` 时长读取与 `LocalSource.Open` 成功解码路径（library 85.0%→88.2%，audio 44.5%→45.2%）。
 - `internal/library` ID3v2 标签/APIC 封面缓存成功路径与 `internal/lyrics` USLT 内嵌歌词回读测试（覆盖率 72.7%→85.0%、78.8%→83.2%）。
