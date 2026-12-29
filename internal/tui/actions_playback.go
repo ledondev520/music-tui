@@ -313,6 +313,13 @@ func (a *App) cmdRetroDown() tea.Cmd {
 // playing track changes or stops so stale lines, highlighting and browse
 // state from the previous track can never be rendered.
 func (a *App) clearLyricsState() {
+	// Cancel any in-flight lyrics request and advance the generation so its
+	// late response is discarded by Update.
+	if a.netCancel != nil {
+		a.netCancel()
+		a.netCancel = nil
+	}
+	a.lyricsGen++
 	a.lines = nil
 	a.activeIdx = -1
 	a.prevActiveIdx = -1

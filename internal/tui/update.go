@@ -346,6 +346,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case lyricsLoadedMsg:
+		// Discard stale results: the lyrics state was reset after this
+		// request started (track change, stop, replay, removal).
+		if msg.gen != a.lyricsGen {
+			return a, nil
+		}
 		// Discard stale results — track may have changed while loading.
 		if a.currentTrack != nil && msg.trackID == a.currentTrack.ID {
 			if msg.err != nil {

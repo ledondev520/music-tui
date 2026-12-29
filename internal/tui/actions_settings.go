@@ -83,12 +83,14 @@ func (a *App) cmdLoadLyrics(track library.Track) tea.Cmd {
 	a.netCancel = cancel
 
 	id := track.ID
+	gen := a.lyricsGen
 	p := a.provider // capture; safe — provider is read-only after NewApp
 	st := a.st
 	return func() tea.Msg {
 		defer cancel()
 		lines, err := p.Fetch(ctx, track)
 		return lyricsLoadedMsg{
+			gen:     gen,
 			trackID: id,
 			lines:   lines,
 			offset:  loadLyricsOffset(st, id),

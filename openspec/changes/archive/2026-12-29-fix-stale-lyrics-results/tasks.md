@@ -1,0 +1,4 @@
+- [x] 1. `LyricsState` 增加 `lyricsGen`，`clearLyricsState` 递增世代并取消在途请求。
+- [x] 2. `cmdLoadLyrics` 与 `lyricsLoadedMsg` 传递世代号，`Update` 忽略过期响应并正确维护 loading 状态。
+- [x] 3. 新增单测覆盖同曲目重放旧结果被忽略、过 typing 旧请求不提前清除 loading、清理时取消请求。
+- [x] 4. 更新 `lyrics-playback` 规格并运行 `openspec validate` 与全套 CI 门禁。

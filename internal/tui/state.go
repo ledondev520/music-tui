@@ -187,6 +187,13 @@ type LyricsState struct {
 	offset        time.Duration   // per-track timing offset; positive delays lyrics
 	maxTextW      int             // widest lyric line, computed once per load
 
+	// lyricsGen is a monotonic generation counter incremented by
+	// clearLyricsState whenever the per-track lyrics state is reset (track
+	// change, stop, removal, playback end).  Lyrics requests capture the
+	// generation they started under; responses from an older generation are
+	// discarded so cancelled requests cannot clear or overwrite current lyrics.
+	lyricsGen uint64
+
 	// Manual browse state (fullscreen lyrics panel only).
 	//
 	// browseCenterIdx is the absolute index of the line pinned at the centre

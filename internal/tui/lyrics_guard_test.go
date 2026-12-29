@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 
@@ -72,5 +73,66 @@ func TestPlayResultMsgWithProviderSetsLoading(t *testing.T) {
 	}
 	if a.netCancel == nil {
 		t.Fatal("netCancel not installed")
+	}
+}
+
+func TestStaleLyricsResultsIgnored(t *testing.T) {
+	a := updateApp(t)
+	a.provider = &guardProvider{}
+	tr := a.tracks[0]
+	a.currentTrack = &tr
+
+	// Start a request on the current generation.
+	a.lyricsLoading = true
+	gen := a.lyricsGen
+	if cmd := a.cmdLoadLyrics(tr); cmd == nil {
+		t.Fatal("cmdLoadLyrics returned nil")
+	}
+	// Simulate replaying the same track: reset bumps the generation.
+	a.clearLyricsState()
+	a.lyricsLoading = true
+	// A stale cancelled error from the old request must not clear lyrics or
+	// finish the new request's loading state.
+	a.Update(lyricsLoadedMsg{
+		gen:     gen,
+		trackID: tr.ID,
+		lines:   []lyrics.Line{{Time: time.Second, Text: "one"}},
+	})
+	a.Update(lyricsLoadedMsg{gen: gen, trackID: tr.ID, err: context.Canceled})
+	if !a.lyricsLoading {
+		t.Fatal("stale lyrics response cleared loading state")
+	}
+	if a.lines != nil {
+		t.Fatalf("stale lyrics response populated lines: %v", a.lines)
+	}
+
+	// The current generation response applies normally and ends loading.
+	a.Update(lyricsLoadedMsg{
+		gen:     a.lyricsGen,
+		trackID: tr.ID,
+		lines:   []lyrics.Line{{Time: time.Second, Text: "fresh"}},
+	})
+	if a.lyricsLoading {
+		t.Fatal("current lyrics response did not clear loading")
+	}
+	if len(a.lines) != 1 || a.lines[0].Text != "fresh" {
+		t.Fatalf("lines = %v, want fresh", a.lines)
+	}
+
+	// Stop/reset cancels the in-flight request.
+	canceled := false
+	a.netCancel = func() { canceled = true }
+	a.clearLyricsState()
+	if !canceled {
+		t.Fatal("clearLyricsState did not cancel the in-flight lyrics request")
+	}
+	if a.netCancel != nil {
+		t.Fatal("netCancel not cleared after cancellation")
+	}
+	// Late response from before the reset is ignored.
+	a.lyricsLoading = true
+	a.Update(lyricsLoadedMsg{gen: a.lyricsGen - 1, trackID: tr.ID, err: context.Canceled})
+	if !a.lyricsLoading {
+		t.Fatal("response from cancelled generation ended loading")
 	}
 }

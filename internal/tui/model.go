@@ -416,6 +416,7 @@ type chipCrossfadeDoneMsg struct {
 // err is non-nil when the fetch itself failed; the UI should handle it
 // gracefully (e.g. display "No lyrics" rather than crashing).
 type lyricsLoadedMsg struct {
+	gen     uint64 // lyricsGen captured when the request started
 	trackID string
 	lines   []lyrics.Line
 	offset  time.Duration
