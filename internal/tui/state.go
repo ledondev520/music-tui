@@ -161,6 +161,11 @@ type OverlayState struct {
 	overlayCreating bool
 	ovlNewTrackID   string
 
+	// ovlTrackID is the Track.ID the add-to-playlist overlay was opened for.
+	// Confirm / new-playlist actions resolve the target from this ID so
+	// cursor movement behind the overlay cannot redirect the add operation.
+	ovlTrackID string
+
 	// ovlPlaylists is the cached playlist list used by overlayAddToPlaylist.
 	// It is loaded when the overlay opens.
 	ovlPlaylists []store.Playlist

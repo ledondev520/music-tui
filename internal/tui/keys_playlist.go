@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -219,7 +220,7 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 	case actionCancel:
 		a.closeOverlay()
 	case actionPlaylistNew:
-		ct := a.cursorTrack()
+		ct := a.ovlPickedTrack()
 		if ct == nil {
 			return nil
 		}
@@ -245,7 +246,7 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 			return nil
 		}
 		pl := a.ovlPlaylists[a.ovlPlCursor]
-		ct := a.cursorTrack()
+		ct := a.ovlPickedTrack()
 		if ct == nil {
 			a.closeOverlay()
 			return nil
@@ -255,6 +256,17 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		return a.cmdAddTrackToPlaylist(pl.ID, ct.ID)
 	}
 	return nil
+}
+
+// ovlPickedTrack returns the track the add-to-playlist overlay targets.
+// It prefers the track ID captured when the overlay opened so cursor changes
+// behind the overlay cannot redirect the add; hand-built test states without
+// a captured ID fall back to the current cursor track.
+func (a *App) ovlPickedTrack() *library.Track {
+	if a.ovlTrackID != "" {
+		return a.findTrackByID(a.ovlTrackID)
+	}
+	return a.cursorTrack()
 }
 
 func (a *App) handleAddCreateAction(action ActionID, msg tea.KeyMsg) tea.Cmd {

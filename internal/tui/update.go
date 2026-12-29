@@ -161,6 +161,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.syncPlaylistRowMarquee()
 			// Recompute the right-column width cache after list changes.
 			a.refreshPlListMaxColW()
+			// The add-to-playlist overlay holds a snapshot of the playlist
+			// list.  Refresh it when it is open so a load triggered on open
+			// (or any background reload) is reflected immediately.
+			if a.activeOvl == overlayAddToPlaylist {
+				a.ovlPlaylists = msg.playlists
+				if a.ovlPlCursor >= len(a.ovlPlaylists) {
+					a.ovlPlCursor = len(a.ovlPlaylists) - 1
+				}
+				if a.ovlPlCursor < 0 {
+					a.ovlPlCursor = 0
+				}
+				a.keepOvlCursorVisible()
+			}
 			if msg.successMsg != "" {
 				a.statusMsg = msg.successMsg
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

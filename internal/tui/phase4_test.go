@@ -165,3 +165,100 @@ func TestDuplicateAddReportsAndKeepsCount(t *testing.T) {
 		}
 	}
 }
+
+func TestAddToPlaylistOverlayRefreshesAfterLoad(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	track := library.Track{ID: "t1", Title: "one", Path: "/music/t1.mp3"}
+	a := testApp(track)
+	a.st = st
+	if err := st.UpsertTrack(track, 1); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.CreatePlaylist("Road Trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mqPlRow = NewMarquee("", marqueeSep)
+
+	// Open the picker while a.playlists is still empty (startup path).
+	ctx := a.localTrackListCtx()
+	_, cmd := ctx.OnExtraKeys(a, actionAddToPlaylist, keyMsg("a"))
+	if cmd == nil {
+		t.Fatal("opening picker with empty playlists did not trigger a load")
+	}
+	if a.activeOvl != overlayAddToPlaylist {
+		t.Fatalf("overlay = %v, want add-to-playlist", a.activeOvl)
+	}
+	loaded := cmd().(playlistsLoadedMsg)
+	a.Update(loaded)
+	if len(a.ovlPlaylists) == 0 {
+		t.Fatal("picker list stayed empty after playlists finished loading")
+	}
+	var cursor int
+	for i, p := range a.ovlPlaylists {
+		if p.ID == pl.ID {
+			cursor = i
+		}
+	}
+	a.ovlPlCursor = cursor
+	addCmd := a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if addCmd == nil {
+		t.Fatal("confirm did not issue an add command")
+	}
+	msg := addCmd().(playlistTracksLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if got := msg.tracks; len(got) != 1 || got[0].ID != track.ID {
+		t.Fatalf("playlist tracks = %#v, want t1", got)
+	}
+}
+
+func TestAddToPlaylistOverlayLocksOpenedTrack(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	t1 := library.Track{ID: "t1", Title: "one", Path: "/music/t1.mp3"}
+	t2 := library.Track{ID: "t2", Title: "two", Path: "/music/t2.mp3"}
+	a := testApp(t1, t2)
+	a.st = st
+	if err := st.UpsertTrack(t1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(t2, 1); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.playlists = []store.Playlist{pl}
+	a.cursorPos = 0
+
+	ctx := a.localTrackListCtx()
+	ctx.OnExtraKeys(a, actionAddToPlaylist, keyMsg("a"))
+	if a.ovlTrackID != t1.ID {
+		t.Fatalf("ovlTrackID = %q, want t1", a.ovlTrackID)
+	}
+	// Cursor moves behind the overlay.
+	a.cursorPos = 1
+	addCmd := a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if addCmd == nil {
+		t.Fatal("confirm did not issue an add command")
+	}
+	msg := addCmd().(playlistTracksLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if len(msg.tracks) != 1 || msg.tracks[0].ID != t1.ID {
+		t.Fatalf("added %#v, want the opened track t1", msg.tracks)
+	}
+}

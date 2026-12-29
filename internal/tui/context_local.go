@@ -61,6 +61,7 @@ func (a *App) localTrackListCtx() TrackListContext {
 					a.ovlScrollRow = 0
 					a.ovlPlaylists = a.playlists
 					a.ovlPlCursor = 0
+					a.ovlTrackID = ct.ID
 					if len(a.ovlPlaylists) == 0 {
 						return true, a.cmdLoadPlaylists()
 					}

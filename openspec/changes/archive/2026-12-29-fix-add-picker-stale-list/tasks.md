@@ -1,0 +1,4 @@
+- [x] 1. 打开浮层与新建流程锁定目标曲目 ID，确认与新建按 ID 解析曲目，关闭时清理。
+- [x] 2. `playlistsLoadedMsg` 同步打开的「添加到歌单」浮层列表并夹紧光标。
+- [x] 3. 新增单测覆盖延迟加载后可选与添加目标锁定。
+- [x] 4. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。
