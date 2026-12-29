@@ -50,10 +50,6 @@ func (a *App) renderStatusBar() string {
 		}
 		return styleStatusLine.Render("  " + iconSpinner() + "  " + text)
 	}
-	if a.scanErr != nil {
-		return styleStatusLine.Render("  " + iconError() + "  " + fmt.Sprintf(T("sync_error"), a.scanErr.Error()))
-	}
-
 	// During a track change the player briefly passes through Stopped; the
 	// display state hides that flash and is shared with the hint template.
 	displayState := a.playbackDisplayState()

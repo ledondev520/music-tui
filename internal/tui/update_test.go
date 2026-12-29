@@ -57,11 +57,28 @@ func TestUpdateScanDoneMsg(t *testing.T) {
 		t.Fatalf("statusMsg = %q, want loaded count", b.statusMsg)
 	}
 
-	// Error surfaces sync_error.
+	// Error surfaces sync_error as a transient status message that clears
+	// after the standard expiry window, restoring the normal status bar.
 	c := updateApp(t)
+	c.W, c.H = 100, 30
 	c.Update(scanDoneMsg{tracks: newTracks, err: errors.New("disk failure")})
 	if !strings.Contains(c.statusMsg, "disk failure") {
 		t.Fatalf("statusMsg = %q, want sync error", c.statusMsg)
+	}
+	if !strings.Contains(auditANSI.ReplaceAllString(c.renderStatusBar(), ""), "disk failure") {
+		t.Fatal("status bar does not show the sync error")
+	}
+	if c.statusMsgExpiry.IsZero() {
+		t.Fatal("sync error has no expiry")
+	}
+	c.statusMsgExpiry = time.Now().Add(-time.Second)
+	c.Update(tickMsg{})
+	if c.statusMsg != "" {
+		t.Fatalf("statusMsg = %q after expiry, want cleared", c.statusMsg)
+	}
+	bar := auditANSI.ReplaceAllString(c.renderStatusBar(), "")
+	if strings.Contains(bar, "disk failure") {
+		t.Fatalf("status bar still shows the cleared sync error: %q", bar)
 	}
 }
 

@@ -33,7 +33,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case scanDoneMsg:
 		a.loading = false
 		a.scanCancel = nil
-		a.scanErr = msg.err
 		a.scanDone = 0
 		a.scanTotal = 0
 		// Update tracks regardless of error: cmdSyncLibrary always returns

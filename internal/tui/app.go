@@ -78,7 +78,6 @@ type App struct {
 
 	// ── Loading ──────────────────────────────────────────────────────────────
 	loading   bool
-	scanErr   error
 	scanDone  int // files processed by the active scan (0 when unknown)
 	scanTotal int // files discovered by the active scan (0 when unknown)
 
