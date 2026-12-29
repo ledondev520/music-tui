@@ -68,7 +68,9 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		if a.inputMode == playlistInputRename {
 			prompt = T("playlist_rename_prompt")
 		}
-		sb.WriteString(clipToWidth(styleSearchPrompt.Render(prompt+": ")+a.nameInput.View(), innerW) + "\n")
+		promptText := styleSearchPrompt.Render(prompt + ": ")
+		a.syncNameInputWidth(innerW)
+		sb.WriteString(clipToWidth(promptText+a.nameInput.View(), innerW) + "\n")
 		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputName), innerW) + "\n")
 		inputLines = 2
 	}
@@ -163,8 +165,11 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
 
 	// Search input row, registry footer, then divider. The footer sits
-	// directly below the input, matching the library search panel.
-	sb.WriteString(clipToWidth(styleSearchPrompt.Render(iconSearch()+" ")+a.addInput.View(), innerW) + "\n")
+	// directly below the input, matching the library search panel. Size the
+	// input so long queries scroll horizontally with the cursor visible.
+	prompt := styleSearchPrompt.Render(iconSearch() + " ")
+	a.syncAddInputWidth(innerW)
+	sb.WriteString(clipToWidth(prompt+a.addInput.View(), innerW) + "\n")
 	sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputAddTracks), innerW) + "\n")
 	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
 

@@ -171,3 +171,27 @@ func (a *App) fullPlayerInnerW() int {
 	return w
 }
 func (a *App) fullLyricsW() int { return a.fullLyricsOuterW() - borderW }
+
+// syncSearchInputWidth sizes the inline search input to the panel inner width
+// behind the search prompt so long queries scroll horizontally with the cursor
+// visible instead of being clipped from the right.
+func (a *App) syncSearchInputWidth(innerW int) {
+	promptW := strWidth(styleSearchPrompt.Render(iconSearch()+" ")) + strWidth(a.searchInput.Prompt)
+	a.searchInput.Width = maxInt(innerW-promptW-1, 1)
+}
+
+// syncAddInputWidth sizes the playlist add-tracks search input.
+func (a *App) syncAddInputWidth(innerW int) {
+	promptW := strWidth(styleSearchPrompt.Render(iconSearch()+" ")) + strWidth(a.addInput.Prompt)
+	a.addInput.Width = maxInt(innerW-promptW-1, 1)
+}
+
+// syncNameInputWidth sizes the inline playlist name input.
+func (a *App) syncNameInputWidth(innerW int) {
+	prompt := T("playlist_new_prompt")
+	if a.inputMode == playlistInputRename {
+		prompt = T("playlist_rename_prompt")
+	}
+	promptW := strWidth(styleSearchPrompt.Render(prompt+": ")) + strWidth(a.nameInput.Prompt)
+	a.nameInput.Width = maxInt(innerW-promptW-1, 1)
+}

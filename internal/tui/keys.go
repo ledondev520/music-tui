@@ -414,6 +414,9 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 	var cmd tea.Cmd
 	switch scopes[0] {
 	case scopeInputSearch:
+		// Keep the input width in sync with the panel before feeding keys so
+		// bubbles can scroll long queries horizontally with the cursor visible.
+		a.syncSearchInputWidth(a.trackListInnerW())
 		a.searchInput, cmd = a.searchInput.Update(msg)
 		a.syncSearchLibraryView(strings.TrimSpace(a.searchInput.Value()) != "")
 		a.applyFilter()
@@ -421,6 +424,7 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 	case scopeInputAddTracks:
 		// Only reset the cursor when the query actually changed: arrow keys
 		// and other navigation-only updates must keep the selected row.
+		a.syncAddInputWidth(a.trackListInnerW())
 		before := a.addInput.Value()
 		a.addInput, cmd = a.addInput.Update(msg)
 		if a.addInput.Value() != before {
@@ -428,6 +432,7 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		}
 		a.applyAddFilter()
 	case scopeInputName, scopeOverlayAddCreate:
+		a.syncNameInputWidth(a.trackListInnerW())
 		a.nameInput, cmd = a.nameInput.Update(msg)
 	case scopeOverlaySettingsEdit:
 		switch a.settingsActive {

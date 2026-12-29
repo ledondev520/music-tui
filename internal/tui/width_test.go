@@ -303,3 +303,35 @@ func TestOverlaysStayWithinTerminalHeight(t *testing.T) {
 		t.Errorf("H=30 queue overlay rendered %d lines, want %d", got, a.H)
 	}
 }
+
+func TestLongInlineInputScrolls(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	long := "very long search query that exceeds the panel width by a lot and keeps going"
+	a := testApp(library.Track{ID: "t1", Title: "One"})
+	a.activeTab = tabLocal
+	a.W, a.H = 100, 20
+	a.handleKey(runeMsg("/"))
+	for _, r := range long {
+		a.handleKey(runeMsg(string(r)))
+	}
+	const innerW = 50
+	out := auditANSI.ReplaceAllString(a.renderSharedTrackList(a.localTrackListCtx(), innerW, a.panelInnerH()), "")
+	lines := strings.Split(out, "\n")
+	if len(lines) < 2 {
+		t.Fatal("missing search row")
+	}
+	row := strings.TrimSuffix(strings.TrimPrefix(lines[1], "│"), "│")
+	if got := strWidth(row); got > innerW {
+		t.Errorf("search row width = %d, want <= %d", got, innerW)
+	}
+	if strings.Contains(row, "very long") || !strings.Contains(row, "keeps") {
+		t.Errorf("search row did not scroll toward the cursor tail: %q", row)
+	}
+	if got := strWidth(row); got > innerW {
+		t.Errorf("search row content width = %d, want <= %d", got, innerW)
+	}
+	if a.searchInput.Width <= 0 {
+		t.Errorf("searchInput.Width = %d, want > 0", a.searchInput.Width)
+	}
+}

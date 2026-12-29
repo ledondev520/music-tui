@@ -24,8 +24,11 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 	searchActive := ctx.ShowSearchBar && a.activeOvl == overlaySearch
 	if searchActive {
 		// Search mode: replace the title line with the search input and the
-		// registry-generated input footer.
+		// registry-generated input footer. Size the input so long queries
+		// scroll horizontally with the cursor visible instead of being
+		// clipped from the right.
 		prompt := styleSearchPrompt.Render(iconSearch() + " ")
+		a.syncSearchInputWidth(innerW)
 		sb.WriteString(clipToWidth(prompt+a.searchInput.View(), innerW) + "\n")
 		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputSearch), innerW) + "\n")
 	} else {
