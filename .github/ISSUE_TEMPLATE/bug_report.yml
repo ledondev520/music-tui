@@ -1,0 +1,52 @@
+name: Bug report
+description: Report a reproducible problem with music-tui
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索是否已有相同 issue。
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 输出 `music-tui --version` 的结果
+      placeholder: music-tui v0.3.5
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS、终端、Go 版本、音频后端
+      placeholder: macOS 15 / iTerm2 / Go 1.24.2
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: 可选，去除敏感信息后粘贴
+    validations:
+      required: false
