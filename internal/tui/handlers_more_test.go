@@ -1,0 +1,333 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/lyrics"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func groupTestApp() *App {
+	a := testApp(
+		library.Track{ID: "a1", Title: "One", Artist: "A", Album: "Alpha"},
+		library.Track{ID: "a2", Title: "Two", Artist: "A", Album: "Alpha"},
+		library.Track{ID: "b1", Title: "Three", Artist: "B", Album: "Beta"},
+	)
+	a.activeTab = tabLocal
+	a.view = libraryViewAlbums
+	a.rebuildGroups()
+	return a
+}
+
+func TestGroupKeyNavigationAndDrilldown(t *testing.T) {
+	a := groupTestApp()
+	a.handleGroupKey(runeMsg("j"))
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor after j = %d, want 1", a.groupCursor)
+	}
+	a.handleGroupKey(runeMsg("j"))
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor = %d, want clamped at 1", a.groupCursor)
+	}
+	a.handleGroupKey(runeMsg("k"))
+	if a.groupCursor != 0 {
+		t.Fatalf("groupCursor after k = %d, want 0", a.groupCursor)
+	}
+	a.handleGroupKey(runeMsg("G"))
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor after G = %d, want 1", a.groupCursor)
+	}
+	a.handleGroupKey(runeMsg("g"))
+	if a.groupCursor != 0 {
+		t.Fatalf("groupCursor after g = %d, want 0", a.groupCursor)
+	}
+
+	// Enter drills into the selected album.
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.drilldown == nil || a.view != libraryViewTracks {
+		t.Fatalf("drilldown=%v view=%v, want drilldown to tracks", a.drilldown, a.view)
+	}
+	if a.filteredLen() != 2 {
+		t.Fatalf("filtered len = %d, want 2 tracks in Alpha", a.filteredLen())
+	}
+	// Esc returns to the album view.
+	a.view = libraryViewAlbums
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.drilldown != nil {
+		t.Fatal("Esc did not clear drilldown")
+	}
+}
+
+func TestGroupKeyLikeAndSearchClear(t *testing.T) {
+	a := groupTestApp()
+	a.st = openActionTestStore(t)
+	a.groupCursor = 1 // Beta -> b1
+	cmd := a.handleGroupKey(runeMsg("L"))
+	if cmd == nil {
+		t.Fatal("L in group view did not issue favorite command")
+	}
+	if msg, ok := cmd().(favoriteChangedMsg); !ok || msg.trackID != "b1" {
+		t.Fatalf("favorite command message = %T %+v, want b1", cmd(), cmd())
+	}
+
+	// Esc with an active search query clears it.
+	a.searchInput.SetValue("beta")
+	a.lastQuery = "beta"
+	a.applyFilter()
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.searchInput.Value() != "" {
+		t.Fatalf("Esc did not clear search query: %q", a.searchInput.Value())
+	}
+}
+
+func TestHelpAndInfoOverlayKeys(t *testing.T) {
+	a := testApp()
+	a.activeOvl = overlayHelp
+	a.handleHelpKey(runeMsg("j"))
+	if a.ovlScrollRow != 1 {
+		t.Fatalf("help ovlScrollRow = %d, want 1", a.ovlScrollRow)
+	}
+	a.handleHelpKey(runeMsg("k"))
+	a.handleHelpKey(runeMsg("k"))
+	if a.ovlScrollRow != 0 {
+		t.Fatalf("help ovlScrollRow = %d, want 0 after scroll up past top", a.ovlScrollRow)
+	}
+	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v, want none after Esc", a.activeOvl)
+	}
+
+	b := testApp()
+	b.activeOvl = overlayInfo
+	b.handleInfoKey(runeMsg("j"))
+	if b.ovlScrollRow != 1 {
+		t.Fatalf("info ovlScrollRow = %d, want 1", b.ovlScrollRow)
+	}
+	b.handleInfoKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if b.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v, want none after Esc", b.activeOvl)
+	}
+}
+
+func TestOpenAndCloseSettings(t *testing.T) {
+	a := testApp()
+	a.musicDir = "/music"
+	a.chip8Options = "--sf2 nes"
+	a.musicDirInput = textinput.New()
+	a.settingsInput = textinput.New()
+
+	a.openSettings()
+	if a.activeOvl != overlaySettings || a.settingsEditing {
+		t.Fatalf("openSettings: ovl=%v editing=%v", a.activeOvl, a.settingsEditing)
+	}
+	if a.musicDirInput.Value() != "/music" || a.settingsInput.Value() != "--sf2 nes" {
+		t.Fatalf("inputs = %q / %q", a.musicDirInput.Value(), a.settingsInput.Value())
+	}
+	a.closeSettings()
+	if a.activeOvl != overlayNone || a.settingsEditing {
+		t.Fatalf("closeSettings: ovl=%v editing=%v", a.activeOvl, a.settingsEditing)
+	}
+}
+
+func TestSetLibraryViewAndSwitchTab(t *testing.T) {
+	a := groupTestApp()
+	a.activeTab = tabLocal
+	a.setLibraryView(libraryViewArtists)
+	if a.view != libraryViewArtists {
+		t.Fatalf("view = %v, want artists", a.view)
+	}
+	a.setLibraryView(libraryViewTracks)
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v, want tracks", a.view)
+	}
+
+	// Switching from Local to Playlist with empty playlists loads them.
+	a.activeTab = tabLocal
+	a.playlists = nil
+	cmd := a.switchTab()
+	if cmd == nil {
+		t.Fatal("switchTab to empty playlist tab did not return a load command")
+	}
+	if _, ok := cmd().(playlistsLoadedMsg); !ok {
+		t.Fatalf("switchTab command message = %T, want playlistsLoadedMsg", cmd())
+	}
+	if a.activeTab != tabPlaylist {
+		t.Fatalf("activeTab = %v, want playlist", a.activeTab)
+	}
+
+	// Switching back to Local restores the filter and cursor.
+	a.searchInput.SetValue("")
+	a.applyFilter()
+	a.currentTrack = &a.tracks[0]
+	a.cursorPos = 2
+	a.switchTab()
+	if a.activeTab != tabLocal {
+		t.Fatalf("activeTab = %v, want local", a.activeTab)
+	}
+	if a.cursorPos != 0 {
+		t.Fatalf("cursorPos = %d, want anchored to playing track 0", a.cursorPos)
+	}
+}
+
+func TestPlaylistListActions(t *testing.T) {
+	a := testApp()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	a.nameInput = textinput.New()
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthList
+	a.playlists = []store.Playlist{
+		{ID: store.FavoritesPlaylistID, Name: "Favorites"},
+		{ID: "p2", Name: "Late Night"},
+	}
+	a.listCursor = 0
+
+	a.handlePlaylistListAction(actionNavDown, tea.KeyMsg{})
+	if a.listCursor != 1 {
+		t.Fatalf("listCursor = %d, want 1", a.listCursor)
+	}
+	a.handlePlaylistListAction(actionNavUp, tea.KeyMsg{})
+	if a.listCursor != 0 {
+		t.Fatalf("listCursor = %d, want 0", a.listCursor)
+	}
+
+	// Enter opens the playlist and returns a load command.
+	cmd := a.handlePlaylistListAction(actionOpenPlaylist, tea.KeyMsg{})
+	if cmd == nil || a.depth != playlistDepthTracks {
+		t.Fatalf("open playlist: cmd=%v depth=%v", cmd, a.depth)
+	}
+
+	// New playlist enters inline input mode.
+	a.depth = playlistDepthList
+	cmd = a.handlePlaylistListAction(actionPlaylistNew, tea.KeyMsg{})
+	if a.inputMode != playlistInputCreate || cmd == nil {
+		t.Fatalf("new playlist: inputMode=%v cmd=%v", a.inputMode, cmd)
+	}
+
+	// Rename/delete are refused for the built-in Favorites playlist.
+	a.listCursor = 0
+	a.inputMode = playlistInputNone
+	a.handlePlaylistListAction(actionPlaylistRename, tea.KeyMsg{})
+	if a.inputMode != playlistInputNone {
+		t.Fatal("rename allowed on Favorites playlist")
+	}
+	a.handlePlaylistListAction(actionPlaylistDelete, tea.KeyMsg{})
+	if a.activeOvl != overlayNone {
+		t.Fatal("delete confirm opened for Favorites playlist")
+	}
+
+	// Rename/delete work for a user playlist.
+	a.listCursor = 1
+	a.handlePlaylistListAction(actionPlaylistRename, tea.KeyMsg{})
+	if a.inputMode != playlistInputRename || a.nameInput.Value() != "Late Night" {
+		t.Fatalf("rename: mode=%v value=%q", a.inputMode, a.nameInput.Value())
+	}
+	a.inputMode = playlistInputNone
+	a.handlePlaylistListAction(actionPlaylistDelete, tea.KeyMsg{})
+	if a.activeOvl != overlayDeletePlaylist {
+		t.Fatalf("activeOvl = %v, want delete confirm", a.activeOvl)
+	}
+}
+
+func TestRenderCacheHelpers(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "1", Title: "one"},
+		library.Track{ID: "2", Title: "two"},
+	)
+	a.W, a.H = 100, 30
+	a.mqTitle = NewMarquee("a very long title that scrolls", marqueeSep)
+	a.mqMeta = NewMarquee("artist", marqueeSep)
+	a.mqArtist = NewMarquee("artist", marqueeSep)
+	a.mqAlbum = NewMarquee("album", marqueeSep)
+	a.mqRow = NewMarquee("row", marqueeSep)
+	a.mqPlRow = NewMarquee("pl", marqueeSep)
+	a.playlists = []store.Playlist{
+		{ID: "p1", Name: "One", TrackCount: 12},
+		{ID: "p2", Name: "Two", TrackCount: 1234},
+	}
+	a.playlistTrackCtx()
+	a.refreshPlListMaxColW()
+	if a.plListMaxColW <= 4 {
+		t.Fatalf("plListMaxColW = %d, want > 4 for 1234 tracks", a.plListMaxColW)
+	}
+	a.tickMarquees()
+
+	// maybeRestorePlaylistTracks triggers a load for a known playlist once.
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.restorePlaylistID = "p1"
+	a.st = nil
+	cmd := a.maybeRestorePlaylistTracks()
+	if cmd == nil {
+		t.Fatal("maybeRestorePlaylistTracks did not return a command for p1")
+	}
+	if a.restorePlaylistID != "" {
+		t.Fatal("restorePlaylistID not cleared")
+	}
+	if cmd2 := a.maybeRestorePlaylistTracks(); cmd2 != nil {
+		t.Fatal("second maybeRestorePlaylistTracks returned a command")
+	}
+
+	// anchorPlaylistTrackCursor anchors to the playing track.
+	a.plTracks = []library.Track{{ID: "x"}, {ID: "2"}}
+	a.trackCursor = 0
+	a.currentTrack = &a.plTracks[1]
+	a.anchorPlaylistTrackCursor()
+	if a.trackCursor != 1 {
+		t.Fatalf("trackCursor = %d, want 1", a.trackCursor)
+	}
+}
+
+func TestRenderBrowseCursorLine(t *testing.T) {
+	out := renderBrowseCursorLine("Hello world", 60, 11)
+	plain := auditANSI.ReplaceAllString(out, "")
+	if !strings.Contains(plain, "Hello world") {
+		t.Errorf("browse line missing text: %q", plain)
+	}
+	if !strings.Contains(plain, "─") {
+		t.Errorf("browse line missing rules: %q", plain)
+	}
+	if w := strWidth(plain); w != 60 {
+		t.Errorf("browse line width = %d, want 60", w)
+	}
+	// Narrow width falls back to plain centered text.
+	narrow := auditANSI.ReplaceAllString(renderBrowseCursorLine("Hello", 10, 5), "")
+	if !strings.Contains(narrow, "Hello") {
+		t.Errorf("narrow browse line missing text: %q", narrow)
+	}
+}
+
+func TestRetroLabel(t *testing.T) {
+	if got := retroLabel(0); got != "off" {
+		t.Errorf("retroLabel(0) = %q, want off", got)
+	}
+	if got := retroLabel(1); got != "11.0k" {
+		t.Errorf("retroLabel(1) = %q, want 11.0k", got)
+	}
+	if got := retroLabel(5); got != "689" {
+		t.Errorf("retroLabel(5) = %q, want 689", got)
+	}
+}
+
+func TestSyncLyricsActive(t *testing.T) {
+	a := testApp()
+	a.lines = []lyrics.Line{{Time: 0, Text: "a"}, {Time: 5e9, Text: "b"}}
+	a.synced = true
+	a.activeIdx = -1
+	// Nil player leaves activeIdx unchanged.
+	a.syncLyricsActive()
+	if a.activeIdx != -1 {
+		t.Fatalf("activeIdx with nil player = %d, want -1", a.activeIdx)
+	}
+	// Plain lyrics reset activeIdx.
+	a.synced = false
+	a.activeIdx = 1
+	a.syncLyricsActive()
+	if a.activeIdx != -1 {
+		t.Fatalf("activeIdx for plain lyrics = %d, want -1", a.activeIdx)
+	}
+}
