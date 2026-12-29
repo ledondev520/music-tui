@@ -9,11 +9,6 @@ import (
 	"github.com/lonsty/music-tui/internal/library"
 )
 
-// defaultTestMP3 is used when MUSIC_TUI_TEST_MP3 is unset.  Tests skip when the
-// file is absent, so the suite runs on machines without a personal music
-// library (including CI).
-const defaultTestMP3 = "/Users/eilianxiao/Music/Music/Media.localized/Music/周杰伦/不能说的秘密 电影原声带/03 早操.mp3"
-
 var (
 	playerOnce sync.Once
 	sharedPl   *Player
@@ -25,7 +20,7 @@ func testTrack(t *testing.T) library.Track {
 	t.Helper()
 	path := os.Getenv("MUSIC_TUI_TEST_MP3")
 	if path == "" {
-		path = defaultTestMP3
+		t.Skip("set MUSIC_TUI_TEST_MP3 to a local audio file to run playback tests")
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Skipf("test audio file unavailable (set MUSIC_TUI_TEST_MP3): %v", err)

@@ -38,7 +38,7 @@ openspec validate <change> --strict
 go test -race $(go list ./... | grep -v internal/audio)
 ```
 
-`internal/audio` 的 oto 初始化竞态是上游已知问题，`-race` 排除该包。真实播放测试需要设置 `MUSIC_TUI_TEST_MP3` 指向一个本地音频文件；未设置或文件不存在时测试会跳过。
+`internal/audio` 的 oto 初始化竞态是上游已知问题，`-race` 排除该包。真实播放测试需要设置 `MUSIC_TUI_TEST_MP3` 指向一个本地音频文件；未设置、文件不存在或没有可用音频设备时测试会跳过。
 
 大型功能或网络功能额外要求：
 

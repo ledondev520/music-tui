@@ -487,6 +487,8 @@ IIR 低通滤波器防止混叠，保持干净的降采样质感（无噪声）�
 
 构建门禁、依赖环境与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)；架构边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)；行为规格见 `openspec/specs/`。
 
+真实音频播放测试默认跳过；设置环境变量 `MUSIC_TUI_TEST_MP3=/path/to/track.mp3` 后运行 `go test ./internal/audio/...` 可启用。
+
 ---
 
 ## 许可证 / License

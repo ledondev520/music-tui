@@ -32,6 +32,7 @@
 
 ### Fixed
 
+- 移除 `internal/audio` 测试中硬编码的个人本机音频路径；未设置 `MUSIC_TUI_TEST_MP3` 时直接跳过，README 补充该环境变量说明。
 - 修正 README 功能表、依赖列表与数据存储表与实现不一致的过时描述。
 - 修复 `applyFormatPreference` 在 lossless-only / MP3-only 偏好下原地过滤、污染曲库顺序的问题。
 - 修复 `tea.Cmd` 闭包直接写 `App` 字段导致的数据竞争。
