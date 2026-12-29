@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
@@ -380,5 +381,30 @@ func TestTrackDisplaySanitizesControlChars(t *testing.T) {
 	mini := auditANSI.ReplaceAllString(b.renderMiniPlayer(), "")
 	if !strings.Contains(mini, "Line1 Line2") {
 		t.Errorf("mini player title missing sanitized text:\n%s", mini)
+	}
+}
+
+func TestTrackRightColWidthMatchesText(t *testing.T) {
+	durations := []time.Duration{
+		0, 59 * time.Second, 60 * time.Second, 9*time.Minute + 59*time.Second,
+		10 * time.Minute, 59*time.Minute + 59*time.Second, 60 * time.Minute,
+		99*time.Minute + 59*time.Second, 100 * time.Minute, 599*time.Minute + 59*time.Second,
+		1000 * time.Minute, -5 * time.Second,
+	}
+	for _, format := range []string{"MP3", "FLAC", "WAV", ""} {
+		for _, d := range durations {
+			tr := library.Track{FileFormat: format, Duration: d}
+			want := strWidth(trackRightColText(&tr))
+			if got := trackRightColWidth(&tr); got != want {
+				t.Errorf("trackRightColWidth(format=%q d=%v) = %d, want %d", format, d, got, want)
+			}
+		}
+	}
+	allocs := testing.AllocsPerRun(100, func() {
+		tr := library.Track{FileFormat: "FLAC", Duration: 100 * time.Minute}
+		_ = trackRightColWidth(&tr)
+	})
+	if allocs != 0 {
+		t.Errorf("trackRightColWidth allocated %v times, want 0", allocs)
 	}
 }

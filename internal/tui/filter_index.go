@@ -26,7 +26,13 @@ func (a *App) rebuildFilteredPos() {
 	for pos, idx := range a.filteredIdxs {
 		a.posByID[a.tracks[idx].ID] = pos
 	}
-	a.rebuildTrackRightColW()
+	// Filtering never changes the track set, so the cached right-column width
+	// stays valid; only compute it when it has not been initialised yet
+	// (e.g. an App constructed directly in tests). rebuildTrackPos recomputes
+	// it whenever the track set changes.
+	if a.trackRightColMaxW == 0 {
+		a.rebuildTrackRightColW()
+	}
 }
 
 // identityIndices returns the cached 0..len(tracks)-1 table used when no
@@ -59,11 +65,27 @@ func (a *App) rebuildTrackPos() {
 func (a *App) rebuildTrackRightColW() {
 	maxW := trackRightColMinW
 	for i := range a.tracks {
-		if w := strWidth(trackRightColText(&a.tracks[i])); w > maxW {
+		if w := trackRightColWidth(&a.tracks[i]); w > maxW {
 			maxW = w
 		}
 	}
 	a.trackRightColMaxW = maxW
+}
+
+// trackRightColWidth returns the display width of trackRightColText(t)
+// without allocating: "FORMAT mm:ss" is the format width, one space, and the
+// mm:ss width (minutes are at least two digits, seconds exactly two).
+func trackRightColWidth(t *library.Track) int {
+	secs := int(t.Duration.Seconds())
+	if secs < 0 {
+		secs = 0
+	}
+	mins := secs / 60
+	minsW := 2
+	for m := mins; m >= 100; m /= 10 {
+		minsW++
+	}
+	return strWidth(t.Format()) + 1 + minsW + 1 + 2
 }
 
 // trackRightColMinW is the minimum width of the format + duration column.
