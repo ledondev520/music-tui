@@ -253,6 +253,17 @@ func lyricStyleForDistance(dist int, isActive bool) lipgloss.Style {
 func renderActiveLyricLine(text string, w, maxTextW int) string {
 	textW := strWidth(text)
 
+	// Clamp the slot width to the panel's available width so an overlong
+	// lyric line cannot drive the rule length negative or overflow the row.
+	if maxAvail := w - 2*lyricRuleMargin - 2*lyricRuleGap; maxTextW > maxAvail {
+		maxTextW = maxAvail
+	}
+	if maxTextW < textW {
+		// Callers truncate text to w, but the decoration margins are wider
+		// than w in very narrow panels; keep the padding arithmetic valid.
+		maxTextW = textW
+	}
+
 	ruleLen := (w - 2*lyricRuleMargin - 2*lyricRuleGap - maxTextW) / 2
 	if ruleLen < 2 {
 		// Not enough room for the decorative rules — centre the text only.
@@ -326,6 +337,12 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	// Available width after the left decoration for the rule+text block.
 	// We reuse the same rule-length formula as renderActiveLyricLine so
 	// the horizontal rules are the same width as the playback line.
+	if maxAvail := w - 2*lyricRuleMargin - 2*lyricRuleGap; maxTextW > maxAvail {
+		maxTextW = maxAvail
+	}
+	if maxTextW < lyricW {
+		maxTextW = lyricW
+	}
 	ruleLen := (w - 2*lyricRuleMargin - 2*lyricRuleGap - maxTextW) / 2
 
 	if ruleLen < 2 || w-decW < 4 {

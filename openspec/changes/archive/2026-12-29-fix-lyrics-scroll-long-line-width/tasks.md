@@ -1,0 +1,3 @@
+- [x] 1. 装饰横线计算时把 `maxTextW` 夹紧到面板可用宽度。
+- [x] 2. 新增超长歌词行下当前播放行与浏览游标行装饰结构宽度约束的测试。
+- [x] 3. 更新 `lyrics-playback` 规格并运行 `openspec validate` 与全套 CI 门禁。

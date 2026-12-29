@@ -199,3 +199,26 @@ func TestMiniPlayerTruncatesLongLyricLine(t *testing.T) {
 		t.Fatal("short lyric line missing from mini player")
 	}
 }
+
+func TestLyricDecorationClampsOverlongLineWidth(t *testing.T) {
+	long := strings.Repeat("超长歌词", 80)
+	for _, w := range []int{60, 40} {
+		active := auditANSI.ReplaceAllString(renderActiveLyricLine(truncate(long, w), w, strWidth(long)), "")
+		if got := strWidth(active); got > w {
+			t.Errorf("active decoration width w=%d = %d, want <= w", w, got)
+		}
+		browse := auditANSI.ReplaceAllString(renderBrowseCursorLine(truncate(long, w), w, strWidth(long)), "")
+		if got := strWidth(browse); got > w {
+			t.Errorf("browse decoration width w=%d = %d, want <= w", w, got)
+		}
+	}
+
+	// Normal short lines keep their decorative rules.
+	out := auditANSI.ReplaceAllString(renderActiveLyricLine("short line", 60, 20), "")
+	if !strings.Contains(out, "─") {
+		t.Fatalf("short line lost decorative rules: %q", out)
+	}
+	if got := strWidth(out); got != 60 {
+		t.Fatalf("short line width = %d, want 60", got)
+	}
+}
