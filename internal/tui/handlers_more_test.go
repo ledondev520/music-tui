@@ -413,3 +413,32 @@ func TestRestorePlaylistMissingFallsBackToList(t *testing.T) {
 		t.Fatal("restorePlaylistID not cleared")
 	}
 }
+
+func TestGroupPageNavigation(t *testing.T) {
+	a := groupTestApp()
+	a.W, a.H = 120, 30
+	page := a.trackPageSize()
+	if page < 2 {
+		t.Fatalf("trackPageSize = %d, want >= 2", page)
+	}
+
+	// Two groups: page down clamps to the last group.
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor after PgDn = %d, want 1 (clamped)", a.groupCursor)
+	}
+	// Page up from the last group clamps to 0.
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.groupCursor != 0 {
+		t.Fatalf("groupCursor after PgUp = %d, want 0", a.groupCursor)
+	}
+	// Ctrl+D / Ctrl+U resolve to the same actions.
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.groupCursor != 1 {
+		t.Fatalf("groupCursor after Ctrl+D = %d, want 1", a.groupCursor)
+	}
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.groupCursor != 0 {
+		t.Fatalf("groupCursor after Ctrl+U = %d, want 0", a.groupCursor)
+	}
+}

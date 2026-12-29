@@ -206,6 +206,22 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.groupCursor = len(groups) - 1
 		}
 		return nil
+	case actionNavPageDown:
+		if len(groups) > 0 {
+			a.groupCursor += a.trackPageSize()
+			if a.groupCursor >= len(groups) {
+				a.groupCursor = len(groups) - 1
+			}
+		}
+		return nil
+	case actionNavPageUp:
+		if len(groups) > 0 {
+			a.groupCursor -= a.trackPageSize()
+			if a.groupCursor < 0 {
+				a.groupCursor = 0
+			}
+		}
+		return nil
 	case actionDrillDown:
 		return a.enterGroup()
 	case actionJumpPlaying:

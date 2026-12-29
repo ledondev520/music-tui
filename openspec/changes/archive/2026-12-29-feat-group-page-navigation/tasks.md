@@ -1,0 +1,4 @@
+- [x] 1. 新增 `groupPageSize()` 并在 `handleGroupAction` 实现分组翻页。
+- [x] 2. 键位注册表为 `nav.page_down` / `nav.page_up` 增加 `scopeGroup`，重新生成 README。
+- [x] 3. 新增分组翻页与夹紧测试。
+- [x] 4. 更新 `library-browsing` / `keybinding-system` 规格并运行 `openspec validate` 与全套 CI 门禁。

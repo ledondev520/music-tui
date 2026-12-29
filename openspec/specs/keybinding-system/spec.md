@@ -135,6 +135,11 @@
 - **WHEN** 队列浮层 scope 解析 `nav.page_down` / `nav.page_up`
 - **THEN** 分别匹配 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U`
 
+#### Scenario: 分组视图翻页绑定
+
+- **WHEN** 分组视图 scope 解析 `nav.page_down` / `nav.page_up`
+- **THEN** 分别匹配 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U`
+
 ### Requirement: 无兼容别名
 
 旧键 `v`、`Q`、`z` 及旧语义 `r` 重命名、`n` 新建 SHALL NOT 绑定到任何 ActionID；按下 SHALL 静默无效果，且 SHALL NOT 出现在任何提示中。SHALL NOT 提供兼容设置或迁移路径。
