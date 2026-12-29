@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- `cmdLoadLyrics` 与 `playResultMsg` 对 nil `netCancel`/`provider` 守卫；未构造 Provider 链的测试/离屏 App 收到播放结果不再 panic。
 - 数据库曲库排序与内存排序对齐：新增迁移 v3 重建 `idx_tracks_order`，缺失年份与缺失/无效曲目编号排在已知值之后，查询仍走索引无临时排序。
 - 歌单计数与 `GetPlaylistTracks` 口径对齐（仅统计曲库仍存在的曲目）；`PruneMissing` 同步清理孤儿 `playlist_tracks` 引用。
 - 歌单追加曲目改为使用 `MAX(position)+1`，修复移除曲目后以曲目数作为 position 造成的重复位置与顺序不稳定。

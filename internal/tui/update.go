@@ -124,7 +124,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.synced = false
 		a.offset = 0
 		a.maxTextW = 0
-		a.lyricsLoading = msg.track != nil // loading until lyricsLoadedMsg arrives
+		a.lyricsLoading = msg.track != nil && a.provider != nil // loading until lyricsLoadedMsg arrives
 		a.browseCenterIdx = -1
 		a.browseTicks = 0
 		a.browseExpired = false

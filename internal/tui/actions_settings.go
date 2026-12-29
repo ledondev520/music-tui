@@ -72,7 +72,12 @@ const lyricsNetTimeout = 10 * time.Second
 // The result is delivered via lyricsLoadedMsg; lines is nil when nothing found.
 func (a *App) cmdLoadLyrics(track library.Track) tea.Cmd {
 	// Cancel the previous in-flight request before starting a new one.
-	a.netCancel()
+	if a.netCancel != nil {
+		a.netCancel()
+	}
+	if a.provider == nil {
+		return nil
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), lyricsNetTimeout)
 	a.netCancel = cancel
