@@ -1,9 +1,12 @@
 package library
 
 import (
+	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	id3v2 "github.com/bogem/id3v2/v2"
 )
@@ -317,5 +320,64 @@ func TestParseTrackWithCoverWritesCoverCache(t *testing.T) {
 	}
 	if noCoverDir.CoverPath != "" {
 		t.Errorf("CoverPath = %q, want empty without cache dir", noCoverDir.CoverPath)
+	}
+}
+
+// writeTestWAV writes a minimal valid 16-bit mono PCM WAV file with the given
+// number of samples at sampleRate Hz.
+func writeTestWAV(t *testing.T, path string, samples, sampleRate int) {
+	t.Helper()
+	const (
+		channels   = 1
+		bitsPer    = 16
+		blockAlign = channels * bitsPer / 8
+	)
+	dataSize := samples * blockAlign
+	var b bytes.Buffer
+	b.WriteString("RIFF")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(36+dataSize))
+	b.WriteString("WAVE")
+	b.WriteString("fmt ")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(16))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(1)) // PCM
+	_ = binary.Write(&b, binary.LittleEndian, uint16(channels))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate*blockAlign))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(blockAlign))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(bitsPer))
+	b.WriteString("data")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(dataSize))
+	for i := 0; i < samples; i++ {
+		_ = binary.Write(&b, binary.LittleEndian, int16(0))
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatalf("write wav: %v", err)
+	}
+}
+
+func TestParseTrackWithCoverReadsWAVDuration(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Ambient Track.wav")
+	// 1.5 s at 8000 Hz = 12000 samples.
+	writeTestWAV(t, path, 12000, 8000)
+
+	track, err := ParseTrackWithCover(path, "")
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover: %v", err)
+	}
+	if track.FileFormat != "WAV" {
+		t.Errorf("FileFormat = %q, want WAV", track.FileFormat)
+	}
+	if want := 1500 * time.Millisecond; track.Duration < want-2*time.Millisecond || track.Duration > want+2*time.Millisecond {
+		t.Errorf("Duration = %v, want ~%v", track.Duration, want)
+	}
+	if track.Title != "" {
+		t.Errorf("Title = %q, want empty without tag", track.Title)
+	}
+	if got := track.DisplayTitle(); got != "Ambient Track" {
+		t.Errorf("DisplayTitle = %q, want filename fallback", got)
+	}
+	if track.ID == "" {
+		t.Error("ID is empty")
 	}
 }

@@ -1,7 +1,9 @@
 package audio
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,5 +75,71 @@ func TestLocalSourceOpenIsCaseInsensitiveExtension(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "unsupported") {
 		t.Errorf("upper-case extension should dispatch to decoder; got %v", err)
+	}
+}
+
+// writeTestWAV writes a minimal valid 16-bit mono PCM WAV file.
+func writeTestWAV(t *testing.T, path string, samples, sampleRate int) {
+	t.Helper()
+	const (
+		channels   = 1
+		bitsPer    = 16
+		blockAlign = channels * bitsPer / 8
+	)
+	dataSize := samples * blockAlign
+	var b bytes.Buffer
+	b.WriteString("RIFF")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(36+dataSize))
+	b.WriteString("WAVE")
+	b.WriteString("fmt ")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(16))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(1))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(channels))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate*blockAlign))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(blockAlign))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(bitsPer))
+	b.WriteString("data")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(dataSize))
+	for i := 0; i < samples; i++ {
+		_ = binary.Write(&b, binary.LittleEndian, int16(0))
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatalf("write wav: %v", err)
+	}
+}
+
+func TestLocalSourceOpenValidWAV(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"tone.wav", "tone.wave"} {
+		p := filepath.Join(dir, name)
+		writeTestWAV(t, p, 4410, 44100)
+
+		src := LocalSource{Path: p}
+		streamer, format, err := src.Open(context.Background())
+		if err != nil {
+			t.Fatalf("%s: Open: %v", name, err)
+		}
+		if streamer == nil {
+			t.Fatalf("%s: streamer is nil", name)
+		}
+		if format.SampleRate != 44100 {
+			t.Errorf("%s: SampleRate = %v, want 44100", name, format.SampleRate)
+		}
+		if format.NumChannels != 1 {
+			t.Errorf("%s: NumChannels = %d, want 1", name, format.NumChannels)
+		}
+		if streamer.Len() != 4410 {
+			t.Errorf("%s: Len = %d, want 4410", name, streamer.Len())
+		}
+		if err := streamer.Seek(2205); err != nil {
+			t.Errorf("%s: Seek: %v", name, err)
+		}
+		if pos := streamer.Position(); pos != 2205 {
+			t.Errorf("%s: Position after seek = %d, want 2205", name, pos)
+		}
+		if err := streamer.Close(); err != nil {
+			t.Errorf("%s: Close: %v", name, err)
+		}
 	}
 }
