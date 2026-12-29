@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -85,6 +86,11 @@ type ChipState struct {
 	chipOrigin     string // Track.Path for which chipPath was generated
 	tmpDir         string // temp directory; created on startup, removed on exit
 	chip8Options   string // extra CLI options forwarded to p2chip
+
+	// chipCtx is cancelled when the app exits so any in-flight p2chip
+	// conversion stops promptly instead of waiting for its timeout.
+	chipCtx    context.Context
+	chipCancel context.CancelFunc
 }
 
 // undoRemove records a removed playlist track so it can be restored within

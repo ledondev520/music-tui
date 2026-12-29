@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -12,8 +13,10 @@ import (
 )
 
 // chip8 command constants.
+// chip8Command is a variable so tests can substitute a fake executable.
+var chip8Command = "p2chip"
+
 const (
-	chip8Command       = "p2chip"
 	chip8DefaultSF2    = "nes"
 	chip8DefaultFormat = "mp3"
 	chip8Timeout       = 10 * time.Minute
@@ -78,11 +81,18 @@ func (a *App) cmdToggleChip() tea.Cmd {
 			args = append(args, "--sf2", chip8DefaultSF2)
 		}
 		// Use chip8Timeout so a stalled p2chip process doesn't block
-		// the chip state forever.
-		ctx, cancel := context.WithTimeout(context.Background(), chip8Timeout)
+		// the chip state forever.  The parent context is cancelled on app
+		// exit so quitting stops the conversion immediately.
+		parent := a.chipCtx
+		if parent == nil {
+			parent = context.Background()
+		}
+		ctx, cancel := context.WithTimeout(parent, chip8Timeout)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, chip8Command, args...)
 		if err := cmd.Run(); err != nil {
+			// A failed or cancelled run may have left a partial output file.
+			_ = os.Remove(outPath)
 			return chip8DoneMsg{err: fmt.Errorf("p2chip: %w", err)}
 		}
 		return chip8DoneMsg{originPath: track.Path, chipPath: outPath}

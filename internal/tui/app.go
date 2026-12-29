@@ -122,6 +122,9 @@ func (a *App) Cleanup() {
 	if a.scanCancel != nil {
 		a.scanCancel()
 	}
+	if a.chipCancel != nil {
+		a.chipCancel()
+	}
 	a.saveSession()
 	if a.tmpDir != "" {
 		_ = os.RemoveAll(a.tmpDir)

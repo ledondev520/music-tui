@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"strconv"
 
@@ -81,6 +82,8 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		rIdx = sess.RetroIdx
 	}
 
+	chipCtx, chipCancel := context.WithCancel(context.Background())
+
 	app := &App{
 		player:         player,
 		st:             st,
@@ -122,6 +125,8 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		ChipState: ChipState{
 			tmpDir:       tmpDir,
 			chip8Options: chip8Opts,
+			chipCtx:      chipCtx,
+			chipCancel:   chipCancel,
 		},
 		LyricsState: LyricsState{
 			activeIdx:       -1,
