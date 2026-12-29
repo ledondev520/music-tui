@@ -390,3 +390,77 @@ func TestNextColBoundaryAdvances(t *testing.T) {
 		t.Fatalf("nextColBoundary(empty) = %d, want 0", got)
 	}
 }
+
+func TestSettingsReloadRejectsInvalidDirAndKeepsState(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	oldDir := a.musicDir
+	if err := st.SetSetting(store.KeyMusicDir, oldDir); err != nil {
+		t.Fatal(err)
+	}
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = true
+	a.musicDirInput.SetValue(filepath.Join(t.TempDir(), "missing"))
+
+	cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR})
+	if cmd != nil {
+		t.Fatal("invalid dir reload returned a command")
+	}
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir = %q, want %q preserved", a.musicDir, oldDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != oldDir {
+		t.Fatalf("persisted music dir = %q, want %q", got, oldDir)
+	}
+	if a.statusMsg == "" {
+		t.Fatal("expected dir-not-found status")
+	}
+	if a.activeOvl != overlaySettings {
+		t.Fatalf("activeOvl = %v, want settings overlay kept open", a.activeOvl)
+	}
+}
+
+func TestSettingsReloadAcceptsValidDir(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	newDir := t.TempDir()
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = true
+	a.musicDirInput.SetValue(newDir)
+
+	if cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd == nil {
+		t.Fatal("valid dir reload did not return a command")
+	}
+	if a.musicDir != newDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, newDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != newDir {
+		t.Fatalf("persisted music dir = %q, want %q", got, newDir)
+	}
+	if a.settingsEditing {
+		t.Fatal("reload should exit settings edit mode")
+	}
+}
+
+func TestSettingsReloadEmptyInputKeepsCurrentDir(t *testing.T) {
+	restoreLangIcons(t)
+	a, _ := newSettingsTestApp(t)
+	oldDir := a.musicDir
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.settingsEditing = true
+	a.musicDirInput.SetValue("")
+
+	cmd := a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyCtrlR})
+	if cmd == nil {
+		t.Fatal("empty input should reload the current music dir")
+	}
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, oldDir)
+	}
+	if a.statusMsg == T("dir_not_found") {
+		t.Fatal("empty input was treated as a missing path")
+	}
+}

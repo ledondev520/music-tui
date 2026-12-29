@@ -410,15 +410,20 @@ func (a *App) settingsReloadLibrary() tea.Cmd {
 	a.musicDirInput.Blur()
 	a.settingsInput.Blur()
 
-	a.musicDir = strings.TrimSpace(a.musicDirInput.Value())
-	if a.musicDir == "" {
-		a.musicDir = strings.TrimSpace(a.musicDirInput.Placeholder)
+	// Resolve and validate the candidate directory before touching a.musicDir:
+	// a failed stat must leave the in-memory directory in sync with the saved
+	// one.  An empty input keeps the current directory (matching Enter commit)
+	// instead of treating the placeholder hint as a real path.
+	candidate := strings.TrimSpace(a.musicDirInput.Value())
+	if candidate == "" {
+		candidate = a.musicDir
 	}
-	if info, err := os.Stat(a.musicDir); err != nil || !info.IsDir() {
-		a.statusMsg = fmt.Sprintf(T("dir_not_found"), a.musicDir)
+	if info, err := os.Stat(candidate); err != nil || !info.IsDir() {
+		a.statusMsg = fmt.Sprintf(T("dir_not_found"), candidate)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
 	}
+	a.musicDir = candidate
 	if a.st != nil {
 		a.saveSetting(store.KeyMusicDir, a.musicDir)
 	}
