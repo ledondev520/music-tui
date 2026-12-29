@@ -83,6 +83,37 @@ func TestAdjustLyricsOffsetAndPersist(t *testing.T) {
 	}
 }
 
+func TestLoadLyricsOffsetClampsPersistedValue(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	cases := []struct {
+		id   string
+		raw  string
+		want time.Duration
+	}{
+		{"over", "60000", maxLyricsOffset},
+		{"under", "-60000", -maxLyricsOffset},
+		{"edge", "30000", maxLyricsOffset},
+		{"huge", "9223372036854775807", maxLyricsOffset},
+		{"bad", "abc", 0},
+		{"empty", "", 0},
+	}
+	for _, tc := range cases {
+		if tc.raw != "" {
+			if err := st.SetSetting(store.KeyLyricsOffsetPrefix+tc.id, tc.raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := loadLyricsOffset(st, tc.id); got != tc.want {
+			t.Errorf("loadLyricsOffset(%q=%q) = %v, want %v", tc.id, tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestOffsetKeysAndPlainTextGuard(t *testing.T) {
 	a := testApp(library.Track{ID: "t1", Title: "one"})
 	a.currentTrack = &a.tracks[0]

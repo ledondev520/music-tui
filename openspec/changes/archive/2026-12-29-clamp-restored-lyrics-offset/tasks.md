@@ -1,0 +1,3 @@
+- [x] 1. `loadLyricsOffset` 解析并夹紧持久化毫秒值到 ±30 秒。
+- [x] 2. 新增恢复偏移边界与非法值测试。
+- [x] 3. 更新 `lyrics-playback` 规格并运行 `openspec validate` 与全套 CI 门禁。

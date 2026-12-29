@@ -31,6 +31,12 @@ func loadLyricsOffset(st *store.Store, trackID string) time.Duration {
 	if err != nil {
 		return 0
 	}
+	maxMs := maxLyricsOffset.Milliseconds()
+	if ms > maxMs {
+		ms = maxMs
+	} else if ms < -maxMs {
+		ms = -maxMs
+	}
 	return time.Duration(ms) * time.Millisecond
 }
 
