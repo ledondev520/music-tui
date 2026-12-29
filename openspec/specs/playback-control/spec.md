@@ -1,0 +1,153 @@
+# playback-control Specification
+
+## Purpose
+
+定义播放控制行为：播放与暂停、切歌与播放模式、进度跳转、音量调节、全屏与右侧播放器面板展示，以及媒体键作为 F 键接收端的约定。
+
+## Requirements
+
+### Requirement: 播放与暂停
+
+触发 `playback.play` SHALL 播放当前选中的曲目；触发 `playback.pause` SHALL 在播放与暂停之间切换；选中曲目播放时 SHALL 自动开始播放。
+
+#### Scenario: 播放选中曲目
+
+- **WHEN** 用户在曲目列表选中曲目并触发 `playback.play`
+- **THEN** 播放器加载该曲目并从起点开始播放
+- **AND** 状态栏显示当前播放曲目
+
+#### Scenario: 暂停与恢复
+
+- **WHEN** 曲目正在播放时触发 `playback.pause`，再次触发同一动作
+- **THEN** 第一次调用后进入暂停状态
+- **AND** 第二次调用后从暂停位置继续播放
+
+#### Scenario: 播放失败
+
+- **WHEN** 选中的曲目文件无法解码或打开
+- **THEN** 状态栏显示本地化错误
+- **AND** 之前正在播放的曲目不受影响
+
+### Requirement: 播放模式
+
+触发 `playback.mode` SHALL 在顺序、循环、单曲、随机四种模式间循环；顺序模式播放到列表末尾后 SHALL 停止；循环模式 SHALL 回到列表首项；单曲模式 SHALL 重复当前曲目；随机模式 SHALL 按随机顺序遍历并在一轮结束后重新洗牌。
+
+#### Scenario: 顺序到末尾停止
+
+- **WHEN** 模式为顺序且当前曲目是列表最后一项
+- **THEN** 播放结束并清除当前播放状态
+
+#### Scenario: 循环首尾相接
+
+- **WHEN** 模式为循环且当前曲目是列表最后一项并触发 `playback.next`
+- **THEN** 播放列表第一项
+
+#### Scenario: 单曲重复
+
+- **WHEN** 模式为单曲且当前曲目结束
+- **THEN** 重新播放当前曲目
+
+#### Scenario: 随机洗牌
+
+- **WHEN** 模式为随机且遍历完所有曲目
+- **THEN** 重新打乱顺序后再继续
+
+### Requirement: 上一曲与下一曲
+
+触发 `playback.next` SHALL 按当前播放模式选择下一首；触发 `playback.prev` SHALL 忽略随机模式按线性顺序返回上一首，首项之前回绕到末项。手动跳转 SHALL NOT 改变播放队列内容。当前曲目不在过滤列表中时，下一首 SHALL 从列表首项继续。
+
+#### Scenario: 非随机模式上一曲
+
+- **WHEN** 模式为顺序且当前曲目为列表第二项时触发 `playback.prev`
+- **THEN** 播放列表第一项
+
+#### Scenario: 首项回绕
+
+- **WHEN** 当前曲目为列表第一项时触发 `playback.prev`
+- **THEN** 播放列表最后一项
+
+### Requirement: 进度跳转
+
+触发 `playback.seek_back` / `playback.seek_forward` SHALL 分别将播放位置前后移动 5 秒；结果 SHALL 限制在 `[0, 时长]` 内。
+
+#### Scenario: 快进
+
+- **WHEN** 曲目播放到 10 秒时触发 `playback.seek_forward`
+- **THEN** 播放位置变为 15 秒
+
+#### Scenario: 边界限制
+
+- **WHEN** 曲目在 2 秒位置触发 `playback.seek_back`
+- **THEN** 播放位置停在 0 秒而不报错
+
+### Requirement: 音量调节
+
+触发 `playback.volume_up` / `playback.volume_down` SHALL 每次将音量增减 0.1；音量 SHALL 限制在 `[0.0, 2.0]`；默认音量为 1.0。
+
+#### Scenario: 提升音量
+
+- **WHEN** 音量为 1.0 时触发 `playback.volume_up`
+- **THEN** 音量变为 1.1
+
+#### Scenario: 音量上限
+
+- **WHEN** 音量为 2.0 时再次触发 `playback.volume_up`
+- **THEN** 音量保持 2.0
+
+### Requirement: 全屏与右侧播放器面板
+
+触发 `playback.fullscreen` SHALL 在主视图与全屏播放器视图之间切换；触发 `playback.right_panel` SHALL 在右侧面板的封面模式与歌词模式之间切换；触发 `playback.collapse_panel` SHALL 折叠或展开右侧面板；右侧面板的折叠状态与模式 SHALL 持久化。
+
+#### Scenario: 切换全屏
+
+- **WHEN** 用户在主视图触发 `playback.fullscreen`
+- **THEN** 进入全屏播放器或全屏歌词视图
+
+#### Scenario: 切换右侧面板模式
+
+- **WHEN** 用户在右侧面板触发 `playback.right_panel`
+- **THEN** 面板在封面模式与歌词滚动模式之间切换
+
+#### Scenario: 面板状态持久化
+
+- **WHEN** 用户折叠右侧面板后重启应用
+- **THEN** 右侧面板保持折叠状态
+
+### Requirement: 媒体键接收端
+
+系统 SHALL 将 F6、F7、F8、F9、F11、F12 分别作为上一曲、播放/暂停、停止、下一曲、音量减、音量加动作的绑定，供外部工具将系统媒体键映射为这些 F 键。
+
+#### Scenario: F 键触发播放动作
+
+- **WHEN** 用户按下 F7
+- **THEN** 触发 `global.media_play` 对应的播放/暂停动作
+
+#### Scenario: F 键触发音量动作
+
+- **WHEN** 用户按下 F11 或 F12
+- **THEN** 音量分别减小或增大一个步长
+
+### Requirement: 播放页展示
+
+播放器面板 SHALL 显示当前曲目标题、艺术家、专辑、进度条与时间；过长文本 SHALL 以跑马灯方式滚动；播放中行 SHALL 使用渐变色高亮；曲目信息浮层 SHALL 通过 `library.track_info` 展示选中曲目的完整元数据。
+
+#### Scenario: 长标题滚动
+
+- **WHEN** 当前曲目标题宽度超过可用显示宽度
+- **THEN** 标题在播放器中按跑马灯滚动
+- **AND** 不截断列表中的其他列
+
+#### Scenario: 查看曲目信息
+
+- **WHEN** 用户在曲目列表触发 `library.track_info`
+- **THEN** 浮层展示该曲目的路径、格式、时长与标签元数据
+
+### Requirement: 媒体停止
+
+触发 `global.media_stop` SHALL 保存会话、停止播放并清除当前播放曲目；停止后界面不再显示正在播放的曲目。
+
+#### Scenario: 停止播放
+
+- **WHEN** 曲目正在播放时按下 F8
+- **THEN** 播放停止并清除当前播放状态
+- **AND** 当前会话被保存

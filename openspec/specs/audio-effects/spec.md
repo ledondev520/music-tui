@@ -1,0 +1,108 @@
+# audio-effects Specification
+
+## Purpose
+
+定义实时音频效果：通过外部 p2chip 工具生成 8-bit 芯片音乐并在原曲与转换版本间淡入淡出切换，以及 Lo-Fi 虚拟采样率降档效果。
+
+## Requirements
+
+### Requirement: 8-bit 模式切换
+
+触发 `playback.chip` SHALL 在当前曲目未处于 8-bit 模式时启动转换：调用外部 `p2chip` 工具将当前曲目转换为芯片音乐版本，转换完成后以固定 1.2 秒淡出原曲、淡入转换版本，并从相同播放位置继续；当前曲目已处于 8-bit 模式时 SHALL 淡入淡出切回原曲。
+
+#### Scenario: 切到 8-bit
+
+- **WHEN** 当前曲目正在播放且未处于 8-bit 模式，用户触发 `playback.chip`
+- **THEN** 状态栏显示转换中
+- **AND** 转换完成后以淡入淡出切到 8-bit 版本
+- **AND** 切换后播放位置与原曲一致
+
+#### Scenario: 切回原曲
+
+- **WHEN** 当前曲目处于 8-bit 模式，用户再次触发 `playback.chip`
+- **THEN** 淡入淡出切回原曲
+- **AND** 退出 8-bit 模式
+
+#### Scenario: 转换中忽略重复触发
+
+- **WHEN** 转换或淡入淡出进行中，用户再次触发 `playback.chip`
+- **THEN** 不启动新的转换也不改变当前播放
+
+### Requirement: 8-bit 转换缓存
+
+已转换的 8-bit 文件 SHALL 缓存在临时目录；同一曲目再次触发 `playback.chip` SHALL 直接使用缓存结果而无需重新调用 `p2chip`。
+
+#### Scenario: 命中缓存
+
+- **WHEN** 同一曲目已完成过一次 8-bit 转换并再次触发 `playback.chip`
+- **THEN** 不启动新的 `p2chip` 进程
+- **AND** 直接开始淡入淡出切换
+
+#### Scenario: 临时文件清理
+
+- **WHEN** 应用退出
+- **THEN** 临时转换目录被删除
+
+### Requirement: 8-bit 转换失败处理
+
+`p2chip` 缺失、超时或返回非零退出码时，系统 SHALL 结束转换状态并在状态栏显示本地化错误，且 SHALL NOT 改变当前播放状态。
+
+#### Scenario: p2chip 不存在
+
+- **WHEN** 系统未安装 `p2chip` 且用户触发 `playback.chip`
+- **THEN** 状态栏显示转换失败错误
+- **AND** 原曲继续播放
+
+#### Scenario: 转换超时
+
+- **WHEN** `p2chip` 进程超时
+- **THEN** 转换被终止并显示错误
+- **AND** 可再次触发转换
+
+### Requirement: 8-bit 参数透传
+
+设置中的 p2chip 选项 SHALL 作为附加命令行参数传给 `p2chip`；未设置选项时 SHALL 使用默认 soundfont `nes` 与输出格式 `mp3`。
+
+#### Scenario: 使用自定义选项
+
+- **WHEN** 用户设置 `--sf2 gameboy` 并触发 `playback.chip`
+- **THEN** `p2chip` 收到该附加参数
+- **AND** 不额外追加默认 `--sf2 nes`
+
+#### Scenario: 使用默认选项
+
+- **WHEN** 选项为空
+- **THEN** `p2chip` 以 `--format mp3 --sf2 nes` 运行
+
+### Requirement: 切歌时延续 8-bit 模式
+
+处于 8-bit 模式时切换曲目，新曲目 SHALL 自动触发 8-bit 转换。
+
+#### Scenario: 下一首自动转换
+
+- **WHEN** 当前曲目处于 8-bit 模式且播放切换到下一首
+- **THEN** 新曲目自动开始 8-bit 转换
+
+### Requirement: Lo-Fi 档位
+
+触发 `playback.lofi_down` SHALL 降低一档虚拟采样率（效果更重），触发 `playback.lofi_up` SHALL 提高一档；SHALL 提供 7 档（含关闭），范围限制在 0 到 6 档；档位 SHALL 持久化并在状态栏显示当前档位标记。
+
+#### Scenario: 降低档位
+
+- **WHEN** 当前为第 1 档时触发 `playback.lofi_down`
+- **THEN** 切换到第 2 档且状态栏显示对应样率标记
+
+#### Scenario: 边界
+
+- **WHEN** 当前为最高档时继续触发 `playback.lofi_down`
+- **THEN** 档位保持不变
+
+#### Scenario: 关闭效果
+
+- **WHEN** 当前为第 1 档时触发 `playback.lofi_up`
+- **THEN** 回到关闭档且状态栏不再显示 Lo-Fi 标记
+
+#### Scenario: 档位持久化
+
+- **WHEN** 用户设置 Lo-Fi 档位后重启应用
+- **THEN** 恢复为上次选择的档位

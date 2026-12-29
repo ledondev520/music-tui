@@ -377,15 +377,27 @@ func TestEnabledHints(t *testing.T) {
 
 // ── Consistency ───────────────────────────────────────────────────────────────
 
-var specActionID = regexp.MustCompile("`([a-z][a-z0-9_]*\\.[a-z0-9_.]+)`")
+var specActionID = regexp.MustCompile("`((?:global|playback|library|queue|playlist|lyrics|overlay|nav|settings)\\.[a-z0-9_.]+)`")
 
 func TestConsistencySpecActionIDs(t *testing.T) {
-	files, err := filepath.Glob("../../openspec/changes/redesign-shortcut-system/specs/*/spec.md")
+	files, err := filepath.Glob("../../openspec/specs/*/spec.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 6 {
-		t.Fatalf("delta spec files = %d, want 6", len(files))
+	required := []string{
+		"app-shell", "audio-effects", "keybinding-system", "library-browsing",
+		"library-ingestion", "lyrics-playback", "lyrics-providers",
+		"playback-control", "playback-queue", "playlist-management", "settings-session",
+	}
+	seen := make(map[string]bool, len(files))
+	for _, path := range files {
+		dir := filepath.Base(filepath.Dir(path))
+		seen[dir] = true
+	}
+	for _, name := range required {
+		if !seen[name] {
+			t.Errorf("missing spec capability %q", name)
+		}
 	}
 	for _, path := range files {
 		data, err := os.ReadFile(path)

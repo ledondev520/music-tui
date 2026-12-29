@@ -475,15 +475,7 @@ IIR 低通滤波器防止混叠，保持干净的降采样质感（无噪声）�
 
 ## 开发 / Development
 
-```bash
-CGO_ENABLED=1 go build ./...   # 编译（CGO 必需）
-go test ./...                  # 运行测试
-go vet ./...                   # 静态检查
-```
-
-`go.mod` 要求 Go 1.24.2。系统 Go 较旧时先执行 `export GOTOOLCHAIN=auto`，或直接使用已注入该变量的 `make build` / `make test` / `make vet` / `make bench`。完整门禁与约定见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-
-也可以用 `build.sh` 同时编译所有平台（见上方安装章节）。
+构建门禁、依赖环境与提交流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)；架构边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)；行为规格见 `openspec/specs/`。
 
 ---
 

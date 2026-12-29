@@ -6,6 +6,8 @@
 
 ### Added
 
+- 集中式键位注册表、上下文栈解析与四层键位提示；帮助浮层、状态栏/footer 与 README 键位表由注册表生成。
+- OpenSpec baseline 规格补齐：曲库摄入、播放控制、音频效果、歌词来源链、设置与会话恢复。
 - 渲染 golden 测试与 10k 曲库基准，锁定行为并暴露热路径回归。
 - `internal/library`、`internal/store` 的关键路径单测。
 - MIT `LICENSE`、CI 工作流、`Makefile`、`CONTRIBUTING.md`。
@@ -14,6 +16,8 @@
 
 ### Changed
 
+- **BREAKING** 快捷键重排：`1`/`2`/`3` 直达浏览层级，`4` 打开队列，`e`/`E` 入队，`N` 新建歌单，`F2` 重命名，`n` 全局下一曲，`L` 作用于选中曲目；旧键 `v`、`Q`、`z` 等解绑。
+- 文档按单一来源重整：行为契约归 `openspec/specs/`，结构不变量归 `ARCHITECTURE.md`，门禁归 `CONTRIBUTING.md`，流程规则写入 `openspec/config.yaml`。
 - 过滤、队列查找、歌词布局与渲染分配优化，输出保持不变。
 - 曲库同步改为单事务 prepared upsert，分批提交。
 - i18n 与图标集全局状态改为原子快照。
@@ -29,3 +33,5 @@
 - 修复 `applyFormatPreference` 在 lossless-only / MP3-only 偏好下原地过滤、污染曲库顺序的问题。
 - 修复 `tea.Cmd` 闭包直接写 `App` 字段导致的数据竞争。
 - 修复 `internal/audio` 测试硬编码本机路径、无音频设备时 panic 的问题。
+- 修复 `TestConsistencySpecActionIDs` 指向已归档变更目录导致的测试失败，改为校验 `openspec/specs/*/spec.md` 的已知 capability 与动作前缀。
+- 修正 `library-ingestion` 与 `playback-control` 两处与实现不符的规格措辞；`CONTRIBUTING.md` 补回手动构建命令、OpenSpec 校验与网络/安全门禁。

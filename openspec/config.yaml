@@ -5,24 +5,30 @@ context: |
   All artifacts must be written in zh-CN.
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - 必须写明 Why、What Changes、Capabilities 与 Impact。
+    - 明确列出 Non-Goals 或不受影响的文档/代码范围。
+    - 行为不变纯文档整理需说明无需新增或修改行为规格。
+  specs:
+    - 每个 Requirement 只描述一个可观察行为，使用 SHALL/MUST。
+    - 每个 Requirement 至少一个 Scenario，包含 WHEN 和 THEN。
+    - 不写内部函数名、库选型或实现步骤。
+  design:
+    - 记录关键决策、备选方案与取舍，不重复 proposal 或 specs 正文。
+    - 说明文档职责归属与跨文档引用关系。
+  tasks:
+    - 按依赖顺序分组，每阶段包含验证命令。
+    - 任务必须可独立完成并在归档前验证。
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+operations:
+  apply:
+    guidance:
+      - 每次只实现一个阶段，完成后运行阶段验证命令再继续。
+      - 只修改与当前 capability 相关的业务代码与文档，发现规格缺口先更新 artifacts。
+      - 文档遵循单一来源：架构与不变量写 ARCHITECTURE.md，贡献门禁写 CONTRIBUTING.md，用户文档写 README.md，行为契约写 openspec/specs/。
+  archive:
+    guidance:
+      - 归档前运行 openspec validate <change> --strict 与 CONTRIBUTING.md 中的提交前门禁。
+      - 归档前同步 CHANGELOG.md 的 [Unreleased] 条目，遵循 Keep a Changelog。
+      - 版本号默认只累加第三位（patch）；进入第二位（minor）必须由用户明确要求，不擅自修改版本号或打 tag。

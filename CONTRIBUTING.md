@@ -1,6 +1,6 @@
 # 贡献指南
 
-感谢参与 music-tui。本文只列提交前必须满足的条件与约定；功能细节见 `ARCHITECTURE.md` 与 `openspec/specs/`。
+感谢参与 music-tui。本文只列环境、提交前门禁、提交与评审；行为契约见 `openspec/specs/`，结构边界与代码不变量见 `ARCHITECTURE.md`。
 
 ## 环境
 
@@ -18,6 +18,20 @@ make vet
 make test
 ```
 
+`make` 已注入 `CGO_ENABLED=1` 与 `GOTOOLCHAIN=auto`；等价的手动命令为：
+
+```bash
+CGO_ENABLED=1 go build ./...
+CGO_ENABLED=1 go vet ./...
+CGO_ENABLED=1 go test ./...
+```
+
+有进行中的 OpenSpec 变更时额外运行：
+
+```bash
+openspec validate <change> --strict
+```
+
 网络与音频相关改动额外运行：
 
 ```bash
@@ -26,23 +40,19 @@ go test -race $(go list ./... | grep -v internal/audio)
 
 `internal/audio` 的 oto 初始化竞态是上游已知问题，`-race` 排除该包。真实播放测试需要设置 `MUSIC_TUI_TEST_MP3` 指向一个本地音频文件；未设置或文件不存在时测试会跳过。
 
-## 代码约定
+大型功能或网络功能额外要求：
 
-- 渲染路径不得查询数据库；计数与元数据在处理消息时预加载。
-- 修改 `filteredIdxs` 必须同步重建 `posByID`（以及新增的 ID 索引）。
-- 所有用户可见文案必须同时写入 `internal/tui/i18n.go` 的中英文表；`TestTranslationKeysCoverage` 会检查缺失与空翻译。
-- 物理键只在 `internal/tui/keymap.go` 注册表定义；改键后运行 `go generate ./...` 回填 `README.md` 的生成块，并重生成 `internal/tui/testdata/golden/*.golden`。
-- 后台 `tea.Cmd` 不直接写 `App` 状态；结果通过消息回到 `Update`。
-- 新增 Tab 只能追加 `tabID`，不能重排持久化数值。
-- 新增音频格式需同时更新 `library/formats.go` 与 `audio/source.go`。
+- 网络请求使用录制 fixture，测试不依赖线上 API。
+- 覆盖离线、超时、限流、鉴权失败、切歌取消等失败路径。
+- 凭据不写入明文日志；优先系统密钥链或安全存储。
+- 真实二进制 pty 冒烟，验证启动、导航、退出无 panic。
+- 合入前做一次独立 review。
 
-## 分支与提交
+## 提交与评审
 
 - 只向 feature 分支提交与推送；不直接推 `main` / `master`，不 force-push。
 - 提交信息使用 `type: summary`（如 `fix:`, `perf:`, `docs:`），一行说清意图。
 - 行为变更需要先有 OpenSpec change；纯修复可直接提交并补测试。
-
-## 评审
-
 - 每个 PR 必须包含验证命令与输出摘要。
 - 结构性重构与行为变更分开提交，便于回滚。
+- 版本号默认只累加第三位；进入第二位必须由用户明确要求。
