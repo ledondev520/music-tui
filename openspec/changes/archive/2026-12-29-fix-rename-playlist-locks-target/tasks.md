@@ -1,0 +1,3 @@
+- [x] 1. 新增 `renamePlaylistID` 与目标解析辅助，重命名/创建/取消路径维护。
+- [x] 2. 新增单测覆盖输入期间列表变化仍重命名原歌单。
+- [x] 3. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。

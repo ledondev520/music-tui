@@ -509,3 +509,54 @@ func TestDeletePlaylistConfirmLocksTarget(t *testing.T) {
 		t.Fatalf("Beta was deleted instead of Alpha: %+v", pls)
 	}
 }
+
+func TestRenamePlaylistLocksTargetDuringInput(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	plA, err := st.CreatePlaylist("Alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plB, err := st.CreatePlaylist("Beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a := testApp()
+	a.st = st
+	a.activeTab = tabPlaylist
+	a.playlists = []store.Playlist{plA, plB}
+	a.listCursor = 0
+	a.nameInput = textinput.New()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+
+	a.handlePlaylistKey(tea.KeyMsg{Type: tea.KeyF2})
+	if a.inputMode != playlistInputRename || a.renamePlaylistID != plA.ID {
+		t.Fatalf("rename not armed for Alpha: mode=%v id=%q", a.inputMode, a.renamePlaylistID)
+	}
+	// Playlist list refresh reorders the list while the input is open.
+	a.Update(playlistsLoadedMsg{playlists: []store.Playlist{plB, plA}})
+	a.listCursor = 0 // now points at Beta
+	a.nameInput.SetValue("Alpha Renamed")
+	cmd := a.handleNameInputAction(actionCommitName, tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("commit did not issue a rename command")
+	}
+	if msg := cmd().(playlistsLoadedMsg); msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	pls, _ := st.GetPlaylists()
+	names := map[string]string{}
+	for _, p := range pls {
+		names[p.ID] = p.Name
+	}
+	if names[plA.ID] != "Alpha Renamed" {
+		t.Fatalf("Alpha name = %q, want renamed", names[plA.ID])
+	}
+	if names[plB.ID] != "Beta" {
+		t.Fatalf("Beta was renamed to %q", names[plB.ID])
+	}
+}

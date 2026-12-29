@@ -85,6 +85,11 @@
 - **THEN** 不进入重命名输入态
 - **AND** 歌单名称保持不变
 
+#### Scenario: 输入期间列表变化
+
+- **WHEN** 用户在歌单 A 上触发 `playlist.rename` 进入输入态并输入新名称，期间歌单列表刷新使光标指向歌单 B，随后提交
+- **THEN** 被重命名的是歌单 A 而不是歌单 B
+
 ### Requirement: 喜欢操作目标一致
 
 触发 `library.like` SHALL 作用于当前光标选中的曲目；SHALL NOT 因 scope 不同而改作用于正在播放的曲目。歌单列表层选中对象是歌单而非曲目，该 scope SHALL NOT 绑定 `library.like`。

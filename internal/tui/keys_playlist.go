@@ -53,6 +53,7 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		return a.cmdLoadPlaylistTracks(pl.ID)
 	case actionPlaylistNew:
 		a.inputMode = playlistInputCreate
+		a.renamePlaylistID = ""
 		a.nameInput.SetValue("")
 		a.nameInput.Placeholder = T("playlist_new_prompt")
 		a.nameInput.Focus()
@@ -60,6 +61,7 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 	case actionPlaylistRename:
 		if pl := a.currentPlaylist(); pl.ID != "" && pl.ID != store.FavoritesPlaylistID {
 			a.inputMode = playlistInputRename
+			a.renamePlaylistID = pl.ID
 			a.nameInput.SetValue(pl.Name)
 			a.nameInput.Placeholder = T("playlist_rename_prompt")
 			a.nameInput.Focus()
@@ -107,7 +109,9 @@ func (a *App) handleNameInputAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	case actionCommitName:
 		name := strings.TrimSpace(a.nameInput.Value())
 		prevMode := a.inputMode
+		targetID := a.renamePlaylistID
 		a.inputMode = playlistInputNone
+		a.renamePlaylistID = ""
 		a.nameInput.SetValue("")
 		a.nameInput.Blur()
 		if name == "" {
@@ -116,11 +120,16 @@ func (a *App) handleNameInputAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		if prevMode == playlistInputCreate {
 			return a.cmdCreatePlaylist(name)
 		}
-		if pl := a.currentPlaylist(); pl.ID != "" {
-			return a.cmdRenamePlaylist(pl.ID, name)
+		if targetID == "" {
+			// Hand-built test states may enter rename mode without an ID.
+			targetID = a.currentPlaylist().ID
+		}
+		if targetID != "" {
+			return a.cmdRenamePlaylist(targetID, name)
 		}
 	case actionCancel:
 		a.inputMode = playlistInputNone
+		a.renamePlaylistID = ""
 		a.nameInput.SetValue("")
 		a.nameInput.Blur()
 	}

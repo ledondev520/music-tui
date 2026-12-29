@@ -124,6 +124,11 @@ type PlaylistState struct {
 	inputMode   playlistInputMode // purpose of nameInput (none / create / rename)
 	nameInput   textinput.Model   // inline input for new-playlist name or rename
 
+	// renamePlaylistID is the playlist being renamed (set when entering the
+	// rename input).  Commit resolves the target from this ID so a playlist
+	// list refresh during typing cannot rename a different playlist.
+	renamePlaylistID string
+
 	// undoRemove is the most recent track removal, kept for the 5-second
 	// undo window.
 	undoRemove *undoRemove
