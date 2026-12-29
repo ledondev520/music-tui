@@ -141,16 +141,24 @@ func (a *App) settingsCommitField() tea.Cmd {
 	newDir := strings.TrimSpace(a.musicDirInput.Value())
 	newOpts := strings.TrimSpace(a.settingsInput.Value())
 
-	if a.settingsActive == settingsFieldMusicDir && newDir != a.musicDir && newDir != "" {
-		if info, err := os.Stat(newDir); err != nil || !info.IsDir() {
-			a.statusMsg = fmt.Sprintf(T("dir_not_found"), newDir)
-			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	if a.settingsActive == settingsFieldMusicDir {
+		if newDir == "" {
+			// Empty input discards the edit; keep the browse view showing
+			// the effective directory instead of a blank field.
 			a.musicDirInput.SetValue(a.musicDir)
 			return nil
 		}
-		a.musicDir = newDir
-		if a.st != nil {
-			a.saveSetting(store.KeyMusicDir, newDir)
+		if newDir != a.musicDir {
+			if info, err := os.Stat(newDir); err != nil || !info.IsDir() {
+				a.statusMsg = fmt.Sprintf(T("dir_not_found"), newDir)
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				a.musicDirInput.SetValue(a.musicDir)
+				return nil
+			}
+			a.musicDir = newDir
+			if a.st != nil {
+				a.saveSetting(store.KeyMusicDir, newDir)
+			}
 		}
 	}
 

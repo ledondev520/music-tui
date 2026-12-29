@@ -204,6 +204,32 @@ func TestSettingsCancelAndInvalidDirRestoreInputs(t *testing.T) {
 	}
 }
 
+func TestSettingsEmptyDirCommitRestoresInput(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	oldDir := a.musicDir
+	if err := st.SetSetting(store.KeyMusicDir, oldDir); err != nil {
+		t.Fatal(err)
+	}
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldMusicDir
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.musicDirInput.SetValue("")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.settingsEditing {
+		t.Fatal("empty dir commit did not exit edit mode")
+	}
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, oldDir)
+	}
+	if got := a.musicDirInput.Value(); got != oldDir {
+		t.Fatalf("music dir input after empty commit = %q, want %q", got, oldDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got != oldDir {
+		t.Fatalf("persisted music dir = %q, want %q", got, oldDir)
+	}
+}
+
 func TestSettingsCloseOnEsc(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)
