@@ -1,0 +1,101 @@
+package audio
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+func idlePlayer() *Player {
+	return &Player{volume: 1.0, state: StateStopped}
+}
+
+func TestPlayerIdleStateActions(t *testing.T) {
+	p := idlePlayer()
+
+	p.Pause()
+	p.Resume()
+	p.TogglePause()
+	p.Stop()
+	if p.State() != StateStopped {
+		t.Fatalf("State = %v, want StateStopped", p.State())
+	}
+	if p.Position() != 0 || p.Duration() != 0 {
+		t.Fatalf("Position/Duration = %v/%v, want 0/0 without stream", p.Position(), p.Duration())
+	}
+	if err := p.Seek(5e9); err != nil {
+		t.Fatalf("Seek without stream = %v, want nil", err)
+	}
+}
+
+func TestPlayerSetVolumeWithoutStream(t *testing.T) {
+	p := idlePlayer()
+	p.SetVolume(0.25)
+	if p.volume != 0.25 {
+		t.Fatalf("volume = %v, want 0.25", p.volume)
+	}
+	if p.vol != nil {
+		t.Fatal("vol should stay nil without an active stream")
+	}
+}
+
+func TestPlayerSetRetroPresetBounds(t *testing.T) {
+	p := idlePlayer()
+	p.SetRetroPreset(3)
+	if p.retroIdx != 3 {
+		t.Fatalf("retroIdx = %d, want 3", p.retroIdx)
+	}
+	p.SetRetroPreset(-1)
+	if p.retroIdx != 0 {
+		t.Fatalf("retroIdx = %d, want 0 after negative preset", p.retroIdx)
+	}
+	p.SetRetroPreset(RetroPresetCount + 5)
+	if p.retroIdx != 0 {
+		t.Fatalf("retroIdx = %d, want 0 after out-of-range preset", p.retroIdx)
+	}
+	if p.retro != nil {
+		t.Fatal("retro processor should stay nil without an active stream")
+	}
+}
+
+func TestPlayerPlaySourceOpenErrors(t *testing.T) {
+	dir := t.TempDir()
+	p := idlePlayer()
+
+	if err := p.PlaySource(LocalSource{Path: filepath.Join(dir, "missing.mp3")}); err == nil {
+		t.Fatal("PlaySource(missing) = nil, want open error")
+	}
+	if err := p.PlaySource(LocalSource{Path: filepath.Join(dir, "song.xyz")}); err == nil {
+		t.Fatal("PlaySource(unsupported) = nil, want format error")
+	}
+	if err := p.PlaySourceAt(LocalSource{Path: filepath.Join(dir, "missing.flac")}, 3e9); err == nil {
+		t.Fatal("PlaySourceAt(missing) = nil, want error")
+	}
+	if p.State() != StateStopped {
+		t.Fatalf("State = %v, want StateStopped after failed opens", p.State())
+	}
+}
+
+func TestPlayerCrossfadeOpenError(t *testing.T) {
+	p := idlePlayer()
+	err := p.CrossfadeToSource(LocalSource{Path: filepath.Join(t.TempDir(), "nope.mp3")}, 0)
+	if err == nil {
+		t.Fatal("CrossfadeToSource(missing) = nil, want error")
+	}
+	if p.State() != StateStopped {
+		t.Fatalf("State = %v, want StateStopped", p.State())
+	}
+}
+
+// Ensure the idle player is a valid StreamSource target without touching the
+// speaker device.
+func TestStreamSourceErrorPropagates(t *testing.T) {
+	p := idlePlayer()
+	src := LocalSource{Path: "/nonexistent/dir/a.wav"}
+	if err := p.PlaySource(src); err == nil {
+		t.Fatal("expected error")
+	}
+	// Context cancellation does not affect local opens (they are synchronous),
+	// but the interface must still accept a context.
+	_, _, _ = src.Open(context.Background())
+}
