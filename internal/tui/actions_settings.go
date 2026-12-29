@@ -27,12 +27,35 @@ func clampVolume(v float64) float64 {
 	return v
 }
 
-// adjustVolume changes the volume by delta, clamps it, and applies it to the player.
-func (a *App) adjustVolume(delta float64) {
-	a.volume = clampVolume(a.volume + delta)
+// applyVolume writes the already-clamped volume to the player (when present).
+func (a *App) applyVolume() {
 	if a.player != nil {
 		a.player.SetVolume(a.volume)
 	}
+}
+
+// adjustVolume changes the volume by delta, clamps it, and applies it to the player.
+func (a *App) adjustVolume(delta float64) {
+	a.volume = clampVolume(a.volume + delta)
+	a.applyVolume()
+}
+
+// toggleMute mutes playback (volume → 0) or restores the volume saved before
+// muting. When the volume is already 0 without a saved level, it restores the
+// default 1.0 so the action always has a visible effect.
+func (a *App) toggleMute() {
+	if a.volume > 0 {
+		a.preMuteVolume = a.volume
+		a.volume = 0
+	} else {
+		if a.preMuteVolume > 0 {
+			a.volume = clampVolume(a.preMuteVolume)
+		} else {
+			a.volume = 1.0
+		}
+		a.preMuteVolume = 0
+	}
+	a.applyVolume()
 }
 
 // ── Lyrics ────────────────────────────────────────────────────────────────────

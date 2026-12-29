@@ -97,6 +97,7 @@ const (
 	actionSeekForward   ActionID = "playback.seek_forward"
 	actionVolumeUp      ActionID = "playback.volume_up"
 	actionVolumeDown    ActionID = "playback.volume_down"
+	actionMute          ActionID = "playback.mute"
 	actionMode          ActionID = "playback.mode"
 	actionChip          ActionID = "playback.chip"
 	actionLofiDown      ActionID = "playback.lofi_down"
@@ -288,6 +289,8 @@ var keyBindings = []Binding{
 	b(actionVolumeUp, []string{"+", "="}, "+ / =", "+/-", "hint_vol", "action_volume_up", groupPlayback, 70,
 		allScopes(scopeGlobal)),
 	b(actionVolumeDown, []string{"-"}, "-", "+/-", "hint_vol", "action_volume_down", groupPlayback, 69,
+		allScopes(scopeGlobal)),
+	b(actionMute, []string{"M"}, "M", "M", "hint_mute", "action_mute", groupPlayback, 68,
 		allScopes(scopeGlobal)),
 	b(actionMode, []string{"m"}, "m", "m", "hint_mode", "action_cycle_mode", groupPlayback, 68,
 		allScopes(scopeGlobal)),

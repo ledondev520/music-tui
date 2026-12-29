@@ -29,9 +29,10 @@ type PlaybackState struct {
 	// (e.g. cmdPlayNext), which is O(N) but rare and correct after filter
 	// changes.  Storing a cached index caused subtle bugs when the filtered
 	// list was rebuilt without updating the index.
-	volume   float64  // [0.0, maxVolume]; 1.0 = unity gain
-	playMode playMode // sequential / loop / single / random
-	retroIdx int      // retro effect preset index (0 = off)
+	volume        float64  // [0.0, maxVolume]; 1.0 = unity gain
+	preMuteVolume float64  // volume to restore when un-muting (>0 when muted)
+	playMode      playMode // sequential / loop / single / random
+	retroIdx      int      // retro effect preset index (0 = off)
 }
 
 // LibraryState holds the local track library and filter/cursor state.

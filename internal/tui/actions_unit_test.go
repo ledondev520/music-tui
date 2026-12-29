@@ -206,3 +206,53 @@ func TestAdjustLyricsOffsetPlainLyricsIgnored(t *testing.T) {
 		t.Fatal("expected synced-only notice")
 	}
 }
+
+func TestToggleMuteRoundTrip(t *testing.T) {
+	a := testApp()
+	a.volume = 0.8
+	a.toggleMute()
+	if a.volume != 0 {
+		t.Fatalf("volume after mute = %v, want 0", a.volume)
+	}
+	if a.preMuteVolume != 0.8 {
+		t.Fatalf("preMuteVolume = %v, want 0.8", a.preMuteVolume)
+	}
+	a.toggleMute()
+	if a.volume != 0.8 {
+		t.Fatalf("volume after unmute = %v, want 0.8", a.volume)
+	}
+	if a.preMuteVolume != 0 {
+		t.Fatalf("preMuteVolume after unmute = %v, want 0", a.preMuteVolume)
+	}
+}
+
+func TestToggleMuteFromZeroRestoresDefault(t *testing.T) {
+	a := testApp()
+	a.volume = 0
+	a.toggleMute()
+	if a.volume != 1.0 {
+		t.Fatalf("volume from zero = %v, want default 1.0", a.volume)
+	}
+}
+
+func TestToggleMuteLeavesPlaybackState(t *testing.T) {
+	a := testApp(library.Track{ID: "t1", Title: "one"})
+	a.volume = 1.5
+	a.currentTrack = &a.tracks[0]
+	a.playMode = playModeRandom
+	a.ids = []string{"t1"}
+	a.toggleMute()
+	a.toggleMute()
+	if a.currentTrack == nil || a.currentTrack.ID != "t1" {
+		t.Fatal("mute changed current track")
+	}
+	if a.playMode != playModeRandom {
+		t.Fatalf("playMode = %v, want random", a.playMode)
+	}
+	if len(a.ids) != 1 {
+		t.Fatalf("queue changed: %v", a.ids)
+	}
+	if a.volume != 1.5 {
+		t.Fatalf("volume = %v, want 1.5", a.volume)
+	}
+}

@@ -17,7 +17,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -44,6 +43,7 @@
            │    ❮+ / =❯         Volume up                                               │           
            │    ❮-❯             Volume down                                             │           
            │    ❮m❯             Cycle play mode                                         │           
+           │    ❮M❯             Mute / unmute                                           │           
            │    ❮b❯             Toggle 8-bit chip mode  (converts + crossfades)         │           
            │    ❮r❯             Lo-Fi lower sample rate                                 │           
            │    ❮R❯             Lo-Fi raise sample rate                                 │           

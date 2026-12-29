@@ -198,6 +198,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionVolumeDown:
 		a.adjustVolume(-volumeStep)
 		return nil, true
+	case actionMute:
+		a.toggleMute()
+		return nil, true
 	case actionMode:
 		return a.cmdNextPlayMode(), true
 	case actionChip:

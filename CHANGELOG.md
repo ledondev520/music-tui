@@ -24,6 +24,7 @@
 
 ### Changed
 
+- 新增全局 `playback.mute`（`M` 键）静音/恢复上次音量；静音前为 0 时恢复默认 1.0。
 - `strWidth` 增加纯可打印 ASCII 快速路径（控制字符/非 ASCII 回退 `ansi.StringWidth`），消除高频宽度计算的 ANSI 状态机与 grapheme 遍历开销。
 - lossless-first 格式过滤改为每曲目一次 dedup key 计算与 bool 标记输出；10k ApplyFilter 分配 80,070 → 40,071。
 - 搜索匹配改为无分配的 ASCII 大小写折叠路径（`containsFold`），非 ASCII 回退到原实现；10k 曲库 Title 搜索分配从 10,001 次降到 1 次。
