@@ -580,6 +580,7 @@ func fgColorBoldBg(s, fgHex, bgHex string) string {
 }
 
 // truncate shortens s so its display width ≤ maxW, appending "…" if cut.
+// It delegates to ansi.Truncate, which is grapheme- and ANSI-aware.
 func truncate(s string, maxW int) string {
 	if strWidth(s) <= maxW {
 		return s
@@ -587,16 +588,7 @@ func truncate(s string, maxW int) string {
 	if maxW <= 1 {
 		return "…"
 	}
-	// Walk runes and accumulate display width until we exceed maxW-1 (reserve 1 for "…").
-	w := 0
-	for i, r := range s {
-		rw := ansi.StringWidth(string(r))
-		if w+rw > maxW-1 {
-			return s[:i] + "…"
-		}
-		w += rw
-	}
-	return s
+	return ansi.Truncate(s, maxW, "…")
 }
 
 // padRight pads s with spaces on the right until its display width equals targetW.
