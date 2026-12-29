@@ -36,26 +36,69 @@ func parseSearchQuery(raw string) (searchField, string) {
 	}
 }
 
+// containsFold reports whether s contains the lower-cased query q
+// case-insensitively. ASCII strings are scanned byte-wise without allocating;
+// non-ASCII strings fall back to strings.Contains(strings.ToLower(s), q).
+func containsFold(s, q string) bool {
+	if q == "" {
+		return true
+	}
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	for i := 0; i < len(q); i++ {
+		if q[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if !ascii {
+		return strings.Contains(strings.ToLower(s), q)
+	}
+	n := len(q)
+	for i := 0; i+n <= len(s); i++ {
+		match := true
+		for j := 0; j < n; j++ {
+			c := s[i+j]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			if c != q[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
 // trackMatchesQuery reports whether t matches the parsed search query.
+// q is expected to be lower-cased by parseSearchQuery.
 func trackMatchesQuery(t library.Track, field searchField, q string) bool {
 	if q == "" {
 		return true
 	}
 	switch field {
 	case searchFieldArtist:
-		return strings.Contains(strings.ToLower(t.Artist), q) ||
-			strings.Contains(strings.ToLower(t.AlbumArtist), q)
+		return containsFold(t.Artist, q) || containsFold(t.AlbumArtist, q)
 	case searchFieldAlbum:
-		return strings.Contains(strings.ToLower(t.Album), q)
+		return containsFold(t.Album, q)
 	case searchFieldTitle:
-		return strings.Contains(strings.ToLower(t.DisplayTitle()), q)
+		return containsFold(t.DisplayTitle(), q)
 	case searchFieldFormat:
-		return strings.Contains(strings.ToLower(t.Format()), q)
+		return containsFold(t.Format(), q)
 	default:
-		return strings.Contains(strings.ToLower(t.DisplayTitle()), q) ||
-			strings.Contains(strings.ToLower(t.Artist), q) ||
-			strings.Contains(strings.ToLower(t.AlbumArtist), q) ||
-			strings.Contains(strings.ToLower(t.Album), q)
+		return containsFold(t.DisplayTitle(), q) ||
+			containsFold(t.Artist, q) ||
+			containsFold(t.AlbumArtist, q) ||
+			containsFold(t.Album, q)
 	}
 }
 
