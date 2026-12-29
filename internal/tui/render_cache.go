@@ -29,18 +29,23 @@ func (a *App) syncMarquees() {
 	// Invalidate cover art cache whenever the track changes.
 	a.coverRendered = ""
 
+	set := func(m *Marquee, text string) {
+		if m != nil {
+			m.SetText(text)
+		}
+	}
 	if a.currentTrack == nil {
-		a.mqTitle.SetText("")
-		a.mqMeta.SetText("")
-		a.mqArtist.SetText("")
-		a.mqAlbum.SetText("")
+		set(a.mqTitle, "")
+		set(a.mqMeta, "")
+		set(a.mqArtist, "")
+		set(a.mqAlbum, "")
 		return
 	}
 	t := a.currentTrack
-	a.mqTitle.SetText(t.DisplayTitle())
-	a.mqMeta.SetText(displayArtist(*t) + " · " + t.Album)
-	a.mqArtist.SetText(displayArtist(*t))
-	a.mqAlbum.SetText(t.Album)
+	set(a.mqTitle, t.DisplayTitle())
+	set(a.mqMeta, displayArtist(*t)+" · "+t.Album)
+	set(a.mqArtist, displayArtist(*t))
+	set(a.mqAlbum, t.Album)
 }
 
 // getCoverArt renders the current track's embedded cover art inside a square

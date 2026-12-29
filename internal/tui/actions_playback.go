@@ -308,3 +308,20 @@ func (a *App) cmdRetroDown() tea.Cmd {
 		return retroChangedMsg{idx: next}
 	}
 }
+
+// clearLyricsState resets all per-track lyrics fields.  Called whenever the
+// playing track changes or stops so stale lines, highlighting and browse
+// state from the previous track can never be rendered.
+func (a *App) clearLyricsState() {
+	a.lines = nil
+	a.activeIdx = -1
+	a.prevActiveIdx = -1
+	a.trackID = ""
+	a.synced = false
+	a.offset = 0
+	a.maxTextW = 0
+	a.lyricsLoading = false
+	a.browseCenterIdx = -1
+	a.browseTicks = 0
+	a.browseExpired = false
+}

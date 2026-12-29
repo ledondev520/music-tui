@@ -44,9 +44,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					// Track still exists — update cursor to its new position.
 					a.cursorPos = pos
 				} else {
-					// Track no longer exists — stop immediately.
+					// Track no longer exists — stop immediately and drop all
+					// per-track display state.
 					a.stopPlayer()
 					a.currentTrack = nil
+					a.isFavorite = false
+					a.clearLyricsState()
+					a.syncMarquees()
 					a.cursorPos = 0
 					a.statusMsg = T("track_removed")
 					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
@@ -122,17 +126,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		// Reset lyrics and kick off background load for the new track.
-		a.lines = nil
-		a.activeIdx = -1
-		a.prevActiveIdx = -1
-		a.trackID = ""
-		a.synced = false
-		a.offset = 0
-		a.maxTextW = 0
+		a.clearLyricsState()
 		a.lyricsLoading = msg.track != nil && a.provider != nil // loading until lyricsLoadedMsg arrives
-		a.browseCenterIdx = -1
-		a.browseTicks = 0
-		a.browseExpired = false
 
 		// Reset isFavorite for the new track; will be updated by cmdCheckFavorite.
 		a.isFavorite = false
@@ -374,6 +369,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// state so the status bar correctly shows Stopped.
 		a.currentTrack = nil
 		a.isFavorite = false
+		a.clearLyricsState()
 		a.syncMarquees()
 		// Re-anchor cursor row text so row 0 isn't blank.  Sync the
 		// correct marquee depending on the active view.

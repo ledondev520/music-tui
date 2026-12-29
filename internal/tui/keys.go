@@ -221,6 +221,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.saveSession()
 		a.stopPlayer()
 		a.currentTrack = nil
+		a.isFavorite = false
+		a.clearLyricsState()
+		a.syncMarquees()
 		return nil, true
 	case actionMediaNext:
 		return a.cmdAdvance(), true

@@ -425,3 +425,56 @@ func TestAddTracksPanelIgnoresStaleIndices(t *testing.T) {
 		t.Fatal("stale index produced an add command")
 	}
 }
+
+func TestMediaStopClearsTrackAndLyricsState(t *testing.T) {
+	a := updateApp(t)
+	a.currentTrack = &a.tracks[0]
+	a.isFavorite = true
+	a.lines = []lyrics.Line{{Time: time.Second, Text: "line"}}
+	a.synced = true
+	a.activeIdx = 0
+	a.prevActiveIdx = 0
+	a.trackID = a.tracks[0].ID
+	a.offset = 500 * time.Millisecond
+	a.maxTextW = 10
+	a.lyricsLoading = true
+	a.browseCenterIdx = 0
+	a.browseTicks = 3
+	a.browseExpired = true
+
+	a.globalAction(actionMediaStop, tea.KeyMsg{})
+	if a.currentTrack != nil || a.isFavorite {
+		t.Fatalf("currentTrack=%v isFavorite=%v, want cleared", a.currentTrack, a.isFavorite)
+	}
+	if a.lines != nil || a.synced || a.activeIdx != -1 || a.prevActiveIdx != -1 || a.trackID != "" ||
+		a.offset != 0 || a.maxTextW != 0 || a.lyricsLoading || a.browseCenterIdx != -1 || a.browseTicks != 0 || a.browseExpired {
+		t.Fatalf("lyrics state not fully cleared: %+v", a.LyricsState)
+	}
+	if a.mqTitle.text != "" {
+		t.Fatalf("mqTitle = %q, want cleared", a.mqTitle.text)
+	}
+}
+
+func TestPlaybackEndedAndRemovedTrackClearLyrics(t *testing.T) {
+	start := func(t *testing.T) *App {
+		a := updateApp(t)
+		a.currentTrack = &a.tracks[0]
+		a.lines = []lyrics.Line{{Time: time.Second, Text: "line"}}
+		a.synced = true
+		a.activeIdx = 0
+		a.trackID = a.tracks[0].ID
+		return a
+	}
+
+	b := start(t)
+	b.Update(playbackEndedMsg{})
+	if b.lines != nil || b.synced || b.activeIdx != -1 || b.trackID != "" {
+		t.Fatalf("playbackEnded left lyrics state: %+v", b.LyricsState)
+	}
+
+	c := start(t)
+	c.Update(scanDoneMsg{tracks: []library.Track{{ID: "other", Path: "/music/other.mp3", Title: "Other"}}})
+	if c.currentTrack != nil || c.lines != nil || c.synced || c.activeIdx != -1 || c.trackID != "" || c.isFavorite {
+		t.Fatalf("removed current track left state: %+v %+v", c.currentTrack, c.LyricsState)
+	}
+}
