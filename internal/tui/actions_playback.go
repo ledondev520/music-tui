@@ -99,21 +99,38 @@ func (a *App) cmdAdvance() tea.Cmd {
 
 // cmdPlayNext picks the next track according to the current playMode.
 func (a *App) cmdPlayNext() tea.Cmd {
-	n := a.filteredLen()
-	if n == 0 {
+	nextPos, ended, ok := a.nextTrackPos()
+	if !ok {
 		return nil
 	}
+	if ended {
+		// Reached the end of the list — stop playback and clear state.
+		return func() tea.Msg { return playbackEndedMsg{} }
+	}
+	return a.cmdPlayTrack(nextPos)
+}
 
-	// Resolve the current playing position.  If the playing track is not in the
-	// filtered list (e.g. a search hid it), fall back to position 0.
+// nextTrackPos computes the filtered-list position of the next track for the
+// current playMode.  ok is false when the filtered list is empty; ended is
+// true when sequential playback reached the end of the list.  When no track
+// is playing or the current track is not in the filtered list (e.g. a search
+// hid it), sequential/loop/single start at the top of the list and random
+// starts at the beginning of the shuffle order instead of skipping row 0.
+func (a *App) nextTrackPos() (nextPos int, ended, ok bool) {
+	n := a.filteredLen()
+	if n == 0 {
+		return 0, false, false
+	}
+
 	basePos := 0
+	currentInList := false
 	if a.currentTrack != nil {
 		if p := a.filteredPos(a.currentTrack.ID); p >= 0 {
 			basePos = p
+			currentInList = true
 		}
 	}
 
-	var nextPos int
 	switch a.playMode {
 	case playModeSingle:
 		nextPos = basePos
@@ -128,19 +145,25 @@ func (a *App) cmdPlayNext() tea.Cmd {
 		if a.currentTrack != nil {
 			curID = a.currentTrack.ID
 		}
-		shufflePos := 0
+		shufflePos := -1
 		for i, id := range a.shuffleIDs {
 			if id == curID {
 				shufflePos = i
 				break
 			}
 		}
-		// Advance, wrapping with a reshuffle.
-		shufflePos = (shufflePos + 1) % len(a.shuffleIDs)
-		if shufflePos == 0 {
-			rand.Shuffle(len(a.shuffleIDs), func(i, j int) {
-				a.shuffleIDs[i], a.shuffleIDs[j] = a.shuffleIDs[j], a.shuffleIDs[i]
-			})
+		if shufflePos >= 0 {
+			// Advance, wrapping with a reshuffle.
+			shufflePos = (shufflePos + 1) % len(a.shuffleIDs)
+			if shufflePos == 0 {
+				rand.Shuffle(len(a.shuffleIDs), func(i, j int) {
+					a.shuffleIDs[i], a.shuffleIDs[j] = a.shuffleIDs[j], a.shuffleIDs[i]
+				})
+			}
+		} else {
+			// Current track is not in the shuffle order: start at the
+			// beginning instead of skipping the first entry.
+			shufflePos = 0
 		}
 		// Walk forward until we find an ID present in the filtered list.
 		for i := 0; i < len(a.shuffleIDs); i++ {
@@ -152,17 +175,23 @@ func (a *App) cmdPlayNext() tea.Cmd {
 		}
 
 	case playModeLoop:
-		nextPos = (basePos + 1) % n
+		if !currentInList {
+			nextPos = 0
+		} else {
+			nextPos = (basePos + 1) % n
+		}
 
 	default: // playModeSequential
-		nextPos = basePos + 1
-		if nextPos >= n {
-			// Reached the end of the list — stop playback and clear state.
-			return func() tea.Msg { return playbackEndedMsg{} }
+		if !currentInList {
+			nextPos = 0
+		} else {
+			nextPos = basePos + 1
+			if nextPos >= n {
+				return 0, true, true
+			}
 		}
 	}
-
-	return a.cmdPlayTrack(nextPos)
+	return nextPos, false, true
 }
 
 // cmdPlayPrev picks the previous track (ignores playModeRandom — always linear).

@@ -56,6 +56,7 @@
 
 ### Fixed
 
+- `playback.next` 在当前曲目不在过滤列表（被搜索或格式偏好隐藏）或尚未播放时从列表首项继续：顺序模式不再跳过首项或误判列表结束，随机模式从洗牌序列首项开始。
 - `scanDoneMsg` 在当前曲目被移除时改用 `stopPlayer()`，修复无 player 时 panic。
 - `cmdLoadLyrics` 与 `playResultMsg` 对 nil `netCancel`/`provider` 守卫；未构造 Provider 链的测试/离屏 App 收到播放结果不再 panic。
 - 数据库曲库排序与内存排序对齐：新增迁移 v3 重建 `idx_tracks_order`，缺失年份与缺失/无效曲目编号排在已知值之后，查询仍走索引无临时排序。
