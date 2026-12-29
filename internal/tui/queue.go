@@ -68,6 +68,7 @@ func (a *App) popPlayableQueueID() string {
 		id := a.ids[0]
 		a.ids = a.ids[1:]
 		if a.findTrackByID(id) != nil {
+			a.clampQueueCursor()
 			return id
 		}
 	}

@@ -999,6 +999,31 @@ func TestViewTracksAfterDrilldownRefreshesRowMarquee(t *testing.T) {
 	}
 }
 
+func TestQueuePopClampsCursor(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Title: "One"},
+		library.Track{ID: "t2", Title: "Two"},
+	)
+	a.W, a.H = 100, 20
+	a.ids = []string{"t1", "t2"}
+	a.cursor = 1
+	a.activeOvl = overlayQueue
+	if got := a.popPlayableQueueID(); got != "t1" {
+		t.Fatalf("popped = %q, want t1", got)
+	}
+	if len(a.ids) != 1 || a.ids[0] != "t2" {
+		t.Fatalf("remaining queue = %v, want [t2]", a.ids)
+	}
+	if a.cursor != 0 {
+		t.Fatalf("cursor = %d after pop, want clamped to 0", a.cursor)
+	}
+	// Last remaining item still highlighted in the queue overlay.
+	out := auditANSI.ReplaceAllString(a.renderQueueOverlay(), "")
+	if !strings.Contains(out, "Two") {
+		t.Fatalf("queue overlay lost remaining track:\n%s", out)
+	}
+}
+
 func TestQueueOpenKeepsAndClampsCursor(t *testing.T) {
 	a := testApp(
 		library.Track{ID: "t1", Title: "One"},
