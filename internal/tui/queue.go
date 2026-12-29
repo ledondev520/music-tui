@@ -136,6 +136,8 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.clampQueueCursor()
 			a.keepQueueCursorVisible()
 		}
+	case actionQueuePlaySel:
+		return a.playSelectedQueueItem()
 	case actionQueueMoveDown:
 		a.moveQueueCursor(1)
 	case actionQueueMoveUp:
@@ -164,4 +166,25 @@ func (a *App) moveQueueCursor(delta int) {
 	a.ids[a.cursor], a.ids[next] = a.ids[next], a.ids[a.cursor]
 	a.cursor = next
 	a.keepQueueCursorVisible()
+}
+
+// playSelectedQueueItem plays the queue entry under the cursor, removing it
+// and every entry before it from the queue (the played track is consumed,
+// matching normal queue advance).  A missing track leaves the queue untouched.
+func (a *App) playSelectedQueueItem() tea.Cmd {
+	if a.cursor < 0 || a.cursor >= len(a.ids) {
+		return nil
+	}
+	id := a.ids[a.cursor]
+	t := a.findTrackByID(id)
+	if t == nil {
+		a.statusMsg = T("queue_missing_track")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	a.ids = a.ids[a.cursor+1:]
+	a.clampQueueCursor()
+	a.keepQueueCursorVisible()
+	a.closeOverlay()
+	return a.cmdPlayTrackByID(id)
 }

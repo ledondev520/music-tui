@@ -237,3 +237,70 @@ func TestQueueFooterHidesMoveForShortQueue(t *testing.T) {
 		t.Fatal("multi-item queue footer missing move hint")
 	}
 }
+
+func TestQueuePlaySelectedConsumesPrefix(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "a", Title: "a"},
+		library.Track{ID: "b", Title: "b"},
+		library.Track{ID: "c", Title: "c"},
+	)
+	a.ids = []string{"a", "b", "c"}
+	a.cursor = 1
+	a.activeOvl = overlayQueue
+	a.W, a.H = 80, 30
+
+	cmd := a.handleQueueKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("Enter on selected queue item issued no play command")
+	}
+	if a.activeOvl != overlayNone {
+		t.Fatalf("queue overlay remained open: %v", a.activeOvl)
+	}
+	if got := strings.Join(a.ids, ""); got != "c" {
+		t.Fatalf("remaining queue = %q, want c", got)
+	}
+	if a.cursor != 0 {
+		t.Fatalf("cursor = %d, want 0", a.cursor)
+	}
+}
+
+func TestQueuePlaySelectedMissingTrackLeavesQueue(t *testing.T) {
+	a := testApp(library.Track{ID: "a", Title: "a"})
+	a.ids = []string{"a", "gone", "c"}
+	a.cursor = 1
+	a.activeOvl = overlayQueue
+	a.W, a.H = 80, 30
+
+	cmd := a.handleQueueKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd != nil {
+		t.Fatal("missing track issued a play command")
+	}
+	if got := strings.Join(a.ids, ""); got != "agonec" {
+		t.Fatalf("queue changed: %q", got)
+	}
+	if a.activeOvl != overlayQueue {
+		t.Fatalf("overlay closed on missing track: %v", a.activeOvl)
+	}
+	if a.statusMsg != T("queue_missing_track") {
+		t.Fatalf("status = %q, want missing-track hint", a.statusMsg)
+	}
+}
+
+func TestQueueFooterOffersPlayWhenNonEmpty(t *testing.T) {
+	hasPlay := func(hints []keyHint) bool {
+		for _, h := range hints {
+			if h.action == actionQueuePlaySel {
+				return true
+			}
+		}
+		return false
+	}
+	a := testApp()
+	if hasPlay(a.footerHints(scopeOverlayQueue)) {
+		t.Fatal("empty queue footer offers play")
+	}
+	a.ids = []string{"a"}
+	if !hasPlay(a.footerHints(scopeOverlayQueue)) {
+		t.Fatal("non-empty queue footer missing play hint")
+	}
+}

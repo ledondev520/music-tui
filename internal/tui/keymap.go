@@ -122,6 +122,7 @@ const (
 	actionQueueClear       ActionID = "queue.clear"
 	actionQueueMoveDown    ActionID = "queue.move_down"
 	actionQueueMoveUp      ActionID = "queue.move_up"
+	actionQueuePlaySel     ActionID = "queue.play_selected"
 	actionQueueClose       ActionID = "queue.close"
 	actionPlaylistNew      ActionID = "playlist.new"
 	actionPlaylistRename   ActionID = "playlist.rename"
@@ -343,6 +344,8 @@ var keyBindings = []Binding{
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 45,
+		allScopes(scopeOverlayQueue)),
+	b(actionQueuePlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_queue_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayQueue)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),
