@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -19,6 +20,31 @@ import (
 // version is the program version, injected at build time via
 // -ldflags "-X main.version=vX.Y.Z". Development builds show "dev".
 var version = "dev"
+
+// buildInfoVersion returns the module version from Go build info, or "" when
+// unavailable. It is a variable so tests can replace it.
+var buildInfoVersion = func() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || info == nil {
+		return ""
+	}
+	if info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return ""
+	}
+	return info.Main.Version
+}
+
+// resolveVersion prefers the build-time injected version, falling back to the
+// Go module build info (used by `go install ...@version`) and finally "dev".
+func resolveVersion() string {
+	if version != "" && version != "dev" {
+		return version
+	}
+	if v := buildInfoVersion(); v != "" {
+		return v
+	}
+	return "dev"
+}
 
 func main() {
 	run, musicDirArg, code := parseArgs(os.Args[1:], os.Stdout, os.Stderr)
@@ -162,7 +188,7 @@ func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string,
 		return false, "", 0
 	}
 	if *showVersion {
-		fmt.Fprintf(out, "music-tui %s\n", version)
+		fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
 		return false, "", 0
 	}
 	rest := fs.Args()

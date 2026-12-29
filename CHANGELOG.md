@@ -17,6 +17,7 @@
 
 ### Changed
 
+- `--version` 在未注入版本时回退读取 Go 模块构建信息（支持 `go install ...@vX.Y.Z`），仍无则显示 `dev`；`.gitignore` 的二进制规则改为仅匹配仓库根，补回并跟踪 `cmd/music-tui/main_test.go`。
 - **BREAKING** 快捷键重排：`1`/`2`/`3` 直达浏览层级，`4` 打开队列，`e`/`E` 入队，`N` 新建歌单，`F2` 重命名，`n` 全局下一曲，`L` 作用于选中曲目；旧键 `v`、`Q`、`z` 等解绑。
 - 文档按单一来源重整：行为契约归 `openspec/specs/`，结构不变量归 `ARCHITECTURE.md`，门禁归 `CONTRIBUTING.md`，流程规则写入 `openspec/config.yaml`。
 - 过滤、队列查找、歌词布局与渲染分配优化，输出保持不变。
