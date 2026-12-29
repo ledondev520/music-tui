@@ -89,11 +89,8 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	} else {
 		// Use the cached right-column width (computed once when playlists
 		// are loaded / modified) to avoid N DB queries per render frame.
-		rightColW := a.plListMaxColW
-		if rightColW < 4 {
-			rightColW = 4
-		}
 		const leftFixW = 2
+		midAvail, rightColW := playlistListCols(innerW, leftFixW, a.plListMaxColW)
 
 		start, end := visibleWindow(a.listCursor, len(a.playlists), maxRows)
 		for i := start; i < end; i++ {
@@ -107,15 +104,13 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 				leftIcon = fgColorBold(iconHeartFilled(), mauve) + " "
 			}
 
-			// Right: track count (loaded with the playlist list).
+			// Right: track count (loaded with the playlist list).  Truncate to
+			// the column so narrow panels never wrap the count onto a second
+			// line.
 			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)
-			rightStr := fgColor(padLeft(countStr, rightColW), overlay0)
+			rightStr := fgColor(padLeft(truncate(countStr, rightColW), rightColW), overlay0)
 
 			// Middle: playlist name (elastic, marquee on selected row).
-			midAvail := innerW - leftFixW - rightColW
-			if midAvail < 4 {
-				midAvail = 4
-			}
 			var namePadded string
 			if isSelected {
 				// Use the marquee scroller for the selected row.
@@ -223,11 +218,17 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		midAvail := innerW - leftFixW - rightColW
 		if midAvail < 4 {
 			midAvail = 4
+			if rest := innerW - leftFixW - midAvail; rest < rightColW {
+				rightColW = rest
+			}
+			if rightColW < 0 {
+				rightColW = 0
+			}
 		}
 		midText := rowMidText(t)
 		midPadded := padRight(truncate(midText, midAvail), midAvail)
 		rightText := trackRightColText(&t)
-		rightPadded := padLeft(rightText, rightColW)
+		rightPadded := padLeft(truncate(rightText, rightColW), rightColW)
 
 		var line string
 		if isSelected {
@@ -279,4 +280,27 @@ func (a *App) applyAddFilter() {
 	if a.addCursor < 0 {
 		a.addCursor = 0
 	}
+}
+
+// playlistListCols returns the middle-column and right-count-column widths
+// for the playlist list level.  maxColW is the cached widest count text width
+// (at least 4).  When the panel is too narrow for the minimum middle column
+// plus the right column, the right column shrinks (possibly to 0) so rows
+// stay within innerW without wrapping.
+func playlistListCols(innerW, leftFixW, maxColW int) (midAvail, rightColW int) {
+	rightColW = maxColW
+	if rightColW < 4 {
+		rightColW = 4
+	}
+	midAvail = innerW - leftFixW - rightColW
+	if midAvail < 4 {
+		midAvail = 4
+		if rest := innerW - leftFixW - midAvail; rest < rightColW {
+			rightColW = rest
+		}
+		if rightColW < 0 {
+			rightColW = 0
+		}
+	}
+	return midAvail, rightColW
 }

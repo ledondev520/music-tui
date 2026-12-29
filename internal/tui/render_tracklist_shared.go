@@ -140,13 +140,21 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		// ── Right: format + duration (sized to widest track, min 10) ──────
 		rightColW := a.trackRightColW(innerW, leftFixW)
 		rightText := trackRightColText(&t)
-		rightPadded := padLeft(rightText, rightColW)
 
 		// ── Middle: Album · Artist · Title (elastic) ──────────────────────
 		midAvail := innerW - leftFixW - rightColW
 		if midAvail < 4 {
 			midAvail = 4
+			// The panel is too narrow for the minimum middle column plus the
+			// right column: shrink the right column so the row never wraps.
+			if rest := innerW - leftFixW - midAvail; rest < rightColW {
+				rightColW = rest
+			}
+			if rightColW < 0 {
+				rightColW = 0
+			}
 		}
+		rightPadded := padLeft(truncate(rightText, rightColW), rightColW)
 
 		midText := rowMidText(t)
 		var midPadded string

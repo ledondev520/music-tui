@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -463,6 +464,92 @@ func TestGroupCountColumnWidthMatchesWidestGroup(t *testing.T) {
 		}
 		if got := strWidth(line); got > 50 {
 			t.Errorf("group row width %d overflows inner width 50: %q", got, line)
+		}
+	}
+}
+
+func TestNarrowPanelsClipRightColumnsWithoutWrapping(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+
+	// Track list + add-tracks panel with a long "FORMAT mm:ss" right column.
+	long := library.Track{ID: "t1", Path: "/m/1.flac", Title: "Long", Artist: "A", Album: "B", FileFormat: "FLAC", Duration: 100*60*1e9 + 5e9}
+	b := testApp(long)
+	b.W, b.H = 60, 20
+	for _, innerW := range []int{8, 10, 12, 16} {
+		out := auditANSI.ReplaceAllString(b.renderSharedTrackList(b.localTrackListCtx(), innerW, 6), "")
+		lines := strings.Split(out, "\n")
+		if len(lines) != 8 {
+			t.Fatalf("track list innerW=%d rendered %d lines, want 8 (row wrapped):\n%s", innerW, len(lines), out)
+		}
+		for _, line := range lines {
+			if got := strWidth(line); got != innerW+2 {
+				t.Errorf("track list innerW=%d line width %d, want %d: %q", innerW, got, innerW+2, line)
+			}
+		}
+	}
+
+	// Add-tracks panel.
+	add := testApp(long)
+	add.activeTab = tabPlaylist
+	add.depth = playlistDepthTracks
+	add.addingTracks = true
+	add.addInput = textinput.New()
+	add.addResults = selectTrackIndices(add.tracks, "", add.formatPref)
+	add.plTracks = []library.Track{long}
+	for _, innerW := range []int{8, 10, 12, 16} {
+		out := auditANSI.ReplaceAllString(add.renderPlaylistAddPanel(innerW, 7), "")
+		lines := strings.Split(out, "\n")
+		if len(lines) != 9 {
+			t.Fatalf("add panel innerW=%d rendered %d lines, want 9:\n%s", innerW, len(lines), out)
+		}
+		for _, line := range lines {
+			if got := strWidth(line); got != innerW+2 {
+				t.Errorf("add panel innerW=%d line width %d, want %d: %q", innerW, got, innerW+2, line)
+			}
+		}
+	}
+
+	// Group list with a big group count.
+	big := make([]library.Track, 100000)
+	for i := range big {
+		big[i] = library.Track{ID: fmt.Sprintf("id-%d", i), Title: "T", Artist: "A", Album: "Big"}
+	}
+	g := testApp(big...)
+	g.activeTab = tabLocal
+	g.view = libraryViewAlbums
+	g.rebuildGroups()
+	for _, innerW := range []int{12, 16, 20} {
+		out := auditANSI.ReplaceAllString(g.renderGroupList(innerW, 6), "")
+		lines := strings.Split(out, "\n")
+		if len(lines) != 8 {
+			t.Fatalf("group list innerW=%d rendered %d lines, want 8 (count wrapped):\n%s", innerW, len(lines), out)
+		}
+		for _, line := range lines {
+			if got := strWidth(line); got != innerW+2 {
+				t.Errorf("group list innerW=%d line width %d, want %d: %q", innerW, got, innerW+2, line)
+			}
+		}
+	}
+
+	// Playlist list with a large track count.
+	pl := testApp()
+	pl.activeTab = tabPlaylist
+	pl.depth = playlistDepthList
+	pl.mqPlRow = NewMarquee("", marqueeSep)
+	pl.playlists = []store.Playlist{{ID: "p1", Name: "A Very Long Playlist Name", TrackCount: 100000}}
+	pl.refreshPlListMaxColW()
+	pl.syncPlaylistRowMarquee()
+	for _, innerW := range []int{12, 16, 20} {
+		out := auditANSI.ReplaceAllString(pl.renderPlaylistListLevel(innerW, 6), "")
+		lines := strings.Split(out, "\n")
+		if len(lines) != 8 {
+			t.Fatalf("playlist list innerW=%d rendered %d lines, want 8 (count wrapped):\n%s", innerW, len(lines), out)
+		}
+		for _, line := range lines {
+			if got := strWidth(line); got != innerW+2 {
+				t.Errorf("playlist list innerW=%d line width %d, want %d: %q", innerW, got, innerW+2, line)
+			}
 		}
 	}
 }

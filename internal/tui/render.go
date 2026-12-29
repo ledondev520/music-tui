@@ -636,10 +636,13 @@ func fgColorBoldBg(s, fgHex, bgHex string) string {
 // truncate shortens s so its display width ≤ maxW, appending "…" if cut.
 // It delegates to ansi.Truncate, which is grapheme- and ANSI-aware.
 func truncate(s string, maxW int) string {
+	if maxW <= 0 {
+		return ""
+	}
 	if strWidth(s) <= maxW {
 		return s
 	}
-	if maxW <= 1 {
+	if maxW == 1 {
 		return "…"
 	}
 	return ansi.Truncate(s, maxW, "…")

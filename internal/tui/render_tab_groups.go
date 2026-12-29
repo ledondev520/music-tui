@@ -92,6 +92,12 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	midAvail := innerW - leftFixW - rightColW
 	if midAvail < 4 {
 		midAvail = 4
+		if rest := innerW - leftFixW - midAvail; rest < rightColW {
+			rightColW = rest
+		}
+		if rightColW < 0 {
+			rightColW = 0
+		}
 	}
 
 	start, end := visibleWindow(a.groupCursor, len(groups), maxRows)
@@ -114,7 +120,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 		mid = padRight(truncate(mid, midAvail), midAvail)
 
-		countStr := padLeft(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW)
+		countStr := padLeft(truncate(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW), rightColW)
 
 		line := iconCol + mid + countStr
 		style := styleTrackRowDefault
