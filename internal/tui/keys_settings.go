@@ -110,9 +110,15 @@ func (a *App) settingsActivateField() tea.Cmd {
 		}
 		a.applyFilter()
 		// The filtered list changed and cursorPos may now point to a
-		// different track; refresh cached selected-row text and any open
-		// add-tracks panel that also honours the format preference.
-		a.syncRowMarquee()
+		// different track; refresh cached selected-row text for the view
+		// actually on screen and any open add-tracks panel that also honours
+		// the format preference.  The Playlist tab's track level shares mqRow
+		// with the Local tab and must not be overwritten by the Local cursor.
+		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+			a.syncPlaylistTrackMarquee()
+		} else {
+			a.syncRowMarquee()
+		}
 		if a.addingTracks {
 			a.applyAddFilter()
 		}

@@ -230,6 +230,47 @@ func TestSettingsEmptyDirCommitRestoresInput(t *testing.T) {
 	}
 }
 
+func TestFormatPreferenceToggleKeepsPlaylistTrackMarquee(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a, _ := newSettingsTestApp(t)
+
+	tracks := []library.Track{
+		{ID: "t1", Title: "Lost", Artist: "A", Album: "X", Path: "/m/a.mp3", FileFormat: "MP3"},
+		{ID: "t2", Title: "Lost", Artist: "A", Album: "X", Path: "/m/a.flac", FileFormat: "FLAC"},
+		{ID: "t3", Title: "Other", Artist: "B", Album: "Y", Path: "/m/b.mp3", FileFormat: "MP3"},
+	}
+	a.tracks = tracks
+	a.formatPref = formatPrefAll
+	a.applyFilter()
+	a.cursorPos = 1
+	a.syncRowMarquee()
+
+	// Now on the Playlist tab's track level.
+	plTrack := library.Track{ID: "pt", Title: "Playlist Song", Artist: "P", Album: "Q"}
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+	a.plTracks = []library.Track{plTrack}
+	a.trackCursor = 0
+	a.syncPlaylistTrackMarquee()
+	want := rowMidText(plTrack)
+	if a.mqRow.text != want {
+		t.Fatalf("initial playlist row marquee = %q, want %q", a.mqRow.text, want)
+	}
+
+	a.settingsActive = settingsFieldFormat
+	a.activeOvl = overlaySettings
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+
+	if a.formatPref != formatPrefLosslessFirst {
+		t.Fatalf("formatPref = %v, want lossless first", a.formatPref)
+	}
+	if a.mqRow.text != want {
+		t.Fatalf("row marquee = %q, want playlist track %q", a.mqRow.text, want)
+	}
+}
+
 func TestSettingsCloseOnEsc(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)
