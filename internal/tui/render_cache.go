@@ -181,19 +181,39 @@ func (a *App) refreshPlListMaxColW() {
 // maybeRestorePlaylistTracks triggers a track load for the playlist that was
 // last open when the app exited.  Returns the load command or nil.
 // Only effective once (clears restorePlaylistID after the first call).
+//
+// The saved playlist ID is authoritative: the list cursor is moved to the
+// matching playlist so the header name, the cursor row and the loaded tracks
+// always belong to the same playlist even if the list order changed between
+// runs (e.g. another playlist was deleted).
 func (a *App) maybeRestorePlaylistTracks() tea.Cmd {
 	if a.restorePlaylistID == "" || a.depth != playlistDepthTracks {
 		return nil
 	}
 	plID := a.restorePlaylistID
 	a.restorePlaylistID = ""
-	// Verify the playlist still exists.
-	for _, pl := range a.playlists {
+	for i, pl := range a.playlists {
 		if pl.ID == plID {
+			a.listCursor = i
+			a.syncPlaylistRowMarquee()
 			return a.cmdLoadPlaylistTracks(plID)
 		}
 	}
+	// The playlist no longer exists: fall back to the list level with a
+	// valid clamped cursor instead of showing tracks for a different playlist.
+	a.depth = playlistDepthList
+	a.clampPlaylistCursor()
 	return nil
+}
+
+// clampPlaylistCursor keeps listCursor inside the loaded playlists range.
+func (a *App) clampPlaylistCursor() {
+	if a.listCursor >= len(a.playlists) {
+		a.listCursor = len(a.playlists) - 1
+	}
+	if a.listCursor < 0 {
+		a.listCursor = 0
+	}
 }
 
 // syncPlaylistRowMarquee updates mqPlRow to match the currently selected

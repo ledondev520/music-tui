@@ -368,3 +368,48 @@ func TestPlaylistKeyEntryPoints(t *testing.T) {
 		t.Fatalf("listCursor after k = %d, want 0", a.listCursor)
 	}
 }
+
+func TestRestorePlaylistSyncsCursorToSavedID(t *testing.T) {
+	a := &App{mqPlRow: NewMarquee("", marqueeSep)}
+	a.depth = playlistDepthTracks
+	a.listCursor = 0
+	a.restorePlaylistID = "p3"
+	a.playlists = []store.Playlist{
+		{ID: "p1", Name: "One"},
+		{ID: "p2", Name: "Two"},
+		{ID: "p3", Name: "Three"},
+	}
+	cmd := a.maybeRestorePlaylistTracks()
+	if cmd == nil {
+		t.Fatal("expected a load command for the saved playlist")
+	}
+	if a.listCursor != 2 {
+		t.Fatalf("listCursor = %d, want 2 to match saved playlist ID", a.listCursor)
+	}
+	if a.currentPlaylist().ID != "p3" {
+		t.Fatalf("currentPlaylist = %q, want p3", a.currentPlaylist().ID)
+	}
+	if a.depth != playlistDepthTracks {
+		t.Fatalf("depth = %v, want tracks", a.depth)
+	}
+}
+
+func TestRestorePlaylistMissingFallsBackToList(t *testing.T) {
+	a := &App{mqPlRow: NewMarquee("", marqueeSep)}
+	a.depth = playlistDepthTracks
+	a.listCursor = 9
+	a.restorePlaylistID = "gone"
+	a.playlists = []store.Playlist{{ID: "p1", Name: "One"}, {ID: "p2", Name: "Two"}}
+	if cmd := a.maybeRestorePlaylistTracks(); cmd != nil {
+		t.Fatal("missing playlist should not issue a load command")
+	}
+	if a.depth != playlistDepthList {
+		t.Fatalf("depth = %v, want playlist list", a.depth)
+	}
+	if a.listCursor != 1 {
+		t.Fatalf("listCursor = %d, want clamped to 1", a.listCursor)
+	}
+	if a.restorePlaylistID != "" {
+		t.Fatal("restorePlaylistID not cleared")
+	}
+}
