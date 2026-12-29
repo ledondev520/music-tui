@@ -30,6 +30,10 @@ func (a *App) handleSettingsAction(action ActionID, msg tea.KeyMsg, top Scope) t
 			a.settingsEditing = false
 			a.musicDirInput.Blur()
 			a.settingsInput.Blur()
+			// Discard the pending input: the browse view renders the input
+			// values, so they must match the effective settings again.
+			a.musicDirInput.SetValue(a.musicDir)
+			a.settingsInput.SetValue(a.chip8Options)
 			return nil
 		case actionSettingsCommit:
 			return a.settingsCommitField()
@@ -141,6 +145,7 @@ func (a *App) settingsCommitField() tea.Cmd {
 		if info, err := os.Stat(newDir); err != nil || !info.IsDir() {
 			a.statusMsg = fmt.Sprintf(T("dir_not_found"), newDir)
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			a.musicDirInput.SetValue(a.musicDir)
 			return nil
 		}
 		a.musicDir = newDir

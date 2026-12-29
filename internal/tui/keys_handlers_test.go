@@ -161,6 +161,48 @@ func TestSettingsCommitAndCancelTextFields(t *testing.T) {
 	}
 }
 
+func TestSettingsCancelAndInvalidDirRestoreInputs(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+	oldOpts := a.chip8Options
+	a.musicDirInput.SetValue(a.musicDir)
+	a.settingsInput.SetValue(oldOpts)
+
+	// Cancel chip options edit restores the effective options.
+	a.settingsActive = settingsFieldChipOpts
+	a.activeOvl = overlaySettings
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.settingsInput.SetValue("--sf2 gameboy")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if got := a.settingsInput.Value(); got != oldOpts {
+		t.Fatalf("chip options input after cancel = %q, want %q", got, oldOpts)
+	}
+	if a.chip8Options != oldOpts {
+		t.Fatalf("chip8Options changed to %q", a.chip8Options)
+	}
+
+	// Cancel music dir edit restores the effective dir.
+	a.settingsActive = settingsFieldMusicDir
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	badDir := filepath.Join(t.TempDir(), "gone")
+	a.musicDirInput.SetValue(badDir)
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if got := a.musicDirInput.Value(); got != a.musicDir {
+		t.Fatalf("music dir input after cancel = %q, want %q", got, a.musicDir)
+	}
+
+	// Invalid dir commit keeps the effective dir in the input.
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.musicDirInput.SetValue(badDir)
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.musicDirInput.Value() != a.musicDir {
+		t.Fatalf("music dir input after invalid commit = %q, want %q", a.musicDirInput.Value(), a.musicDir)
+	}
+	if got, _ := st.GetSetting(store.KeyMusicDir); got == badDir {
+		t.Fatalf("invalid dir persisted: %q", got)
+	}
+}
+
 func TestSettingsCloseOnEsc(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)
