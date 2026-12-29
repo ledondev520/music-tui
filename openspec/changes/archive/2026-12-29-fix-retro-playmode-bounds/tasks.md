@@ -1,0 +1,3 @@
+- [x] 1. 新增 `clampPlayMode`/`clampRetroIdx` 并在 `NewApp` 应用。
+- [x] 2. 新增单测覆盖越界播放模式与 Lo-Fi 档位的回退。
+- [x] 3. 更新 `settings-session` 规格并运行 `openspec validate` 与全套 CI 门禁。

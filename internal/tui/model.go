@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/lonsty/music-tui/internal/audio"
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/lyrics"
 	"github.com/lonsty/music-tui/internal/store"
@@ -266,6 +267,23 @@ const (
 	playModeRandom                     // pick a random next track
 	playModeCount                      // sentinel — must be the last constant
 )
+
+// clampPlayMode keeps m inside the valid playMode range, falling back to
+// playModeSequential for values restored from corrupted or outdated storage.
+func clampPlayMode(m playMode) playMode {
+	if m < 0 || m >= playModeCount {
+		return playModeSequential
+	}
+	return m
+}
+
+// clampRetroIdx keeps idx inside the valid Lo-Fi preset range (0 = off).
+func clampRetroIdx(idx int) int {
+	if idx < 0 || idx >= audio.RetroPresetCount {
+		return 0
+	}
+	return idx
+}
 
 // ── Format preference ─────────────────────────────────────────────────────────
 

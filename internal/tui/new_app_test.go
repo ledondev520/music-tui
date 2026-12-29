@@ -394,3 +394,27 @@ func TestNewAppRestoresMutedVolumeAndSentinel(t *testing.T) {
 	}
 	b.Cleanup()
 }
+
+func TestNewAppClampsOutOfRangePlayModeAndRetro(t *testing.T) {
+	a := NewApp(nil, nil, "", nil, &SessionState{PlayMode: 99, RetroIdx: -3})
+	if a.playMode != playModeSequential {
+		t.Fatalf("playMode = %v, want sequential", a.playMode)
+	}
+	if a.retroIdx != 0 {
+		t.Fatalf("retroIdx = %d, want 0", a.retroIdx)
+	}
+	if got := retroLabel(a.retroIdx); got != "off" {
+		t.Fatalf("retroLabel = %q, want off", got)
+	}
+
+	b := NewApp(nil, nil, "", nil, &SessionState{PlayMode: -1, RetroIdx: 42})
+	if b.playMode != playModeSequential || b.retroIdx != 0 {
+		t.Fatalf("negative/large values: mode=%v retro=%d, want defaults", b.playMode, b.retroIdx)
+	}
+
+	// Valid values are preserved.
+	c := NewApp(nil, nil, "", nil, &SessionState{PlayMode: int(playModeRandom), RetroIdx: 3})
+	if c.playMode != playModeRandom || c.retroIdx != 3 {
+		t.Fatalf("valid values changed: mode=%v retro=%d", c.playMode, c.retroIdx)
+	}
+}

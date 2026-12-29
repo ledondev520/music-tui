@@ -80,8 +80,8 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		if sess.Volume >= 0 {
 			vol = clampVolume(sess.Volume)
 		}
-		mode = playMode(sess.PlayMode)
-		rIdx = sess.RetroIdx
+		mode = clampPlayMode(playMode(sess.PlayMode))
+		rIdx = clampRetroIdx(sess.RetroIdx)
 	}
 
 	chipCtx, chipCancel := context.WithCancel(context.Background())
