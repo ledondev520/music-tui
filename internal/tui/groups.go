@@ -16,6 +16,8 @@ func (a *App) rebuildGroups() {
 	preferred := applyFormatPreference(a.tracks, a.formatPref)
 	a.albumGroups = buildTrackGroups(preferred, libraryViewAlbums)
 	a.artistGroups = buildTrackGroups(preferred, libraryViewArtists)
+	a.albumGroupMaxN = maxGroupTrackCount(a.albumGroups)
+	a.artistGroupMaxN = maxGroupTrackCount(a.artistGroups)
 	a.groupsBuilt = true
 	a.groupsDirty = false
 	a.groupsPref = a.formatPref
@@ -30,6 +32,44 @@ func (a *App) rebuildGroups() {
 // buildTrackGroups groups tracks by album or artist while preserving the
 // incoming sort order.  Each group carries the track IDs so drilling in does
 // not need another pass over the library.
+// maxGroupTrackCount returns the largest number of tracks in any group, or 0
+// when there are no groups.
+func maxGroupTrackCount(groups []trackGroup) int {
+	maxN := 0
+	for i := range groups {
+		if n := len(groups[i].IDs); n > maxN {
+			maxN = n
+		}
+	}
+	return maxN
+}
+
+// digitsWidth returns the number of decimal digits needed to print n.  Negative
+// values are treated as 1 digit.
+func digitsWidth(n int) int {
+	if n <= 0 {
+		return 1
+	}
+	w := 0
+	for n > 0 {
+		w++
+		n /= 10
+	}
+	return w
+}
+
+// countTextWidth returns the display width of fmt.Sprintf(tmpl, n) without
+// formatting: it adds the width of the template's prefix and suffix around a
+// single %d verb to decimalWidth(n).  It reports false when tmpl does not
+// contain exactly one %d verb, so callers can fall back to formatting.
+func countTextWidth(tmpl string, n int) (int, bool) {
+	idx := strings.Index(tmpl, "%d")
+	if idx < 0 || strings.Count(tmpl, "%") != 1 {
+		return 0, false
+	}
+	return strWidth(tmpl[:idx]) + digitsWidth(n) + strWidth(tmpl[idx+2:]), true
+}
+
 func buildTrackGroups(tracks []library.Track, kind libraryView) []trackGroup {
 	var groups []trackGroup
 	index := make(map[string]int, len(tracks))

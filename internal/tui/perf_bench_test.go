@@ -150,6 +150,39 @@ func BenchmarkRenderQueueOverlay200(b *testing.B) {
 	}
 }
 
+// BenchmarkRenderGroupList10K renders the album group list of a 10k-group
+// library (one track per album).  Rendering should only pay for visible rows.
+func BenchmarkRenderGroupList10K(b *testing.B) {
+	tracks := benchTracks10K()
+	for i := range tracks {
+		tracks[i].Album = fmt.Sprintf("Album %d", i)
+	}
+	a := &App{
+		musicDir:      "/music",
+		W:             120,
+		H:             40,
+		activeTab:     tabLocal,
+		searchInput:   textinput.New(),
+		progressBar:   progress.New(progress.WithoutPercentage()),
+		mqTitle:       NewMarquee("", marqueeSep),
+		mqMeta:        NewMarquee("", marqueeSep),
+		mqArtist:      NewMarquee("", marqueeSep),
+		mqAlbum:       NewMarquee("", marqueeSep),
+		mqRow:         NewMarquee("", marqueeSep),
+		mqPlRow:       NewMarquee("", marqueeSep),
+		PlaybackState: PlaybackState{volume: 0.8},
+		LibraryState:  LibraryState{tracks: tracks, formatPref: formatPrefAll, view: libraryViewAlbums},
+		LyricsState:   LyricsState{activeIdx: -1, prevActiveIdx: -1, browseCenterIdx: -1},
+	}
+	a.applyFilter()
+	a.rebuildGroups()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_ = a.renderGroupList(70, a.panelInnerH())
+	}
+}
+
 func BenchmarkUpdateKey10K(b *testing.B) {
 	a := benchApp10K(b)
 	msg := tea.KeyMsg{Type: tea.KeyDown}

@@ -77,7 +77,12 @@ type LibraryState struct {
 	groupsBuilt  bool
 	groupsDirty  bool
 	groupsPref   formatPreference // format preference the group caches were built with
-	drilldown    *groupRef        // non-nil while showing one album/artist's tracks
+	// albumGroupMaxN / artistGroupMaxN hold the largest track count of any
+	// group in the corresponding cache, so renderGroupList can size the count
+	// column without walking every group each frame.
+	albumGroupMaxN  int
+	artistGroupMaxN int
+	drilldown       *groupRef // non-nil while showing one album/artist's tracks
 	// searchDrilldown remembers the drilldown that was active when a search
 	// started so cancelling or clearing the search can return to it.
 	searchDrilldown *groupRef

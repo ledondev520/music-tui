@@ -67,9 +67,20 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	// this view (at least 10 cols), shrunk when the panel is narrow so the
 	// middle title column keeps at least 4 cols.
 	rightColW := 10
-	for _, g := range groups {
-		if w := strWidth(fmt.Sprintf(T("library_count"), len(g.IDs))); w > rightColW {
+	maxN := a.albumGroupMaxN
+	groupsView := a.view == libraryViewAlbums
+	if !groupsView {
+		maxN = a.artistGroupMaxN
+	}
+	if w, ok := countTextWidth(T("library_count"), maxN); ok {
+		if w > rightColW {
 			rightColW = w
+		}
+	} else {
+		for _, g := range groups {
+			if w := strWidth(fmt.Sprintf(T("library_count"), len(g.IDs))); w > rightColW {
+				rightColW = w
+			}
 		}
 	}
 	if maxW := innerW - leftFixW - 4; rightColW > maxW {

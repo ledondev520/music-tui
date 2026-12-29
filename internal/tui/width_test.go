@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -406,5 +407,62 @@ func TestTrackRightColWidthMatchesText(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Errorf("trackRightColWidth allocated %v times, want 0", allocs)
+	}
+}
+
+func TestCountTextWidthMatchesSprintf(t *testing.T) {
+	oldLang := ActiveLang()
+	t.Cleanup(func() { SetLang(oldLang) })
+	for _, lang := range []Lang{LangEN, LangZH} {
+		SetLang(lang)
+		tmpl := T("library_count")
+		for _, n := range []int{0, 1, 9, 10, 99, 100, 999, 1000, 99999, 100000} {
+			got, ok := countTextWidth(tmpl, n)
+			if !ok {
+				t.Fatalf("countTextWidth(%q) not supported", tmpl)
+			}
+			if want := strWidth(fmt.Sprintf(tmpl, n)); got != want {
+				t.Errorf("lang=%v n=%d: countTextWidth = %d, want %d", lang, n, got, want)
+			}
+		}
+	}
+	if got, ok := countTextWidth("%d tracks", 1234); !ok || got != strWidth("1234 tracks") {
+		t.Errorf("literal template: got (%d,%v), want (%d,true)", got, ok, strWidth("1234 tracks"))
+	}
+	for _, bad := range []string{"tracks", "%d of %d", "100% %d", "%s"} {
+		if _, ok := countTextWidth(bad, 5); ok {
+			t.Errorf("countTextWidth(%q) = true, want false", bad)
+		}
+	}
+}
+
+func TestGroupCountColumnWidthMatchesWidestGroup(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	tracks := make([]library.Track, 0, 120)
+	for i := 0; i < 100; i++ {
+		tracks = append(tracks, library.Track{ID: fmt.Sprintf("big-%d", i), Title: "T", Artist: "A", Album: "Big"})
+	}
+	for i := 0; i < 10; i++ {
+		tracks = append(tracks, library.Track{ID: fmt.Sprintf("mid-%d", i), Title: "T", Artist: "A", Album: "Mid"})
+	}
+	for i := 0; i < 1; i++ {
+		tracks = append(tracks, library.Track{ID: fmt.Sprintf("one-%d", i), Title: "T", Artist: "A", Album: "One"})
+	}
+	a := testApp(tracks...)
+	a.activeTab = tabLocal
+	a.view = libraryViewAlbums
+	a.W, a.H = 100, 30
+	out := auditANSI.ReplaceAllString(a.renderGroupList(60, 20), "")
+	if !strings.Contains(out, "100 tracks") {
+		t.Fatalf("group list missing widest count text:\n%s", out)
+	}
+	for _, line := range strings.Split(out, "\n") {
+		if line == "" || strings.HasPrefix(line, "╭") || strings.HasPrefix(line, "╰") || strings.HasPrefix(line, "│") {
+			continue
+		}
+		if got := strWidth(line); got > 50 {
+			t.Errorf("group row width %d overflows inner width 50: %q", got, line)
+		}
 	}
 }
