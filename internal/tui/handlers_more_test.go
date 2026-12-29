@@ -275,6 +275,42 @@ func TestPlaylistListActions(t *testing.T) {
 	}
 }
 
+func TestPlaylistMarqueeWidthMatchesCountColumn(t *testing.T) {
+	a := testApp()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	a.mqRow = NewMarquee("", marqueeSep)
+	a.mqTitle = NewMarquee("", marqueeSep)
+	a.mqMeta = NewMarquee("", marqueeSep)
+	a.mqArtist = NewMarquee("", marqueeSep)
+	a.mqAlbum = NewMarquee("", marqueeSep)
+	a.W, a.H = 100, 30
+	a.playlists = []store.Playlist{{ID: "p1", Name: "Long", TrackCount: 123456789}}
+	a.refreshPlListMaxColW()
+	if a.plListMaxColW <= 8 {
+		t.Fatalf("plListMaxColW = %d, want > 8 for 123456789 tracks", a.plListMaxColW)
+	}
+	// Middle column width used by renderPlaylistListLevel.
+	listW := a.trackListInnerW()
+	want := listW - 2 - a.plListMaxColW
+	if want < 4 {
+		want = 4
+	}
+	// Name slightly wider than want (but narrower than the old hardcoded
+	// 8-column width would allow): it must scroll under the cached width.
+	name := strings.Repeat("x", want+1)
+	a.playlists[0].Name = name
+	a.syncPlaylistRowMarquee()
+	for i := 0; i < marqueePauseTicks+2; i++ {
+		a.tickMarquees()
+	}
+	if a.mqPlRow.offset == 0 {
+		t.Fatalf("marquee did not scroll for name width %d (want middle column %d)", a.mqPlRow.textW, want)
+	}
+	if got := strWidth(a.mqPlRow.Render(want)); got != want {
+		t.Fatalf("rendered marquee width = %d, want %d", got, want)
+	}
+}
+
 func TestRenderCacheHelpers(t *testing.T) {
 	a := testApp(
 		library.Track{ID: "1", Title: "one"},

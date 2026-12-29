@@ -139,8 +139,13 @@ func (a *App) tickMarquees() {
 		midAvail = 4
 	}
 
-	// Playlist list level: left icon (2) + right count (8).
-	const plRightColW = 8
+	// Playlist list level: left icon (2) + right count column.  Use the same
+	// cached count column width as renderPlaylistListLevel so the marquee's
+	// scroll width matches the rendered middle column.
+	plRightColW := a.plListMaxColW
+	if plRightColW < 4 {
+		plRightColW = 4
+	}
 	plMidAvail := listW - leftFixW - plRightColW
 	if plMidAvail < 4 {
 		plMidAvail = 4

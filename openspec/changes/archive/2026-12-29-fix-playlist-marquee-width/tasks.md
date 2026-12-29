@@ -1,0 +1,3 @@
+- [x] 1. `tickMarquees` 歌单列表跑马灯宽度改用缓存的 `plListMaxColW`。
+- [x] 2. 新增宽计数列下跑马灯宽度一致的测试。
+- [x] 3. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。
