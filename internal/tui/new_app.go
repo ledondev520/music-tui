@@ -131,10 +131,12 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		},
 	}
 
-	// Apply volume to player immediately.
-	player.SetVolume(vol)
-	// Apply retro preset.
-	player.SetRetroPreset(rIdx)
+	// Apply volume and retro preset to the player when one is attached.
+	// A nil player is tolerated so headless tests can exercise startup.
+	if player != nil {
+		player.SetVolume(vol)
+		player.SetRetroPreset(rIdx)
+	}
 
 	app.seedLibraryTracks(tracks, sess)
 	return app

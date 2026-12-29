@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -221,4 +222,89 @@ func TestSeedLibraryTracksUnknownSessionTrack(t *testing.T) {
 	if a.mqRow.text == "" {
 		t.Error("mqRow was not initialised for the cursor row")
 	}
+}
+
+func TestNewAppWithoutPlayer(t *testing.T) {
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() {
+		SetLang(oldLang)
+		setIconSet(oldIcons)
+	})
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+
+	st := openSettingsStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLanguage:         store.ValLanguageZH,
+		store.KeyIconSet:          iconSetKey(iconSetEmoji),
+		store.KeyFormatPreference: formatPrefKey(formatPrefLosslessOnly),
+		store.KeyRightCollapsed:   store.ValRightCollapsed,
+		store.KeyRightPanelMode:   "lyrics",
+		store.KeyLastActiveTab:    "0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	tracks := []library.Track{
+		{ID: "t1", Path: "/music/t1.mp3", Title: "One"},
+	}
+	sess := &SessionState{
+		LastTrackID:  "t1",
+		Volume:       1.5,
+		PlayMode:     int(playModeSingle),
+		RetroIdx:     3,
+		Chip8Options: "--sf2 gameboy",
+	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("NewApp panicked with nil player: %v", r)
+		}
+	}()
+	a := NewApp(nil, st, "/music", tracks, sess)
+
+	if ActiveLang() != LangZH || ActiveIconSet() != iconSetEmoji {
+		t.Fatalf("global prefs not restored: lang=%v icons=%v", ActiveLang(), ActiveIconSet())
+	}
+	if a.formatPref != formatPrefLosslessOnly || !a.rightCollapsed || a.rightMode != rightPanelLyrics {
+		t.Fatalf("view prefs not restored: pref=%v collapsed=%v mode=%v", a.formatPref, a.rightCollapsed, a.rightMode)
+	}
+	if a.volume != 1.5 || a.playMode != playModeSingle || a.retroIdx != 3 || a.chip8Options != "--sf2 gameboy" {
+		t.Fatalf("session playback = vol %v mode %v retro %d opts %q", a.volume, a.playMode, a.retroIdx, a.chip8Options)
+	}
+	if a.currentTrack == nil || a.currentTrack.ID != "t1" {
+		t.Fatalf("currentTrack = %v, want seeded t1", a.currentTrack)
+	}
+	if a.tmpDir == "" {
+		t.Fatal("tmpDir not created")
+	}
+	tmpDir := a.tmpDir
+	if pls, err := st.GetPlaylists(); err != nil || len(pls) == 0 || pls[0].ID != store.FavoritesPlaylistID {
+		t.Fatalf("favorites playlist missing: %+v err=%v", pls, err)
+	}
+	a.WithProgram(nil) // must not panic with nil player
+
+	a.Cleanup()
+	if _, err := filepath.Glob(filepath.Join(tmpDir, "*")); err != nil {
+		t.Fatalf("tmp dir check: %v", err)
+	}
+	if _, err := os.Stat(tmpDir); !os.IsNotExist(err) {
+		t.Fatalf("tmpDir %q still exists after Cleanup", tmpDir)
+	}
+}
+
+func TestNewAppEmptyLibraryShowsHint(t *testing.T) {
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() {
+		SetLang(oldLang)
+		setIconSet(oldIcons)
+	})
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+
+	a := NewApp(nil, nil, "/music", nil, nil)
+	if a.statusMsg != T("no_tracks_hint") {
+		t.Fatalf("statusMsg = %q, want no-tracks hint", a.statusMsg)
+	}
+	a.Cleanup()
 }

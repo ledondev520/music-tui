@@ -217,6 +217,9 @@ func (a *App) reportPersistErr(err error) {
 // WithProgram wires the audio "done" callback to send a trackDoneMsg.
 // Must be called after tea.NewProgram is created.
 func (a *App) WithProgram(p *tea.Program) {
+	if a.player == nil {
+		return
+	}
 	a.player.SetOnDone(func() {
 		p.Send(trackDoneMsg{})
 	})
