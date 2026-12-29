@@ -1,4 +1,4 @@
-// Command music-tui is a terminal music player for local MP3 files.
+// Command music-tui is a terminal music player for local audio files.
 package main
 
 import (
