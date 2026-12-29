@@ -99,3 +99,24 @@ func TestStreamSourceErrorPropagates(t *testing.T) {
 	// but the interface must still accept a context.
 	_, _, _ = src.Open(context.Background())
 }
+
+func TestNewCrossfadeVolumePreservesMute(t *testing.T) {
+	muted := newCrossfadeVolume(nil, 0)
+	if !muted.Silent {
+		t.Fatal("muted crossfade volume should start silent")
+	}
+	if muted.Volume != -10.0 {
+		t.Fatalf("initial volume = %v, want -10 dB", muted.Volume)
+	}
+	if muted.Base != 2 {
+		t.Fatalf("base = %v, want 2", muted.Base)
+	}
+
+	audible := newCrossfadeVolume(nil, 1.0)
+	if audible.Silent {
+		t.Fatal("audible crossfade volume should not be silent")
+	}
+	if audible.Volume != -10.0 {
+		t.Fatalf("initial volume = %v, want -10 dB", audible.Volume)
+	}
+}

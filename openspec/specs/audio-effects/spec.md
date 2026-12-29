@@ -28,6 +28,11 @@
 - **WHEN** 转换或淡入淡出进行中，用户再次触发 `playback.chip`
 - **THEN** 不启动新的转换也不改变当前播放
 
+#### Scenario: 静音状态下切换 8-bit
+
+- **WHEN** 用户将音量调为 0 后触发 `playback.chip` 或切回原曲并完成淡入淡出
+- **THEN** 切换后的音频流保持静音，不得以可听音量播放
+
 ### Requirement: 8-bit 转换缓存
 
 已转换的 8-bit 文件 SHALL 缓存在临时目录；同一曲目在同一 p2chip 参数下再次触发 `playback.chip` SHALL 直接使用缓存结果而无需重新调用 `p2chip`；不同 p2chip 参数 SHALL 使用不同的缓存文件，不得互相覆盖。

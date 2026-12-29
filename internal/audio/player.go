@@ -418,6 +418,19 @@ func volumeDB(v float64) float64 {
 	return (v/2.0)*4.0 - 3.0
 }
 
+// newCrossfadeVolume creates the effects.Volume for a newly opened stream that
+// starts silent and fades in.  Silent is initialised from the user's volume so
+// a muted player (volume == 0) stays muted after the crossfade completes; the
+// fade-in loop only adjusts Volume and never clears Silent.
+func newCrossfadeVolume(streamer beep.Streamer, volume float64) *effects.Volume {
+	return &effects.Volume{
+		Streamer: streamer,
+		Base:     2,
+		Volume:   -10.0,
+		Silent:   volume == 0,
+	}
+}
+
 // retroPresets defines all retro effect presets in order.
 // Index 0 is always "off" (bypass).  Remaining entries are target virtual
 // sample rates in Hz, from highest (least degraded) to lowest (most degraded).
@@ -558,10 +571,10 @@ func (p *Player) CrossfadeToSource(src StreamSource, positionOffset time.Duratio
 	}
 	retro := &retroProcessor{Streamer: beepSrc}
 	ctrl := &beep.Ctrl{Streamer: retro, Paused: false}
-	newVol := &effects.Volume{Streamer: ctrl, Base: 2, Volume: -10.0, Silent: false}
 
 	p.mu.Lock()
 	onDone := p.onDone
+	newVol := newCrossfadeVolume(ctrl, p.volume)
 	retro.holdLen, retro.alpha = retroParams(int(defaultSampleRate), retroTargetRate(p.retroIdx))
 	p.streamer = streamer
 	p.retro = retro

@@ -1,0 +1,3 @@
+- [x] 1. 新增 `newCrossfadeVolume` 并在 `CrossfadeToSource` 中使用，静音时设置 `Silent: true`。
+- [x] 2. 新增 `internal/audio` 单测覆盖静音/非静音新流初始化。
+- [x] 3. 更新 `audio-effects` 规格并运行 `openspec validate` 与全套 CI 门禁。
