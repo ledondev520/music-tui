@@ -355,36 +355,43 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 		return 0, err
 	}
 
-	if len(toDelete) == 0 {
-		return 0, nil
+	deleted := 0
+	if len(toDelete) > 0 {
+		// Batch DELETE in groups of batchSize to avoid hitting SQLite's
+		// variable-binding limit (SQLITE_LIMIT_VARIABLE_NUMBER = 999 by default).
+		const batchSize = 500
+		for i := 0; i < len(toDelete); i += batchSize {
+			end := i + batchSize
+			if end > len(toDelete) {
+				end = len(toDelete)
+			}
+			batch := toDelete[i:end]
+
+			placeholders := strings.Repeat("?,", len(batch))
+			placeholders = placeholders[:len(placeholders)-1] // trim trailing comma
+			args := make([]any, len(batch))
+			for j, p := range batch {
+				args[j] = p
+			}
+			res, err := s.db.Exec(
+				"DELETE FROM tracks WHERE path IN ("+placeholders+")",
+				args...,
+			)
+			if err != nil {
+				return deleted, err
+			}
+			n, _ := res.RowsAffected()
+			deleted += int(n)
+		}
 	}
 
-	// Batch DELETE in groups of batchSize to avoid hitting SQLite's
-	// variable-binding limit (SQLITE_LIMIT_VARIABLE_NUMBER = 999 by default).
-	const batchSize = 500
-	deleted := 0
-	for i := 0; i < len(toDelete); i += batchSize {
-		end := i + batchSize
-		if end > len(toDelete) {
-			end = len(toDelete)
-		}
-		batch := toDelete[i:end]
-
-		placeholders := strings.Repeat("?,", len(batch))
-		placeholders = placeholders[:len(placeholders)-1] // trim trailing comma
-		args := make([]any, len(batch))
-		for j, p := range batch {
-			args[j] = p
-		}
-		res, err := s.db.Exec(
-			"DELETE FROM tracks WHERE path IN ("+placeholders+")",
-			args...,
-		)
-		if err != nil {
-			return deleted, err
-		}
-		n, _ := res.RowsAffected()
-		deleted += int(n)
+	// Drop playlist references to tracks that no longer exist so playlist
+	// counts and duplicate checks do not see orphaned rows.  This also cleans
+	// up orphans that predate a sync where no track was pruned.
+	if _, err := s.db.Exec(
+		`DELETE FROM playlist_tracks WHERE track_id NOT IN (SELECT id FROM tracks)`,
+	); err != nil {
+		return deleted, err
 	}
 	return deleted, nil
 }

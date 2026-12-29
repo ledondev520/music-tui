@@ -92,6 +92,9 @@ func TestCreatePlaylistFromAddOverlay(t *testing.T) {
 
 	a := testApp(library.Track{ID: "t1", Title: "one"})
 	a.st = st
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/music/t1.mp3", Title: "one"}, 1); err != nil {
+		t.Fatal(err)
+	}
 	a.nameInput = textinput.New()
 	a.activeOvl = overlayAddToPlaylist
 
@@ -135,6 +138,9 @@ func TestDuplicateAddReportsAndKeepsCount(t *testing.T) {
 	}
 	defer func() { _ = st.Close() }()
 
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/music/t1.mp3", Title: "one"}, 1); err != nil {
+		t.Fatal(err)
+	}
 	pl, err := st.CreatePlaylist("P")
 	if err != nil {
 		t.Fatal(err)

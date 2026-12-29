@@ -78,10 +78,14 @@ func (s *Store) CreatePlaylist(name string) (Playlist, error) {
 // GetPlaylists returns all playlists ordered by creation time (oldest first).
 // Track counts are included in the same query.
 func (s *Store) GetPlaylists() ([]Playlist, error) {
+	// COUNT(t.id) only counts tracks that still exist in the library, matching
+	// GetPlaylistTracks (INNER JOIN tracks) so the displayed count never
+	// includes orphaned playlist_tracks rows.
 	rows, err := s.db.Query(`
-		SELECT p.id, p.name, p.created_at, COUNT(pt.track_id)
+		SELECT p.id, p.name, p.created_at, COUNT(t.id)
 		FROM playlists p
 		LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+		LEFT JOIN tracks t ON t.id = pt.track_id
 		GROUP BY p.id, p.name, p.created_at
 		ORDER BY p.created_at ASC
 	`)
@@ -313,7 +317,9 @@ func orderedTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {
 func (s *Store) PlaylistTrackCount(playlistID string) (int, error) {
 	var n int
 	err := s.db.QueryRow(
-		`SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?`, playlistID,
+		`SELECT COUNT(*) FROM playlist_tracks pt
+		 INNER JOIN tracks t ON t.id = pt.track_id
+		 WHERE pt.playlist_id = ?`, playlistID,
 	).Scan(&n)
 	if err != nil && err != sql.ErrNoRows {
 		return 0, fmt.Errorf("playlist track count: %w", err)

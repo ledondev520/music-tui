@@ -101,6 +101,11 @@ func TestGetPlaylistsIncludesTrackCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, id := range []string{"track-a", "track-b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := st.AddTrackToPlaylist(full.ID, "track-a", 0); err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +227,9 @@ func TestInsertTrackAtNegativeAndOrphan(t *testing.T) {
 
 func TestMoveTrackUnknownIDAndEmptyPlaylist(t *testing.T) {
 	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "nope", Path: "/music/nope.mp3", Title: "nope"}, 1); err != nil {
+		t.Fatal(err)
+	}
 	pl, err := st.CreatePlaylist("Empty")
 	if err != nil {
 		t.Fatal(err)
@@ -230,7 +238,7 @@ func TestMoveTrackUnknownIDAndEmptyPlaylist(t *testing.T) {
 		t.Fatalf("move in empty playlist: %v", err)
 	}
 	if err := st.InsertTrackAt(pl.ID, "nope", 0); err != nil {
-		t.Fatalf("insert track not in library: %v", err)
+		t.Fatalf("insert track: %v", err)
 	}
 	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 1 {
 		t.Fatalf("count = %d, %v; want 1", n, err)
@@ -331,5 +339,56 @@ func TestAddTrackAfterRemoveMiddle(t *testing.T) {
 	}
 	if len(ids) != 3 || ids[0] != "a" || ids[1] != "c" || ids[2] != "d" {
 		t.Fatalf("order = %v, want [a c d]", ids)
+	}
+}
+
+func TestOrphanedPlaylistTracksAreNotCountedAndPruned(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "b", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a track disappearing from the library without pruning.
+	if _, err := st.db.Exec(`DELETE FROM tracks WHERE id = 'a'`); err != nil {
+		t.Fatal(err)
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pls {
+		if p.ID == pl.ID && p.TrackCount != 1 {
+			t.Fatalf("playlist count = %d, want 1 (orphan excluded)", p.TrackCount)
+		}
+	}
+	if n, err := st.PlaylistTrackCount(pl.ID); err != nil || n != 1 {
+		t.Fatalf("PlaylistTrackCount = %d, %v; want 1", n, err)
+	}
+
+	// PruneMissing removes the orphaned playlist reference.
+	if _, err := st.PruneMissing(map[string]struct{}{"/music/b.mp3": {}}); err != nil {
+		t.Fatal(err)
+	}
+	var refs int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM playlist_tracks WHERE track_id = 'a'`).Scan(&refs); err != nil {
+		t.Fatal(err)
+	}
+	if refs != 0 {
+		t.Fatalf("orphan playlist refs = %d, want 0", refs)
+	}
+	if in, err := st.IsTrackInPlaylist(pl.ID, "a"); err != nil || in {
+		t.Fatalf("IsTrackInPlaylist(orphan) = %v, %v; want false", in, err)
 	}
 }
