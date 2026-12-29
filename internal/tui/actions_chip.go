@@ -67,7 +67,7 @@ func (a *App) cmdToggleChip() tea.Cmd {
 
 	// No cache — run p2chip in the background.
 	a.chipConverting = true
-	outPath := filepath.Join(a.tmpDir, chip8CacheKey(track.Path)+"."+chip8DefaultFormat)
+	outPath := filepath.Join(a.tmpDir, chip8CacheKey(track.Path, a.chip8Options)+"."+chip8DefaultFormat)
 	extraOpts := a.chip8Options // capture before goroutine
 	return func() tea.Msg {
 		args := []string{track.Path, outPath, "--format", chip8DefaultFormat}
@@ -89,10 +89,12 @@ func (a *App) cmdToggleChip() tea.Cmd {
 	}
 }
 
-// chip8CacheKey returns a short hex string derived from path and options,
-// used as the cache file name for the converted 8-bit mp3.
-func chip8CacheKey(path string) string {
-	h := sha256.Sum256([]byte(path))
+// chip8CacheKey returns a short hex string derived from path and p2chip
+// options, used as the cache file name for the converted 8-bit mp3.  Including
+// the options keeps outputs produced with different soundfonts/parameters in
+// separate files so they never overwrite each other.
+func chip8CacheKey(path, extraOpts string) string {
+	h := sha256.Sum256([]byte(path + "\x00" + extraOpts))
 	return fmt.Sprintf("%x", h[:8])
 }
 

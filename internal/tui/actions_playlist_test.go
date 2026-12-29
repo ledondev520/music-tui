@@ -182,16 +182,22 @@ func TestPlaylistCommandsNilStore(t *testing.T) {
 }
 
 func TestChip8CacheKey(t *testing.T) {
-	a := chip8CacheKey("/music/one.mp3")
-	b := chip8CacheKey("/music/two.mp3")
+	a := chip8CacheKey("/music/one.mp3", "")
+	b := chip8CacheKey("/music/two.mp3", "")
 	if len(a) != 16 || len(b) != 16 {
 		t.Fatalf("key lengths = %d, %d; want 16", len(a), len(b))
 	}
 	if a == b {
 		t.Fatal("different paths should produce different keys")
 	}
-	if chip8CacheKey("/music/one.mp3") != a {
+	if chip8CacheKey("/music/one.mp3", "") != a {
 		t.Fatal("cache key must be deterministic")
+	}
+	if chip8CacheKey("/music/one.mp3", "--sf2 gameboy") == a {
+		t.Fatal("different p2chip options should produce different keys")
+	}
+	if chip8CacheKey("/music/one.mp3", "--sf2 gameboy") == chip8CacheKey("/music/one.mp3", "--sf2 nes") {
+		t.Fatal("distinct options must not collide")
 	}
 }
 
