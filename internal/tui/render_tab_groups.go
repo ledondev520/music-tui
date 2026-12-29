@@ -47,7 +47,22 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		return stylePanelBorder.Width(innerW).Height(innerH).Render(strings.TrimRight(sb.String(), "\n"))
 	}
 
-	const leftFixW = 2
+	// Left icon column width follows the actual display width of the active
+	// icon set's album/artist glyph (+ one separating space); an empty glyph
+	// keeps the 2-column blank placeholder.
+	leftIconW := 0
+	if ic := iconAlbum(); ic != "" {
+		leftIconW = strWidth(ic) + 1
+	}
+	if a.view == libraryViewArtists {
+		if ic := iconArtist(); ic != "" {
+			leftIconW = strWidth(ic) + 1
+		}
+	}
+	leftFixW := leftIconW
+	if leftFixW < 2 {
+		leftFixW = 2
+	}
 	const rightColW = 10
 	midAvail := innerW - leftFixW - rightColW
 	if midAvail < 4 {
@@ -59,11 +74,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		g := groups[i]
 		isSelected := i == a.groupCursor
 
-		iconCol := "  "
 		ic := iconAlbum()
 		if a.view == libraryViewArtists {
 			ic = iconArtist()
 		}
+		iconCol := strings.Repeat(" ", leftFixW)
 		if ic != "" {
 			iconCol = ic + " "
 		}

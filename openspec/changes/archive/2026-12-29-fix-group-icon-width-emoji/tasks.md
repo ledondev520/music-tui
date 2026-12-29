@@ -1,0 +1,3 @@
+- [x] 1. 分组列表按图标实际宽度计算左侧图标列与中间列宽。
+- [x] 2. 新增 Emoji / Nerd Font / Plain 三种图标集下行宽与面板内宽一致的测试。
+- [x] 3. 更新 `library-browsing` 规格并运行 `openspec validate` 与全套 CI 门禁。

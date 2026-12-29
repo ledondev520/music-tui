@@ -757,3 +757,28 @@ func TestRenamePlaylistLocksTargetDuringInput(t *testing.T) {
 		t.Fatalf("Beta was renamed to %q", names[plB.ID])
 	}
 }
+
+func TestGroupListRowsMatchPanelWidthForIconSets(t *testing.T) {
+	restoreLangIcons(t)
+	oldLang := ActiveLang()
+	t.Cleanup(func() { SetLang(oldLang) })
+	SetLang(LangEN)
+
+	const innerW = 50
+	for _, set := range []iconSet{iconSetNerdFont, iconSetEmoji, iconSetPlain} {
+		setIconSet(set)
+		for _, view := range []libraryView{libraryViewAlbums, libraryViewArtists} {
+			a := groupTestApp()
+			a.view = view
+			out := auditANSI.ReplaceAllString(a.renderGroupList(innerW, 10), "")
+			for _, line := range strings.Split(out, "\n") {
+				if !strings.Contains(line, "│") {
+					continue
+				}
+				if got := strWidth(line); got != innerW+2 {
+					t.Errorf("set=%v view=%v row width = %d, want %d: %q", set, view, got, innerW+2, line)
+				}
+			}
+		}
+	}
+}
