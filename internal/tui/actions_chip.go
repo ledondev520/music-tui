@@ -61,7 +61,9 @@ func (a *App) cmdToggleChip() tea.Cmd {
 		originPath := a.currentTrack.Path
 		return func() tea.Msg {
 			pos := a.player.Position()
-			_ = a.player.CrossfadeTo(originPath, pos)
+			if err := a.player.CrossfadeTo(originPath, pos); err != nil {
+				return chipCrossfadeDoneMsg{gen: gen, chipMode: true, err: err}
+			}
 			// State mutations happen in Update via chipCrossfadeDoneMsg,
 			// not here — tea.Cmd goroutines must not write App fields directly.
 			return chipCrossfadeDoneMsg{gen: gen, chipMode: false}
@@ -76,7 +78,9 @@ func (a *App) cmdToggleChip() tea.Cmd {
 		cachedPath := a.chipPath
 		return func() tea.Msg {
 			pos := a.player.Position()
-			_ = a.player.CrossfadeTo(cachedPath, pos)
+			if err := a.player.CrossfadeTo(cachedPath, pos); err != nil {
+				return chipCrossfadeDoneMsg{gen: gen, chipMode: false, err: err}
+			}
 			return chipCrossfadeDoneMsg{gen: gen, chipMode: true}
 		}
 	}

@@ -513,6 +513,32 @@ func (p *Player) CrossfadeToSource(src StreamSource, positionOffset time.Duratio
 	const steps = 40 // number of volume steps (each ≈ 30 ms)
 	stepSleep := fadeDuration / steps
 
+	// ── Open the new stream first ──────────────────────────────────────────
+	// Opening before fading out ensures a failed open (missing file, bad
+	// format) leaves the current playback untouched instead of stopping it.
+	streamer, format, err := src.Open(context.Background())
+	if err != nil {
+		return err
+	}
+	// streamer.Close() will close the underlying file.
+
+	// ── Snapshot position before tearing down ────────────────────────────
+	// positionOffset was captured by the caller right before the call, so we
+	// use that value plus the time spent fading out.
+	seekTo := positionOffset + fadeDuration
+
+	// Seek to the crossfade target position.  A failure is non-fatal: the
+	// new stream will start from the beginning instead of the computed offset,
+	// producing a slightly off crossfade position.  All standard local-file
+	// decoders registered in source.go support seek correctly.
+	targetSample := format.SampleRate.N(seekTo)
+	if targetSample > 0 && targetSample < streamer.Len() {
+		if serr := streamer.Seek(targetSample); serr != nil {
+			// Non-fatal: crossfade will start from stream beginning.
+			_ = serr
+		}
+	}
+
 	// ── Fade out current track ─────────────────────────────────────────────
 	// Walk vol.Volume from its current dB value down to –10 (virtually silent).
 	p.mu.Lock()
@@ -535,34 +561,10 @@ func (p *Player) CrossfadeToSource(src StreamSource, positionOffset time.Duratio
 		}
 	}
 
-	// ── Snapshot position before tearing down ────────────────────────────
-	// positionOffset was captured by the caller right before the call, so we
-	// use that value plus the time spent fading out.
-	seekTo := positionOffset + fadeDuration
-
 	// ── Stop current stream ───────────────────────────────────────────────
 	old := p.stopCurrent()
 	if old != nil {
 		_ = old.Close()
-	}
-
-	// ── Open and start new stream ─────────────────────────────────────────
-	streamer, format, err := src.Open(context.Background())
-	if err != nil {
-		return err
-	}
-	// streamer.Close() will close the underlying file.
-
-	// Seek to the crossfade target position.  A failure is non-fatal: the
-	// new stream will start from the beginning instead of the computed offset,
-	// producing a slightly off crossfade position.  All standard local-file
-	// decoders registered in source.go support seek correctly.
-	targetSample := format.SampleRate.N(seekTo)
-	if targetSample > 0 && targetSample < streamer.Len() {
-		if serr := streamer.Seek(targetSample); serr != nil {
-			// Non-fatal: crossfade will start from stream beginning.
-			_ = serr
-		}
 	}
 
 	var beepSrc beep.Streamer = streamer

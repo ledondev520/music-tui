@@ -1,0 +1,4 @@
+- [x] 1. 调整 `CrossfadeToSource`：先打开新流成功后淡出并切换，失败保持当前播放不变。
+- [x] 2. chip 切换/缓存命中/转换完成路径检查交叉淡入淡出错误，释放 busy 并显示错误。
+- [x] 3. 新增音频与 TUI 单测覆盖淡入淡出失败保持原曲与 busy 释放。
+- [x] 4. 更新 `audio-effects` 规格并运行 `openspec validate` 与全套 CI 门禁。

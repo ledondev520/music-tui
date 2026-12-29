@@ -149,3 +149,21 @@ func TestPlayAtOpenFailureKeepsCurrentPlayback(t *testing.T) {
 		t.Fatal("current stream was replaced or cleared after a failed open")
 	}
 }
+
+func TestCrossfadeOpenFailureKeepsCurrentPlayback(t *testing.T) {
+	sentinel := streamSeekCloserStub{}
+	p := &Player{
+		volume:   1.0,
+		state:    StatePlaying,
+		streamer: sentinel,
+	}
+	if err := p.CrossfadeToSource(LocalSource{Path: filepath.Join(t.TempDir(), "missing.mp3")}, 0); err == nil {
+		t.Fatal("CrossfadeToSource(missing) = nil, want error")
+	}
+	if p.State() != StatePlaying {
+		t.Fatalf("State = %v, want StatePlaying preserved", p.State())
+	}
+	if _, ok := p.streamer.(streamSeekCloserStub); !ok {
+		t.Fatal("current stream was cleared after a failed crossfade open")
+	}
+}

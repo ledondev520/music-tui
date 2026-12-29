@@ -564,3 +564,19 @@ func TestStopEndAndRemovalResetChipState(t *testing.T) {
 		t.Fatalf("removed track left chip state: mode=%v converting=%v gen=%d", removed.chipMode, removed.chipConverting, removed.chipGen)
 	}
 }
+
+func TestChipCrossfadeFailureReleasesBusyAndReportsError(t *testing.T) {
+	a := updateApp(t)
+	a.chipBusy = true
+	a.chipMode = true
+	a.Update(chipCrossfadeDoneMsg{gen: a.chipGen, chipMode: true, err: errors.New("open failed")})
+	if a.chipBusy {
+		t.Fatal("chipBusy not released after crossfade failure")
+	}
+	if !a.chipMode {
+		t.Fatal("chipMode changed after a failed crossfade back")
+	}
+	if !strings.Contains(a.statusMsg, "open failed") {
+		t.Fatalf("statusMsg = %q, want crossfade error", a.statusMsg)
+	}
+}

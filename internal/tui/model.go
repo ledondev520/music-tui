@@ -406,9 +406,12 @@ type chip8DoneMsg struct {
 
 // chipCrossfadeDoneMsg is sent after a chip-mode crossfade (on or off) completes.
 // chipMode is the new desired state: true = now playing 8-bit, false = back to original.
+// err is non-nil when the crossfade could not open the target stream; the
+// previous playback state is then left untouched.
 type chipCrossfadeDoneMsg struct {
 	gen      uint64 // chipGen captured when the crossfade started
 	chipMode bool
+	err      error
 }
 
 // lyricsLoadedMsg is sent by cmdLoadLyrics when lyrics have been fetched.

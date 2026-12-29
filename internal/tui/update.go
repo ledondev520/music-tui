@@ -344,12 +344,22 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Crossfade runs in a tea.Cmd goroutine; state mutations happen via
 		// chipCrossfadeDoneMsg so we never write App fields from a goroutine.
 		return a, func() tea.Msg {
-			_ = a.player.CrossfadeTo(msg.chipPath, pos)
+			if err := a.player.CrossfadeTo(msg.chipPath, pos); err != nil {
+				return chipCrossfadeDoneMsg{gen: gen, chipMode: false, err: err}
+			}
 			return chipCrossfadeDoneMsg{gen: gen, chipMode: true}
 		}
 
 	case chipCrossfadeDoneMsg:
 		if msg.gen != a.chipGen {
+			return a, nil
+		}
+		if msg.err != nil {
+			// Opening the target stream failed; the previous playback state
+			// is unchanged.  Unlock and surface the error.
+			a.chipBusy = false
+			a.statusMsg = fmt.Sprintf(T("chip_convert_failed"), msg.err.Error())
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 			return a, nil
 		}
 		a.chipMode = msg.chipMode
