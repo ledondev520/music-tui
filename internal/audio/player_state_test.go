@@ -120,3 +120,32 @@ func TestNewCrossfadeVolumePreservesMute(t *testing.T) {
 		t.Fatalf("initial volume = %v, want -10 dB", audible.Volume)
 	}
 }
+
+// streamSeekCloserStub is a minimal beep.StreamSeekCloser used as a sentinel
+// current stream in tests that must not touch the speaker device.
+type streamSeekCloserStub struct{}
+
+func (streamSeekCloserStub) Stream([][2]float64) (int, bool) { return 0, false }
+func (streamSeekCloserStub) Err() error                      { return nil }
+func (streamSeekCloserStub) Len() int                        { return 0 }
+func (streamSeekCloserStub) Position() int                   { return 0 }
+func (streamSeekCloserStub) Seek(int) error                  { return nil }
+func (streamSeekCloserStub) Close() error                    { return nil }
+
+func TestPlayAtOpenFailureKeepsCurrentPlayback(t *testing.T) {
+	sentinel := streamSeekCloserStub{}
+	p := &Player{
+		volume:   1.0,
+		state:    StatePlaying,
+		streamer: sentinel,
+	}
+	if err := p.PlaySource(LocalSource{Path: filepath.Join(t.TempDir(), "missing.mp3")}); err == nil {
+		t.Fatal("PlaySource(missing) = nil, want open error")
+	}
+	if p.State() != StatePlaying {
+		t.Fatalf("State = %v, want StatePlaying preserved", p.State())
+	}
+	if _, ok := p.streamer.(streamSeekCloserStub); !ok {
+		t.Fatal("current stream was replaced or cleared after a failed open")
+	}
+}

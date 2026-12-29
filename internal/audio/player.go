@@ -187,13 +187,10 @@ func (p *Player) PlaySourceAt(src StreamSource, offsetDur time.Duration) error {
 }
 
 func (p *Player) playAt(src StreamSource, offsetDur time.Duration) error {
-	old := p.stopCurrent()
-
+	// Open the new stream BEFORE stopping the current one so an open/decode
+	// failure leaves the currently playing track untouched.
 	streamer, format, err := src.Open(context.Background())
 	if err != nil {
-		if old != nil {
-			_ = old.Close()
-		}
 		return err
 	}
 
@@ -219,6 +216,9 @@ func (p *Player) playAt(src StreamSource, offsetDur time.Duration) error {
 	}
 	retro := &retroProcessor{Streamer: beepSrc}
 	ctrl := &beep.Ctrl{Streamer: retro, Paused: false}
+
+	// The new stream is ready: tear down the current playback and install it.
+	old := p.stopCurrent()
 
 	p.mu.Lock()
 	onDone := p.onDone
