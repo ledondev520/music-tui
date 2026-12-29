@@ -48,6 +48,8 @@ const (
 	KeyPlaylistTrackCursor = "playlist_track_cursor"
 	// KeyPlaylistID stores the currently open playlist ID when depth == tracks.
 	KeyPlaylistID = "playlist_id"
+	// KeyLocalCursor stores the Local tab list cursor position (filtered index).
+	KeyLocalCursor = "local_cursor"
 	// KeyLyricsOffsetPrefix is the prefix for per-track lyrics timing offsets,
 	// stored in milliseconds.  Append the Track.ID to form the full key.
 	KeyLyricsOffsetPrefix = "lyrics_offset."

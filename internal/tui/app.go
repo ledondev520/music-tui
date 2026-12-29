@@ -106,6 +106,10 @@ type App struct {
 	coverW           int  // outerCols value used to produce coverRendered
 	coverPlaceholder bool // true when coverRendered is the no-art placeholder
 
+	// restoreLocalCursor is the persisted Local tab cursor read at startup;
+	// seedLibraryTracks applies and consumes it.
+	restoreLocalCursor int
+
 	// ── Favorites / Like ─────────────────────────────────────────────────────
 	// isFavorite caches whether the currently playing track is in the
 	// Favorites playlist.  Updated on track change and after Like/Unlike.
@@ -170,6 +174,7 @@ func (a *App) saveSession() {
 		store.KeyRightPanelMode: rightPanelModeKey(a.rightMode),
 		store.KeyIconSet:        iconSetKey(ActiveIconSet()),
 		store.KeyLastActiveTab:  strconv.Itoa(int(a.activeTab)),
+		store.KeyLocalCursor:    strconv.Itoa(a.cursorPos),
 	}
 	// Save playlist depth if currently in Playlists tab.
 	if a.activeTab == tabPlaylist {

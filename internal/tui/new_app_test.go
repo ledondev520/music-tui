@@ -308,3 +308,70 @@ func TestNewAppEmptyLibraryShowsHint(t *testing.T) {
 	}
 	a.Cleanup()
 }
+
+func TestRestorePreferencesLocalCursor(t *testing.T) {
+	st := openSettingsStore(t)
+	if err := st.SetSetting(store.KeyLocalCursor, "7"); err != nil {
+		t.Fatal(err)
+	}
+	if prefs := restorePreferences(st); prefs.localCursor != 7 {
+		t.Fatalf("localCursor = %d, want 7", prefs.localCursor)
+	}
+	if err := st.SetSetting(store.KeyLocalCursor, "-2"); err != nil {
+		t.Fatal(err)
+	}
+	if prefs := restorePreferences(st); prefs.localCursor != 0 {
+		t.Fatalf("negative localCursor = %d, want 0", prefs.localCursor)
+	}
+	if err := st.SetSetting(store.KeyLocalCursor, "abc"); err != nil {
+		t.Fatal(err)
+	}
+	if prefs := restorePreferences(st); prefs.localCursor != 0 {
+		t.Fatalf("invalid localCursor = %d, want 0", prefs.localCursor)
+	}
+}
+
+func TestSeedLibraryTracksRestoresLocalCursor(t *testing.T) {
+	a := newSeedApp(t)
+	tracks := []library.Track{
+		{ID: "a", Path: "/a.mp3", Title: "A"},
+		{ID: "b", Path: "/b.mp3", Title: "B"},
+		{ID: "c", Path: "/c.mp3", Title: "C"},
+		{ID: "d", Path: "/d.mp3", Title: "D"},
+	}
+	a.restoreLocalCursor = 2
+	a.seedLibraryTracks(append([]library.Track(nil), tracks...), nil)
+	if a.cursorPos != 2 {
+		t.Fatalf("cursorPos = %d, want 2", a.cursorPos)
+	}
+
+	// Out-of-range cursor is clamped to the last row.
+	b := newSeedApp(t)
+	b.restoreLocalCursor = 99
+	b.seedLibraryTracks(append([]library.Track(nil), tracks...), nil)
+	if b.cursorPos != 3 {
+		t.Fatalf("clamped cursorPos = %d, want 3", b.cursorPos)
+	}
+
+	// A visible session track takes priority over the saved cursor.
+	c := newSeedApp(t)
+	c.restoreLocalCursor = 0
+	c.seedLibraryTracks(append([]library.Track(nil), tracks...), &SessionState{LastTrackID: "b"})
+	if c.cursorPos != 1 {
+		t.Fatalf("session track cursorPos = %d, want 1", c.cursorPos)
+	}
+}
+
+func TestSaveSessionPersistsLocalCursor(t *testing.T) {
+	st := openSettingsStore(t)
+	a := &App{st: st}
+	a.cursorPos = 42
+	a.saveSession()
+	got, err := st.GetSetting(store.KeyLocalCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "42" {
+		t.Fatalf("persisted local_cursor = %q, want 42", got)
+	}
+}

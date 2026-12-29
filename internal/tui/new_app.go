@@ -129,6 +129,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 			browseCenterIdx: -1,
 			provider:        lyricsProvider,
 		},
+		restoreLocalCursor: prefs.localCursor,
 	}
 
 	// Apply volume and retro preset to the player when one is attached.
@@ -153,6 +154,7 @@ type restoredPrefs struct {
 	listCursor     int
 	trackCursor    int
 	playlistID     string
+	localCursor    int
 }
 
 // applyGlobalPrefs restores process-global preferences (UI language and icon
@@ -183,6 +185,9 @@ func restorePreferences(st *store.Store) restoredPrefs {
 	}
 	if v, _ := st.GetSetting(store.KeyRightCollapsed); v == store.ValRightCollapsed {
 		prefs.rightCollapsed = true
+	}
+	if n, ok := settingNonNegativeInt(st, store.KeyLocalCursor); ok {
+		prefs.localCursor = n
 	}
 	if v, _ := st.GetSetting(store.KeyRightPanelMode); v != "" {
 		prefs.rightMode = parseRightPanelMode(v)
@@ -249,6 +254,18 @@ func (a *App) seedLibraryTracks(tracks []library.Track, sess *SessionState) {
 	// DO NOT set statusMsg here — the "Loaded N tracks" message should
 	// only appear after an explicit reload action (scanDoneMsg).
 	// Setting it on every startup causes a visible status-bar flash/jump.
+	// Restore the persisted Local tab cursor before any session-track anchor,
+	// clamping it to the filtered list.
+	if a.restoreLocalCursor > 0 {
+		if n := a.filteredLen(); n > 0 {
+			pos := a.restoreLocalCursor
+			if pos >= n {
+				pos = n - 1
+			}
+			a.cursorPos = pos
+		}
+		a.restoreLocalCursor = 0
+	}
 	// Pre-populate currentTrack so the first rendered frame already shows
 	// the correct playing state (no flash/blank period while the async
 	// restore Cmd is in flight).
