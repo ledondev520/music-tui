@@ -384,15 +384,20 @@ func (a *App) renderSettingsOverlay() string {
 // wider than intended regardless of what the callers put in the rows slices.
 // scrollOverlayToCursor adjusts ovlScrollRow so that cursor stays inside the
 // visible body of a scrollable overlay.
-func (a *App) scrollOverlayToCursor(cursor int) {
-	// Approximate body-available rows: terminal height minus overlay chrome.
-	// renderScrollableOverlay: boxBorderH=2 + boxPadV=2 + outerMargin=2 +
-	// titleRows=2 + hintRows=2 = 10 total fixed rows.
+// overlayBodyAvail returns the approximate number of visible body rows in a
+// scrollable overlay: terminal height minus overlay chrome (boxBorderH=2 +
+// boxPadV=2 + outerMargin=2 + titleRows=2 + hintRows=2 = 10 fixed rows).
+func (a *App) overlayBodyAvail() int {
 	const chromeRows = 10
 	bodyAvail := a.H - chromeRows
 	if bodyAvail < 1 {
 		bodyAvail = 1
 	}
+	return bodyAvail
+}
+
+func (a *App) scrollOverlayToCursor(cursor int) {
+	bodyAvail := a.overlayBodyAvail()
 	if cursor < a.ovlScrollRow {
 		a.ovlScrollRow = cursor
 	} else if cursor >= a.ovlScrollRow+bodyAvail {

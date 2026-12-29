@@ -6,6 +6,7 @@
 
 ### Added
 
+- 队列面板支持 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U` 按可见高度翻页，与曲库列表翻页键一致。
 - GitHub Issue 表单与 Pull Request 模板（`.github/ISSUE_TEMPLATE/`、`.github/pull_request_template.md`）。
 - 命令行入口支持 `--version`/`-v` 输出版本号与 `--help`/`-h` 输出用法；构建时注入版本（本地默认 `dev`）。
 - 集中式键位注册表、上下文栈解析与四层键位提示；帮助浮层、状态栏/footer 与 README 键位表由注册表生成。

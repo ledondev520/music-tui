@@ -138,3 +138,48 @@ func TestQueueCountChipRendered(t *testing.T) {
 		t.Fatalf("status bar missing queue chip:\n%s", out)
 	}
 }
+
+func TestQueueOverlayPageNavigation(t *testing.T) {
+	ids := make([]string, 0, 40)
+	for i := 0; i < 40; i++ {
+		ids = append(ids, fmt.Sprintf("%d", i))
+	}
+	a := &App{W: 100, H: 20}
+	a.ids = ids
+	page := a.overlayBodyAvail()
+	if page < 1 {
+		t.Fatalf("overlayBodyAvail = %d, want >= 1", page)
+	}
+
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	if a.cursor != page {
+		t.Fatalf("PgDn cursor = %d, want %d", a.cursor, page)
+	}
+	if a.ovlScrollRow == 0 {
+		t.Fatal("PgDn did not scroll the overlay body")
+	}
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.cursor != 0 {
+		t.Fatalf("PgUp cursor = %d, want 0", a.cursor)
+	}
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyPgUp})
+	if a.cursor != 0 {
+		t.Fatalf("PgUp past top = %d, want 0", a.cursor)
+	}
+	for i := 0; i < 10; i++ {
+		a.handleQueueKey(tea.KeyMsg{Type: tea.KeyPgDown})
+	}
+	if a.cursor != len(a.ids)-1 {
+		t.Fatalf("PgDn past bottom = %d, want %d", a.cursor, len(a.ids)-1)
+	}
+	// Ctrl+D / Ctrl+U are the alternate bindings.
+	a.cursor = 0
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyCtrlD})
+	if a.cursor != page {
+		t.Fatalf("Ctrl+D cursor = %d, want %d", a.cursor, page)
+	}
+	a.handleQueueKey(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if a.cursor != 0 {
+		t.Fatalf("Ctrl+U cursor = %d, want 0", a.cursor)
+	}
+}

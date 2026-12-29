@@ -259,6 +259,8 @@ git tag v1.0.0 && git push origin v1.0.0
 | `k / ↑` | 向上移动 |
 | `g` | 跳到顶部 |
 | `G` | 跳到底部 |
+| `PgDn / Ctrl+D` | 向下翻页 |
+| `PgUp / Ctrl+U` | 向上翻页 |
 | `x` | 移除曲目 |
 | `C` | 清空播放队列 |
 

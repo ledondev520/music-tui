@@ -112,6 +112,22 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.cursor = len(a.ids) - 1
 			a.keepQueueCursorVisible()
 		}
+	case actionNavPageDown:
+		if len(a.ids) > 0 {
+			a.cursor += a.overlayBodyAvail()
+			if a.cursor >= len(a.ids) {
+				a.cursor = len(a.ids) - 1
+			}
+			a.keepQueueCursorVisible()
+		}
+	case actionNavPageUp:
+		if len(a.ids) > 0 {
+			a.cursor -= a.overlayBodyAvail()
+			if a.cursor < 0 {
+				a.cursor = 0
+			}
+			a.keepQueueCursorVisible()
+		}
 	case actionQueueRemove:
 		if len(a.ids) > 0 {
 			a.clampQueueCursor()
