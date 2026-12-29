@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -288,5 +289,23 @@ func TestNilPlayerCommandsAreSafe(t *testing.T) {
 	a.Update(chip8DoneMsg{originPath: "/music/a.mp3", chipPath: "/tmp/a.mp3"})
 	if a.chipBusy || a.chipConverting {
 		t.Fatalf("chip flags not released: busy=%v converting=%v", a.chipBusy, a.chipConverting)
+	}
+}
+
+func TestFormatDedupKeyMatchesLowercaseJoin(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Blue", Artist: "Miles Davis", Album: "Kind of Blue"},
+		{ID: "2", Title: "Song", Artist: "", Album: "Alb"},
+		{ID: "3", Title: "", Artist: "Édith", Album: "Été", Path: "/music/Canción.mp3"},
+		{ID: "4", Title: "Straße", Artist: "Édith", Album: "Mixed 中文 ALBUM"},
+		{ID: "5", Title: "  Spaced  ", Artist: "A\tB", Album: "Line\nBreak"},
+	}
+	for _, tr := range tracks {
+		want := strings.ToLower(tr.DisplayArtist()) + "\x00" +
+			strings.ToLower(tr.Album) + "\x00" +
+			strings.ToLower(tr.DisplayTitle())
+		if got := formatDedupKey(&tr); got != want {
+			t.Errorf("formatDedupKey(%+v) = %q, want %q", tr, got, want)
+		}
 	}
 }

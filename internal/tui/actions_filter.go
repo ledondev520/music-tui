@@ -88,9 +88,37 @@ func (a *App) applyFilter() {
 // formatDedupKey is the identity used by lossless-first deduplication:
 // lowercase (artist · album · title).
 func formatDedupKey(t *library.Track) string {
-	return strings.ToLower(t.DisplayArtist()) + "\x00" +
-		strings.ToLower(t.Album) + "\x00" +
-		strings.ToLower(t.DisplayTitle())
+	artist := t.DisplayArtist()
+	album := t.Album
+	title := t.DisplayTitle()
+	var b strings.Builder
+	b.Grow(len(artist) + len(album) + len(title) + 2)
+	writeLowerASCII(&b, artist)
+	b.WriteByte(0)
+	writeLowerASCII(&b, album)
+	b.WriteByte(0)
+	writeLowerASCII(&b, title)
+	return b.String()
+}
+
+// writeLowerASCII writes the lower-cased form of s to b without allocating
+// when s contains only ASCII bytes (the common case for metadata).  Strings
+// with non-ASCII bytes fall back to strings.ToLower so Unicode case folding
+// matches the previous implementation.
+func writeLowerASCII(b *strings.Builder, s string) {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			b.WriteString(strings.ToLower(s))
+			return
+		}
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		b.WriteByte(c)
+	}
 }
 
 // applyFormatPreferenceIndices is the position-based counterpart of
