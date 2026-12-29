@@ -135,14 +135,26 @@ func (s *Store) RenamePlaylist(id, name string) error {
 
 // ── Playlist track associations ────────────────────────────────────────────────
 
-// AddTrackToPlaylist inserts track trackID into playlist playlistID at the
-// given position.  If the track is already in the playlist the call is a
-// no-op (INSERT OR IGNORE).
+// AddTrackToPlaylist appends track trackID to the end of playlist playlistID.
+// The position argument is retained for API compatibility but the stored
+// position is always MAX(position)+1: removals leave gaps in the position
+// sequence, so appending at the row count would collide with an existing row
+// and make the playlist order depend on SQLite's tie-breaking.
+// If the track is already in the playlist the call is a no-op (INSERT OR IGNORE).
+// Use InsertTrackAt to insert at an explicit position.
 func (s *Store) AddTrackToPlaylist(playlistID, trackID string, position int) error {
-	_, err := s.db.Exec(
+	var next int
+	err := s.db.QueryRow(
+		`SELECT COALESCE(MAX(position)+1, 0) FROM playlist_tracks WHERE playlist_id = ?`,
+		playlistID,
+	).Scan(&next)
+	if err != nil {
+		return fmt.Errorf("add track to playlist: next position: %w", err)
+	}
+	_, err = s.db.Exec(
 		`INSERT OR IGNORE INTO playlist_tracks(playlist_id, track_id, position)
 		 VALUES (?, ?, ?)`,
-		playlistID, trackID, position,
+		playlistID, trackID, next,
 	)
 	if err != nil {
 		return fmt.Errorf("add track to playlist: %w", err)

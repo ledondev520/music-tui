@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- 歌单追加曲目改为使用 `MAX(position)+1`，修复移除曲目后以曲目数作为 position 造成的重复位置与顺序不稳定。
 - 设置面板浏览态截断音乐目录时改用显示宽度感知的左侧省略（`ansi.TruncateLeft`），不再按字节切片切断中文/emoji 导致乱码或非法 UTF-8。
 
 - 为 `saveSession`、`adjustVolume`、`cmdTogglePause` 与媒体停止动作补 nil player 守卫，避免测试/离屏路径 panic。

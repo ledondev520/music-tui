@@ -236,3 +236,100 @@ func TestMoveTrackUnknownIDAndEmptyPlaylist(t *testing.T) {
 		t.Fatalf("count = %d, %v; want 1", n, err)
 	}
 }
+
+func TestAddTrackAfterRemoveAppendsUniquePosition(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	order := func() string {
+		tracks, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, tr := range tracks {
+			out += tr.ID
+		}
+		return out
+	}
+
+	if err := st.RemoveTrackFromPlaylist(pl.ID, "a"); err != nil {
+		t.Fatal(err)
+	}
+	count, _ := st.PlaylistTrackCount(pl.ID)
+	if err := st.AddTrackToPlaylist(pl.ID, "d", count); err != nil {
+		t.Fatal(err)
+	}
+	if got := order(); got != "bcd" {
+		t.Fatalf("after remove-first + append = %s, want bcd", got)
+	}
+
+	// Positions must be unique after the append.
+	rows, err := st.db.Query(
+		`SELECT position, COUNT(*) FROM playlist_tracks WHERE playlist_id = ? GROUP BY position HAVING COUNT(*) > 1`,
+		pl.ID,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var pos, n int
+		if err := rows.Scan(&pos, &n); err != nil {
+			t.Fatal(err)
+		}
+		t.Fatalf("duplicate position %d (%d rows)", pos, n)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAddTrackAfterRemoveMiddle(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RemoveTrackFromPlaylist(pl.ID, "b"); err != nil {
+		t.Fatal(err)
+	}
+	count, _ := st.PlaylistTrackCount(pl.ID)
+	if err := st.AddTrackToPlaylist(pl.ID, "d", count); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, tr := range tracks {
+		ids = append(ids, tr.ID)
+	}
+	if len(ids) != 3 || ids[0] != "a" || ids[1] != "c" || ids[2] != "d" {
+		t.Fatalf("order = %v, want [a c d]", ids)
+	}
+}
