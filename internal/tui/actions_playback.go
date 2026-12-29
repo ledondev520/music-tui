@@ -40,6 +40,9 @@ func (a *App) cmdRestoreSession() tea.Cmd {
 	track := *found
 	offsetDur := time.Duration(sess.LastPositionMs) * time.Millisecond
 
+	if a.player == nil {
+		return nil
+	}
 	return func() tea.Msg {
 		src := audio.LocalSource{Path: track.Path}
 		if err := a.player.PlaySourceAt(src, offsetDur); err != nil {
@@ -65,6 +68,9 @@ func (a *App) cmdPlayTrack(pos int) tea.Cmd {
 // selection and queue playback; neither touches filteredIdxs.
 func (a *App) cmdPlayTrackValue(track library.Track) tea.Cmd {
 	return func() tea.Msg {
+		if a.player == nil {
+			return noopMsg{}
+		}
 		src := audio.LocalSource{Path: track.Path}
 		if err := a.player.PlaySource(src); err != nil {
 			return playResultMsg{err: err}
@@ -189,6 +195,9 @@ const browseFadeOutTicks = 10
 // position.  The result is clamped to [0, Duration].
 func (a *App) cmdSeek(delta time.Duration) tea.Cmd {
 	return func() tea.Msg {
+		if a.player == nil {
+			return noopMsg{}
+		}
 		pos := a.player.Position()
 		dur := a.player.Duration()
 		target := pos + delta
@@ -207,6 +216,9 @@ func (a *App) cmdSeek(delta time.Duration) tea.Cmd {
 // is running.  Used when the user selects a lyric line in browse mode.
 func (a *App) cmdSeekAndResume(pos time.Duration) tea.Cmd {
 	return func() tea.Msg {
+		if a.player == nil {
+			return noopMsg{}
+		}
 		_ = a.player.Seek(pos)
 		if a.player.State() != audio.StatePlaying {
 			a.player.Resume()

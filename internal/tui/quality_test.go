@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -222,5 +223,64 @@ func TestLosslessFirstKeepsBestPerGroupInOrder(t *testing.T) {
 	sub := applyFormatPreferenceIndices(tracks, []int{0, 2}, formatPrefLosslessFirst)
 	if len(sub) != 2 || sub[0] != 0 || sub[1] != 2 {
 		t.Fatalf("subset idxs = %v, want [0 2]", sub)
+	}
+}
+
+func TestNilPlayerCommandsAreSafe(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("nil-player command panicked: %v", r)
+		}
+	}()
+
+	a := &App{LibraryState: LibraryState{tracks: []library.Track{{ID: "t1", Path: "/music/a.mp3"}}}}
+	a.applyFilter()
+	a.currentTrack = &a.tracks[0]
+
+	// stopPlayer / cmdQuit teardown.
+	a.stopPlayer()
+	if cmd := a.cmdQuit(); cmd == nil {
+		t.Fatal("cmdQuit returned nil")
+	}
+
+	// Play/seek commands stay constructible (callers rely on the Cmd) but
+	// executing them with a nil player must return a no-op message, not panic.
+	for name, cmd := range map[string]tea.Cmd{
+		"cmdPlayTrack":     a.cmdPlayTrack(0),
+		"cmdPlayTrackByID": a.cmdPlayTrackByID("t1"),
+		"cmdSeek":          a.cmdSeek(time.Second),
+		"cmdSeekAndResume": a.cmdSeekAndResume(time.Second),
+	} {
+		if cmd == nil {
+			t.Fatalf("%s returned nil", name)
+		}
+		if _, ok := cmd().(noopMsg); !ok {
+			t.Fatalf("%s did not return noopMsg with nil player", name)
+		}
+	}
+	if cmd := a.cmdPlayTrackValue(a.tracks[0]); cmd == nil {
+		t.Fatal("cmdPlayTrackValue returned nil")
+	} else if _, ok := cmd().(noopMsg); !ok {
+		t.Fatal("cmdPlayTrackValue did not return noopMsg with nil player")
+	}
+
+	a.session = &SessionState{LastTrackID: "t1"}
+	if cmd := a.cmdRestoreSession(); cmd != nil {
+		t.Fatal("cmdRestoreSession should return nil with nil player")
+	}
+
+	if cmd := a.cmdToggleChip(); cmd != nil {
+		t.Fatal("cmdToggleChip should return nil with nil player")
+	}
+	if a.chipBusy {
+		t.Fatal("chipBusy should stay false when cmdToggleChip is rejected")
+	}
+
+	// Conversion finished but no player: busy lock must be released.
+	a.chipBusy = true
+	a.chipConverting = true
+	a.Update(chip8DoneMsg{originPath: "/music/a.mp3", chipPath: "/tmp/a.mp3"})
+	if a.chipBusy || a.chipConverting {
+		t.Fatalf("chip flags not released: busy=%v converting=%v", a.chipBusy, a.chipConverting)
 	}
 }

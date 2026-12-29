@@ -317,6 +317,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.chipPath = msg.chipPath
 		a.chipOrigin = msg.originPath
 		a.chipConverting = false
+		if a.player == nil {
+			// No player to crossfade (tests / headless): release the busy lock.
+			a.chipBusy = false
+			return a, nil
+		}
 		pos := a.player.Position()
 		// Crossfade runs in a tea.Cmd goroutine; state mutations happen via
 		// chipCrossfadeDoneMsg so we never write App fields from a goroutine.

@@ -32,7 +32,7 @@ func (a *App) cmdToggleChip() tea.Cmd {
 	if a.chipBusy {
 		return nil
 	}
-	if a.currentTrack == nil {
+	if a.currentTrack == nil || a.player == nil {
 		return nil
 	}
 

@@ -15,9 +15,17 @@ import (
 // cmdQuit saves the session and stops playback before quitting.
 func (a *App) cmdQuit() tea.Cmd {
 	return tea.Sequence(
-		func() tea.Msg { a.saveSession(); a.player.Stop(); return noopMsg{} },
+		func() tea.Msg { a.saveSession(); a.stopPlayer(); return noopMsg{} },
 		tea.Quit,
 	)
+}
+
+// stopPlayer stops the audio player when one is attached.  A nil player is a
+// no-op so teardown paths stay safe in tests and headless contexts.
+func (a *App) stopPlayer() {
+	if a.player != nil {
+		a.player.Stop()
+	}
 }
 
 // quitOrConfirm requires a second quit action within the status-message window.
@@ -208,9 +216,7 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return a.cmdTogglePause(), true
 	case actionMediaStop:
 		a.saveSession()
-		if a.player != nil {
-			a.player.Stop()
-		}
+		a.stopPlayer()
 		a.currentTrack = nil
 		return nil, true
 	case actionMediaNext:
