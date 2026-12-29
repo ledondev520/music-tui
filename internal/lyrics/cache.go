@@ -125,12 +125,26 @@ func (c *CachedProvider) save(path string, lines []Line) {
 	if err != nil {
 		return
 	}
-	// Write to a temp file then rename for atomicity.
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	// Write to a unique temp file in the same directory, then rename for
+	// atomicity so concurrent saves for the same key cannot corrupt each other.
+	f, err := os.CreateTemp(filepath.Dir(path), ".cache-*.tmp")
+	if err != nil {
 		return
 	}
-	_ = os.Rename(tmp, path)
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return
+	}
+	_ = os.Chmod(tmp, 0o644)
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+	}
 }
 
 // cacheKey derives a stable filename from track metadata.

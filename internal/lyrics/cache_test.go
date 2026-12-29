@@ -2,8 +2,12 @@ package lyrics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -173,5 +177,45 @@ func TestChainProvider_ReturnsNilWhenAllMiss(t *testing.T) {
 	lines, err := chain.Fetch(context.Background(), library.Track{})
 	if err != nil || lines != nil {
 		t.Errorf("expected (nil, nil), got (%v, %v)", lines, err)
+	}
+}
+
+func TestCachedProvider_ConcurrentSaveSameKey(t *testing.T) {
+	dir := t.TempDir()
+	c := NewCachedProvider(&stubProvider{}, dir)
+	lines := []Line{{Time: 0, Text: "line one"}, {Time: time.Second, Text: "line two"}}
+	path := filepath.Join(dir, cacheKey(library.Track{ID: "same"})+".json")
+
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 20 {
+				c.save(path, lines)
+			}
+		}()
+	}
+	wg.Wait()
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read cache: %v", err)
+	}
+	var entry cacheEntry
+	if err := json.Unmarshal(data, &entry); err != nil {
+		t.Fatalf("cache file corrupted after concurrent saves: %v", err)
+	}
+	if len(entry.Lines) != 2 {
+		t.Fatalf("cached lines = %d, want 2", len(entry.Lines))
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".cache-") && strings.HasSuffix(e.Name(), ".tmp") {
+			t.Fatalf("leftover temp file: %s", e.Name())
+		}
 	}
 }
