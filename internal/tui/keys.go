@@ -327,6 +327,10 @@ func (a *App) setLibraryView(v libraryView) tea.Cmd {
 	if a.drilldown != nil {
 		a.drilldown = nil
 		a.applyFilter()
+		// Leaving a drilldown may not change a.view (it is already
+		// libraryViewTracks), so refresh the selected-row marquee here
+		// instead of relying on the view-change path below.
+		a.syncRowMarquee()
 	}
 	if a.view == v {
 		return nil

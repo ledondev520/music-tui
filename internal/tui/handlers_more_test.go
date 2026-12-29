@@ -969,6 +969,36 @@ func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
 	}
 }
 
+func TestViewTracksAfterDrilldownRefreshesRowMarquee(t *testing.T) {
+	a := groupTestApp()
+	a.mqRow = NewMarquee("", marqueeSep)
+	a.groupCursor = 1 // Beta -> b1 (Three)
+	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.drilldown == nil || a.view != libraryViewTracks {
+		t.Fatalf("drilldown=%v view=%v, want drilled tracks", a.drilldown, a.view)
+	}
+	if a.mqRow.text == "" {
+		t.Fatal("row marquee empty after drilldown")
+	}
+	a.handleKey(runeMsg("1"))
+	if a.drilldown != nil {
+		t.Fatal("1 after drilldown did not clear drilldown")
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v, want tracks", a.view)
+	}
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen = %d, want full library 3", a.filteredLen())
+	}
+	cur := a.cursorTrack()
+	if cur == nil {
+		t.Fatal("no cursor track after returning to full list")
+	}
+	if want := rowMidText(*cur); a.mqRow.text != want {
+		t.Fatalf("row marquee = %q, want %q", a.mqRow.text, want)
+	}
+}
+
 func TestQueueOpenKeepsAndClampsCursor(t *testing.T) {
 	a := testApp(
 		library.Track{ID: "t1", Title: "One"},
