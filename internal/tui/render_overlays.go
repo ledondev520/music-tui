@@ -37,8 +37,10 @@ func (a *App) overlayInnerW(idealW, minW int) int {
 	const boxPadW = 4      // Padding(1,2) → 2 left + 2 right
 	const outerMarginW = 4 // keep 2 cols free on each side of the box
 	avail := a.W - boxBorderW - boxPadW - outerMarginW
-	if avail < minW {
-		avail = minW
+	// The terminal width is a hard limit: never expand past the space that
+	// is actually available just to reach minW.
+	if avail < 1 {
+		avail = 1
 	}
 	if avail > idealW {
 		avail = idealW

@@ -6,6 +6,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 func TestStrWidthMatchesANSI(t *testing.T) {
@@ -95,5 +97,40 @@ func TestFullscreenNarrowTerminalStaysWithinWidth(t *testing.T) {
 	}
 	if a.fullPlayerOuterW() <= 0 || a.fullLyricsOuterW() <= 0 {
 		t.Fatalf("panel widths = %d/%d, want positive", a.fullPlayerOuterW(), a.fullLyricsOuterW())
+	}
+}
+
+func TestOverlaysStayWithinNarrowTerminal(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	const w = 20
+	prep := func(ovl overlay) *App {
+		a := newGoldenApp(t)
+		a.W, a.H = w, 24
+		a.activeOvl = ovl
+		switch ovl {
+		case overlaySettings:
+			a.musicDirInput.SetValue("/music")
+		case overlayQueue:
+			a.ids = []string{"t2"}
+		case overlayAddToPlaylist:
+			a.ovlPlaylists = []store.Playlist{{ID: "p1", Name: "P1"}}
+		case overlayDeletePlaylist:
+			a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+		}
+		return a
+	}
+	for _, ovl := range []overlay{overlayHelp, overlayInfo, overlaySettings, overlayQueue, overlayAddToPlaylist, overlayDeletePlaylist} {
+		a := prep(ovl)
+		out := auditANSI.ReplaceAllString(a.render(), "")
+		for _, line := range strings.Split(out, "\n") {
+			if line == "" {
+				continue
+			}
+			if got := strWidth(line); got > w {
+				t.Errorf("overlay %v line width %d exceeds terminal %d: %q", ovl, got, w, line)
+				break
+			}
+		}
 	}
 }
