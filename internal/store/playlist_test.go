@@ -1,6 +1,7 @@
 package store
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -578,4 +579,127 @@ func TestInsertTrackAtDisplayIndexWithCoarsePositions(t *testing.T) {
 	if len(tracks) != 3 || tracks[0].ID != "a" || tracks[1].ID != "b" || tracks[2].ID != "c" {
 		t.Fatalf("tracks = %+v, want [a b c]", tracks)
 	}
+}
+
+func TestMoveAndInsertNormalizeCoarsePositions(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Gaps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if _, err := st.db.Exec(
+			`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+			pl.ID, id, i*5,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	positions := func() []int {
+		rows, err := st.db.Query(
+			`SELECT position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = rows.Close() }()
+		var out []int
+		for rows.Next() {
+			var p int
+			if err := rows.Scan(&p); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	if err := st.MoveTrack(pl.ID, "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := positions(); fmt.Sprint(got) != "[0 1 2]" {
+		t.Fatalf("move positions = %v, want [0 1 2]", got)
+	}
+	if err := st.InsertTrackAt(pl.ID, "d", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := positions(); fmt.Sprint(got) != "[0 1 2 3]" {
+		t.Fatalf("insert positions = %v, want [0 1 2 3]", got)
+	}
+	order, err := st.orderedTrackIDsInTxForTest(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(order) != "[b d a c]" {
+		t.Fatalf("order = %v, want [b d a c]", order)
+	}
+}
+
+func (s *Store) orderedTrackIDsInTxForTest(playlistID string) ([]string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := orderedTrackIDs(tx, playlistID)
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+func BenchmarkMoveTrack1000(b *testing.B) {
+	st, pl := benchPlaylist1000(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		id := fmt.Sprintf("id-%d", i%1000)
+		if err := st.MoveTrack(pl.ID, id, 1); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkInsertTrackAt1000(b *testing.B) {
+	st, pl := benchPlaylist1000(b)
+	all := make([]string, 1000)
+	for i := range all {
+		all[i] = fmt.Sprintf("id-%d", i)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if err := st.RemoveTrackFromPlaylist(pl.ID, "id-0"); err != nil {
+			b.Fatal(err)
+		}
+		if err := st.InsertTrackAt(pl.ID, "id-0", 0); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func benchPlaylist1000(b *testing.B) (*Store, Playlist) {
+	b.Helper()
+	st, err := Open(filepath.Join(b.TempDir(), "bench.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = st.Close() })
+	pl, err := st.CreatePlaylist("Bench")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for i := range 1000 {
+		id := fmt.Sprintf("id-%d", i)
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			b.Fatal(err)
+		}
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			b.Fatal(err)
+		}
+	}
+	return st, pl
 }

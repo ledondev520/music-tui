@@ -242,13 +242,8 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 	}
 	ids[from], ids[to] = ids[to], ids[from]
 
-	for i, id := range ids {
-		if _, err := tx.Exec(
-			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
-			i, playlistID, id,
-		); err != nil {
-			return fmt.Errorf("move track update: %w", err)
-		}
+	if err := rewritePositions(tx, playlistID, ids); err != nil {
+		return fmt.Errorf("move track update: %w", err)
 	}
 	return tx.Commit()
 }
@@ -291,15 +286,28 @@ func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 	); err != nil {
 		return fmt.Errorf("insert track: %w", err)
 	}
-	for i, id := range ids {
-		if _, err := tx.Exec(
-			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
-			i, playlistID, id,
-		); err != nil {
-			return fmt.Errorf("insert track rewrite positions: %w", err)
-		}
+	if err := rewritePositions(tx, playlistID, ids); err != nil {
+		return fmt.Errorf("insert track rewrite positions: %w", err)
 	}
 	return tx.Commit()
+}
+
+// rewritePositions writes index i as the position of ids[i], preparing the
+// update statement once for the whole transaction.
+func rewritePositions(tx *sql.Tx, playlistID string, ids []string) error {
+	stmt, err := tx.Prepare(
+		`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+	)
+	if err != nil {
+		return fmt.Errorf("prepare position rewrite: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, playlistID, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // orderedTrackIDs returns the playlist's track IDs in position order.
