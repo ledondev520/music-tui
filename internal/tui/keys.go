@@ -208,7 +208,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return a.cmdTogglePause(), true
 	case actionMediaStop:
 		a.saveSession()
-		a.player.Stop()
+		if a.player != nil {
+			a.player.Stop()
+		}
 		a.currentTrack = nil
 		return nil, true
 	case actionMediaNext:

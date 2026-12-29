@@ -30,7 +30,9 @@ func clampVolume(v float64) float64 {
 // adjustVolume changes the volume by delta, clamps it, and applies it to the player.
 func (a *App) adjustVolume(delta float64) {
 	a.volume = clampVolume(a.volume + delta)
-	a.player.SetVolume(a.volume)
+	if a.player != nil {
+		a.player.SetVolume(a.volume)
+	}
 }
 
 // ── Lyrics ────────────────────────────────────────────────────────────────────

@@ -135,8 +135,12 @@ func (a *App) saveSession() {
 	if a.st == nil {
 		return
 	}
-	pos := a.player.Position()
-	state := a.player.State()
+	var pos time.Duration
+	state := audio.StateStopped
+	if a.player != nil {
+		pos = a.player.Position()
+		state = a.player.State()
+	}
 	wasPlaying := store.ValWasPlayingNo
 	if state == audio.StatePlaying || state == audio.StatePaused {
 		wasPlaying = store.ValWasPlayingYes

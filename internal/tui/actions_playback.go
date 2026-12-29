@@ -219,6 +219,9 @@ func (a *App) cmdSeekAndResume(pos time.Duration) tea.Cmd {
 
 // cmdTogglePause runs TogglePause in a background goroutine.
 func (a *App) cmdTogglePause() tea.Cmd {
+	if a.player == nil {
+		return nil
+	}
 	return func() tea.Msg {
 		a.player.TogglePause()
 		return noopMsg{}

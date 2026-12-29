@@ -5,6 +5,8 @@ import (
 	"sync"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/charmbracelet/bubbles/textinput"
 
 	"github.com/lonsty/music-tui/internal/audio"
@@ -149,4 +151,43 @@ func TestCleanupCancelsScan(t *testing.T) {
 	if !cancelled {
 		t.Fatal("Cleanup did not cancel the in-flight scan")
 	}
+}
+
+func TestNilPlayerActionsAreSafe(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	a := &App{st: st}
+	a.cleanupNoPanic(t)
+	if got, _ := st.GetSetting(store.KeyVolume); got == "" {
+		t.Fatal("session volume not persisted with nil player")
+	}
+
+	a.volume = 1.0
+	a.adjustVolume(volumeStep)
+	if a.volume != 1.1 {
+		t.Fatalf("volume = %v, want 1.1", a.volume)
+	}
+	if cmd := a.cmdTogglePause(); cmd != nil {
+		t.Fatal("cmdTogglePause should return nil with nil player")
+	}
+	if _, handled := a.globalAction(actionMediaStop, tea.KeyMsg{}); !handled {
+		t.Fatal("globalAction did not handle media stop")
+	}
+	if a.currentTrack != nil {
+		t.Fatal("media stop should clear current track")
+	}
+}
+
+func (a *App) cleanupNoPanic(t *testing.T) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("Cleanup panicked with nil player: %v", r)
+		}
+	}()
+	a.Cleanup()
 }
