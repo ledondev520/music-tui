@@ -392,3 +392,101 @@ func TestOrphanedPlaylistTracksAreNotCountedAndPruned(t *testing.T) {
 		t.Fatalf("IsTrackInPlaylist(orphan) = %v, %v; want false", in, err)
 	}
 }
+
+func TestUndoInsertAfterRepeatedRemovalsKeepsDisplayOrder(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Remove A (display index 0), then C (display index 1 of [B, C]).
+	if err := st.RemoveTrackFromPlaylist(pl.ID, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveTrackFromPlaylist(pl.ID, "c"); err != nil {
+		t.Fatal(err)
+	}
+	// Undo C at its original display index 1.
+	if err := st.InsertTrackAt(pl.ID, "c", 1); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 2 || tracks[0].ID != "b" || tracks[1].ID != "c" {
+		t.Fatalf("tracks = %+v, want [b c]", tracks)
+	}
+	// Positions must be contiguous 0..n-1.
+	rows, err := st.db.Query(
+		`SELECT position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var got []int
+	for rows.Next() {
+		var pos int
+		if err := rows.Scan(&pos); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, pos)
+	}
+	if len(got) != 2 || got[0] != 0 || got[1] != 1 {
+		t.Fatalf("positions = %v, want [0 1]", got)
+	}
+}
+
+func TestInsertTrackAtDisplayIndexWithCoarsePositions(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed sparse positions 0, 2, 5 (as left by historical removals).
+	for _, pair := range []struct {
+		id  string
+		pos int
+	}{{"a", 0}, {"b", 2}, {"c", 5}} {
+		if _, err := st.db.Exec(
+			`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+			pl.ID, pair.id, pair.pos,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.InsertTrackAt(pl.ID, "b", 2); err != nil {
+		t.Fatal(err)
+	}
+	// b is already present: no-op.
+	if err := st.RemoveTrackFromPlaylist(pl.ID, "c"); err != nil {
+		t.Fatal(err)
+	}
+	// Undo c at display index 2 of [a, b] → append at end.
+	if err := st.InsertTrackAt(pl.ID, "c", 2); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 3 || tracks[0].ID != "a" || tracks[1].ID != "b" || tracks[2].ID != "c" {
+		t.Fatalf("tracks = %+v, want [a b c]", tracks)
+	}
+}

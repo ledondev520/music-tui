@@ -251,7 +251,10 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 	return tx.Commit()
 }
 
-// InsertTrackAt inserts trackID at position, shifting later tracks down.
+// InsertTrackAt inserts trackID at display index position (0-based), shifting
+// later tracks down.  Positions may contain gaps after removals, so the index
+// is resolved against the current ordered track list rather than used as a raw
+// position value; all rows are rewritten to 0..n afterwards, removing gaps.
 // Inserting a track that is already in the playlist is a no-op.
 func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 	tx, err := s.db.Begin()
@@ -260,32 +263,39 @@ func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	ids, err := orderedTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if id == trackID {
+			return nil
+		}
+	}
 	if position < 0 {
 		position = 0
 	}
-	var existing int
-	if err := tx.QueryRow(
-		`SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?`,
-		playlistID, trackID,
-	).Scan(&existing); err != nil {
-		return fmt.Errorf("insert track check: %w", err)
+	if position > len(ids) {
+		position = len(ids)
 	}
-	if existing > 0 {
-		return nil
-	}
-	if _, err := tx.Exec(
-		`UPDATE playlist_tracks SET position = position + 1
-		 WHERE playlist_id = ? AND position >= ?`,
-		playlistID, position,
-	); err != nil {
-		return fmt.Errorf("insert track shift: %w", err)
-	}
+	ids = append(ids, "")
+	copy(ids[position+1:], ids[position:])
+	ids[position] = trackID
+
 	if _, err := tx.Exec(
 		`INSERT OR IGNORE INTO playlist_tracks(playlist_id, track_id, position)
 		 VALUES (?, ?, ?)`,
 		playlistID, trackID, position,
 	); err != nil {
 		return fmt.Errorf("insert track: %w", err)
+	}
+	for i, id := range ids {
+		if _, err := tx.Exec(
+			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+			i, playlistID, id,
+		); err != nil {
+			return fmt.Errorf("insert track rewrite positions: %w", err)
+		}
 	}
 	return tx.Commit()
 }
