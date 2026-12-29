@@ -327,9 +327,13 @@ func (a *App) ovlPickedTrack() *library.Track {
 func (a *App) handleAddCreateAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	switch action {
 	case actionCancel:
+		// Cancel the inline create step, clear the pending track, and close
+		// the overlay in one step instead of returning to the picker.
 		a.overlayCreating = false
+		a.ovlNewTrackID = ""
 		a.nameInput.Blur()
 		a.nameInput.SetValue("")
+		a.closeOverlay()
 		return nil
 	case actionCreateAndAdd:
 		name := strings.TrimSpace(a.nameInput.Value())

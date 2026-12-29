@@ -296,3 +296,28 @@ func TestAddToPlaylistOverlayLocksOpenedTrack(t *testing.T) {
 		t.Fatalf("added %#v, want the opened track t1", msg.tracks)
 	}
 }
+
+func TestAddOverlayCreateCancelClosesWholeOverlay(t *testing.T) {
+	a := testApp(library.Track{ID: "t1", Title: "one"})
+	a.nameInput = textinput.New()
+	a.playlists = []store.Playlist{{ID: "p1", Name: "Mix"}}
+	a.activeOvl = overlayAddToPlaylist
+	a.ovlPlaylists = a.playlists
+	a.ovlTrackID = "t1"
+
+	a.handleAddToPlaylistKey(keyMsg("N"))
+	if !a.overlayCreating || a.ovlNewTrackID != "t1" {
+		t.Fatalf("create mode not armed: %#v", a.PlaylistState)
+	}
+	a.nameInput.SetValue("Draft")
+	a.handleAddToPlaylistKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v after cancel, want none", a.activeOvl)
+	}
+	if a.overlayCreating || a.ovlNewTrackID != "" {
+		t.Fatalf("create state not cleared: creating=%v newID=%q", a.overlayCreating, a.ovlNewTrackID)
+	}
+	if a.nameInput.Value() != "" {
+		t.Fatalf("name input = %q after cancel, want empty", a.nameInput.Value())
+	}
+}
