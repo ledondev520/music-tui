@@ -466,3 +466,25 @@ func TestFoldASCII(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeDisplayText(t *testing.T) {
+	cases := map[string]string{
+		"Normal Title":      "Normal Title",
+		"  padded  title  ": "padded  title",
+		"Line1\nLine2":      "Line1 Line2",
+		"Tab\tSeparated":    "Tab Separated",
+		"CR\r\nNew":         "CR New",
+		"A  B":              "A  B",
+		"":                  "",
+		"\n\t  ":            "",
+	}
+	for in, want := range cases {
+		if got := SanitizeDisplayText(in); got != want {
+			t.Errorf("SanitizeDisplayText(%q) = %q, want %q", in, got, want)
+		}
+	}
+	tr := Track{Title: "Line1\nLine2", Artist: "Art\nist", AlbumArtist: "Alb\tArt"}
+	if tr.DisplayTitle() != "Line1 Line2" || tr.DisplayArtist() != "Art ist" || tr.DisplayAlbumArtist() != "Alb Art" {
+		t.Errorf("display methods not sanitized: %q %q %q", tr.DisplayTitle(), tr.DisplayArtist(), tr.DisplayAlbumArtist())
+	}
+}

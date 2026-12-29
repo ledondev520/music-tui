@@ -38,7 +38,7 @@ func buildTrackGroups(tracks []library.Track, kind libraryView) []trackGroup {
 		if kind == libraryViewAlbums {
 			artist := t.DisplayAlbumArtist()
 			key = strings.ToLower(artist) + "\x00" + strings.ToLower(t.Album)
-			title = t.Album
+			title = library.SanitizeDisplayText(t.Album)
 			subtitle = artist
 		} else {
 			artist := t.DisplayAlbumArtist()

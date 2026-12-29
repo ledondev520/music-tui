@@ -737,7 +737,7 @@ func wrapText(s string, maxW int) []string {
 // display (non-selected rows) and as the Marquee source (selected row).
 func rowMidText(t library.Track) string {
 	var parts []string
-	if a := t.Album; a != "" {
+	if a := library.SanitizeDisplayText(t.Album); a != "" {
 		parts = append(parts, a)
 	}
 	if ar := displayArtist(t); t.Artist != "" {
@@ -750,7 +750,7 @@ func rowMidText(t library.Track) string {
 // displayArtist returns the localised artist name for display.
 func displayArtist(t library.Track) string {
 	if t.Artist != "" {
-		return t.Artist
+		return library.SanitizeDisplayText(t.Artist)
 	}
 	return T("unknown_artist")
 }

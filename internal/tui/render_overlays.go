@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -175,15 +176,15 @@ func (a *App) renderInfoOverlay() string {
 		for _, lines := range [][]string{
 			row(T("label_title"), t.DisplayTitle()),
 			row(T("label_artist"), displayArtist(*t)),
-			row(T("label_album_artist"), t.AlbumArtist),
-			row(T("label_album"), t.Album),
-			row(T("label_year"), t.Year),
-			row(T("label_track"), t.TrackNumber),
-			row(T("label_genre"), t.Genre),
-			row(T("label_comment"), t.Comment),
+			row(T("label_album_artist"), library.SanitizeDisplayText(t.AlbumArtist)),
+			row(T("label_album"), library.SanitizeDisplayText(t.Album)),
+			row(T("label_year"), library.SanitizeDisplayText(t.Year)),
+			row(T("label_track"), library.SanitizeDisplayText(t.TrackNumber)),
+			row(T("label_genre"), library.SanitizeDisplayText(t.Genre)),
+			row(T("label_comment"), library.SanitizeDisplayText(t.Comment)),
 			row(T("label_duration"), formatDuration(t.Duration)),
 			row(T("label_format"), t.Format()),
-			row(T("label_path"), t.Path),
+			row(T("label_path"), library.SanitizeDisplayText(t.Path)),
 		} {
 			bodyRows = append(bodyRows, lines...)
 		}

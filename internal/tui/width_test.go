@@ -335,3 +335,50 @@ func TestLongInlineInputScrolls(t *testing.T) {
 		t.Errorf("searchInput.Width = %d, want > 0", a.searchInput.Width)
 	}
 }
+
+func TestTrackDisplaySanitizesControlChars(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := testApp(
+		library.Track{ID: "t1", Title: "Line1\nLine2", Artist: "Art\nist", Album: "Alb\tum", FileFormat: "MP3"},
+		library.Track{ID: "t2", Title: "Plain", Artist: "C", Album: "D", FileFormat: "MP3"},
+	)
+	a.activeTab = tabLocal
+	a.rightCollapsed = true
+	a.W, a.H = 100, 20
+	a.cursorPos = 1
+	const innerW = 50
+	out := auditANSI.ReplaceAllString(a.renderSharedTrackList(a.localTrackListCtx(), innerW, 12), "")
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "│") {
+			continue
+		}
+		if got := strWidth(line); got != innerW+2 {
+			t.Errorf("row width = %d, want panel outer width %d: %q", got, innerW+2, line)
+		}
+	}
+	if !strings.Contains(out, "Line1 Line2") {
+		t.Errorf("sanitized title missing from list:\n%s", out)
+	}
+
+	a.cursorPos = 0
+	a.activeOvl = overlayInfo
+	info := auditANSI.ReplaceAllString(a.renderInfoOverlay(), "")
+	if !strings.Contains(info, "Line1 Line2") {
+		t.Errorf("info overlay not sanitized:\n%s", info)
+	}
+	for _, line := range strings.Split(info, "\n") {
+		if strWidth(line) > a.W {
+			t.Errorf("info line width %d exceeds terminal %d", strWidth(line), a.W)
+		}
+	}
+
+	b := newGoldenApp(t)
+	b.W, b.H = 100, 30
+	b.currentTrack = &library.Track{ID: "x", Title: "Line1\nLine2", Artist: "A", Album: "B"}
+	b.syncMarquees()
+	mini := auditANSI.ReplaceAllString(b.renderMiniPlayer(), "")
+	if !strings.Contains(mini, "Line1 Line2") {
+		t.Errorf("mini player title missing sanitized text:\n%s", mini)
+	}
+}

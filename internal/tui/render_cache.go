@@ -5,6 +5,7 @@ import (
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/lyrics"
 	"github.com/lonsty/music-tui/internal/lyrics/online"
 	"github.com/lonsty/music-tui/internal/store"
@@ -45,9 +46,9 @@ func (a *App) setTrackMarqueeTexts() {
 	}
 	t := a.currentTrack
 	set(a.mqTitle, t.DisplayTitle())
-	set(a.mqMeta, displayArtist(*t)+" · "+t.Album)
+	set(a.mqMeta, displayArtist(*t)+" · "+library.SanitizeDisplayText(t.Album))
 	set(a.mqArtist, displayArtist(*t))
-	set(a.mqAlbum, t.Album)
+	set(a.mqAlbum, library.SanitizeDisplayText(t.Album))
 }
 
 // syncMarquees updates all Marquee texts from the current track.

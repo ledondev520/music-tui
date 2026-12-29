@@ -35,7 +35,7 @@ func (a *App) localTrackListCtx() TrackListContext {
 						continue
 					}
 					if a.drilldown.kind == libraryViewAlbums {
-						label += " · " + a.tracks[i].Album
+						label += " · " + library.SanitizeDisplayText(a.tracks[i].Album)
 					} else {
 						label += " · " + a.tracks[i].DisplayAlbumArtist()
 					}

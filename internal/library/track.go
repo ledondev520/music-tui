@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Track represents a single music track with metadata.
@@ -43,21 +44,56 @@ type Track struct {
 	CoverPath string
 }
 
+// SanitizeDisplayText normalizes text for single-line UI display: every
+// control character (newlines, tabs, carriage returns and other C0/C1
+// controls) becomes a space, runs of whitespace collapse to one space, and
+// leading/trailing whitespace is trimmed.  Tag values with embedded newlines
+// would otherwise wrap or split a list row and break the panel layout.
+func SanitizeDisplayText(s string) string {
+	needsClean := false
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			needsClean = true
+			break
+		}
+	}
+	if !needsClean {
+		// Still collapse multiple spaces only when control chars are present:
+		// ordinary titles keep their spacing untouched.
+		return strings.TrimSpace(s)
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	prevSpace := true
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			if !prevSpace {
+				b.WriteByte(' ')
+				prevSpace = true
+			}
+			continue
+		}
+		b.WriteRune(r)
+		prevSpace = false
+	}
+	return strings.TrimSpace(b.String())
+}
+
 // DisplayTitle returns a human-readable title for the track.
 // Falls back to the filename (without extension) if no title metadata is set.
 func (t *Track) DisplayTitle() string {
 	if t.Title != "" {
-		return t.Title
+		return SanitizeDisplayText(t.Title)
 	}
 	base := filepath.Base(t.Path)
 	ext := filepath.Ext(base)
-	return strings.TrimSuffix(base, ext)
+	return SanitizeDisplayText(strings.TrimSuffix(base, ext))
 }
 
 // DisplayArtist returns the artist name, or "Unknown Artist" if empty.
 func (t *Track) DisplayArtist() string {
 	if t.Artist != "" {
-		return t.Artist
+		return SanitizeDisplayText(t.Artist)
 	}
 	return "Unknown Artist"
 }
@@ -66,10 +102,10 @@ func (t *Track) DisplayArtist() string {
 // Falls back to Artist, then "Unknown Artist".
 func (t *Track) DisplayAlbumArtist() string {
 	if t.AlbumArtist != "" {
-		return t.AlbumArtist
+		return SanitizeDisplayText(t.AlbumArtist)
 	}
 	if t.Artist != "" {
-		return t.Artist
+		return SanitizeDisplayText(t.Artist)
 	}
 	return "Unknown Artist"
 }
