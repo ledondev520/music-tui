@@ -490,8 +490,18 @@ func absInt(n int) int {
 
 // strWidth returns the terminal display width of s (handles CJK, Nerd Font, etc.)
 // using the same wcwidth table that lipgloss uses internally.
+//
+// Fast path: strings made only of printable ASCII bytes (0x20–0x7E) are
+// exactly len(s) columns wide, with no ANSI or wide characters possible, so
+// the ANSI parser and grapheme iterator can be skipped. Any control byte
+// (including ESC), DEL, or non-ASCII byte falls back to ansi.StringWidth.
 func strWidth(s string) int {
-	return ansi.StringWidth(s)
+	for i := 0; i < len(s); i++ {
+		if b := s[i]; b < 0x20 || b >= 0x7f {
+			return ansi.StringWidth(s)
+		}
+	}
+	return len(s)
 }
 
 // clipToWidth truncates a styled row to w visible columns without
