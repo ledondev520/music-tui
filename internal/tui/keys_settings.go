@@ -166,10 +166,14 @@ func (a *App) settingsCommitField() tea.Cmd {
 				a.saveSetting(store.KeyMusicDir, newDir)
 			}
 		}
+		// Normalise the input to the effective directory: trimming and the
+		// unchanged-path case must not leave raw input on the browse view.
+		a.musicDirInput.SetValue(a.musicDir)
 	}
 
 	if a.settingsActive == settingsFieldChipOpts {
 		a.saveChipOptions(newOpts)
+		a.settingsInput.SetValue(a.chip8Options)
 	}
 	return nil
 }

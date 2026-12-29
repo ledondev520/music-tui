@@ -271,6 +271,43 @@ func TestFormatPreferenceToggleKeepsPlaylistTrackMarquee(t *testing.T) {
 	}
 }
 
+func TestSettingsCommitNormalizesInputs(t *testing.T) {
+	restoreLangIcons(t)
+	a, st := newSettingsTestApp(t)
+
+	// Whitespace-padded chip options are trimmed and shown trimmed.
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldChipOpts
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.settingsInput.SetValue("  --sf2 gameboy  ")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.chip8Options != "--sf2 gameboy" {
+		t.Fatalf("chip8Options = %q, want trimmed", a.chip8Options)
+	}
+	if got := a.settingsInput.Value(); got != "--sf2 gameboy" {
+		t.Fatalf("chip options input after commit = %q, want trimmed value", got)
+	}
+	if got, _ := st.GetSetting(store.KeyChip8Options); got != "--sf2 gameboy" {
+		t.Fatalf("persisted chip options = %q", got)
+	}
+
+	// Whitespace-padded current dir commits unchanged and shows the clean dir.
+	oldDir := a.musicDir
+	if err := st.SetSetting(store.KeyMusicDir, oldDir); err != nil {
+		t.Fatal(err)
+	}
+	a.settingsActive = settingsFieldMusicDir
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	a.musicDirInput.SetValue("  " + oldDir + "  ")
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.musicDir != oldDir {
+		t.Fatalf("musicDir = %q, want %q", a.musicDir, oldDir)
+	}
+	if got := a.musicDirInput.Value(); got != oldDir {
+		t.Fatalf("music dir input after commit = %q, want %q", got, oldDir)
+	}
+}
+
 func TestSettingsCloseOnEsc(t *testing.T) {
 	restoreLangIcons(t)
 	a, _ := newSettingsTestApp(t)
