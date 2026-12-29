@@ -375,3 +375,22 @@ func TestSaveSessionPersistsLocalCursor(t *testing.T) {
 		t.Fatalf("persisted local_cursor = %q, want 42", got)
 	}
 }
+
+func TestNewAppRestoresMutedVolumeAndSentinel(t *testing.T) {
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() {
+		SetLang(oldLang)
+		setIconSet(oldIcons)
+	})
+	a := NewApp(nil, nil, "/music", nil, &SessionState{Volume: 0})
+	if a.volume != 0 {
+		t.Fatalf("muted volume = %v, want 0", a.volume)
+	}
+	a.Cleanup()
+
+	b := NewApp(nil, nil, "/music", nil, &SessionState{Volume: -1})
+	if b.volume != 1.0 {
+		t.Fatalf("unsaved volume = %v, want 1.0 default", b.volume)
+	}
+	b.Cleanup()
+}

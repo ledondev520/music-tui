@@ -75,8 +75,10 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 	mode := playModeLoop
 	rIdx := 0
 	if sess != nil {
-		if sess.Volume > 0 {
-			vol = sess.Volume
+		// Volume < 0 is the "not saved" sentinel from loadSession; an explicit
+		// 0 means muted and must be preserved across restarts.
+		if sess.Volume >= 0 {
+			vol = clampVolume(sess.Volume)
 		}
 		mode = playMode(sess.PlayMode)
 		rIdx = sess.RetroIdx

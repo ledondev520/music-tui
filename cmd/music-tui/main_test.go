@@ -112,8 +112,8 @@ func TestLoadSessionEmptyStore(t *testing.T) {
 	if sess.LastTrackID != "" {
 		t.Errorf("LastTrackID = %q, want empty", sess.LastTrackID)
 	}
-	if sess.Volume != 1.0 {
-		t.Errorf("Volume = %v, want 1.0 default", sess.Volume)
+	if sess.Volume != -1 {
+		t.Errorf("Volume = %v, want -1 (not saved sentinel)", sess.Volume)
 	}
 	if sess.WasPlaying {
 		t.Error("WasPlaying = true, want false")
@@ -178,8 +178,8 @@ func TestLoadSessionFallsBackOnInvalidValues(t *testing.T) {
 	if sess.WasPlaying {
 		t.Error("WasPlaying = true, want false for non-yes value")
 	}
-	if sess.Volume != 1.0 {
-		t.Errorf("Volume = %v, want 1.0 fallback", sess.Volume)
+	if sess.Volume != -1 {
+		t.Errorf("Volume = %v, want -1 fallback sentinel", sess.Volume)
 	}
 	if sess.PlayMode != 0 || sess.RetroIdx != 0 {
 		t.Errorf("PlayMode=%d RetroIdx=%d, want 0/0", sess.PlayMode, sess.RetroIdx)
@@ -208,5 +208,19 @@ func TestResolveMusicDirDefaults(t *testing.T) {
 	}
 	if got := resolveMusicDir(""); got != music {
 		t.Errorf("resolveMusicDir = %q, want %q", got, music)
+	}
+}
+
+func TestLoadSessionMutedVolumePreserved(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLastTrackID: "t1",
+		store.KeyVolume:      "0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sess := loadSession(st)
+	if sess.Volume != 0 {
+		t.Fatalf("muted Volume = %v, want 0 preserved", sess.Volume)
 	}
 }

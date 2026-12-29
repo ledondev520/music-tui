@@ -140,9 +140,10 @@ func loadSession(st *store.Store) *tui.SessionState {
 
 	lastTrackID := get(store.KeyLastTrackID)
 	if lastTrackID == "" {
-		// No previous session.
+		// No previous session.  -1 marks "volume not saved" so NewApp falls
+		// back to 1.0; an explicit 0 (muted) is preserved.
 		return &tui.SessionState{
-			Volume:       atof(get(store.KeyVolume), 1.0),
+			Volume:       atof(get(store.KeyVolume), -1),
 			PlayMode:     atoi(get(store.KeyPlayMode), 0),
 			RetroIdx:     atoi(get(store.KeyRetroIdx), 0),
 			Chip8Options: get(store.KeyChip8Options),
@@ -153,7 +154,7 @@ func loadSession(st *store.Store) *tui.SessionState {
 		LastTrackID:    lastTrackID,
 		LastPositionMs: int64(atoi(get(store.KeyLastPositionMs), 0)),
 		WasPlaying:     get(store.KeyWasPlaying) == store.ValWasPlayingYes,
-		Volume:         atof(get(store.KeyVolume), 1.0),
+		Volume:         atof(get(store.KeyVolume), -1),
 		PlayMode:       atoi(get(store.KeyPlayMode), 0),
 		RetroIdx:       atoi(get(store.KeyRetroIdx), 0),
 		Chip8Options:   get(store.KeyChip8Options),

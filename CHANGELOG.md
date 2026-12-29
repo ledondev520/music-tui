@@ -60,6 +60,7 @@
 
 ### Fixed
 
+- 会话恢复保留静音状态：`loadSession` 用 `-1` 哨兵区分未保存音量，重启时 `volume=0` 恢复为静音而不是 1.0。
 - 设置面板 p2chip 选项编辑态按 `Ctrl+R` 重扫时先保存并持久化当前输入（值变化时清空 8-bit 缓存），与规格一致。
 - 应用退出时取消在途 8-bit 转换（`chipCtx`/`chipCancel`），`p2chip` 失败或被取消时删除半成品输出文件。
 - 8-bit 转换缓存文件名纳入 p2chip 选项（`chip8CacheKey(path, opts)`），不同参数产物不再互相覆盖。
