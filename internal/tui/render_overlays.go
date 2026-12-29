@@ -387,8 +387,15 @@ func (a *App) renderSettingsOverlay() string {
 // scrollable overlay: terminal height minus overlay chrome (boxBorderH=2 +
 // boxPadV=2 + outerMargin=2 + titleRows=2 + hintRows=2 = 10 fixed rows).
 func (a *App) overlayBodyAvail() int {
-	const chromeRows = 10
-	bodyAvail := a.H - chromeRows
+	return a.overlayBodyAvailFor(2)
+}
+
+// overlayBodyAvailFor returns the visible body rows of a scrollable overlay
+// whose hint section occupies hintRows rows (title is always 2 rows: title +
+// divider; box border, vertical padding and outer margin are 2 rows each).
+func (a *App) overlayBodyAvailFor(hintRows int) int {
+	const fixedRows = 2 + 2 + 2 + 2 // border + pad + margin + title
+	bodyAvail := a.H - fixedRows - hintRows
 	if bodyAvail < 1 {
 		bodyAvail = 1
 	}

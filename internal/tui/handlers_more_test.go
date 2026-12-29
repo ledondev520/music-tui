@@ -120,9 +120,12 @@ func TestHelpAndInfoOverlayKeys(t *testing.T) {
 func TestHelpAndInfoOverlayPageScroll(t *testing.T) {
 	a := testApp()
 	a.W, a.H = 100, 20
-	page := a.overlayBodyAvail()
+	page := a.overlayBodyAvailFor(3)
 	if page < 2 {
-		t.Fatalf("overlayBodyAvail = %d, want >= 2", page)
+		t.Fatalf("overlayBodyAvailFor(3) = %d, want >= 2", page)
+	}
+	if page >= a.overlayBodyAvail() {
+		t.Fatalf("help page %d must be smaller than the 2-hint page %d", page, a.overlayBodyAvail())
 	}
 	a.activeOvl = overlayHelp
 	a.handleHelpKey(tea.KeyMsg{Type: tea.KeyPgDown})

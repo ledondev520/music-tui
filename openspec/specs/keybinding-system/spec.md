@@ -149,7 +149,7 @@
 
 - **WHEN** 帮助浮层或信息浮层 scope 解析 `nav.page_down` / `nav.page_up`
 - **THEN** 分别匹配 `PgDn / Ctrl+D` 与 `PgUp / Ctrl+U`
-- **AND** 触发后浮层正文向下或向上滚动一个可见正文高度
+- **AND** 触发后浮层正文向下或向上滚动一个实际可见正文高度（按该浮层实际 hint 行数计算，不跳行）
 
 ### Requirement: 无兼容别名
 
