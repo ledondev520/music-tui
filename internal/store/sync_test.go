@@ -420,6 +420,11 @@ func TestAllTracksOrderMatchesInMemorySort(t *testing.T) {
 		{ID: "unknown-year", Path: "/4.mp3", Title: "UnknownYear", Artist: "A", Album: "Same", Year: "unknown", TrackNumber: "1"},
 		{ID: "empty-year", Path: "/5.mp3", Title: "EmptyYear", Artist: "A", Album: "Same", Year: "", TrackNumber: "2"},
 		{ID: "bad-track", Path: "/6.mp3", Title: "BadTrack", Artist: "A", Album: "Same", Year: "2003", TrackNumber: "abc"},
+		// Untagged track: empty album artist/artist/title must sort the same
+		// in SQL (empty strings) and in memory.
+		{ID: "untagged", Path: "/7.mp3"},
+		// Non-ASCII upper-case artist: SQLite LOWER leaves it unchanged.
+		{ID: "unicode-artist", Path: "/8.mp3", Title: "Éclair", Artist: "Élodie", Album: "Zed"},
 	}
 	for _, row := range rows {
 		if err := st.UpsertTrack(row, 1); err != nil {

@@ -8,18 +8,23 @@ import (
 
 // SortByArtistAlbum sorts tracks in-place by the standard music-library order:
 //
-//  1. Album Artist  (falls back to Artist when empty)
+//  1. Album Artist  (falls back to Artist when empty; both empty → "")
 //  2. Year          (ascending; tracks without a year sort last)
 //  3. Album
 //  4. Track number  (numeric part of the TRCK tag, e.g. "3/12" → 3)
 //  5. Title         (tie-breaker)
+//
+// The comparison keys exactly match the SQLite expressions in allTracksQuery
+// and idx_tracks_order (empty strings rather than display fallbacks, and
+// ASCII-only case folding matching SQLite LOWER()), so a list loaded from the
+// database is already in this order and never reorders on the next sort.
 func SortByArtistAlbum(tracks []Track) {
 	sort.SliceStable(tracks, func(i, j int) bool {
 		a, b := &tracks[i], &tracks[j]
 
 		// 1. Album artist
-		aa := strings.ToLower(a.DisplayAlbumArtist())
-		ba := strings.ToLower(b.DisplayAlbumArtist())
+		aa := sortArtistKey(a)
+		ba := sortArtistKey(b)
 		if aa != ba {
 			return aa < ba
 		}
@@ -38,8 +43,8 @@ func SortByArtistAlbum(tracks []Track) {
 		}
 
 		// 3. Album
-		alb := strings.ToLower(a.Album)
-		blb := strings.ToLower(b.Album)
+		alb := foldASCII(a.Album)
+		blb := foldASCII(b.Album)
 		if alb != blb {
 			return alb < blb
 		}
@@ -58,8 +63,46 @@ func SortByArtistAlbum(tracks []Track) {
 		}
 
 		// 5. Title
-		return strings.ToLower(a.DisplayTitle()) < strings.ToLower(b.DisplayTitle())
+		return foldASCII(a.Title) < foldASCII(b.Title)
 	})
+}
+
+// sortArtistKey mirrors the SQL sort expression
+// LOWER(COALESCE(NULLIF(album_artist,”), artist, ”)): album artist, then
+// artist, then the empty string.  It intentionally does not use
+// DisplayAlbumArtist's "Unknown Artist" fallback so untagged tracks sort the
+// same way in memory and in SQLite.
+func sortArtistKey(t *Track) string {
+	artist := t.AlbumArtist
+	if artist == "" {
+		artist = t.Artist
+	}
+	return foldASCII(artist)
+}
+
+// foldASCII lower-cases ASCII letters only, matching SQLite's LOWER()
+// function.  Non-ASCII runes are left untouched so in-memory and SQL sorting
+// agree on every input.
+func foldASCII(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			if b.Len() == 0 {
+				b.Grow(len(s))
+				b.WriteString(s[:i])
+			}
+			b.WriteByte(c + ('a' - 'A'))
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte(c)
+		}
+	}
+	if b.Len() == 0 {
+		return s
+	}
+	return b.String()
 }
 
 // normaliseYear converts a year string like "2003", "2003-01-15", or "" to an

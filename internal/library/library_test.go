@@ -381,3 +381,39 @@ func TestParseTrackWithCoverReadsWAVDuration(t *testing.T) {
 		t.Error("ID is empty")
 	}
 }
+
+func TestSortByArtistAlbumMatchesSQLEmptyKeys(t *testing.T) {
+	tracks := []Track{
+		{ID: "untagged", Path: "/7.mp3"},
+		{ID: "unicode", Artist: "Élodie", Album: "Z", Title: "Éclair"},
+		{ID: "ascii", Artist: "Zed", Album: "A", Title: "Plain"},
+	}
+	SortByArtistAlbum(tracks)
+	// Empty artist sorts first (empty key), then Zed, then Élodie (É > Z in
+	// byte order and SQLite LOWER does not fold it).
+	want := []string{"untagged", "ascii", "unicode"}
+	for i, id := range want {
+		if tracks[i].ID != id {
+			got := make([]string, len(tracks))
+			for j := range tracks {
+				got[j] = tracks[j].ID
+			}
+			t.Fatalf("order = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestFoldASCII(t *testing.T) {
+	cases := map[string]string{
+		"":        "",
+		"ABC":     "abc",
+		"abc":     "abc",
+		"AbC-dEf": "abc-def",
+		"Élodie":  "Élodie", // non-ASCII untouched, like SQLite LOWER
+	}
+	for in, want := range cases {
+		if got := foldASCII(in); got != want {
+			t.Errorf("foldASCII(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

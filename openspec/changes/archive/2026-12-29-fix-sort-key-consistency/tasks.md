@@ -1,0 +1,3 @@
+- [x] 1. 新增 ASCII-only fold 与排序键函数，`SortByArtistAlbum` 改用之。
+- [x] 2. 扩展 SQL/内存排序一致性测试覆盖空标签与 Unicode 大写。
+- [x] 3. 更新 `library-ingestion` 规格并运行 `openspec validate` 与全套 CI 门禁。
