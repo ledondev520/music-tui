@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -13,27 +14,39 @@ import (
 const (
 	begin = "<!-- BEGIN GENERATED KEYS -->"
 	end   = "<!-- END GENERATED KEYS -->"
-	path  = "../../README.md"
 )
 
+// replaceGeneratedBlock replaces the content between the generated-key markers
+// in src with table. The markers themselves and all content outside them are
+// preserved byte-for-byte. It returns an error when either marker is missing or
+// the end marker appears before the begin marker.
+func replaceGeneratedBlock(src, table string) (string, error) {
+	i := strings.Index(src, begin)
+	j := strings.Index(src, end)
+	if i < 0 || j < 0 || j < i {
+		return "", fmt.Errorf("README missing generated-key markers")
+	}
+	return src[:i+len(begin)] + "\n\n" + strings.TrimRight(table, "\n") + "\n\n" + src[j:], nil
+}
+
 func main() {
+	path := flag.String("readme", "../../README.md", "path to the README file to update")
+	flag.Parse()
+
 	tui.SetLang(tui.LangZH)
 	table := tui.ReadmeKeyTables()
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(*path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "read README:", err)
 		os.Exit(1)
 	}
-	src := string(data)
-	i := strings.Index(src, begin)
-	j := strings.Index(src, end)
-	if i < 0 || j < 0 || j < i {
-		fmt.Fprintln(os.Stderr, "README missing generated-key markers")
+	out, err := replaceGeneratedBlock(string(data), table)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	out := src[:i+len(begin)] + "\n\n" + strings.TrimRight(table, "\n") + "\n\n" + src[j:]
-	if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
+	if err := os.WriteFile(*path, []byte(out), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "write README:", err)
 		os.Exit(1)
 	}
