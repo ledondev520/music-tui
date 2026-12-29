@@ -29,32 +29,10 @@ func (a *App) applyFilter() {
 		// Unfiltered view: reuse the cached identity table instead of copying
 		// every track or remapping through a temporary ID map.
 		idxs = a.identityIndices()
+	} else if a.drilldown != nil {
+		idxs = selectDrilldownIndices(a.tracks, a.drilldown.ids, raw, a.formatPref)
 	} else {
-		source := a.tracks
-		if a.drilldown != nil {
-			source = make([]library.Track, 0, len(a.tracks))
-			for _, t := range a.tracks {
-				if a.drilldown.ids[t.ID] {
-					source = append(source, t)
-				}
-			}
-		}
-
-		idxs = selectTrackIndices(source, raw, a.formatPref)
-		if a.drilldown != nil {
-			// selectTrackIndices returns positions into source; remap to a.tracks.
-			idToPos := make(map[string]int, len(a.tracks))
-			for i := range a.tracks {
-				idToPos[a.tracks[i].ID] = i
-			}
-			remapped := make([]int, 0, len(idxs))
-			for _, i := range idxs {
-				if pos, ok := idToPos[source[i].ID]; ok {
-					remapped = append(remapped, pos)
-				}
-			}
-			idxs = remapped
-		}
+		idxs = selectTrackIndices(a.tracks, raw, a.formatPref)
 	}
 	a.filteredIdxs = idxs
 	a.rebuildFilteredPos()

@@ -120,3 +120,22 @@ func selectTrackIndices(tracks []library.Track, raw string, pref formatPreferenc
 	}
 	return applyFormatPreferenceIndices(tracks, positions, pref)
 }
+
+// selectDrilldownIndices filters the full track slice restricted to the
+// track IDs of a drilled-down group.  It returns positions into tracks
+// directly, avoiding the intermediate copy and ID remapping of the generic
+// path.
+func selectDrilldownIndices(tracks []library.Track, ids map[string]bool, raw string, pref formatPreference) []int {
+	field, q := parseSearchQuery(raw)
+
+	positions := make([]int, 0, len(ids))
+	for i := range tracks {
+		if !ids[tracks[i].ID] {
+			continue
+		}
+		if trackMatchesQuery(tracks[i], field, q) {
+			positions = append(positions, i)
+		}
+	}
+	return applyFormatPreferenceIndices(tracks, positions, pref)
+}

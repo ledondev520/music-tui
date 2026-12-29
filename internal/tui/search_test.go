@@ -85,3 +85,45 @@ func TestContainsFoldAllocsASCII(t *testing.T) {
 		t.Fatalf("containsFold allocated %v times on ASCII input, want 0", allocs)
 	}
 }
+
+func TestSelectDrilldownIndicesMatchesLegacyRemap(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Blue Sky", Artist: "Adele", Album: "21", FileFormat: "FLAC"},
+		{ID: "2", Title: "Blue Sky", Artist: "Adele", Album: "21", FileFormat: "MP3"},
+		{ID: "3", Title: "Red", Artist: "Adele", Album: "21", FileFormat: "MP3"},
+		{ID: "4", Title: "Green", Artist: "Bob", Album: "Other", FileFormat: "MP3"},
+		{ID: "5", Title: "Blue", Artist: "Céline", Album: "Été", FileFormat: "OGG"},
+	}
+	ids := map[string]bool{"1": true, "2": true, "3": true, "5": true}
+	prefs := []formatPreference{formatPrefAll, formatPrefLosslessFirst, formatPrefLosslessOnly, formatPrefMP3Only}
+	queries := []string{"", "blue", "a:21", "t:blue", "f:flac", "é", "none"}
+	for _, pref := range prefs {
+		for _, q := range queries {
+			got := selectDrilldownIndices(tracks, ids, q, pref)
+			// Legacy: copy matching drills to source, select, remap via id map.
+			var source []library.Track
+			for _, tr := range tracks {
+				if ids[tr.ID] {
+					source = append(source, tr)
+				}
+			}
+			old := selectTrackIndices(source, q, pref)
+			idToPos := make(map[string]int, len(tracks))
+			for i := range tracks {
+				idToPos[tracks[i].ID] = i
+			}
+			var want []int
+			for _, i := range old {
+				want = append(want, idToPos[source[i].ID])
+			}
+			if len(got) != len(want) {
+				t.Fatalf("pref=%d q=%q: got %v want %v", pref, q, got, want)
+			}
+			for i := range got {
+				if got[i] != want[i] {
+					t.Fatalf("pref=%d q=%q: got %v want %v", pref, q, got, want)
+				}
+			}
+		}
+	}
+}

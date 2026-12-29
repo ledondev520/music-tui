@@ -252,3 +252,21 @@ func BenchmarkUpdateKey10K(b *testing.B) {
 		a.Update(msg)
 	}
 }
+
+func BenchmarkApplyFilterDrilldown10K(b *testing.B) {
+	a := benchApp10K(b)
+	ids := make(map[string]bool, 1000)
+	for i := range 1000 {
+		ids[fmt.Sprintf("id-%d", i*10)] = true
+	}
+	a.drilldown = &groupRef{kind: libraryViewAlbums, key: "k", ids: ids}
+	for _, q := range []string{"", "track 9"} {
+		b.Run("q="+q, func(b *testing.B) {
+			a.searchInput.SetValue(q)
+			b.ResetTimer()
+			for range b.N {
+				a.applyFilter()
+			}
+		})
+	}
+}
