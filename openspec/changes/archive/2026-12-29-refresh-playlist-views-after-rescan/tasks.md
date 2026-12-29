@@ -1,0 +1,3 @@
+- [x] 1. `scanDoneMsg` 在歌单视图/已加载歌单时追加歌单列表与当前歌单曲目刷新命令。
+- [x] 2. 新增重扫后歌单视图同步测试。
+- [x] 3. 更新 `library-ingestion` / `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。

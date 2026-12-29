@@ -94,6 +94,23 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 			a.libScanFromReload = false
 		}
+		// Rescanning can prune tracks that belong to playlists; refresh the
+		// playlist list counts and the open playlist's track list so the
+		// Playlist tab does not keep showing stale counts or removed tracks.
+		var cmds []tea.Cmd
+		if msg.tracks != nil && a.st != nil {
+			if a.activeTab == tabPlaylist || len(a.playlists) > 0 {
+				cmds = append(cmds, a.cmdLoadPlaylists())
+			}
+			if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+				if pl := a.currentPlaylist(); pl.ID != "" {
+					cmds = append(cmds, a.cmdLoadPlaylistTracks(pl.ID))
+				}
+			}
+		}
+		if len(cmds) > 0 {
+			return a, tea.Batch(cmds...)
+		}
 		return a, nil
 
 	case playResultMsg:

@@ -391,6 +391,43 @@ func TestUpdateScanDoneWithStorePath(t *testing.T) {
 	}
 }
 
+func TestScanDoneRefreshesPlaylistViews(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+
+	// Playlist track level: rescan returns both playlist list and track reloads.
+	a := updateApp(t)
+	a.st = st
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "One"}}
+	_, cmd := a.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}})
+	if cmd == nil {
+		t.Fatal("rescan at playlist track level did not return a refresh command")
+	}
+
+	// Playlist list level: rescan refreshes the playlist list counts.
+	b := updateApp(t)
+	b.st = st
+	b.activeTab = tabPlaylist
+	b.depth = playlistDepthList
+	b.playlists = []store.Playlist{{ID: "p1", Name: "One"}}
+	if _, cmd := b.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}}); cmd == nil {
+		t.Fatal("rescan at playlist list level did not return a refresh command")
+	}
+
+	// Local tab with no playlists loaded: no extra playlist command.
+	c := updateApp(t)
+	c.st = st
+	c.activeTab = tabLocal
+	if _, cmd := c.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}}); cmd != nil {
+		t.Fatal("rescan on Local tab with no playlists returned a playlist command")
+	}
+}
+
 func TestScanDoneRefreshesOpenAddTracksPanel(t *testing.T) {
 	a := updateApp(t)
 	a.addingTracks = true
