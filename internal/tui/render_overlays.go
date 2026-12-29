@@ -622,24 +622,20 @@ func (a *App) renderAddToPlaylistOverlay() string {
 		div,
 	}
 
-	var bodyRows []string
-	if len(a.ovlPlaylists) == 0 {
-		bodyRows = append(bodyRows, "  "+styleOverlayMuted.Render(T("playlist_empty")))
-	} else {
-		for i, pl := range a.ovlPlaylists {
-			isSelected := i == a.ovlPlCursor
-			name := a.playlistDisplayName(pl)
-			var row string
-			if isSelected {
-				row = styleTrackRowSelected.Render(padRight("  "+iconCursor()+" "+name, innerW))
-			} else {
-				row = styleTrackRowDefault.Render(padRight("    "+name, innerW))
-			}
-			bodyRows = append(bodyRows, row)
+	total := len(a.ovlPlaylists)
+	rowAt := func(i int) string {
+		if total == 0 {
+			return "  " + styleOverlayMuted.Render(T("playlist_empty"))
 		}
+		pl := a.ovlPlaylists[i]
+		name := a.playlistDisplayName(pl)
+		if i == a.ovlPlCursor {
+			return styleTrackRowSelected.Render(padRight("  "+iconCursor()+" "+name, innerW))
+		}
+		return styleTrackRowDefault.Render(padRight("    "+name, innerW))
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayAddList)}
 
-	return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
+	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
 }

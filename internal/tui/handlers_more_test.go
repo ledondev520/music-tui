@@ -1461,3 +1461,46 @@ func TestSearchClearingQueryInDrilldownKeepsSearchOpen(t *testing.T) {
 		t.Fatalf("after Esc: drilldown=%v len=%d, want restored Beta drilldown", a.drilldown, a.filteredLen())
 	}
 }
+
+func TestAddToPlaylistOverlayRendersOnlyVisibleRows(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := testApp()
+	a.W, a.H = 80, 16
+	a.activeOvl = overlayAddToPlaylist
+	a.ovlPlaylists = make([]store.Playlist, 50)
+	for i := range a.ovlPlaylists {
+		a.ovlPlaylists[i] = store.Playlist{ID: fmt.Sprintf("p%d", i), Name: fmt.Sprintf("Playlist %d", i)}
+	}
+	a.ovlPlCursor = 0
+	a.ovlScrollRow = 0
+	out := auditANSI.ReplaceAllString(a.renderAddToPlaylistOverlay(), "")
+	if !strings.Contains(out, "Playlist 0") {
+		t.Fatalf("first visible playlist row missing:\n%s", out)
+	}
+	if strings.Contains(out, "Playlist 49") {
+		t.Fatalf("off-screen playlist row rendered:\n%s", out)
+	}
+	a.ovlPlCursor = len(a.ovlPlaylists) - 1
+	a.keepOvlCursorVisible()
+	out = auditANSI.ReplaceAllString(a.renderAddToPlaylistOverlay(), "")
+	if !strings.Contains(out, "Playlist 49") {
+		t.Fatalf("last playlist row missing after scrolling:\n%s", out)
+	}
+	if strings.Contains(out, "Playlist 0\n") || strings.Contains(out, "Playlist 0 ") {
+		t.Fatalf("off-screen head row rendered after scrolling:\n%s", out)
+	}
+}
+
+func TestAddToPlaylistOverlayEmptyListStillShowsPlaceholder(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := testApp()
+	a.W, a.H = 80, 20
+	a.activeOvl = overlayAddToPlaylist
+	a.ovlPlaylists = nil
+	out := auditANSI.ReplaceAllString(a.renderAddToPlaylistOverlay(), "")
+	if !strings.Contains(out, T("playlist_empty")) {
+		t.Fatalf("empty overlay missing placeholder:\n%s", out)
+	}
+}

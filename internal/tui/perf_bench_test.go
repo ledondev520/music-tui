@@ -11,6 +11,7 @@ import (
 
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/lyrics"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // benchTracks10K builds a deterministic 10k-track library with repeated
@@ -180,6 +181,27 @@ func BenchmarkRenderGroupList10K(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		_ = a.renderGroupList(70, a.panelInnerH())
+	}
+}
+
+// BenchmarkRenderAddToPlaylistOverlay measures rendering the add-to-playlist
+// picker with a short and a very long playlist list.
+func BenchmarkRenderAddToPlaylistOverlay(b *testing.B) {
+	for _, n := range []int{10, 10000} {
+		b.Run(fmt.Sprintf("playlists=%d", n), func(b *testing.B) {
+			a := testApp()
+			a.W, a.H = 100, 30
+			a.activeOvl = overlayAddToPlaylist
+			a.ovlPlaylists = make([]store.Playlist, n)
+			for i := range a.ovlPlaylists {
+				a.ovlPlaylists[i] = store.Playlist{ID: fmt.Sprintf("p%d", i), Name: fmt.Sprintf("Playlist %d", i)}
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				_ = a.renderAddToPlaylistOverlay()
+			}
+		})
 	}
 }
 
