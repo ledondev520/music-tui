@@ -135,6 +135,29 @@ func (a *App) likeTarget() *library.Track {
 	return nil
 }
 
+// infoTarget returns the track the track-info overlay describes: the track
+// selected by the current view (local list cursor, playlist track cursor or
+// the selected group's first track), falling back to the playing track only
+// when the view has no selected track.
+func (a *App) infoTarget() *library.Track {
+	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
+		groups := a.activeGroups()
+		if a.groupCursor >= 0 && a.groupCursor < len(groups) {
+			if ids := groups[a.groupCursor].IDs; len(ids) > 0 {
+				return a.trackByID(ids[0])
+			}
+		}
+		return nil
+	}
+	ctx := a.activeTrackListCtx()
+	if ctx.LikeTarget != nil {
+		if t := ctx.LikeTarget(a); t != nil {
+			return t
+		}
+	}
+	return a.currentTrack
+}
+
 func (a *App) activeTrackListCtx() TrackListContext {
 	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
 		return a.playlistTrackCtx()

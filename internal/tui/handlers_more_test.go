@@ -841,3 +841,50 @@ func TestPlayActionOnHiddenCurrentTrackPlaysCursor(t *testing.T) {
 		t.Fatal("second play on current track did not enter fullscreen")
 	}
 }
+
+func TestInfoOverlayShowsSelectedTrack(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := testApp(
+		library.Track{ID: "t1", Title: "Playing Song", Artist: "A", Album: "X", Path: "/m/a.mp3"},
+		library.Track{ID: "t2", Title: "Selected Song", Artist: "B", Album: "Y", Path: "/m/b.mp3"},
+	)
+	a.W, a.H = 100, 30
+	a.activeTab = tabLocal
+	a.view = libraryViewTracks
+	a.currentTrack = &a.tracks[0]
+	a.cursorPos = 1
+	a.activeOvl = overlayInfo
+	out := auditANSI.ReplaceAllString(a.renderInfoOverlay(), "")
+	if !strings.Contains(out, "Selected Song") {
+		t.Fatalf("info overlay missing selected track:\n%s", out)
+	}
+	if strings.Contains(out, "Playing Song") {
+		t.Fatalf("info overlay showed playing track instead of selection:\n%s", out)
+	}
+
+	// Playlist track level uses the playlist track cursor.
+	plTrack := library.Track{ID: "pt", Title: "Playlist Pick", Artist: "P", Album: "Q", Path: "/m/p.mp3"}
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+	a.plTracks = []library.Track{plTrack}
+	a.trackCursor = 0
+	out = auditANSI.ReplaceAllString(a.renderInfoOverlay(), "")
+	if !strings.Contains(out, "Playlist Pick") {
+		t.Fatalf("info overlay in playlist view missing playlist track:\n%s", out)
+	}
+
+	// Group view uses the selected group's first track.
+	a.activeTab = tabLocal
+	a.view = libraryViewAlbums
+	a.rebuildGroups()
+	a.groupCursor = 1
+	out = auditANSI.ReplaceAllString(a.renderInfoOverlay(), "")
+	if !strings.Contains(out, "Selected Song") {
+		t.Fatalf("info overlay in group view missing group track:\n%s", out)
+	}
+	if a.infoTarget() == nil || a.infoTarget().ID != "t2" {
+		t.Fatalf("infoTarget = %+v, want t2", a.infoTarget())
+	}
+}

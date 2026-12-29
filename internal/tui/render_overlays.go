@@ -126,10 +126,7 @@ func (a *App) renderHelpOverlay() string {
 // ── Info overlay ──────────────────────────────────────────────────────────────
 
 func (a *App) renderInfoOverlay() string {
-	t := a.currentTrack
-	if t == nil {
-		t = a.cursorTrack()
-	}
+	t := a.infoTarget()
 
 	// labelW: fixed width for the field-name column.
 	// valueW: remaining width for the field value (adaptive).
