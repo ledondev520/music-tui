@@ -1,6 +1,10 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // ── Search overlay ────────────────────────────────────────────────────────────
 
@@ -12,11 +16,13 @@ func (a *App) handleSearchKey(msg tea.KeyMsg) tea.Cmd {
 func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	switch action {
 	case actionSearchPlay:
-		// Play cursor track and close search. Reset lastQuery so typing the
-		// same term again starts at row 0.
+		// Play cursor track and close search. Keep lastQuery in sync with the
+		// active filter query so later filter re-runs (e.g. a format-preference
+		// toggle) are not mistaken for a brand-new search and do not reset the
+		// result cursor to row 0.
 		a.activeOvl = overlayNone
 		a.searchInput.Blur()
-		a.lastQuery = ""
+		a.lastQuery = strings.TrimSpace(a.searchInput.Value())
 		if a.filteredLen() > 0 {
 			return a.cmdPlayTrack(a.cursorPos)
 		}

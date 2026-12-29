@@ -939,6 +939,52 @@ func TestAddToPlaylistPickerNavigation(t *testing.T) {
 	}
 }
 
+func TestSearchPlayPreservesCursorAcrossFormatToggle(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a := testApp(
+		library.Track{ID: "t1", Title: "Blue One", Artist: "A", Album: "X", FileFormat: "FLAC"},
+		library.Track{ID: "t2", Title: "Blue Two", Artist: "B", Album: "Y", FileFormat: "MP3"},
+		library.Track{ID: "t3", Title: "Blue Three", Artist: "C", Album: "Z", FileFormat: "MP3"},
+	)
+	a.W, a.H = 100, 30
+	a.activeTab = tabLocal
+	a.handleKey(runeMsg("/"))
+	a.handleKey(runeMsg("b"))
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen = %d, want 3", a.filteredLen())
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyDown})
+	if a.cursorPos != 1 {
+		t.Fatalf("cursorPos after down = %d, want 1", a.cursorPos)
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl after search play = %v, want none", a.activeOvl)
+	}
+	if a.lastQuery != "b" {
+		t.Fatalf("lastQuery = %q after search play, want %q", a.lastQuery, "b")
+	}
+	// Toggling the format preference re-runs applyFilter; the cursor must not
+	// jump back to the first result.
+	a.activeOvl = overlaySettings
+	a.settingsActive = settingsFieldFormat
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen after format toggle = %d, want 3", a.filteredLen())
+	}
+	if a.cursorPos != 1 {
+		t.Fatalf("cursorPos after format toggle = %d, want preserved 1", a.cursorPos)
+	}
+	// Typing a new query still jumps to the first result.
+	a.activeOvl = overlayNone
+	a.handleKey(runeMsg("/"))
+	a.handleKey(runeMsg("t"))
+	if a.cursorPos != 0 {
+		t.Fatalf("cursorPos after new query = %d, want 0", a.cursorPos)
+	}
+}
+
 func TestSearchAndAddResultsPageNavigation(t *testing.T) {
 	restoreLangIcons(t)
 	SetLang(LangEN)
