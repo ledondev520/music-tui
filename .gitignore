@@ -1,7 +1,6 @@
 # Binaries
 bin/
 /music-tui
-/playtest
 .idea/
 
 # macOS
