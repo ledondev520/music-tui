@@ -1504,3 +1504,87 @@ func TestAddToPlaylistOverlayEmptyListStillShowsPlaceholder(t *testing.T) {
 		t.Fatalf("empty overlay missing placeholder:\n%s", out)
 	}
 }
+
+func TestPlaylistTrackSetCacheInvalidates(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	tracks := []library.Track{{ID: "t1", Title: "One"}, {ID: "t2", Title: "Two"}}
+	a := testApp(tracks...)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+	a.plTracks = []library.Track{tracks[0]}
+
+	if !a.playlistHasTrack("t1") || a.playlistHasTrack("t2") {
+		t.Fatalf("initial set wrong: t1=%v t2=%v", a.playlistHasTrack("t1"), a.playlistHasTrack("t2"))
+	}
+	// Replacing the slice must invalidate the cache.
+	a.plTracks = []library.Track{tracks[1]}
+	if a.playlistHasTrack("t1") || !a.playlistHasTrack("t2") {
+		t.Fatalf("after replace: t1=%v t2=%v", a.playlistHasTrack("t1"), a.playlistHasTrack("t2"))
+	}
+	// Same backing array but truncated length must also invalidate.
+	a.plTracks = []library.Track{tracks[1], tracks[0]}
+	a.playlistHasTrack("t0")
+	a.plTracks = a.plTracks[:1]
+	if !a.playlistHasTrack("t2") || a.playlistHasTrack("t1") {
+		t.Fatalf("after truncate: t1=%v t2=%v", a.playlistHasTrack("t1"), a.playlistHasTrack("t2"))
+	}
+	// Empty playlist clears the set.
+	a.plTracks = nil
+	if a.playlistHasTrack("t2") {
+		t.Fatal("empty playlist still reports t2 present")
+	}
+}
+
+func TestAddPanelCheckMarksReflectDeltaAndPlaylist(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	tracks := []library.Track{
+		{ID: "t1", Title: "One", Artist: "A", Album: "Al", FileFormat: "MP3"},
+		{ID: "t2", Title: "Two", Artist: "A", Album: "Al", FileFormat: "MP3"},
+		{ID: "t3", Title: "Three", Artist: "A", Album: "Al", FileFormat: "MP3"},
+	}
+	a := testApp(tracks...)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "P1"}}
+	a.plTracks = []library.Track{tracks[0]}
+	a.addingTracks = true
+	a.addInput = textinput.New()
+	a.addResults = selectTrackIndices(a.tracks, "", a.formatPref)
+	a.addDelta = map[string]int{"t1": -1, "t2": 1, "t3": 0}
+
+	check := iconCheck()
+	render := func() string {
+		var sb strings.Builder
+		a.renderAddTrackResults(&sb, 80, 10)
+		return auditANSI.ReplaceAllString(sb.String(), "")
+	}
+	out := render()
+	lines := strings.Split(out, "\n")
+	if len(lines) < 3 {
+		t.Fatalf("expected 3 rows, got %d:\n%s", len(lines), out)
+	}
+	if !strings.HasPrefix(lines[0], "  ") {
+		t.Errorf("t1 removed by delta should not show check: %q", lines[0])
+	}
+	if !strings.Contains(lines[1], check) {
+		t.Errorf("t2 added by delta should show check: %q", lines[1])
+	}
+	if strings.Contains(lines[2], check) {
+		t.Errorf("t3 (delta 0, not in playlist) should not show check: %q", lines[2])
+	}
+
+	// Toggling t3 adds it to the delta so the check appears next render.
+	a.addCursor = 2
+	if cmd := a.handleAddTracksAction(actionAddTracksToggle, runeMsg("x")); cmd == nil {
+		t.Fatal("toggle did not return a command")
+	}
+	if a.addDelta["t3"] != 1 {
+		t.Fatalf("addDelta[t3] = %d, want 1", a.addDelta["t3"])
+	}
+	if !strings.Contains(strings.Split(render(), "\n")[2], check) {
+		t.Error("t3 check mark missing after toggle add")
+	}
+}

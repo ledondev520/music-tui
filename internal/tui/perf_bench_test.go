@@ -205,6 +205,44 @@ func BenchmarkRenderAddToPlaylistOverlay(b *testing.B) {
 	}
 }
 
+// BenchmarkRenderAddTracksPanel renders the inline add-tracks panel for a 10k
+// library with a short and a full-size playlist.
+func BenchmarkRenderAddTracksPanel(b *testing.B) {
+	for _, plN := range []int{10, 10000} {
+		b.Run(fmt.Sprintf("playlist=%d", plN), func(b *testing.B) {
+			tracks := benchTracks10K()
+			a := &App{
+				musicDir:      "/music",
+				W:             120,
+				H:             40,
+				activeTab:     tabLocal,
+				searchInput:   textinput.New(),
+				progressBar:   progress.New(progress.WithoutPercentage()),
+				mqTitle:       NewMarquee("", marqueeSep),
+				mqMeta:        NewMarquee("", marqueeSep),
+				mqArtist:      NewMarquee("", marqueeSep),
+				mqAlbum:       NewMarquee("", marqueeSep),
+				mqRow:         NewMarquee("", marqueeSep),
+				mqPlRow:       NewMarquee("", marqueeSep),
+				OverlayState:  OverlayState{addInput: textinput.New()},
+				PlaybackState: PlaybackState{volume: 0.8},
+				LibraryState:  LibraryState{tracks: tracks, formatPref: formatPrefAll},
+				LyricsState:   LyricsState{activeIdx: -1, prevActiveIdx: -1, browseCenterIdx: -1},
+			}
+			a.applyFilter()
+			a.addingTracks = true
+			a.addDelta = map[string]int{}
+			a.addResults = selectTrackIndices(a.tracks, "", a.formatPref)
+			a.plTracks = tracks[:plN]
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				_ = a.renderPlaylistAddPanel(70, a.panelInnerH())
+			}
+		})
+	}
+}
+
 func BenchmarkUpdateKey10K(b *testing.B) {
 	a := benchApp10K(b)
 	msg := tea.KeyMsg{Type: tea.KeyDown}

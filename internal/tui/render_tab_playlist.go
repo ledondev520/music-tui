@@ -188,19 +188,17 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		return
 	}
 
-	// Build a set of track IDs already in this playlist for ✓ marking.
-	// Merge delta changes from the current add-tracks session so that
-	// recently toggled tracks show the correct icon immediately.
-	inPlaylist := make(map[string]bool, len(a.plTracks))
-	for _, t := range a.plTracks {
-		inPlaylist[t.ID] = true
-	}
-	for id, v := range a.addDelta {
-		if v > 0 {
-			inPlaylist[id] = true
-		} else if v < 0 {
-			delete(inPlaylist, id)
+	// Track IDs already in this playlist for ✓ marking, reused across frames
+	// from the cached set.  Delta changes from the current add-tracks session
+	// are checked directly per visible row so recently toggled tracks show the
+	// correct icon immediately.
+	inSet := a.playlistTrackSet()
+	inPlaylist := func(id string) bool {
+		if v := a.addDelta[id]; v != 0 {
+			return v > 0
 		}
+		_, ok := inSet[id]
+		return ok
 	}
 
 	start, end := visibleWindow(a.addCursor, len(results), maxRows)
@@ -235,7 +233,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			// Use fgColorBold (no trailing reset) so the selection background
 			// fills the entire row, including the checkmark icon column.
 			var leftIcon string
-			if inPlaylist[t.ID] {
+			if inPlaylist(t.ID) {
 				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
 			} else {
 				leftIcon = "  "
@@ -243,7 +241,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			line = leftIcon + midPadded + rightPadded
 		} else {
 			var leftIcon string
-			if inPlaylist[t.ID] {
+			if inPlaylist(t.ID) {
 				leftIcon = fgColorBold(iconCheck(), mauve) + " "
 			} else {
 				leftIcon = "  "

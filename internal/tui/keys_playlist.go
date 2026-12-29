@@ -188,17 +188,9 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		t := a.tracks[idx]
 		pl := a.currentPlaylist()
-		inPlaylist := false
-		for _, pt := range a.plTracks {
-			if pt.ID == t.ID {
-				inPlaylist = true
-				break
-			}
-		}
-		if a.addDelta[t.ID] > 0 {
-			inPlaylist = true
-		} else if a.addDelta[t.ID] < 0 {
-			inPlaylist = false
+		inPlaylist := a.playlistHasTrack(t.ID)
+		if v := a.addDelta[t.ID]; v != 0 {
+			inPlaylist = v > 0
 		}
 		if a.addDelta[t.ID] > 0 {
 			a.addDelta[t.ID] = 0

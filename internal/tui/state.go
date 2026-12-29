@@ -157,6 +157,13 @@ type PlaylistState struct {
 	// handler after the anchor is resolved.
 	pendingTrackAnchor bool
 
+	// plTrackIDSet caches the set of track IDs in plTracks so render and key
+	// handlers do not rebuild a map on every frame / key press.  The cache is
+	// keyed by the backing data pointer, length and current playlist ID.
+	plTrackIDSet   map[string]struct{}
+	plTrackSetData *library.Track
+	plTrackSetLen  int
+	plTrackSetID   string
 	// restorePlaylistID is set on startup when the session was inside a
 	// playlist's track list.  The playlistsLoadedMsg handler reads this
 	// and triggers a track load if the playlist still exists.

@@ -332,3 +332,38 @@ func (a *App) playlistByID(id string) (store.Playlist, bool) {
 	}
 	return store.Playlist{}, false
 }
+
+// playlistTrackSet returns a cached set of track IDs currently in plTracks.
+// The cache is rebuilt only when plTracks is replaced (different backing
+// array or length) or the open playlist changes, so rendering the add-tracks
+// panel does not rebuild a map per frame.  The returned map is read-only.
+func (a *App) playlistTrackSet() map[string]struct{} {
+	plID := a.currentPlaylist().ID
+	upToDate := a.plTrackIDSet != nil && a.plTrackSetLen == len(a.plTracks) && a.plTrackSetID == plID
+	if upToDate && len(a.plTracks) > 0 {
+		upToDate = &a.plTracks[0] == a.plTrackSetData
+	}
+	if upToDate {
+		return a.plTrackIDSet
+	}
+	set := make(map[string]struct{}, len(a.plTracks))
+	for i := range a.plTracks {
+		set[a.plTracks[i].ID] = struct{}{}
+	}
+	a.plTrackIDSet = set
+	a.plTrackSetLen = len(a.plTracks)
+	a.plTrackSetID = plID
+	if len(a.plTracks) > 0 {
+		a.plTrackSetData = &a.plTracks[0]
+	} else {
+		a.plTrackSetData = nil
+	}
+	return set
+}
+
+// playlistHasTrack reports whether trackID is currently in plTracks using the
+// cached ID set.
+func (a *App) playlistHasTrack(trackID string) bool {
+	_, ok := a.playlistTrackSet()[trackID]
+	return ok
+}
