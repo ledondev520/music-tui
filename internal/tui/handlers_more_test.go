@@ -938,3 +938,33 @@ func TestAddToPlaylistPickerNavigation(t *testing.T) {
 		t.Fatalf("empty picker cursor = %d, want 0", b.ovlPlCursor)
 	}
 }
+
+func TestGroupViewSearchSwitchesToTracksAndRestores(t *testing.T) {
+	a := groupTestApp()
+	if got, ok := a.resolveAction(runeMsg("/")); !ok || got != actionSearch {
+		t.Fatalf("group view / resolved to %q, want %s", got, actionSearch)
+	}
+	a.handleKey(runeMsg("/"))
+	if a.activeOvl != overlaySearch {
+		t.Fatalf("activeOvl = %v, want search overlay", a.activeOvl)
+	}
+	for _, k := range []string{"B", "e", "t", "a"} {
+		a.handleKey(runeMsg(k))
+	}
+	if a.view != libraryViewTracks {
+		t.Fatalf("view = %v during group search, want tracks", a.view)
+	}
+	if a.filteredLen() != 1 || a.filteredTrack(0).ID != "b1" {
+		t.Fatalf("filtered result = %d %+v, want b1", a.filteredLen(), a.filteredTrack(0))
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.activeOvl != overlayNone {
+		t.Fatalf("activeOvl = %v after Esc, want none", a.activeOvl)
+	}
+	if a.view != libraryViewAlbums {
+		t.Fatalf("view = %v after cancel, want albums", a.view)
+	}
+	if a.filteredLen() != 3 {
+		t.Fatalf("filteredLen = %d after cancel, want 3", a.filteredLen())
+	}
+}

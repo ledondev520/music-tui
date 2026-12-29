@@ -323,7 +323,7 @@ var keyBindings = []Binding{
 
 	// ── Object actions ──────────────────────────────────────────────────────
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
-		allScopes(scopeLocalTracks)),
+		allScopes(scopeLocalTracks, scopeGroup)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
 		allScopes(scopeLocalTracks)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,

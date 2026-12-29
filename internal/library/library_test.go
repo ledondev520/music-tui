@@ -1,11 +1,11 @@
 package library
 
 import (
-	"strings"
 	"bytes"
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 

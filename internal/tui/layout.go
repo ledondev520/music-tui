@@ -89,6 +89,7 @@ func (a *App) fullBodyH() int {
 	}
 	return h
 }
+
 // fullPlayerOuterW returns the fullscreen left-panel width.  On a terminal
 // too narrow for the combined minimum widths the left panel takes the whole
 // width and the lyrics panel is hidden, keeping all widths positive.
@@ -132,4 +133,4 @@ func (a *App) fullPlayerInnerW() int {
 	}
 	return w
 }
-func (a *App) fullLyricsW() int      { return a.fullLyricsOuterW() - borderW }
+func (a *App) fullLyricsW() int { return a.fullLyricsOuterW() - borderW }
