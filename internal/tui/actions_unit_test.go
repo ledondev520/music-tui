@@ -286,3 +286,41 @@ func TestToggleMuteLeavesPlaybackState(t *testing.T) {
 		t.Fatalf("volume = %v, want 1.5", a.volume)
 	}
 }
+
+func TestAdjustVolumeWhileMutedRestoresPreMuteLevel(t *testing.T) {
+	a := testApp()
+	a.volume = 0.8
+	a.toggleMute()
+	if a.volume != 0 || a.preMuteVolume != 0.8 {
+		t.Fatalf("muted state = (%v, %v), want (0, 0.8)", a.volume, a.preMuteVolume)
+	}
+
+	// Lowering while muted keeps the player silent and keeps the saved level.
+	a.adjustVolume(-volumeStep)
+	if a.volume != 0 || a.preMuteVolume != 0.8 {
+		t.Fatalf("after lower while muted = (%v, %v), want (0, 0.8)", a.volume, a.preMuteVolume)
+	}
+
+	// Raising restores the pre-mute level and clears the saved value.
+	a.adjustVolume(+volumeStep)
+	if a.volume != 0.8 {
+		t.Fatalf("volume after raise while muted = %v, want 0.8", a.volume)
+	}
+	if a.preMuteVolume != 0 {
+		t.Fatalf("preMuteVolume = %v after restore, want 0", a.preMuteVolume)
+	}
+	// Subsequent steps use the normal 0.1 increment.
+	a.adjustVolume(+volumeStep)
+	if a.volume != 0.9 {
+		t.Fatalf("volume after next raise = %v, want 0.9", a.volume)
+	}
+}
+
+func TestAdjustVolumeFromSilentStartUsesNormalStep(t *testing.T) {
+	a := testApp()
+	a.volume = 0
+	a.adjustVolume(+volumeStep)
+	if a.volume != 0.1 {
+		t.Fatalf("volume = %v, want 0.1", a.volume)
+	}
+}

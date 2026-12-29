@@ -35,7 +35,19 @@ func (a *App) applyVolume() {
 }
 
 // adjustVolume changes the volume by delta, clamps it, and applies it to the player.
+// When muted with a saved pre-mute level, raising the volume restores that
+// level in one step (and clears the saved value so a later unmute does not
+// jump to a stale value); lowering while muted is a no-op.
 func (a *App) adjustVolume(delta float64) {
+	if a.volume == 0 && a.preMuteVolume > 0 {
+		if delta <= 0 {
+			return
+		}
+		a.volume = clampVolume(a.preMuteVolume)
+		a.preMuteVolume = 0
+		a.applyVolume()
+		return
+	}
 	a.volume = clampVolume(a.volume + delta)
 	a.applyVolume()
 }
