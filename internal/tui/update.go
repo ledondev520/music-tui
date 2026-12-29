@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/lonsty/music-tui/internal/store"
 )
@@ -18,8 +17,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.W, a.H = msg.Width, msg.Height
 		a.progressBar.Width = a.miniPlayerW() - 6
-		a.lyricsVP.Width = a.fullLyricsW() - 2
-		a.lyricsVP.Height = a.fullBodyH() - 4
 		return a, nil
 
 	case scanProgressMsg:
@@ -487,9 +484,6 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.progressBar = prog.(progress.Model)
 		return a, cmd
 
-	case viewport.Model:
-		a.lyricsVP = msg
-		return a, nil
 	}
 
 	// Forward to search input while search overlay is active.

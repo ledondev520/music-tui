@@ -11,7 +11,6 @@ import (
 
 	"github.com/charmbracelet/bubbles/progress"
 	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/audio"
@@ -53,9 +52,6 @@ type App struct {
 	// render helpers, so a single frame takes one player lock snapshot instead
 	// of one per call site.
 	framePlayback playbackFrame
-
-	// ── Lyrics viewport (fullscreen) ─────────────────────────────────────────
-	lyricsVP viewport.Model
 
 	// ── UI state ─────────────────────────────────────────────────────────────
 	W, H        int
