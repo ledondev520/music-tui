@@ -37,6 +37,7 @@
 
 ### Changed
 
+- 补充 `SessionState.Volume` 注释，说明 `-1` 未保存哨兵与 `0` 静音语义。
 - `NewApp` 拆分出 `applyGlobalPrefs`、`restorePreferences` 与 `seedLibraryTracks`，持久化偏好恢复与曲目预置逻辑可单测。
 - 新增全局 `playback.mute`（`M` 键）静音/恢复上次音量；静音前为 0 时恢复默认 1.0。
 - `strWidth` 增加纯可打印 ASCII 快速路径（控制字符/非 ASCII 回退 `ansi.StringWidth`），消除高频宽度计算的 ANSI 状态机与 grapheme 遍历开销。

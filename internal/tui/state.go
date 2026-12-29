@@ -12,13 +12,17 @@ import (
 
 // SessionState holds the persisted state that is restored on the next launch.
 type SessionState struct {
-	LastTrackID    string // preferred: stable ID (since v0.4)
-	LastPositionMs int64
-	WasPlaying     bool // if true, load the track but start paused
-	Volume         float64
-	PlayMode       int
-	RetroIdx       int
-	Chip8Options   string
+	LastTrackID    string // preferred: stable ID (since v0.4); empty = no session
+	LastPositionMs int64  // 0 = start from the beginning
+	WasPlaying     bool   // if true, load the track but start paused
+	// Volume is the restored volume knob in [0.0, 2.0].  A negative value
+	// (the -1 sentinel produced by loadSession when no valid volume was
+	// saved) means "not saved" and makes NewApp fall back to 1.0.  An explicit
+	// 0 means muted and is preserved so mute survives a restart.
+	Volume       float64
+	PlayMode     int
+	RetroIdx     int
+	Chip8Options string
 }
 
 // PlaybackState holds all current playback-related state.
