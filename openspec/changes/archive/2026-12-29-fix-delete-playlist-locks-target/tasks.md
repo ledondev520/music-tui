@@ -1,0 +1,4 @@
+- [x] 1. `OverlayState` 增加 `deletePlaylistID`，打开/关闭/确认流程记录并清理。
+- [x] 2. 渲染与确认动作按锁定 ID 查找歌单，保留手工构造状态回退。
+- [x] 3. 新增单测覆盖浮层打开后列表变化仍删除原目标。
+- [x] 4. 更新 `playlist-management` 规格并运行 `openspec validate` 与全套 CI 门禁。

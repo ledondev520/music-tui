@@ -323,3 +323,13 @@ func buildLyricsProvider() lyrics.Provider {
 		Providers: []lyrics.Provider{base, cachedOnline},
 	}
 }
+
+// playlistByID returns the cached playlist with the given ID.
+func (a *App) playlistByID(id string) (store.Playlist, bool) {
+	for _, pl := range a.playlists {
+		if pl.ID == id {
+			return pl, true
+		}
+	}
+	return store.Playlist{}, false
+}

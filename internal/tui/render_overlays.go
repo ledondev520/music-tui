@@ -6,6 +6,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // Pre-declared settings-row styles.  The selected variants paint the row with
@@ -545,6 +547,13 @@ func (a *App) renderDeletePlaylistOverlay() string {
 	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
 
 	pl := a.currentPlaylist()
+	if a.deletePlaylistID != "" {
+		if locked, ok := a.playlistByID(a.deletePlaylistID); ok {
+			pl = locked
+		} else {
+			pl = store.Playlist{ID: a.deletePlaylistID}
+		}
+	}
 	plName := a.playlistDisplayName(pl)
 
 	titleRows := []string{

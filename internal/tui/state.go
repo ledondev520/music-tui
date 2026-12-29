@@ -170,6 +170,12 @@ type OverlayState struct {
 	// It is loaded when the overlay opens.
 	ovlPlaylists []store.Playlist
 	ovlPlCursor  int // cursor inside the overlay list
+
+	// deletePlaylistID is the playlist ID for which the delete-confirm
+	// overlay was opened.  Confirm/display resolve the target from this ID
+	// so a list refresh or cursor change behind the overlay cannot delete or
+	// display a different playlist.
+	deletePlaylistID string
 }
 
 // QueueState holds the temporary play queue.  It is never persisted: quitting

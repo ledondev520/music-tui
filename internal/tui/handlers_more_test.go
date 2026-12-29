@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -440,5 +441,71 @@ func TestGroupPageNavigation(t *testing.T) {
 	a.handleGroupKey(tea.KeyMsg{Type: tea.KeyCtrlU})
 	if a.groupCursor != 0 {
 		t.Fatalf("groupCursor after Ctrl+U = %d, want 0", a.groupCursor)
+	}
+}
+
+func TestDeletePlaylistConfirmLocksTarget(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	plA, err := st.CreatePlaylist("Alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plB, err := st.CreatePlaylist("Beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	a := testApp()
+	a.W, a.H = 100, 30
+	a.activeTab = tabPlaylist
+	a.st = st
+	a.playlists = []store.Playlist{plA, plB}
+	a.listCursor = 0
+	a.mqPlRow = NewMarquee("", marqueeSep)
+
+	// Open the delete confirm on Alpha.
+	a.handlePlaylistKey(runeMsg("d"))
+	if a.activeOvl != overlayDeletePlaylist || a.deletePlaylistID != plA.ID {
+		t.Fatalf("overlay=%v target=%q, want delete confirm for Alpha", a.activeOvl, a.deletePlaylistID)
+	}
+	out := a.render()
+	if !strings.Contains(out, "Alpha") {
+		t.Fatalf("confirm overlay does not show locked playlist name:\n%s", out)
+	}
+
+	// List refresh moves the cursor to Beta while the overlay is open.
+	a.Update(playlistsLoadedMsg{playlists: []store.Playlist{plB, plA}})
+	// Force the cursor onto a different playlist to simulate a clamp/move.
+	a.listCursor = 0
+	if a.render(); !strings.Contains(a.render(), "Alpha") {
+		t.Fatal("confirm overlay no longer shows locked playlist after list refresh")
+	}
+
+	cmd := a.handleDeletePlaylistKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("confirm did not issue a delete command")
+	}
+	msg := cmd().(playlistsLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	pls, _ := st.GetPlaylists()
+	for _, p := range pls {
+		if p.ID == plA.ID {
+			t.Fatalf("locked playlist Alpha still exists after confirm: %+v", pls)
+		}
+	}
+	foundB := false
+	for _, p := range pls {
+		if p.ID == plB.ID {
+			foundB = true
+		}
+	}
+	if !foundB {
+		t.Fatalf("Beta was deleted instead of Alpha: %+v", pls)
 	}
 }

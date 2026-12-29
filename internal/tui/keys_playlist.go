@@ -69,6 +69,7 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		if pl := a.currentPlaylist(); pl.ID != "" && pl.ID != store.FavoritesPlaylistID {
 			a.activeOvl = overlayDeletePlaylist
 			a.ovlScrollRow = 0
+			a.deletePlaylistID = pl.ID
 		}
 	case actionPause:
 		return a.cmdTogglePause()
@@ -301,12 +302,18 @@ func (a *App) handleDeletePlaylistAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	switch action {
 	case actionDeleteConfirm:
 		a.activeOvl = overlayNone
-		pl := a.currentPlaylist()
-		if pl.ID != "" && pl.ID != store.FavoritesPlaylistID {
-			return a.cmdDeletePlaylist(pl.ID)
+		id := a.deletePlaylistID
+		a.deletePlaylistID = ""
+		if id == "" {
+			// Hand-built test states may open the overlay without an ID.
+			id = a.currentPlaylist().ID
+		}
+		if id != "" && id != store.FavoritesPlaylistID {
+			return a.cmdDeletePlaylist(id)
 		}
 	case actionCancel:
 		a.activeOvl = overlayNone
+		a.deletePlaylistID = ""
 	}
 	return nil
 }
