@@ -430,6 +430,58 @@ func TestOrphanedPlaylistTracksAreNotCountedAndPruned(t *testing.T) {
 	}
 }
 
+func TestPruneMissingCleansOrphanLyricsOffsets(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetSetting(KeyLyricsOffsetPrefix+id, "500"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Unrelated settings must survive.
+	if err := st.SetSetting("volume", "1.0000"); err != nil {
+		t.Fatal(err)
+	}
+	// A key for a track that never existed is pruned too.
+	if err := st.SetSetting(KeyLyricsOffsetPrefix+"gone", "250"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := st.PruneMissing(map[string]struct{}{"/music/b.mp3": {}}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := st.GetSetting(KeyLyricsOffsetPrefix + "a"); v != "" {
+		t.Fatalf("offset for pruned track a = %q, want removed", v)
+	}
+	if v, _ := st.GetSetting(KeyLyricsOffsetPrefix + "gone"); v != "" {
+		t.Fatalf("offset for missing track gone = %q, want removed", v)
+	}
+	if v, _ := st.GetSetting(KeyLyricsOffsetPrefix + "b"); v != "500" {
+		t.Fatalf("offset for remaining track b = %q, want 500", v)
+	}
+	if v, _ := st.GetSetting("volume"); v != "1.0000" {
+		t.Fatalf("unrelated setting volume = %q, want preserved", v)
+	}
+}
+
+func TestPruneMissingKeepsAllOffsetsWhenNothingPruned(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/music/a.mp3", Title: "a"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(KeyLyricsOffsetPrefix+"a", "-1000"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.PruneMissing(map[string]struct{}{"/music/a.mp3": {}}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := st.GetSetting(KeyLyricsOffsetPrefix + "a"); v != "-1000" {
+		t.Fatalf("offset = %q, want preserved", v)
+	}
+}
+
 func TestUndoInsertAfterRepeatedRemovalsKeepsDisplayOrder(t *testing.T) {
 	st := openTestStore(t)
 	for _, id := range []string{"a", "b", "c"} {

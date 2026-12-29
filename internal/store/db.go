@@ -427,6 +427,18 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 	); err != nil {
 		return deleted, err
 	}
+
+	// Drop per-track settings (e.g. persisted lyrics offsets) whose track ID
+	// no longer exists so the settings table does not grow unboundedly as
+	// tracks are removed or moved.
+	prefix := KeyLyricsOffsetPrefix
+	if _, err := s.db.Exec(
+		`DELETE FROM settings
+		 WHERE key LIKE ? AND SUBSTR(key, ?) NOT IN (SELECT id FROM tracks)`,
+		prefix+"%", len(prefix)+1,
+	); err != nil {
+		return deleted, err
+	}
 	return deleted, nil
 }
 

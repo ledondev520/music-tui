@@ -1,0 +1,3 @@
+- [x] 1. `PruneMissing` 清理孤儿歌词偏移设置键。
+- [x] 2. 新增孤儿偏移清理与不误删测试。
+- [x] 3. 更新 `lyrics-playback` / `library-ingestion` 规格并运行 `openspec validate` 与全套 CI 门禁。
