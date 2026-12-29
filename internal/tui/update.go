@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/progress"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
@@ -479,6 +480,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return a, a.handleKey(msg)
 
+	case cursor.BlinkMsg:
+		return a, a.blinkActiveInput(msg)
+
 	case progress.FrameMsg:
 		prog, cmd := a.progressBar.Update(msg)
 		a.progressBar = prog.(progress.Model)
@@ -503,4 +507,32 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return a, nil
+}
+
+// blinkActiveInput forwards a cursor blink message to the focused text input
+// of the active input scope.  Every textinput.Focus() command chain ends in
+// cursor.BlinkMsg, which must be fed back to that same input for the cursor
+// to keep blinking; without this only the search box receives blink messages.
+func (a *App) blinkActiveInput(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	switch {
+	case a.activeOvl == overlaySettings && a.settingsEditing:
+		switch a.settingsActive {
+		case settingsFieldMusicDir:
+			a.musicDirInput, cmd = a.musicDirInput.Update(msg)
+		case settingsFieldChipOpts:
+			a.settingsInput, cmd = a.settingsInput.Update(msg)
+		}
+	case a.activeOvl == overlayAddToPlaylist && a.overlayCreating:
+		a.nameInput, cmd = a.nameInput.Update(msg)
+	case a.activeTab == tabPlaylist && a.inputMode != playlistInputNone:
+		a.nameInput, cmd = a.nameInput.Update(msg)
+	case a.addingTracks:
+		a.addInput, cmd = a.addInput.Update(msg)
+	case a.activeOvl == overlaySearch:
+		a.searchInput, cmd = a.searchInput.Update(msg)
+	default:
+		return nil
+	}
+	return cmd
 }

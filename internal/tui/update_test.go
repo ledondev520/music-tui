@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -712,5 +713,106 @@ func TestScanProgressUpdatesStatusBar(t *testing.T) {
 	bar = auditANSI.ReplaceAllString(a.renderStatusBar(), "")
 	if strings.Contains(bar, "/10") {
 		t.Fatalf("status bar still shows stale progress: %q", bar)
+	}
+}
+
+func TestBlinkMsgReachesEveryTextInput(t *testing.T) {
+	// Each case focuses the input through its real command chain, then feeds
+	// the resulting cursor.BlinkMsg back through Update.  The input must
+	// toggle its cursor visibility and return a follow-up blink command.
+	cases := []struct {
+		name  string
+		build func(t *testing.T) *App
+		focus func(a *App) tea.Cmd
+		blink func(a *App) bool
+	}{
+		{
+			name: "name",
+			build: func(t *testing.T) *App {
+				a := testApp()
+				a.activeTab = tabPlaylist
+				a.inputMode = playlistInputCreate
+				a.nameInput = textinput.New()
+				return a
+			},
+			focus: func(a *App) tea.Cmd { return a.nameInput.Focus() },
+			blink: func(a *App) bool { return a.nameInput.Cursor.Blink },
+		},
+		{
+			name: "add-tracks",
+			build: func(t *testing.T) *App {
+				a := testApp(library.Track{ID: "t1", Title: "one"})
+				a.activeTab = tabPlaylist
+				a.depth = playlistDepthTracks
+				a.addingTracks = true
+				a.addInput = textinput.New()
+				return a
+			},
+			focus: func(a *App) tea.Cmd { return a.addInput.Focus() },
+			blink: func(a *App) bool { return a.addInput.Cursor.Blink },
+		},
+		{
+			name: "settings-edit",
+			build: func(t *testing.T) *App {
+				a := testApp()
+				a.activeOvl = overlaySettings
+				a.settingsEditing = true
+				a.settingsActive = settingsFieldChipOpts
+				a.settingsInput = textinput.New()
+				return a
+			},
+			focus: func(a *App) tea.Cmd { return a.settingsInput.Focus() },
+			blink: func(a *App) bool { return a.settingsInput.Cursor.Blink },
+		},
+		{
+			name: "overlay-create",
+			build: func(t *testing.T) *App {
+				a := testApp()
+				a.activeOvl = overlayAddToPlaylist
+				a.overlayCreating = true
+				a.nameInput = textinput.New()
+				return a
+			},
+			focus: func(a *App) tea.Cmd { return a.nameInput.Focus() },
+			blink: func(a *App) bool { return a.nameInput.Cursor.Blink },
+		},
+		{
+			name: "search",
+			build: func(t *testing.T) *App {
+				a := testApp()
+				a.activeOvl = overlaySearch
+				a.searchInput = textinput.New()
+				return a
+			},
+			focus: func(a *App) tea.Cmd { return a.searchInput.Focus() },
+			blink: func(a *App) bool { return a.searchInput.Cursor.Blink },
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := tc.build(t)
+			cmd := tc.focus(a)
+			if cmd == nil {
+				t.Fatal("focus returned nil command")
+			}
+			// Drive the first blink message produced by the focus command.
+			msg := cmd()
+			if _, ok := msg.(cursor.BlinkMsg); !ok {
+				t.Fatalf("focus cmd produced %T, want cursor.BlinkMsg", msg)
+			}
+			_, follow := a.Update(msg)
+			if follow == nil {
+				t.Fatal("Update(cursor.BlinkMsg) returned nil follow-up command")
+			}
+			if !tc.blink(a) {
+				t.Fatal("cursor did not toggle to visible after blink message")
+			}
+		})
+	}
+
+	// Without an active input scope the message is ignored safely.
+	idle := testApp()
+	if cmd := idle.blinkActiveInput(cursor.BlinkMsg{}); cmd != nil {
+		t.Fatal("idle blinkActiveInput returned a command")
 	}
 }
