@@ -297,6 +297,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		a.filteredIdxs = newIdxs
 		a.rebuildFilteredPos()
+		// The visible list is now the playlist order; invalidate any shuffle
+		// sequence built from the previous Local list so random mode rebuilds
+		// it from the playlist tracks on the next selection.
+		a.shuffleIDs = nil
 		pos := msg.startPos
 		if pos >= len(newIdxs) {
 			pos = 0

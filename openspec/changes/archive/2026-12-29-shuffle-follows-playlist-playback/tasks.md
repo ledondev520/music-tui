@@ -1,0 +1,3 @@
+- [x] 1. `playlistPlayMsg` 成功替换曲目列表后清空 `shuffleIDs`。
+- [x] 2. 新增随机模式歌单播放后下一首跟随歌单的回归测试。
+- [x] 3. 更新 `playback-control` 规格并运行 `openspec validate` 与全套 CI 门禁。

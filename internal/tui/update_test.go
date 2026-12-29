@@ -246,6 +246,26 @@ func TestUpdatePlaylistPlayMsg(t *testing.T) {
 	}
 }
 
+func TestPlaylistPlayInvalidatesShuffleOrder(t *testing.T) {
+	a := updateApp(t)
+	a.playMode = playModeRandom
+	// Stale shuffle order from a previous Local view (contains "t1", "t2").
+	a.shuffleIDs = []string{"t1", "t2"}
+
+	_, _ = a.Update(playlistPlayMsg{tracks: []library.Track{{ID: "t3", Title: "So What"}}})
+	if len(a.shuffleIDs) != 0 {
+		t.Fatalf("shuffleIDs = %v, want invalidated after playlist play", a.shuffleIDs)
+	}
+
+	pos, ended, ok := a.nextTrackPos()
+	if !ok || ended {
+		t.Fatalf("nextTrackPos = (_, %v, %v), want playable random position", ended, ok)
+	}
+	if got := a.filteredTrack(pos).ID; got != "t3" {
+		t.Fatalf("random next = %q, want playlist track t3", got)
+	}
+}
+
 func TestUpdatePlaybackEndedAndModeMessages(t *testing.T) {
 	a := updateApp(t)
 	a.currentTrack = &a.tracks[0]
