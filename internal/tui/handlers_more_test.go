@@ -805,3 +805,39 @@ func TestOpenPlaylistClearsPreviousPlaylistTracks(t *testing.T) {
 		t.Fatalf("row marquee after open = %q, want empty", a.mqRow.text)
 	}
 }
+
+func TestPlayActionOnHiddenCurrentTrackPlaysCursor(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Title: "One", Artist: "A", Album: "X"},
+		library.Track{ID: "t2", Title: "Two", Artist: "B", Album: "Y"},
+	)
+	a.searchInput.SetValue("Two")
+	a.applyFilter()
+	if a.filteredLen() != 1 {
+		t.Fatalf("filtered tracks = %d, want 1", a.filteredLen())
+	}
+	a.currentTrack = &library.Track{ID: "hidden", Title: "Hidden", Artist: "H", Album: "Z"}
+	a.cursorPos = 0
+	a.currentView = viewNormal
+
+	ctx := a.localTrackListCtx()
+	cmd := a.handleSharedTrackListAction(ctx, actionPlay, tea.KeyMsg{})
+	if a.currentView == viewFullscreen {
+		t.Fatal("play on a different cursor track entered fullscreen")
+	}
+	if cmd == nil {
+		t.Fatal("play did not return a play command")
+	}
+	// testApp has no audio player, so the command is a non-nil no-op rather
+	// than a playResultMsg; returning any command (not entering fullscreen)
+	// proves the cursor track was selected for playback.
+
+	// When the cursor track is the current track, play enters fullscreen.
+	a.currentTrack = &library.Track{ID: "t2", Title: "Two"}
+	if cmd := a.handleSharedTrackListAction(ctx, actionPlay, tea.KeyMsg{}); cmd != nil {
+		t.Fatal("play on current track returned a command instead of entering fullscreen")
+	}
+	if a.currentView != viewFullscreen {
+		t.Fatal("second play on current track did not enter fullscreen")
+	}
+}

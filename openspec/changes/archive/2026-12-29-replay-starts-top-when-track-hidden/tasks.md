@@ -1,0 +1,2 @@
+- [x] 1. 在 `playback-control` 规格中补充当前曲目被过滤隐藏时 `playback.play` 的场景。
+- [x] 2. 新增对应回归测试并运行全套 CI 门禁。
