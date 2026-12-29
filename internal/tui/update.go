@@ -39,10 +39,16 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Re-anchor currentIdx to the playing track's ID so the position
 			// is correct after the library list is replaced.
 			// If the playing track is no longer in the library, stop playback.
+			// A track that still exists but is hidden by the search filter or
+			// format preference must keep playing; only a missing track from
+			// the full library is treated as removed.
 			if a.currentTrack != nil {
-				if pos := a.filteredPos(a.currentTrack.ID); pos >= 0 {
-					// Track still exists — update cursor to its new position.
-					a.cursorPos = pos
+				if a.trackPos(a.currentTrack.ID) >= 0 {
+					// Track still exists — update cursor to its new position
+					// when it is visible in the filtered list.
+					if pos := a.filteredPos(a.currentTrack.ID); pos >= 0 {
+						a.cursorPos = pos
+					}
 				} else {
 					// Track no longer exists — stop immediately and drop all
 					// per-track display state.

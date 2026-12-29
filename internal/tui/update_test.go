@@ -580,3 +580,41 @@ func TestChipCrossfadeFailureReleasesBusyAndReportsError(t *testing.T) {
 		t.Fatalf("statusMsg = %q, want crossfade error", a.statusMsg)
 	}
 }
+
+func TestScanDoneKeepsPlayingTrackHiddenByFilter(t *testing.T) {
+	a := updateApp(t)
+	a.tracks = []library.Track{
+		{ID: "t1", Path: "/music/a.mp3", Title: "Alpha", Artist: "A", Album: "X"},
+		{ID: "t2", Path: "/music/b.mp3", Title: "Beta", Artist: "B", Album: "Y"},
+	}
+	a.rebuildTrackPos()
+	a.applyFilter()
+	cur := a.tracks[0]
+	a.currentTrack = &cur
+	a.isFavorite = true
+	a.lines = []lyrics.Line{{Time: time.Second, Text: "line"}}
+	a.synced = true
+	a.activeIdx = 0
+	a.trackID = cur.ID
+
+	// Hide the playing track with a search query.
+	a.searchInput.SetValue("beta")
+	a.applyFilter()
+	if a.filteredPos(cur.ID) >= 0 {
+		t.Fatal("test setup: current track should be filtered out")
+	}
+
+	a.Update(scanDoneMsg{tracks: []library.Track{
+		{ID: "t1", Path: "/music/a.mp3", Title: "Alpha", Artist: "A", Album: "X"},
+		{ID: "t2", Path: "/music/b.mp3", Title: "Beta", Artist: "B", Album: "Y"},
+	}})
+	if a.currentTrack == nil || a.currentTrack.ID != "t1" {
+		t.Fatalf("currentTrack = %v, want kept hidden track", a.currentTrack)
+	}
+	if !a.isFavorite || a.lines == nil || a.trackID != "t1" {
+		t.Fatalf("hidden track state cleared: fav=%v lines=%v trackID=%q", a.isFavorite, a.lines, a.trackID)
+	}
+	if a.statusMsg == T("track_removed") {
+		t.Fatal("hidden-but-present track reported as removed")
+	}
+}
