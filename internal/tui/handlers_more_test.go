@@ -331,3 +331,40 @@ func TestSyncLyricsActive(t *testing.T) {
 		t.Fatalf("activeIdx for plain lyrics = %d, want -1", a.activeIdx)
 	}
 }
+
+func TestPlaylistKeyEntryPoints(t *testing.T) {
+	a := testApp()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	a.nameInput = textinput.New()
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
+	a.playlists = []store.Playlist{{ID: "p1", Name: "Mix"}}
+	a.plTracks = []library.Track{{ID: "t1", Title: "one"}, {ID: "t2", Title: "two"}}
+	a.trackCursor = 0
+
+	// handlePlaylistTracksKey: j moves down, Esc returns to the list level.
+	a.handlePlaylistTracksKey(runeMsg("j"))
+	if a.trackCursor != 1 {
+		t.Fatalf("trackCursor after j = %d, want 1", a.trackCursor)
+	}
+	a.handlePlaylistTracksKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.depth != playlistDepthList {
+		t.Fatalf("depth after Esc = %v, want list", a.depth)
+	}
+
+	// handlePlaylistListKey: navigation within the playlist list.
+	a.depth = playlistDepthList
+	a.playlists = []store.Playlist{{ID: "p1", Name: "A"}, {ID: "p2", Name: "B"}}
+	a.listCursor = 0
+	a.handlePlaylistListKey(runeMsg("j"))
+	if a.listCursor != 1 {
+		t.Fatalf("listCursor after j = %d, want 1", a.listCursor)
+	}
+
+	// handlePlaylistKey dispatches through the same active scopes.
+	a.depth = playlistDepthList
+	a.handlePlaylistKey(runeMsg("k"))
+	if a.listCursor != 0 {
+		t.Fatalf("listCursor after k = %d, want 0", a.listCursor)
+	}
+}

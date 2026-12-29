@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
@@ -190,5 +192,63 @@ func TestChip8CacheKey(t *testing.T) {
 	}
 	if chip8CacheKey("/music/one.mp3") != a {
 		t.Fatal("cache key must be deterministic")
+	}
+}
+
+func TestPlaylistTrackCommandsRoundTrip(t *testing.T) {
+	st := openActionTestStore(t)
+	a := &App{st: st}
+	pl, err := st.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/m/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	msg := a.cmdMoveTrack(pl.ID, "a", 1)().(playlistTracksLoadedMsg)
+	if msg.err != nil || msg.count != 3 {
+		t.Fatalf("move msg = %+v", msg)
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 3 || tracks[0].ID != "b" || tracks[1].ID != "a" || tracks[2].ID != "c" {
+		t.Fatalf("order after move = %+v, want [b a c]", tracks)
+	}
+
+	msg = a.cmdRemoveTrackFromPlaylist(pl.ID, "a")().(playlistTracksLoadedMsg)
+	if msg.err != nil || msg.count != 2 {
+		t.Fatalf("remove msg = %+v", msg)
+	}
+
+	msg = a.cmdInsertTrackAt(pl.ID, "a", 0)().(playlistTracksLoadedMsg)
+	if msg.err != nil || msg.count != 3 {
+		t.Fatalf("insert msg = %+v", msg)
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if tracks[0].ID != "a" {
+		t.Fatalf("order after insert = %+v, want a first", tracks)
+	}
+}
+
+func TestPlaylistTrackCommandsNilStore(t *testing.T) {
+	a := &App{}
+	for name, cmd := range map[string]tea.Cmd{
+		"move":   a.cmdMoveTrack("p", "a", 1),
+		"insert": a.cmdInsertTrackAt("p", "a", 0),
+		"remove": a.cmdRemoveTrackFromPlaylist("p", "a"),
+	} {
+		msg, ok := cmd().(playlistTracksLoadedMsg)
+		if !ok || msg.err != nil || len(msg.tracks) != 0 {
+			t.Fatalf("%s nil store msg = %+v", name, msg)
+		}
+	}
+	msg := a.cmdLoadPlaylists()().(playlistsLoadedMsg)
+	if msg.err != nil || len(msg.playlists) != 0 {
+		t.Fatalf("nil store load playlists = %+v", msg)
 	}
 }
