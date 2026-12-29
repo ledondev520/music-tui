@@ -1,0 +1,3 @@
+- [x] 1. 新增 `resetChipState()` 并在切歌、停止、自然结束、曲目移除路径调用。
+- [x] 2. 新增单测覆盖停止后 chip 状态清除与旧世代消息忽略。
+- [x] 3. 更新 `playback-control` 规格并运行 `openspec validate` 与全套 CI 门禁。

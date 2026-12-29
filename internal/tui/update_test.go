@@ -525,3 +525,42 @@ func TestStaleChipMessagesIgnoredAfterTrackChange(t *testing.T) {
 		t.Fatalf("current result flags: busy=%v converting=%v", a.chipBusy, a.chipConverting)
 	}
 }
+
+func TestStopEndAndRemovalResetChipState(t *testing.T) {
+	newApp := func() *App {
+		a := updateApp(t)
+		a.currentTrack = &a.tracks[0]
+		a.chipMode = true
+		a.chipConverting = true
+		return a
+	}
+
+	stop := newApp()
+	gen := stop.chipGen
+	stop.globalAction(actionMediaStop, tea.KeyMsg{})
+	if stop.chipMode || stop.chipBusy || stop.chipConverting {
+		t.Fatalf("media_stop left chip state: mode=%v busy=%v converting=%v", stop.chipMode, stop.chipBusy, stop.chipConverting)
+	}
+	if stop.chipGen == gen {
+		t.Fatal("media_stop did not advance chipGen")
+	}
+	// A conversion finished for the stopped generation is ignored.
+	stop.Update(chip8DoneMsg{gen: gen, originPath: "/music/a.mp3", chipPath: "/tmp/old.mp3"})
+	if stop.chipPath != "" || stop.chipMode || stop.chipBusy {
+		t.Fatalf("stale chip result leaked after stop: path=%q mode=%v busy=%v", stop.chipPath, stop.chipMode, stop.chipBusy)
+	}
+
+	ended := newApp()
+	gen = ended.chipGen
+	ended.Update(playbackEndedMsg{})
+	if ended.chipMode || ended.chipConverting || ended.chipGen == gen {
+		t.Fatalf("playbackEnded left chip state: mode=%v converting=%v gen=%d", ended.chipMode, ended.chipConverting, ended.chipGen)
+	}
+
+	removed := newApp()
+	gen = removed.chipGen
+	removed.Update(scanDoneMsg{tracks: []library.Track{{ID: "other", Path: "/music/other.mp3", Title: "Other"}}})
+	if removed.chipMode || removed.chipConverting || removed.chipGen == gen {
+		t.Fatalf("removed track left chip state: mode=%v converting=%v gen=%d", removed.chipMode, removed.chipConverting, removed.chipGen)
+	}
+}

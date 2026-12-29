@@ -50,6 +50,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.currentTrack = nil
 					a.isFavorite = false
 					a.clearLyricsState()
+					a.resetChipState()
 					a.syncMarquees()
 					a.cursorPos = 0
 					a.statusMsg = T("track_removed")
@@ -101,11 +102,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		// Reset all chip state unconditionally on track change.
 		// Any in-flight conversion/crossfade goroutine will finish naturally
-		// but its result will be ignored because chipOrigin won't match.
-		a.chipMode = false
-		a.chipBusy = false
-		a.chipConverting = false
-		a.chipGen++
+		// but its result will be ignored because the generation changed.
+		a.resetChipState()
 
 		a.currentTrack = msg.track
 		// Position the cursor on the newly playing track.
@@ -398,6 +396,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.currentTrack = nil
 		a.isFavorite = false
 		a.clearLyricsState()
+		a.resetChipState()
 		a.syncMarquees()
 		// Re-anchor cursor row text so row 0 isn't blank.  Sync the
 		// correct marquee depending on the active view.

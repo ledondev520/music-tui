@@ -24,6 +24,18 @@ const (
 
 // ── 8-bit chip mode ───────────────────────────────────────────────────────────
 
+// resetChipState clears the transient 8-bit state and advances the chip
+// generation so any in-flight conversion or crossfade result is discarded by
+// Update.  Call it whenever the playing track changes or stops (track change,
+// stop, natural end, track removed).  The converted-file cache (chipPath /
+// chipOrigin) is kept because it is keyed by the source track path.
+func (a *App) resetChipState() {
+	a.chipMode = false
+	a.chipBusy = false
+	a.chipConverting = false
+	a.chipGen++
+}
+
 // cmdToggleChip toggles the 8-bit conversion mode for the current track.
 //
 // State machine:

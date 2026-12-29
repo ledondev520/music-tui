@@ -223,6 +223,7 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.currentTrack = nil
 		a.isFavorite = false
 		a.clearLyricsState()
+		a.resetChipState()
 		a.syncMarquees()
 		return nil, true
 	case actionMediaNext:
