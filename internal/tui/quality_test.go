@@ -143,6 +143,12 @@ func TestReloadLibraryRejectsConcurrentScan(t *testing.T) {
 	if a.libScanFromReload {
 		t.Fatal("rejected reload must not set libScanFromReload")
 	}
+	if a.statusMsg != T("reloading_library") {
+		t.Fatalf("statusMsg = %q, want scanning feedback", a.statusMsg)
+	}
+	if !a.statusMsgExpiry.IsZero() {
+		t.Fatal("scanning feedback must not expire while the scan runs")
+	}
 }
 
 func TestCleanupCancelsScan(t *testing.T) {

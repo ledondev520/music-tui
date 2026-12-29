@@ -399,6 +399,10 @@ func (a *App) reloadLibrary() tea.Cmd {
 		return nil
 	}
 	if a.loading {
+		// A scan is already running: do not cancel or queue another one, but
+		// re-show the scanning feedback so the key press is acknowledged.
+		a.statusMsg = T("reloading_library")
+		a.statusMsgExpiry = time.Time{}
 		return nil
 	}
 	a.loading = true
