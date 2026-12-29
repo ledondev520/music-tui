@@ -11,8 +11,11 @@ import (
 
 func (a *App) renderFullscreen() string {
 	left := a.renderFullPlayer()
-	right := a.renderFullLyrics()
-	body := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	body := left
+	if a.fullLyricsVisible() {
+		right := a.renderFullLyrics()
+		body = lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	}
 	status := a.renderStatusBar()
 	return strings.Repeat("\n", topPad) +
 		lipgloss.JoinVertical(lipgloss.Left, body, status)

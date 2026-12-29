@@ -64,3 +64,36 @@ func TestSettingsDirValueKeepsTailWithoutBreakingUTF8(t *testing.T) {
 		}
 	}
 }
+
+func TestFullscreenNarrowTerminalStaysWithinWidth(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	for _, w := range []int{20, 30, 40, 47} {
+		a := newGoldenApp(t)
+		a.W, a.H = w, 24
+		a.currentView = viewFullscreen
+		if a.fullLyricsVisible() {
+			t.Errorf("W=%d full lyrics should be hidden below combined minimum", w)
+		}
+		out := auditANSI.ReplaceAllString(a.renderFullscreen(), "")
+		for _, line := range strings.Split(out, "\n") {
+			if line == "" {
+				continue
+			}
+			if got := strWidth(line); got > w {
+				t.Errorf("W=%d fullscreen line width %d exceeds terminal: %q", w, got, line)
+			}
+		}
+	}
+
+	// Wide terminal keeps both panels side by side.
+	a := newGoldenApp(t)
+	a.W, a.H = 120, 30
+	a.currentView = viewFullscreen
+	if !a.fullLyricsVisible() {
+		t.Fatal("W=120 should show both fullscreen panels")
+	}
+	if a.fullPlayerOuterW() <= 0 || a.fullLyricsOuterW() <= 0 {
+		t.Fatalf("panel widths = %d/%d, want positive", a.fullPlayerOuterW(), a.fullLyricsOuterW())
+	}
+}

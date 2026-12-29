@@ -19,6 +19,7 @@ const (
 	trackListMinWidth    = 20   // minimum track list width in columns
 	fullPlayerWidthRatio = 0.40 // fraction of total width allocated to the full-screen player panel
 	fullPlayerMinWidth   = 24   // minimum full-screen player width in columns
+	fullLyricsMinWidth   = 24   // minimum full-screen lyrics panel width in columns
 	coverMinSize         = 4    // minimum cover art outerRows value
 
 	// marqueeSep is the separator inserted between repetitions of scrolling text.
@@ -88,13 +89,47 @@ func (a *App) fullBodyH() int {
 	}
 	return h
 }
+// fullPlayerOuterW returns the fullscreen left-panel width.  On a terminal
+// too narrow for the combined minimum widths the left panel takes the whole
+// width and the lyrics panel is hidden, keeping all widths positive.
 func (a *App) fullPlayerOuterW() int {
 	w := int(float64(a.W) * fullPlayerWidthRatio)
 	if w < fullPlayerMinWidth {
-		return fullPlayerMinWidth
+		w = fullPlayerMinWidth
+	}
+	if a.W < fullPlayerMinWidth+fullLyricsMinWidth {
+		return maxInt(a.W, 1)
+	}
+	if w > a.W-fullLyricsMinWidth {
+		w = a.W - fullLyricsMinWidth
 	}
 	return w
 }
-func (a *App) fullLyricsOuterW() int { return a.W - a.fullPlayerOuterW() }
-func (a *App) fullPlayerInnerW() int { return a.fullPlayerOuterW() - borderW }
+
+// fullLyricsVisible reports whether the fullscreen view has room for both the
+// player panel and the lyrics panel side by side.
+func (a *App) fullLyricsVisible() bool {
+	return a.W >= fullPlayerMinWidth+fullLyricsMinWidth
+}
+
+func (a *App) fullLyricsOuterW() int {
+	if !a.fullLyricsVisible() {
+		return 0
+	}
+	return a.W - a.fullPlayerOuterW()
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+func (a *App) fullPlayerInnerW() int {
+	w := a.fullPlayerOuterW() - borderW
+	if w < 1 {
+		return 1
+	}
+	return w
+}
 func (a *App) fullLyricsW() int      { return a.fullLyricsOuterW() - borderW }
