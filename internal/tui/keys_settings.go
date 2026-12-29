@@ -96,7 +96,7 @@ func (a *App) settingsActivateField() tea.Cmd {
 			}
 			a.saveSetting(store.KeyLanguage, langVal)
 		}
-		a.searchInput.Placeholder = T("search_placeholder")
+		a.refreshLocalizedPlaceholders()
 		return nil
 
 	case settingsFieldFormat:
@@ -158,4 +158,18 @@ func (a *App) saveChipOptions(opts string) {
 	}
 	a.chipPath = ""
 	a.chipOrigin = ""
+}
+
+// refreshLocalizedPlaceholders updates every textinput placeholder that is
+// derived from the active UI language.  Call it after a runtime language
+// change so open and future input boxes show the new language immediately.
+func (a *App) refreshLocalizedPlaceholders() {
+	search := T("search_placeholder")
+	a.searchInput.Placeholder = search
+	a.addInput.Placeholder = search
+	if a.inputMode == playlistInputRename {
+		a.nameInput.Placeholder = T("playlist_rename_prompt")
+	} else {
+		a.nameInput.Placeholder = T("playlist_new_prompt")
+	}
 }

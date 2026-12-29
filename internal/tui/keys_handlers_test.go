@@ -494,3 +494,35 @@ func TestSettingsReloadSavesChipOptions(t *testing.T) {
 		t.Fatal("reload should exit settings edit mode")
 	}
 }
+
+func TestLanguageToggleRefreshesLocalizedPlaceholders(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a, _ := newSettingsTestApp(t)
+	a.addInput = textinput.New()
+	a.nameInput = textinput.New()
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	a.settingsActive = settingsFieldLanguage
+	a.activeOvl = overlaySettings
+
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if ActiveLang() != LangZH {
+		t.Fatalf("language = %v, want ZH", ActiveLang())
+	}
+	if a.searchInput.Placeholder != T("search_placeholder") {
+		t.Errorf("search placeholder = %q, want ZH", a.searchInput.Placeholder)
+	}
+	if a.addInput.Placeholder != T("search_placeholder") {
+		t.Errorf("add placeholder = %q, want ZH", a.addInput.Placeholder)
+	}
+	if a.nameInput.Placeholder != T("playlist_new_prompt") {
+		t.Errorf("name placeholder = %q, want new-playlist ZH", a.nameInput.Placeholder)
+	}
+
+	// Rename flow uses the rename placeholder.
+	a.inputMode = playlistInputRename
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.nameInput.Placeholder != T("playlist_rename_prompt") {
+		t.Errorf("rename placeholder = %q, want rename ZH", a.nameInput.Placeholder)
+	}
+}
