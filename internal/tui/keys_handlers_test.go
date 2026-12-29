@@ -526,3 +526,58 @@ func TestLanguageToggleRefreshesLocalizedPlaceholders(t *testing.T) {
 		t.Errorf("rename placeholder = %q, want rename ZH", a.nameInput.Placeholder)
 	}
 }
+
+func TestLanguageToggleRefreshesLocalizedDisplayCaches(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	a, _ := newSettingsTestApp(t)
+	a.mqMeta = NewMarquee("", marqueeSep)
+	a.mqArtist = NewMarquee("", marqueeSep)
+	a.mqTitle = NewMarquee("", marqueeSep)
+	a.mqAlbum = NewMarquee("", marqueeSep)
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	// A track with no artist renders the localized unknown-artist label.
+	a.currentTrack = &library.Track{ID: "t1", Title: "Song", Album: "Album"}
+	a.setTrackMarqueeTexts()
+	a.playlists = []store.Playlist{
+		{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 1234},
+	}
+	a.listCursor = 0
+	a.refreshPlListMaxColW()
+	a.syncPlaylistRowMarquee()
+	if a.mqArtist.text != "Unknown Artist" {
+		t.Fatalf("pre-toggle artist marquee = %q, want English", a.mqArtist.text)
+	}
+	if a.mqPlRow.text != "Favorites" {
+		t.Fatalf("pre-toggle playlist marquee = %q, want English", a.mqPlRow.text)
+	}
+	oldW := a.plListMaxColW
+
+	a.settingsActive = settingsFieldLanguage
+	a.activeOvl = overlaySettings
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+
+	if ActiveLang() != LangZH {
+		t.Fatalf("language = %v, want ZH", ActiveLang())
+	}
+	if a.mqArtist.text != T("unknown_artist") {
+		t.Errorf("artist marquee = %q, want %q", a.mqArtist.text, T("unknown_artist"))
+	}
+	if a.mqMeta.text != T("unknown_artist")+" · Album" {
+		t.Errorf("meta marquee = %q, want localized unknown artist", a.mqMeta.text)
+	}
+	if a.mqPlRow.text != T("playlist_favorites_name") {
+		t.Errorf("playlist marquee = %q, want %q", a.mqPlRow.text, T("playlist_favorites_name"))
+	}
+	if a.plListMaxColW == oldW {
+		t.Errorf("playlist count column width stayed %d after language switch", a.plListMaxColW)
+	}
+
+	// Empty state must be safe: no current track, no playlists.
+	b := &App{searchInput: textinput.New(), mqRow: NewMarquee("", marqueeSep)}
+	b.refreshLocalizedUI()
+	b.syncPlaylistRowMarquee()
+	if b.mqRow.text != "" {
+		t.Errorf("empty app row marquee = %q, want empty", b.mqRow.text)
+	}
+}

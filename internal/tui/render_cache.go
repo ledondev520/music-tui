@@ -15,6 +15,9 @@ import (
 // syncRowMarquee updates mqRow to match the current cursor position.
 // The text is the middle-column content: Album · Artist · Title.
 func (a *App) syncRowMarquee() {
+	if a.mqRow == nil {
+		return
+	}
 	t := a.cursorTrack()
 	if t == nil {
 		a.mqRow.SetText("")
@@ -23,12 +26,11 @@ func (a *App) syncRowMarquee() {
 	a.mqRow.SetText(rowMidText(*t))
 }
 
-// syncMarquees updates all Marquee texts from the current track.
-// Call whenever the current track changes.
-func (a *App) syncMarquees() {
-	// Invalidate cover art cache whenever the track changes.
-	a.coverRendered = ""
-
+// setTrackMarqueeTexts writes the current track's display texts into the
+// playback marquee widgets.  It does not invalidate the cover art cache, so
+// callers that only need localized text refreshed (e.g. a language toggle)
+// can reuse it without discarding rendered artwork.
+func (a *App) setTrackMarqueeTexts() {
 	set := func(m *Marquee, text string) {
 		if m != nil {
 			m.SetText(text)
@@ -46,6 +48,14 @@ func (a *App) syncMarquees() {
 	set(a.mqMeta, displayArtist(*t)+" · "+t.Album)
 	set(a.mqArtist, displayArtist(*t))
 	set(a.mqAlbum, t.Album)
+}
+
+// syncMarquees updates all Marquee texts from the current track.
+// Call whenever the current track changes.
+func (a *App) syncMarquees() {
+	// Invalidate cover art cache whenever the track changes.
+	a.coverRendered = ""
+	a.setTrackMarqueeTexts()
 }
 
 // getCoverArt renders the current track's embedded cover art inside a square
@@ -224,6 +234,9 @@ func (a *App) clampPlaylistCursor() {
 // syncPlaylistRowMarquee updates mqPlRow to match the currently selected
 // playlist in the playlist list level.
 func (a *App) syncPlaylistRowMarquee() {
+	if a.mqPlRow == nil {
+		return
+	}
 	if a.listCursor < 0 || a.listCursor >= len(a.playlists) {
 		a.mqPlRow.SetText("")
 		return

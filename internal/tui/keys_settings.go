@@ -96,7 +96,7 @@ func (a *App) settingsActivateField() tea.Cmd {
 			}
 			a.saveSetting(store.KeyLanguage, langVal)
 		}
-		a.refreshLocalizedPlaceholders()
+		a.refreshLocalizedUI()
 		return nil
 
 	case settingsFieldFormat:
@@ -158,6 +158,18 @@ func (a *App) saveChipOptions(opts string) {
 	}
 	a.chipPath = ""
 	a.chipOrigin = ""
+}
+
+// refreshLocalizedUI refreshes every display state that caches text derived
+// from the active UI language: input placeholders, the playback marquee texts
+// (e.g. the localized unknown-artist label), the selected playlist row text
+// (localized Favorites name), and the playlist track-count column width.
+// Call it after a runtime language change.
+func (a *App) refreshLocalizedUI() {
+	a.refreshLocalizedPlaceholders()
+	a.setTrackMarqueeTexts()
+	a.syncPlaylistRowMarquee()
+	a.refreshPlListMaxColW()
 }
 
 // refreshLocalizedPlaceholders updates every textinput placeholder that is

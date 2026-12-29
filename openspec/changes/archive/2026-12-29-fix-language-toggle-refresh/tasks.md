@@ -1,0 +1,4 @@
+- [x] 1. 抽取 `setTrackMarqueeTexts()` 并让 `syncMarquees()` 复用；为 `syncRowMarquee`/`syncPlaylistRowMarquee` 添加 nil 保护。
+- [x] 2. 新增 `refreshLocalizedUI()` 并在语言切换分支调用。
+- [x] 3. 新增单元测试覆盖播放区未知艺术家、收藏歌单选中行、曲目数列宽刷新与空状态安全。
+- [x] 4. 新增 `settings-session` 规格要求并运行 `openspec validate` 与全套 CI 门禁。
