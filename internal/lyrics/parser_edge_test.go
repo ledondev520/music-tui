@@ -1,0 +1,181 @@
+package lyrics
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	id3v2 "github.com/bogem/id3v2/v2"
+
+	"github.com/lonsty/music-tui/internal/library"
+)
+
+func TestParseTimestampEdgeCases(t *testing.T) {
+	tests := []struct {
+		in   string
+		want time.Duration
+		ok   bool
+	}{
+		{"00:01", time.Second, true},
+		{"01:02.5", time.Minute + 2*time.Second + 500*time.Millisecond, true},
+		{"01:02.1234", time.Minute + 2*time.Second + 123*time.Millisecond, true},
+		{"00:00.000", 0, true},
+		{"1:2.3", time.Minute + 2*time.Second + 300*time.Millisecond, true},
+		{"ar:Artist", 0, false},
+		{"ti:Song", 0, false},
+		{"", 0, false},
+		{"12", 0, false},
+		{"ab:cd", 0, false},
+		{"00:xx", 0, false},
+		{"00:01.abc", 0, false},
+	}
+	for _, tt := range tests {
+		got, ok := parseTimestamp(tt.in)
+		if ok != tt.ok || got != tt.want {
+			t.Errorf("parseTimestamp(%q) = (%v, %v), want (%v, %v)", tt.in, got, ok, tt.want, tt.ok)
+		}
+	}
+}
+
+func TestParseSRTTimestampEdgeCases(t *testing.T) {
+	tests := []struct {
+		in   string
+		want time.Duration
+		ok   bool
+	}{
+		{"00:01:02,300", time.Minute + 2*time.Second + 300*time.Millisecond, true},
+		{"00:01:02.5", time.Minute + 2*time.Second + 500*time.Millisecond, true},
+		{"01:00:00", time.Hour, true},
+		{"00:00:01.1234", time.Second + 123*time.Millisecond, true},
+		{"00:01", 0, false},
+		{"aa:bb:cc", 0, false},
+		{"00:01:xx", 0, false},
+		{"00:01:02,xxx", 0, false},
+	}
+	for _, tt := range tests {
+		got, ok := parseSRTTimestamp(tt.in)
+		if ok != tt.ok || got != tt.want {
+			t.Errorf("parseSRTTimestamp(%q) = (%v, %v), want (%v, %v)", tt.in, got, ok, tt.want, tt.ok)
+		}
+	}
+}
+
+func TestParseLRCReaderMetadataOnlyAndEmpty(t *testing.T) {
+	if lines, err := parseLRCReader(strings.NewReader("")); err != nil || lines != nil {
+		t.Fatalf("empty reader = (%v, %v), want (nil, nil)", lines, err)
+	}
+	lines := parseLRCString(t, "[ar:Someone]\n[ti:Title]\n[by:me]\n")
+	if lines != nil {
+		t.Fatalf("metadata-only LRC = %v, want nil", lines)
+	}
+}
+
+func TestParseLRCLineMalformedBracket(t *testing.T) {
+	lines, plain := parseLRCLine("[unclosed bracket text")
+	if len(lines) != 0 {
+		t.Fatalf("lines = %v, want none", lines)
+	}
+	if plain != "[unclosed bracket text" {
+		t.Fatalf("plain = %q, want raw text", plain)
+	}
+}
+
+func TestStripHTMLTagsEdgeCases(t *testing.T) {
+	if got := stripHTMLTags("<b>Hello</b> <i>world</i>"); got != "Hello world" {
+		t.Errorf("strip = %q", got)
+	}
+	if got := stripHTMLTags("unclosed <tag"); got != "unclosed <tag" {
+		t.Errorf("unclosed = %q", got)
+	}
+	if got := stripHTMLTags("<no-close"); got != "<no-close" {
+		t.Errorf("trailing open = %q", got)
+	}
+	if got := stripHTMLTags("plain"); got != "plain" {
+		t.Errorf("plain = %q", got)
+	}
+}
+
+func TestParseSRTMalformedBlocks(t *testing.T) {
+	content := "not-a-number\n\n" +
+		"1\n" +
+		"bad timestamp line\n" +
+		"\n" +
+		"2\n" +
+		"00:00:01,000 --> 00:00:02,000\n" +
+		"<b>Hello</b>\n" +
+		"world\n\n" +
+		"3\n" +
+		"00:00:03,000 --> 00:00:04,000\n" +
+		"trailing line without blank"
+	lines := parseSRTString(t, content)
+	if len(lines) != 2 {
+		t.Fatalf("lines = %v, want 2", lines)
+	}
+	if lines[0].Time != time.Second || lines[0].Text != "Hello world" {
+		t.Errorf("lines[0] = %v", lines[0])
+	}
+	if lines[1].Time != 3*time.Second || lines[1].Text != "trailing line without blank" {
+		t.Errorf("lines[1] = %v", lines[1])
+	}
+}
+
+func TestCachedProviderCorruptCacheRefetches(t *testing.T) {
+	dir := t.TempDir()
+	track := library.Track{ID: "corrupt"}
+	path := filepath.Join(dir, cacheKey(track)+".json")
+	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stub := &stubProvider{lines: []Line{{Time: time.Second, Text: "fresh"}}}
+	cp := NewCachedProvider(stub, dir)
+	lines, err := cp.Fetch(context.Background(), track)
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if len(lines) != 1 || lines[0].Text != "fresh" || stub.calls != 1 {
+		t.Fatalf("lines=%v calls=%d, want fresh once", lines, stub.calls)
+	}
+}
+
+func TestCachedProviderNegativeCacheNotExpired(t *testing.T) {
+	dir := t.TempDir()
+	track := library.Track{ID: "neg"}
+	path := filepath.Join(dir, cacheKey(track)+".json")
+	if err := os.WriteFile(path, []byte(`{"fetched_at":`+fmt.Sprint(time.Now().Unix())+`}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stub := &stubProvider{lines: []Line{{Text: "should not fetch"}}}
+	lines, err := NewCachedProvider(stub, dir).Fetch(context.Background(), track)
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if lines != nil || stub.calls != 0 {
+		t.Fatalf("lines=%v calls=%d, want negative cache hit", lines, stub.calls)
+	}
+}
+
+func TestLoadUSLTValidTagWithoutUSLT(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "plain.mp3")
+	tag := id3v2.NewEmptyTag()
+	tag.SetTitle("No lyrics")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tag.WriteTo(f); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := loadUSLT(path)
+	if err != nil || lines != nil {
+		t.Fatalf("loadUSLT = (%v, %v), want (nil, nil)", lines, err)
+	}
+}
