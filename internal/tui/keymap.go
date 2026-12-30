@@ -141,6 +141,7 @@ const (
 	actionPlaylistMoveUp       ActionID = "playlist.move_up"
 	actionPlaylistListMoveDown ActionID = "playlist.list_move_down"
 	actionPlaylistListMoveUp   ActionID = "playlist.list_move_up"
+	actionPlaylistDuplicate    ActionID = "playlist.duplicate"
 	actionPlaylistBack         ActionID = "playlist.back"
 
 	actionCycleSort    ActionID = "library.cycle_sort"
@@ -402,6 +403,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistListMoveUp, []string{"K"}, "K", "J/K", "hint_move_playlist", "action_playlist_list_move_up", groupObject, 39,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistDuplicate, []string{"y"}, "y", "y", "hint_playlist_duplicate", "action_playlist_duplicate", groupObject, 38,
 		allScopes(scopePlaylistList)),
 
 	// ── Views / panels ──────────────────────────────────────────────────────

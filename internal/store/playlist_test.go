@@ -998,3 +998,118 @@ func TestMovePlaylistSwapBoundsAndFavorites(t *testing.T) {
 		t.Fatalf("reloaded order = %v", got)
 	}
 }
+
+func TestDuplicatePlaylistCopiesValidTracksInOrder(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"c", "a", "d"} {
+		if err := st.AddTrackToPlaylist(src.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Remove the middle track so the source order is c, a, d and then delete
+	// "c" from the library to verify missing tracks are not copied.
+	if err := st.RemoveTrackFromPlaylist(src.ID, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`DELETE FROM tracks WHERE id = 'c'`); err != nil {
+		t.Fatal(err)
+	}
+
+	cp, err := st.DuplicatePlaylist(src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp.Name != "Road (copy)" {
+		t.Fatalf("copy name = %q, want %q", cp.Name, "Road (copy)")
+	}
+	if cp.ID == src.ID || cp.ID == "" {
+		t.Fatalf("copy id = %q, must differ from source %q", cp.ID, src.ID)
+	}
+	tracks, err := st.GetPlaylistTracks(cp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].ID != "d" {
+		t.Fatalf("copied tracks = %+v, want only d", tracks)
+	}
+	if count, _ := st.PlaylistTrackCount(cp.ID); count != 1 {
+		t.Fatalf("copy count = %d, want 1", count)
+	}
+	// Source is untouched.
+	srcTracks, _ := st.GetPlaylistTracks(src.ID)
+	if len(srcTracks) != 1 || srcTracks[0].ID != "d" {
+		t.Fatalf("source tracks changed: %+v", srcTracks)
+	}
+	// Copied positions are contiguous starting at 0.
+	var pos []int
+	rows, err := st.db.Query(`SELECT position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, cp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		pos = append(pos, p)
+	}
+	if fmt.Sprint(pos) != "[0]" {
+		t.Fatalf("copy positions = %v, want [0]", pos)
+	}
+}
+
+func TestDuplicatePlaylistNameSuffixes(t *testing.T) {
+	st := openTestStore(t)
+	src, err := st.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Mix (copy)", "Mix (copy 2)", "Mix (copy 3)"}
+	for i, name := range want {
+		cp, err := st.DuplicatePlaylist(src.ID)
+		if err != nil {
+			t.Fatalf("dup %d: %v", i, err)
+		}
+		if cp.Name != name {
+			t.Fatalf("dup %d name = %q, want %q", i, cp.Name, name)
+		}
+	}
+}
+
+func TestDuplicatePlaylistErrorsAndFavorites(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DuplicatePlaylist("missing"); err == nil {
+		t.Fatal("duplicating a missing playlist should error")
+	}
+	// Copying Favorites yields an ordinary playlist with its tracks.
+	if err := st.UpsertTrack(library.Track{ID: "f1", Path: "/music/f1.mp3", Title: "Fav"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(FavoritesPlaylistID, "f1", 0); err != nil {
+		t.Fatal(err)
+	}
+	cp, err := st.DuplicatePlaylist(FavoritesPlaylistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp.ID == FavoritesPlaylistID {
+		t.Fatal("copy reused the Favorites ID")
+	}
+	tracks, _ := st.GetPlaylistTracks(cp.ID)
+	if len(tracks) != 1 || tracks[0].ID != "f1" {
+		t.Fatalf("favorites copy tracks = %+v", tracks)
+	}
+}

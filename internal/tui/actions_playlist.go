@@ -80,6 +80,27 @@ func (a *App) cmdMovePlaylist(id string, delta int) tea.Cmd {
 	}
 }
 
+// cmdDuplicatePlaylist copies playlistID (tracks and order) into a new
+// playlist and reloads the list, focusing the copy and confirming its name.
+func (a *App) cmdDuplicatePlaylist(id string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{}
+		}
+		cp, err := a.st.DuplicatePlaylist(id)
+		if err != nil {
+			return playlistsLoadedMsg{err: err}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistsLoadedMsg{
+			playlists:       pls,
+			err:             err,
+			focusPlaylistID: cp.ID,
+			successMsg:      fmt.Sprintf(T("playlist_duplicated"), cp.Name),
+		}
+	}
+}
+
 // cmdRenamePlaylist renames the playlist with id and reloads the list.
 func (a *App) cmdRenamePlaylist(id, name string) tea.Cmd {
 	return func() tea.Msg {

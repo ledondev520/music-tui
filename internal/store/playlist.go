@@ -121,6 +121,99 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 	return pls, rows.Err()
 }
 
+// DuplicatePlaylist creates a new playlist containing the same valid tracks
+// as playlistID in the same order.  The new playlist is named "<name> (copy)",
+// or "<name> (copy N)" when that name is already taken.  Only tracks that
+// still exist in the library are copied (matching the displayed track count),
+// and positions in the copy are contiguous 0..n-1.  Duplicating the built-in
+// Favorites playlist yields an ordinary playlist.
+func (s *Store) DuplicatePlaylist(playlistID string) (Playlist, error) {
+	var name string
+	err := s.db.QueryRow(`SELECT name FROM playlists WHERE id = ?`, playlistID).Scan(&name)
+	if err == sql.ErrNoRows {
+		return Playlist{}, fmt.Errorf("duplicate playlist: id %q not found", playlistID)
+	}
+	if err != nil {
+		return Playlist{}, fmt.Errorf("duplicate playlist lookup: %w", err)
+	}
+
+	rows, err := s.db.Query(`
+		SELECT pt.track_id FROM playlist_tracks pt
+		INNER JOIN tracks t ON t.id = pt.track_id
+		WHERE pt.playlist_id = ?
+		ORDER BY pt.position ASC, pt.rowid ASC
+	`, playlistID)
+	if err != nil {
+		return Playlist{}, fmt.Errorf("duplicate playlist tracks: %w", err)
+	}
+	var trackIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return Playlist{}, fmt.Errorf("duplicate playlist scan: %w", err)
+		}
+		trackIDs = append(trackIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return Playlist{}, fmt.Errorf("duplicate playlist rows: %w", err)
+	}
+	_ = rows.Close()
+
+	// Pick a unique copy name: "<name> (copy)", then "(copy 2)", "(copy 3)"...
+	newName := name + " (copy)"
+	for n := 2; ; n++ {
+		var count int
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+		).Scan(&count); err != nil {
+			return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
+		}
+		if count == 0 {
+			break
+		}
+		newName = fmt.Sprintf("%s (copy %d)", name, n)
+	}
+
+	cp, err := s.CreatePlaylist(newName)
+	if err != nil {
+		return Playlist{}, err
+	}
+	if len(trackIDs) == 0 {
+		return cp, nil
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, cp.ID)
+		return Playlist{}, fmt.Errorf("duplicate playlist begin: %w", err)
+	}
+	stmt, err := tx.Prepare(
+		`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+	)
+	if err != nil {
+		_ = tx.Rollback()
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, cp.ID)
+		return Playlist{}, fmt.Errorf("duplicate playlist prepare: %w", err)
+	}
+	for i, id := range trackIDs {
+		if _, err := stmt.Exec(cp.ID, id, i); err != nil {
+			_ = stmt.Close()
+			_ = tx.Rollback()
+			_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, cp.ID)
+			return Playlist{}, fmt.Errorf("duplicate playlist insert: %w", err)
+		}
+	}
+	_ = stmt.Close()
+	if err := tx.Commit(); err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, cp.ID)
+		return Playlist{}, fmt.Errorf("duplicate playlist commit: %w", err)
+	}
+	cp.TrackCount = len(trackIDs)
+	return cp, nil
+}
+
 // DeletePlaylist removes a playlist and all of its track associations.
 func (s *Store) DeletePlaylist(id string) error {
 	tx, err := s.db.Begin()

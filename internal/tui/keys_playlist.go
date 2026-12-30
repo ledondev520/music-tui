@@ -105,6 +105,12 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			a.ovlScrollRow = 0
 			a.deletePlaylistID = pl.ID
 		}
+	case actionPlaylistDuplicate:
+		pl := a.currentPlaylist()
+		if pl.ID == "" {
+			return nil
+		}
+		return a.cmdDuplicatePlaylist(pl.ID)
 	case actionPlaylistListMoveDown, actionPlaylistListMoveUp:
 		pl := a.currentPlaylist()
 		if pl.ID == "" || pl.ID == store.FavoritesPlaylistID {

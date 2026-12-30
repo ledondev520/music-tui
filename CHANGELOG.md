@@ -1,6 +1,7 @@
 # Changelog
 
-本文件遵循 [Keep - **Unified search prefixes in queue and recent overlays** — queue overlay and recently-played overlay filters now share the library search semantics (`parseSearchQuery`/`trackMatchesQuery`): default queries match title, artist, album artist and album, and the `s:` artist, `a:` album, `t:` title, `f:` format, `g:` genre and `y:` year prefixes work identically everywhere. Missing queue entries never match a non-empty query.
+本文件遵循 [Keep - **Duplicate playlist** — `y` (`playlist.duplicate`) in the playlist list copies the selected playlist with all still-existing tracks in their original order into a new playlist named `<name> (copy)` (then `(copy 2)`, `(copy 3)`…), focuses the copy, and confirms with "Duplicated as …". Favorites can be copied into an ordinary playlist; empty lists and missing playlists are no-ops/errors. Backed by `Store.DuplicatePlaylist`. Help/README key tables regenerated.
+- **Unified search prefixes in queue and recent overlays** — queue overlay and recently-played overlay filters now share the library search semantics (`parseSearchQuery`/`trackMatchesQuery`): default queries match title, artist, album artist and album, and the `s:` artist, `a:` album, `t:` title, `f:` format, `g:` genre and `y:` year prefixes work identically everywhere. Missing queue entries never match a non-empty query.
 a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
