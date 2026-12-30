@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Non-active lyric rows centred directly** — `renderLyricsScroll` now appends non-active, non-cursor lyric rows via `writeLyricLineCentered`, which writes the TrueColor/Ascii left padding, styled text segment and right padding straight into the scroll builder instead of going through `writeCenterLines`, keeping the old path for quantised profiles and overflowing lines (verified by `TestWriteLyricLineCenteredMatchesCenterLines`).
 - **Plain lyrics rows centred directly** — `renderLyricsPlain` writes each single-line row (left padding, optional TrueColor subtext0 segment including its reset for empty rows, line, right padding) straight into the row builder for TrueColor and Ascii, avoiding the multi-line `writeCenterLines` scan per row (verified equal across profiles by `TestRenderLyricsPlainDirectMatchesLegacy`).
 - **Overflowing hint lists compacted in place** — `dropShortHints` marks over-budget non-pinned chips from the end and compacts the scratch-backed slice forward in order instead of copying into a new slice (verified equal to the legacy algorithm across widths by `TestDropShortHintsMatchesLegacy`).
 - **Help and info overlays share the direct title writer** — both overlays now build their title rows through `writeOverlayTitleRow`, removing the duplicated inline TrueColor/Ascii builders.

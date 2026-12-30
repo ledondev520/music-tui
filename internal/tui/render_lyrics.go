@@ -168,8 +168,7 @@ func (a *App) renderLyricsScroll(w, h int) string {
 			continue
 
 		default:
-			c, b := lyricColorForDistance(dist, false)
-			writeCenterLines(&sb, text, w, c, b)
+			writeLyricLineCentered(&sb, text, w, dist, false)
 			sb.WriteByte('\n')
 			continue
 		}
@@ -299,6 +298,47 @@ func lyricColorForDistance(dist int, isActive bool) (colour string, bold bool) {
 func lyricLineCentered(text string, w, dist int, isActive bool) string {
 	colour, bold := lyricColourForDistance(dist, isActive)
 	return centerLines(text, w, colour, bold)
+}
+
+// writeLyricLineCentered appends the centred lyric row for a non-active line
+// to sb, matching writeCenterLines(sb, text, w, colour, bold) for TrueColor
+// and Ascii single-line text that fits w.
+func writeLyricLineCentered(sb *strings.Builder, text string, w, dist int, isActive bool) {
+	colour, bold := lyricColourForDistance(dist, isActive)
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		writeCenterLines(sb, text, w, colour, bold)
+		return
+	}
+	if strings.ContainsAny(text, "\n\t\r") {
+		writeCenterLines(sb, text, w, colour, bold)
+		return
+	}
+	lw := strWidth(text)
+	if w > 0 && lw > w {
+		writeCenterLines(sb, text, w, colour, bold)
+		return
+	}
+	target := w
+	if target < lw {
+		target = lw
+	}
+	left := (target - lw) / 2
+	right := target - lw - left
+	if left > 0 {
+		writeSpaces(sb, left)
+	}
+	styled := profile == "TrueColor" && (colour != "" || bold)
+	if styled {
+		writeStyledOpen(sb, colour, "", bold)
+		sb.WriteString(text)
+		sb.WriteString("\x1b[0m")
+	} else {
+		sb.WriteString(text)
+	}
+	if right > 0 {
+		writeSpaces(sb, right)
+	}
 }
 
 // renderActiveLyricLine renders the currently playing lyric line framed by a
