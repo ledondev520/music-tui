@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Dialog overlay titles and body rows written directly** — queue, delete-playlist confirm and add-to-playlist overlays share `writeOverlayTitleRow`/`writeOverlayBodyRow` to emit their styled title and body rows without `ansiStyled` concatenation on TrueColor and Ascii profiles.
 - **Info overlay rows written directly** — `renderInfoOverlay` emits its title, padded labels and value segments into pre-sized builders for TrueColor and Ascii instead of `ansiStyled` concatenation, keeping the quantised and wrapping fallbacks.
 - **Help overlay rows written directly** — `renderHelpOverlay` writes the title, binding chips, section headings and close hint straight into small builders for TrueColor and Ascii instead of `ansiStyled` concatenations, keeping the quantised-profile fallback.
 - **Status-bar queue chip without `fmt`** — the queue-count chip uses the split count template and `writeIntBytes` for the common single-`%d` localized template instead of `fmt.Sprintf` per frame (verified against the format output for both languages and queue sizes 0–1000).

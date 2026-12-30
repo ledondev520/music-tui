@@ -120,6 +120,42 @@ func (a *App) renderChip(action ActionID) string {
 	return ansiStyled("❮"+bd.ShortKey+"❯", lavender, "", true)
 }
 
+// writeOverlayTitleRow writes an overlay title row (bold mauve prefix + title)
+// into sb for TrueColor and Ascii profiles, matching ansiStyled(prefix+title,
+// mauve, "", true).  It returns false for quantised profiles.
+func writeOverlayTitleRow(sb *strings.Builder, prefix, title string) bool {
+	profile := lipgloss.ColorProfile().Name()
+	switch profile {
+	case "TrueColor":
+		writeStyledOpen(sb, mauve, "", true)
+		sb.WriteString(prefix)
+		sb.WriteString(title)
+		sb.WriteString("\x1b[0m")
+		return true
+	case "Ascii":
+		sb.WriteString(prefix)
+		sb.WriteString(title)
+		return true
+	}
+	return false
+}
+
+// writeOverlayBodyRow writes "  " + styled text into sb for TrueColor and
+// Ascii profiles, matching "  " + ansiStyled(text, fg, "", false).
+func writeOverlayBodyRow(sb *strings.Builder, text, fg string) bool {
+	profile := lipgloss.ColorProfile().Name()
+	switch profile {
+	case "TrueColor":
+		writeStyled(sb, fg, "", false, "  ", text)
+		return true
+	case "Ascii":
+		sb.WriteString("  ")
+		sb.WriteString(text)
+		return true
+	}
+	return false
+}
+
 // ── Help overlay ──────────────────────────────────────────────────────────────
 
 func (a *App) renderHelpOverlay() string {
@@ -691,10 +727,16 @@ func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
-	titleRows := []string{
-		ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true),
-		div,
+	var queueTitle string
+	{
+		var b strings.Builder
+		if writeOverlayTitleRow(&b, iconWithSpace(iconQueue()), T("queue_title")) {
+			queueTitle = b.String()
+		} else {
+			queueTitle = ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true)
+		}
 	}
+	titleRows := []string{queueTitle, div}
 
 	total := len(a.ids)
 	missingText := T("queue_missing_track")
@@ -789,18 +831,35 @@ func (a *App) renderDeletePlaylistOverlay() string {
 	}
 	plName := a.playlistDisplayName(pl)
 
-	titleRows := []string{
-		ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_delete_title"), mauve, "", true),
-		div,
+	var delTitle string
+	{
+		var b strings.Builder
+		if writeOverlayTitleRow(&b, iconWithSpace(iconPlaylist()), T("playlist_delete_title")) {
+			delTitle = b.String()
+		} else {
+			delTitle = ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_delete_title"), mauve, "", true)
+		}
 	}
+	titleRows := []string{delTitle, div}
 
-	bodyRows := []string{
-		"",
-		"  " + ansiStyled(truncate(plName, innerW-2), text, "", false),
-		"",
-		"  " + ansiStyled(T("playlist_delete_confirm"), overlay0, "", false),
-		"",
+	nameRow, confirmRow := "", ""
+	{
+		var b strings.Builder
+		if writeOverlayBodyRow(&b, truncate(plName, innerW-2), text) {
+			nameRow = b.String()
+		} else {
+			nameRow = "  " + ansiStyled(truncate(plName, innerW-2), text, "", false)
+		}
 	}
+	{
+		var b strings.Builder
+		if writeOverlayBodyRow(&b, T("playlist_delete_confirm"), overlay0) {
+			confirmRow = b.String()
+		} else {
+			confirmRow = "  " + ansiStyled(T("playlist_delete_confirm"), overlay0, "", false)
+		}
+	}
+	bodyRows := []string{"", nameRow, "", confirmRow, ""}
 
 	hintRows := []string{div, a.renderFooterChips(scopeConfirm)}
 
@@ -816,23 +875,43 @@ func (a *App) renderAddToPlaylistOverlay() string {
 	div := dividerRow(innerW, overlay0)
 
 	if a.overlayCreating {
-		titleRows := []string{
-			ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_create_add_title"), mauve, "", true),
-			div,
+		var createTitle string
+		{
+			var b strings.Builder
+			if writeOverlayTitleRow(&b, iconWithSpace(iconPlaylist()), T("playlist_create_add_title")) {
+				createTitle = b.String()
+			} else {
+				createTitle = ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_create_add_title"), mauve, "", true)
+			}
 		}
-		bodyRows := []string{
-			"",
-			"  " + ansiStyled(T("playlist_new_prompt")+": ", yellow, "", true) + a.nameInput.View(),
-			"",
+		titleRows := []string{createTitle, div}
+		prompt := T("playlist_new_prompt") + ": "
+		var promptRow string
+		if prof := lipgloss.ColorProfile().Name(); prof == "TrueColor" || prof == "Ascii" {
+			var b strings.Builder
+			b.Grow(len(prompt) + len(a.nameInput.Value()) + 64)
+			b.WriteString("  ")
+			writeStyled(&b, yellow, "", true, prompt)
+			b.WriteString(a.nameInput.View())
+			promptRow = b.String()
+		} else {
+			promptRow = "  " + ansiStyled(prompt, yellow, "", true) + a.nameInput.View()
 		}
+		bodyRows := []string{"", promptRow, ""}
 		hintRows := []string{div, a.renderFooterChips(scopeOverlayAddCreate)}
 		return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
 	}
 
-	titleRows := []string{
-		ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_add_title"), mauve, "", true),
-		div,
+	var addTitle string
+	{
+		var b strings.Builder
+		if writeOverlayTitleRow(&b, iconWithSpace(iconPlaylist()), T("playlist_add_title")) {
+			addTitle = b.String()
+		} else {
+			addTitle = ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_add_title"), mauve, "", true)
+		}
 	}
+	titleRows := []string{addTitle, div}
 
 	total := len(a.ovlPlaylists)
 	rowAt := func(i int) string {
