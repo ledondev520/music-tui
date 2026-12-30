@@ -9,6 +9,25 @@ import (
 	"github.com/lonsty/music-tui/internal/audio"
 )
 
+// formatScanProgress renders a localized scan-progress template containing
+// two %d placeholders ("… %d/%d") without fmt when the template has exactly
+// those two verbs; other templates fall back to fmt.Sprintf.
+func formatScanProgress(tmpl string, done, total int) string {
+	if strings.Count(tmpl, "%d") != 2 || strings.Count(tmpl, "%") != 2 {
+		return fmt.Sprintf(tmpl, done, total)
+	}
+	first := strings.Index(tmpl, "%d")
+	second := strings.Index(tmpl[first+2:], "%d") + first + 2
+	var b strings.Builder
+	b.Grow(len(tmpl) + 16)
+	b.WriteString(tmpl[:first])
+	writeIntBytes(&b, done)
+	b.WriteString(tmpl[first+2 : second])
+	writeIntBytes(&b, total)
+	b.WriteString(tmpl[second+2:])
+	return b.String()
+}
+
 // ── Status bar ────────────────────────────────────────────────────────────────
 
 // stateLabel returns the localised chip-label text for the given playback state,
@@ -48,7 +67,7 @@ func (a *App) renderStatusBar() string {
 	if a.loading {
 		text := T("scanning_library")
 		if a.scanTotal > 0 {
-			text = fmt.Sprintf(T("scanning_progress"), a.scanDone, a.scanTotal)
+			text = formatScanProgress(T("scanning_progress"), a.scanDone, a.scanTotal)
 		}
 		return ansiStyled("  "+iconSpinner()+"  "+text, overlay0, "", false)
 	}
