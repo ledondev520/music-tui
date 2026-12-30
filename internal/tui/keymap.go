@@ -64,7 +64,6 @@ const (
 	actionOpenPlaylist       ActionID = "playlist.open"
 	actionSeekLine           ActionID = "lyrics.seek_line"
 	actionConfirm            ActionID = "overlay.confirm"
-	actionSave               ActionID = "overlay.save"
 	actionDeleteConfirm      ActionID = "playlist.delete_confirm"
 	actionCreateAndAdd       ActionID = "playlist.create_add"
 	actionCommitName         ActionID = "playlist.commit_name"

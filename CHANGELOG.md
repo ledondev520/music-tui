@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Removed unused `overlay.save` action ID** — dead constant with no binding or handler.
 - **Collapsed play status trims allocations** — compact collapsed status uses `ansiStyled` title accent and a stack-formatted `mm:ss/mm:ss` string, removing the last lipgloss style render from the header path.
 - **Overlay footer chips and help rows built in one buffer** — footer chips and help-overlay binding rows avoid per-chip concatenations (`BenchmarkRenderQueueOverlay200`: ~56 -> ~52 allocs/op; `BenchmarkRenderAddToPlaylistOverlay` 10k: ~46 -> ~41 allocs).
 - **Queue overlay rows built in one buffer** — rows avoid `fmt.Sprintf`/`padRight`/`ansiStyled` chains and overlay slices are pre-sized (`BenchmarkRenderQueueOverlay200`: ~148 -> ~56 allocs/op, ~60us -> ~52us); selected queue rows now use the palette text colour instead of falling back to white.
