@@ -1825,6 +1825,17 @@ func fgColorBoldBg(s, fgHex, bgHex string) string {
 	return b.String()
 }
 
+// isPrintableASCII reports whether every byte of s is printable ASCII
+// (0x20..0x7e), so each byte is one display column and one grapheme cluster.
+func isPrintableASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if b := s[i]; b < 0x20 || b >= 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 // truncate shortens s so its display width ≤ maxW, appending "…" if cut.
 // It delegates to ansi.Truncate, which is grapheme- and ANSI-aware.
 func truncate(s string, maxW int) string {
@@ -1839,14 +1850,7 @@ func truncate(s string, maxW int) string {
 	}
 	// Printable-ASCII fast path: every byte is one column, so the truncated
 	// result is the first maxW-1 bytes plus the ellipsis.
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if b := s[i]; b < 0x20 || b >= 0x7f {
-			ascii = false
-			break
-		}
-	}
-	if ascii {
+	if isPrintableASCII(s) {
 		return s[:maxW-1] + "…"
 	}
 	return ansi.Truncate(s, maxW, "…")
@@ -1879,12 +1883,15 @@ func fitWidth(s string, w int) string {
 	}
 	sw := strWidth(s)
 	if sw > w {
-		var cut string
 		if w == 1 {
-			cut = "…"
-		} else {
-			cut = ansi.Truncate(s, w, "…")
+			return "…"
 		}
+		if isPrintableASCII(s) {
+			// Every byte is one column: first w-1 bytes plus the ellipsis
+			// has display width exactly w.
+			return s[:w-1] + "…"
+		}
+		cut := ansi.Truncate(s, w, "…")
 		if cw := strWidth(cut); cw < w {
 			return cut + strings.Repeat(" ", w-cw)
 		}
@@ -1913,12 +1920,13 @@ func fitWidthLeft(s string, w int) string {
 	}
 	sw := strWidth(s)
 	if sw > w {
-		var cut string
 		if w == 1 {
-			cut = "…"
-		} else {
-			cut = ansi.Truncate(s, w, "…")
+			return "…"
 		}
+		if isPrintableASCII(s) {
+			return s[:w-1] + "…"
+		}
+		cut := ansi.Truncate(s, w, "…")
 		if cw := strWidth(cut); cw < w {
 			return strings.Repeat(" ", w-cw) + cut
 		}
@@ -1956,14 +1964,7 @@ func wrapText(s string, maxW int) []string {
 	// Pure printable-ASCII input can be wrapped byte-wise: every byte is one
 	// display column, so column accounting and grapheme iteration reduce to
 	// an index scan.  Non-ASCII or control bytes keep the generic path.
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] >= 0x7f {
-			ascii = false
-			break
-		}
-	}
-	if ascii {
+	if isPrintableASCII(s) {
 		lines := make([]string, 0, len(s)/maxW+1)
 		for len(s) > maxW {
 			breakAt := -1

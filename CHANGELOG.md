@@ -6,6 +6,7 @@
 
 ### Added
 
+- **ASCII fast truncation in `fitWidth`/`fitWidthLeft`** — overflowing printable-ASCII text is cut to `s[:w-1] + "…"` directly instead of walking grapheme clusters; shared `isPrintableASCII` helper replaces duplicated inline checks.
 - **Direct scanning status row** — the loading status bar writes its styled row directly on TrueColor/Ascii profiles instead of re-walking an `ansiStyled` string.
 - **Row middle text overflow reuse** — `writeRowMid` builds the overflowing row from the already-resolved album/artist/title pieces instead of re-fetching them via `rowMidText`.
 - **Queue row branch order** — check the overlong-row fallback before resolving the colour profile in `renderQueueOverlay` rows.
