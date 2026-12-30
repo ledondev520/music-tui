@@ -237,7 +237,7 @@ func (a *App) renderHelpOverlay() string {
 			pad = keyColW - chipW
 		}
 		var rb strings.Builder
-		rb.Grow(2 + chipW + pad + 2 + len(action) + 32)
+		rb.Grow(2 + chipW + pad + 2 + len(action) + len(h.key) + 64)
 		rb.WriteString("  ")
 		if tc {
 			writeStyledOpen(&rb, lavender, "", true)
