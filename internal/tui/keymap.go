@@ -143,10 +143,12 @@ const (
 	actionReplayClear            ActionID = "replay.clear"
 	actionReplayRemove           ActionID = "replay.remove"
 	actionReplayUndo             ActionID = "replay.undo"
+	actionReplaySort             ActionID = "replay.sort"
 	actionTopPlayedClose         ActionID = "top_played.close"
 	actionTopPlayedPlaySel       ActionID = "top_played.play_selected"
 	actionTopPlayedClear         ActionID = "top_played.clear"
 	actionTopPlayedUndoClear     ActionID = "top_played.undo_clear"
+	actionTopPlayedSort          ActionID = "top_played.sort"
 	actionTopPlayed              ActionID = "library.top_played"
 	actionPlaylistNew            ActionID = "playlist.new"
 	actionPlaylistRename         ActionID = "playlist.rename"
@@ -433,11 +435,15 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayUndo, []string{"u"}, "u", "u", "hint_undo", "action_replay_undo", groupObject, 45,
 		allScopes(scopeOverlayRecent)),
+	b(actionReplaySort, []string{"o"}, "o", "o", "hint_sort", "action_replay_sort", groupObject, 40,
+		allScopes(scopeOverlayRecent)),
 	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedClear, []string{"C"}, "C", "C", "action_top_played_clear", "action_top_played_clear", groupObject, 47,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_top_played_undo_clear", groupObject, 46,
+		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedSort, []string{"o"}, "o", "o", "hint_sort", "action_top_played_sort", groupObject, 40,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),

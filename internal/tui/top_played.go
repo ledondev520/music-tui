@@ -342,6 +342,8 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.cmdClearPlayStats()
 	case actionTopPlayedUndoClear:
 		return a.undoTopPlayedRestore()
+	case actionTopPlayedSort:
+		a.handleTopPlayedSort()
 	}
 	return nil
 }

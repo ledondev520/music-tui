@@ -480,6 +480,8 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.cmdClearHistory()
 	case actionReplayUndo:
 		return a.undoRecentRestore()
+	case actionReplaySort:
+		a.handleRecentSort()
 	}
 	return nil
 }

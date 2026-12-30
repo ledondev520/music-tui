@@ -90,6 +90,20 @@ func (a *App) closeOverlay() {
 		a.ovlScrollRow = 0
 		return
 	}
+	switch a.activeOvl {
+	case overlayRecent:
+		// The overlay sort is a transient view; reopen in the default
+		// recent-first order.
+		if a.recentSort != recentSortRecent {
+			a.recentSort = recentSortRecent
+			a.applyRecentSortDefault()
+		}
+	case overlayTopPlayed:
+		if a.tpSort != topPlayedSortCount {
+			a.tpSort = topPlayedSortCount
+			a.applyTopPlayedSortDefault()
+		}
+	}
 	a.activeOvl = overlayNone
 	a.ovlScrollRow = 0
 }

@@ -364,6 +364,10 @@ type RecentState struct {
 	// recentTracks that pass rQuery; nil means the whole history is shown.
 	rFiltered []int
 	rQuery    string
+
+	// recentSort is the overlay's display order cycle (replay.sort).  It is
+	// reset to the default (recent first) when the overlay closes.
+	recentSort recentSortOrder
 }
 
 // undoTopPlayed is the snapshot restored by top_played.undo_clear: the full
@@ -386,7 +390,38 @@ type TopPlayedState struct {
 	tpFiltered  []int // positions into tpEntries passing tpQuery; nil = unfiltered
 	tpQuery     string
 	undoTopPlay *undoTopPlayed
+	// tpSort is the overlay's display order cycle (top_played.sort).  It is
+	// reset to the default (play count) when the overlay closes.
+	tpSort topPlayedSortOrder
 }
+
+// recentSortOrder selects the display order of the recently-played overlay.
+type recentSortOrder int
+
+const (
+	recentSortRecent recentSortOrder = iota
+	recentSortTitle
+	recentSortArtist
+	recentSortAlbum
+	recentSortFormat
+	recentSortYear
+	recentSortDuration
+	recentSortOrderCount
+)
+
+// topPlayedSortOrder selects the display order of the most-played overlay.
+type topPlayedSortOrder int
+
+const (
+	topPlayedSortCount topPlayedSortOrder = iota
+	topPlayedSortTitle
+	topPlayedSortArtist
+	topPlayedSortAlbum
+	topPlayedSortFormat
+	topPlayedSortYear
+	topPlayedSortDuration
+	topPlayedSortOrderCount
+)
 
 // LyricsState holds the lyrics for the currently playing track.
 // It is embedded in App and accessed via a.lines, a.activeIdx, etc.
