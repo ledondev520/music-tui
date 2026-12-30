@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math/rand"
+	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
 )
@@ -93,7 +94,14 @@ const trackRightColMinW = 10
 
 // trackRightColText returns the right-column text for a track row.
 func trackRightColText(t *library.Track) string {
-	return t.Format() + " " + formatDuration(t.Duration)
+	format := t.Format()
+	dur := formatDuration(t.Duration)
+	var b strings.Builder
+	b.Grow(len(format) + 1 + len(dur))
+	b.WriteString(format)
+	b.WriteByte(' ')
+	b.WriteString(dur)
+	return b.String()
 }
 
 // trackRightColW returns the width of the right format/duration column for a

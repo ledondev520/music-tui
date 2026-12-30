@@ -341,16 +341,28 @@ func (a *App) clipToTerminal(s string) string {
 	if a.W <= 0 {
 		return s
 	}
+	// Fast scan: most frames already fit, so avoid splitting into lines.
+	for i := 0; i < len(s); {
+		end := strings.IndexByte(s[i:], '\n')
+		var line string
+		if end < 0 {
+			line = s[i:]
+			i = len(s)
+		} else {
+			line = s[i : i+end]
+			i += end + 1
+		}
+		if strWidth(line) > a.W {
+			goto needClip
+		}
+	}
+	return s
+needClip:
 	lines := strings.Split(s, "\n")
-	changed := false
 	for i, line := range lines {
 		if strWidth(line) > a.W {
 			lines[i] = ansi.Truncate(line, a.W, "")
-			changed = true
 		}
-	}
-	if !changed {
-		return s
 	}
 	return strings.Join(lines, "\n")
 }
@@ -1156,7 +1168,16 @@ func fitWidth(s string, w int) string {
 	if sw == w {
 		return s
 	}
-	return s + strings.Repeat(" ", w-sw)
+	if s == "" {
+		return strings.Repeat(" ", w)
+	}
+	var b strings.Builder
+	b.Grow(len(s) + w - sw)
+	b.WriteString(s)
+	for i := w - sw; i > 0; i-- {
+		b.WriteByte(' ')
+	}
+	return b.String()
 }
 
 // fitWidthLeft is the left-padded counterpart of fitWidth, equivalent to
@@ -1181,7 +1202,16 @@ func fitWidthLeft(s string, w int) string {
 	if sw == w {
 		return s
 	}
-	return strings.Repeat(" ", w-sw) + s
+	if s == "" {
+		return strings.Repeat(" ", w)
+	}
+	var b strings.Builder
+	b.Grow(len(s) + w - sw)
+	for i := w - sw; i > 0; i-- {
+		b.WriteByte(' ')
+	}
+	b.WriteString(s)
+	return b.String()
 }
 
 // wrapText splits s into lines of at most maxW display columns.
@@ -1257,15 +1287,31 @@ func wrapText(s string, maxW int) []string {
 // Parts that are empty are omitted.  The result is used both for direct
 // display (non-selected rows) and as the Marquee source (selected row).
 func rowMidText(t library.Track) string {
-	var parts []string
-	if a := library.SanitizeDisplayText(t.Album); a != "" {
-		parts = append(parts, a)
+	album := library.SanitizeDisplayText(t.Album)
+	var artist string
+	if t.Artist != "" {
+		artist = displayArtist(t)
 	}
-	if ar := displayArtist(t); t.Artist != "" {
-		parts = append(parts, ar)
+	title := t.DisplayTitle()
+	var b strings.Builder
+	b.Grow(len(album) + len(artist) + len(title) + 6)
+	sep := false
+	if album != "" {
+		b.WriteString(album)
+		sep = true
 	}
-	parts = append(parts, t.DisplayTitle())
-	return strings.Join(parts, " · ")
+	if artist != "" {
+		if sep {
+			b.WriteString(" · ")
+		}
+		b.WriteString(artist)
+		sep = true
+	}
+	if sep {
+		b.WriteString(" · ")
+	}
+	b.WriteString(title)
+	return b.String()
 }
 
 // displayArtist returns the localised artist name for display.
