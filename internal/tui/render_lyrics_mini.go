@@ -37,11 +37,9 @@ func (a *App) renderMiniLyrics() string {
 func (a *App) buildMiniLyricsContent(w, h int) string {
 	if a.currentTrack == nil {
 		// Stopped state: no cover placeholder box — just text prompt.
-		idle := lipgloss.JoinVertical(lipgloss.Center,
-			"",
+		idle := joinVerticalCenter("",
 			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
-			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")),
-		)
+			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")))
 		return centerBlock(idle, w, h)
 	}
 
@@ -89,8 +87,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	// Controls
 	controls := a.buildControls(w)
 
-	return lipgloss.JoinVertical(lipgloss.Center,
-		"",
+	return joinVerticalCenter("",
 		lyricsContent,
 		"",
 		title,
@@ -100,6 +97,5 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 		timeStr,
 		"",
 		controls,
-		"",
-	)
+		"")
 }

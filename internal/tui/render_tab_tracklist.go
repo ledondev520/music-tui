@@ -2,8 +2,6 @@ package tui
 
 import (
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
@@ -47,7 +45,7 @@ func (a *App) renderTabBar() string {
 
 	// Pad remaining width so the tab bar spans the full terminal width.
 	return styleTabBar.Width(a.W).Render(
-		lipgloss.JoinHorizontal(lipgloss.Top, parts...),
+		joinHorizontalTop(parts...),
 	)
 }
 
@@ -72,7 +70,7 @@ func (a *App) renderNormalBody() string {
 	} else {
 		right = a.renderMiniPlayer()
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	return joinHorizontalTop(left, right)
 }
 
 // buildCollapsedPlayStatus builds a compact playback-status string that fits

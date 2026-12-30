@@ -525,7 +525,7 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	all = append(all, visibleBody...)
 	all = append(all, hintRowsRendered...)
 
-	box := styleOverlayBox.Render(lipgloss.JoinVertical(lipgloss.Left, all...))
+	box := styleOverlayBox.Render(joinVerticalLeft(all...))
 
 	// Centre the box vertically when it fits; pin to top (with margin) when
 	// the terminal is too short.

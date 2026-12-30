@@ -22,7 +22,7 @@ func (a *App) renderPlaylistTab() string {
 	} else {
 		right = a.renderMiniPlayer()
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	return joinHorizontalTop(left, right)
 }
 
 // renderPlaylistList renders the left panel of the Playlist tab.

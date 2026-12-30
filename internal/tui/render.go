@@ -301,8 +301,117 @@ func (a *App) renderUnclipped() string {
 	status := a.renderStatusBar()
 
 	return strings.Repeat("\n", topPad) +
-		lipgloss.JoinVertical(lipgloss.Left, tab, body, status)
+		joinVerticalLeft(tab, body, status)
 }
+
+// ── Join helpers ──────────────────────────────────────────────────────────────
+//
+// These are byte-identical replacements for lipgloss.JoinHorizontal(Top, ...)
+// and lipgloss.JoinVertical(Left/Center, ...) that measure line widths with
+// strWidth (ASCII fast path) instead of ansi.StringWidth on every line.
+
+func splitLines(s string) []string {
+	return strings.Split(s, "\n")
+}
+
+func widestLine(lines []string) int {
+	w := 0
+	for _, ln := range lines {
+		if lw := strWidth(ln); lw > w {
+			w = lw
+		}
+	}
+	return w
+}
+
+// joinHorizontalTop joins blocks side by side, top-aligned, padding each
+// block's lines to the block's widest line and shorter blocks with blank
+// lines at the bottom (mirrors lipgloss.JoinHorizontal(lipgloss.Top, ...)).
+func joinHorizontalTop(blocks ...string) string {
+	if len(blocks) == 0 {
+		return ""
+	}
+	if len(blocks) == 1 {
+		return blocks[0]
+	}
+	rows := make([][]string, len(blocks))
+	widths := make([]int, len(blocks))
+	height := 0
+	for i, b := range blocks {
+		rows[i] = splitLines(b)
+		widths[i] = widestLine(rows[i])
+		if len(rows[i]) > height {
+			height = len(rows[i])
+		}
+	}
+	var sb strings.Builder
+	for r := 0; r < height; r++ {
+		if r > 0 {
+			sb.WriteByte('\n')
+		}
+		for i, lines := range rows {
+			if r >= len(lines) {
+				sb.WriteString(strings.Repeat(" ", widths[i]))
+				continue
+			}
+			line := lines[r]
+			sb.WriteString(line)
+			if pad := widths[i] - strWidth(line); pad > 0 {
+				sb.WriteString(strings.Repeat(" ", pad))
+			}
+		}
+	}
+	return sb.String()
+}
+
+// joinVertical joins blocks top to bottom, padding every line to the widest
+// line across all blocks.  center mirrors joinVerticalCenter(...)
+// (odd extra columns go to the right); otherwise lines are left-aligned.
+func joinVertical(center bool, blocks ...string) string {
+	if len(blocks) == 0 {
+		return ""
+	}
+	if len(blocks) == 1 {
+		return blocks[0]
+	}
+	rows := make([][]string, len(blocks))
+	widest := 0
+	for i, b := range blocks {
+		rows[i] = splitLines(b)
+		if w := widestLine(rows[i]); w > widest {
+			widest = w
+		}
+	}
+	var sb strings.Builder
+	first := true
+	for _, lines := range rows {
+		for _, line := range lines {
+			if !first {
+				sb.WriteByte('\n')
+			}
+			first = false
+			w := widest - strWidth(line)
+			if w <= 0 {
+				sb.WriteString(line)
+				continue
+			}
+			if center {
+				// lipgloss: split = round(w/2) on the left, the rest right.
+				left := (w + 1) / 2
+				sb.WriteString(strings.Repeat(" ", left))
+				sb.WriteString(line)
+				sb.WriteString(strings.Repeat(" ", w-left))
+			} else {
+				sb.WriteString(line)
+				sb.WriteString(strings.Repeat(" ", w))
+			}
+		}
+	}
+	return sb.String()
+}
+
+func joinVerticalLeft(blocks ...string) string   { return joinVertical(false, blocks...) }
+func joinVerticalCenter(blocks ...string) string { return joinVertical(true, blocks...) }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

@@ -14,11 +14,11 @@ func (a *App) renderFullscreen() string {
 	body := left
 	if a.fullLyricsVisible() {
 		right := a.renderFullLyrics()
-		body = lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+		body = joinHorizontalTop(left, right)
 	}
 	status := a.renderStatusBar()
 	return strings.Repeat("\n", topPad) +
-		lipgloss.JoinVertical(lipgloss.Left, body, status)
+		joinVerticalLeft(body, status)
 }
 
 func (a *App) renderFullPlayer() string {
@@ -86,8 +86,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	controls := a.buildControls(w)
 
 	// Stack without any hardcoded blank lines — Place will centre the block.
-	block := lipgloss.JoinVertical(lipgloss.Center,
-		coverLine,
+	block := joinVerticalCenter(coverLine,
 		"",
 		title,
 		artist,
@@ -96,8 +95,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 		barLine,
 		timeLine,
 		"",
-		controls,
-	)
+		controls)
 
 	return centerBlock(block, w, h)
 }
@@ -121,13 +119,11 @@ func (a *App) renderFullLyrics() string {
 		spinner := styleLyricNormal.Render(lyricsLoadingText())
 		lyricsContent = centerBlock(spinner, innerW, lyricsH)
 	case len(a.lines) == 0:
-		placeholder := lipgloss.JoinVertical(lipgloss.Center,
-			// lyricsNoneText() includes the icon prefix; strip it for the fullscreen
+		placeholder := joinVerticalCenter( // lyricsNoneText() includes the icon prefix; strip it for the fullscreen
 			// placeholder since the panel header already shows the lyrics icon.
 			styleLyricNormal.Render(T("no_lyrics")),
 			"",
-			styleOverlayMuted.Render(T("lyrics_hint_lrc")),
-		)
+			styleOverlayMuted.Render(T("lyrics_hint_lrc")))
 		lyricsContent = centerBlock(placeholder, innerW, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(innerW, lyricsH)

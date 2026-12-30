@@ -24,11 +24,9 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	// Stopped state: do NOT show the cover art placeholder box.
 	// Just show the text prompt so the UI is clean and consistent.
 	if a.currentTrack == nil {
-		idle := lipgloss.JoinVertical(lipgloss.Center,
-			"",
+		idle := joinVerticalCenter("",
 			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
-			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")),
-		)
+			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")))
 		return centerBlock(idle, w, h)
 	}
 
@@ -83,8 +81,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	// Controls
 	controls := a.buildControls(w)
 
-	return lipgloss.JoinVertical(lipgloss.Center,
-		coverLine,
+	return joinVerticalCenter(coverLine,
 		"",
 		title,
 		meta,
@@ -96,8 +93,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 		bar,
 		timeStr,
 		"",
-		controls,
-	)
+		controls)
 }
 
 // currentLyricPreview returns the single lyric line shown in the mini player:
