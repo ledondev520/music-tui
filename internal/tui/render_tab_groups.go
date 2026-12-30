@@ -129,6 +129,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	}
 
 	start, end := visibleWindow(a.groupCursor, len(groups), maxRows)
+	visible := end - start
+	if visible < 0 {
+		visible = 0
+	}
+	sb.Grow(innerW*(visible+2) + 256)
 	for i := start; i < end; i++ {
 		g := groups[i]
 		isSelected := i == a.groupCursor
