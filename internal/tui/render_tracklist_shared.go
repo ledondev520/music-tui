@@ -44,11 +44,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		if a.currentTrack != nil {
 			playPos = ctx.PlayingPos(a.currentTrack.ID)
 		}
-		if playPos >= 0 {
-			countText = fmt.Sprintf("  "+T("library_count_playing"), playPos+1, total)
-		} else {
-			countText = fmt.Sprintf("  "+T("library_count"), total)
-		}
+		countText = trackListCountText(playPos, total)
 		count := ansiStyled(countText, overlay0, "", false)
 
 		// Active search filter: keep it visible after the input closes so the
@@ -265,4 +261,48 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 
 	content := strings.TrimRight(sb.String(), "\n")
 	return renderPanelBorder(content, innerW, innerH)
+}
+
+// splitTwoCountTemplate splits a template with exactly two %d placeholders
+// and no other % verbs into its pre, middle and suffix parts.
+func splitTwoCountTemplate(tmpl string) (pre, mid, suf string, ok bool) {
+	if strings.Count(tmpl, "%d") != 2 || strings.Count(tmpl, "%") != 2 {
+		return "", "", "", false
+	}
+	first := strings.Index(tmpl, "%d")
+	pre = tmpl[:first]
+	rest := tmpl[first+2:]
+	second := strings.Index(rest, "%d")
+	if second < 0 {
+		return "", "", "", false
+	}
+	return pre, rest[:second], rest[second+2:], true
+}
+
+// trackListCountText formats the header track-count annotation:
+// "  N/M tracks" while a playing track is visible, otherwise "  N tracks".
+// The localized templates are split and the numbers written with
+// writeIntBytes; unexpected templates fall back to fmt.Sprintf.
+func trackListCountText(playPos, total int) string {
+	var sb strings.Builder
+	sb.Grow(32)
+	sb.WriteString("  ")
+	if playPos >= 0 {
+		if pre, mid, suf, ok := splitTwoCountTemplate(T("library_count_playing")); ok {
+			sb.WriteString(pre)
+			writeIntBytes(&sb, playPos+1)
+			sb.WriteString(mid)
+			writeIntBytes(&sb, total)
+			sb.WriteString(suf)
+			return sb.String()
+		}
+		return fmt.Sprintf("  "+T("library_count_playing"), playPos+1, total)
+	}
+	if pre, suf, ok := splitCountTemplate(T("library_count")); ok {
+		sb.WriteString(pre)
+		writeIntBytes(&sb, total)
+		sb.WriteString(suf)
+		return sb.String()
+	}
+	return fmt.Sprintf("  "+T("library_count"), total)
 }

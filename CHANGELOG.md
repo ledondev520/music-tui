@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Template-driven track-count header** — `renderSharedTrackList` formats the "N tracks" / "N/M tracks" annotation by splitting the localized template and writing integers directly instead of `fmt.Sprintf` per frame (`BenchmarkViewNormal10K`: 31 → 30 allocs/op).
 - **Single-pass block centring** — `centerBlock` applies horizontal and vertical padding in one pre-sized builder instead of building the block twice (`BenchmarkRenderQueueOverlay200`: 40 → 39 allocs/op, ~28.0KB → ~21.9KB/op; `BenchmarkRenderSettingsOverlay`: 49 → 48 allocs/op, ~25.9KB → ~20.5KB/op).
 - **In-place decorated lyric rows** — active and browse-cursor lyric rows write straight into the lyrics scroll builder instead of returning an intermediate row string (`BenchmarkViewFullscreen10K`: 32 → 31 allocs/op, ~71.0KB → ~69.6KB/op).
 - **Single-builder playback controls bar** — `buildControls` measures the control segments once and writes the centred bar straight into one pre-sized builder instead of building the line and re-centring it (`BenchmarkViewNormal10K`: 32 → 31 allocs/op; `BenchmarkViewFullscreen10K`: 33 → 32 allocs/op).
