@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -227,6 +228,97 @@ func (s *Store) GetPlaylistByName(name string) (Playlist, error) {
 	}
 	p.CreatedAt = time.Unix(ts, 0)
 	return p, nil
+}
+
+// ImportPlaylist creates a new playlist named name containing the library
+// tracks whose path appears in paths, in the order of first appearance.
+// Unmatched paths are ignored.  When name is already taken a numeric suffix
+// (" (2)", " (3)"...) is appended.  It returns the created playlist and the
+// number of matched tracks; an empty name is an error.
+func (s *Store) ImportPlaylist(name string, paths []string) (Playlist, int, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playlist{}, 0, fmt.Errorf("import playlist: empty name")
+	}
+	rows, err := s.db.Query(`SELECT id, path FROM tracks`)
+	if err != nil {
+		return Playlist{}, 0, fmt.Errorf("import playlist tracks: %w", err)
+	}
+	byPath := make(map[string]string)
+	for rows.Next() {
+		var id, p string
+		if err := rows.Scan(&id, &p); err != nil {
+			_ = rows.Close()
+			return Playlist{}, 0, fmt.Errorf("import playlist scan: %w", err)
+		}
+		byPath[p] = id
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return Playlist{}, 0, fmt.Errorf("import playlist rows: %w", err)
+	}
+	_ = rows.Close()
+
+	seen := make(map[string]bool)
+	var ids []string
+	for _, p := range paths {
+		id, ok := byPath[p]
+		if !ok || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+
+	newName := name
+	for n := 2; ; n++ {
+		var count int
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+		).Scan(&count); err != nil {
+			return Playlist{}, 0, fmt.Errorf("import playlist name check: %w", err)
+		}
+		if count == 0 {
+			break
+		}
+		newName = fmt.Sprintf("%s (%d)", name, n)
+	}
+
+	pl, err := s.CreatePlaylist(newName)
+	if err != nil {
+		return Playlist{}, 0, err
+	}
+	if len(ids) == 0 {
+		return pl, 0, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("import playlist begin: %w", err)
+	}
+	stmt, err := tx.Prepare(
+		`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+	)
+	if err != nil {
+		_ = tx.Rollback()
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("import playlist prepare: %w", err)
+	}
+	for i, id := range ids {
+		if _, err := stmt.Exec(pl.ID, id, i); err != nil {
+			_ = stmt.Close()
+			_ = tx.Rollback()
+			_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+			return Playlist{}, 0, fmt.Errorf("import playlist insert: %w", err)
+		}
+	}
+	_ = stmt.Close()
+	if err := tx.Commit(); err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("import playlist commit: %w", err)
+	}
+	pl.TrackCount = len(ids)
+	return pl, len(ids), nil
 }
 
 // DeletePlaylist removes a playlist and all of its track associations.

@@ -383,3 +383,70 @@ func TestDefaultExportPathSanitizesName(t *testing.T) {
 		t.Fatalf("defaultExportPath = %q", got)
 	}
 }
+
+func TestParseArgsImportPlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	got := parseArgsFull([]string{"--import-playlist", "/tmp/mix.m3u", "--import-name", "Road"}, &out, &errOut)
+	if !got.run || got.code != 0 || got.importPlaylist != "/tmp/mix.m3u" || got.importName != "Road" {
+		t.Fatalf("parseArgsFull = %+v", got)
+	}
+	var out2, errOut2 bytes.Buffer
+	bad := parseArgsFull([]string{"--import-name", "X"}, &out2, &errOut2)
+	if bad.run || bad.code == 0 {
+		t.Fatalf("import-name without playlist should fail: %+v", bad)
+	}
+	if !strings.Contains(errOut2.String(), "--import-playlist") {
+		t.Fatalf("error output = %q", errOut2.String())
+	}
+	var out3, errOut3 bytes.Buffer
+	if code := parseArgsFull([]string{"--help"}, &out3, &errOut3).code; code != 0 || !strings.Contains(out3.String(), "--import-playlist") {
+		t.Fatalf("help missing import options, code=%d out=%q", code, out3.String())
+	}
+}
+
+func TestRunImportPlaylistCreatesPlaylist(t *testing.T) {
+	st := openTestStore(t)
+	dir := t.TempDir()
+	for _, id := range []string{"t1", "t2"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: filepath.Join(dir, id+".mp3"), Title: "T " + id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m3u := filepath.Join(dir, "Mix.m3u")
+	if err := os.WriteFile(m3u, []byte(filepath.Join(dir, "t1.mp3")+"\n"+filepath.Join(dir, "t2.mp3")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runImportPlaylist(st, m3u, "", &stdout, &stderr); code != 0 {
+		t.Fatalf("import code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Imported 2 tracks into Mix") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	pl, err := st.GetPlaylistByName("Mix")
+	if err != nil {
+		t.Fatalf("imported playlist missing: %v", err)
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 2 {
+		t.Fatalf("tracks = %d, want 2", len(tracks))
+	}
+	// Custom name and suffix on conflict.
+	stdout.Reset()
+	stderr.Reset()
+	if code := runImportPlaylist(st, m3u, "Mix", &stdout, &stderr); code != 0 {
+		t.Fatalf("second import code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "into Mix (2)") {
+		t.Fatalf("second stdout = %q", stdout.String())
+	}
+	// Missing file fails.
+	stdout.Reset()
+	stderr.Reset()
+	if code := runImportPlaylist(st, filepath.Join(dir, "nope.m3u"), "", &stdout, &stderr); code == 0 {
+		t.Fatal("missing m3u should fail")
+	}
+	if !strings.Contains(stderr.String(), "read m3u") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}

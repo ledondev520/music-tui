@@ -105,6 +105,12 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			a.ovlScrollRow = 0
 			a.deletePlaylistID = pl.ID
 		}
+	case actionPlaylistImport:
+		a.inputMode = playlistInputImport
+		a.renamePlaylistID = ""
+		a.nameInput.SetValue("")
+		a.nameInput.Placeholder = T("playlist_import_prompt")
+		return a.nameInput.Focus()
 	case actionPlaylistExport:
 		pl := a.currentPlaylist()
 		if pl.ID == "" {
@@ -173,6 +179,9 @@ func (a *App) handleNameInputAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		if prevMode == playlistInputCreate {
 			return a.cmdCreatePlaylist(name)
+		}
+		if prevMode == playlistInputImport {
+			return a.cmdImportPlaylist(name, library.M3UImportName(name))
 		}
 		if targetID == "" {
 			// Hand-built test states may enter rename mode without an ID.

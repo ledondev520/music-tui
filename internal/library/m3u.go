@@ -1,7 +1,9 @@
 package library
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,4 +94,67 @@ func WriteM3U(path string, tracks []Track) error {
 		return fmt.Errorf("m3u rename: %w", err)
 	}
 	return nil
+}
+
+// ParseM3UReader reads an M3U playlist from r and returns the track paths in
+// order of first appearance.  Blank lines and lines starting with "#"
+// (#EXTM3U, #EXTINF, comments) are ignored; duplicate paths are dropped.
+func ParseM3UReader(r io.Reader) ([]string, error) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	seen := make(map[string]bool)
+	var paths []string
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if seen[line] {
+			continue
+		}
+		seen[line] = true
+		paths = append(paths, line)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("parse m3u: %w", err)
+	}
+	return paths, nil
+}
+
+// ParseM3U parses the M3U file at path.  Relative entries are resolved
+// against the directory containing the playlist so exported or hand-written
+// playlists with relative paths still match the library; URLs (containing
+// "://") are returned unchanged.
+func ParseM3U(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := ParseM3UReader(f)
+	if err != nil {
+		return nil, err
+	}
+	base := filepath.Dir(path)
+	if abs, err := filepath.Abs(base); err == nil {
+		base = abs
+	}
+	for i, p := range raw {
+		if strings.Contains(p, "://") || filepath.IsAbs(p) {
+			continue
+		}
+		raw[i] = filepath.Clean(filepath.Join(base, p))
+	}
+	return raw, nil
+}
+
+// M3UImportName derives a playlist name from an M3U file path: the base name
+// without its extension, falling back to "imported" when empty.
+func M3UImportName(path string) string {
+	base := filepath.Base(strings.TrimSpace(path))
+	name := strings.TrimSpace(strings.TrimSuffix(base, filepath.Ext(base)))
+	if name == "" || name == "." || name == string(filepath.Separator) {
+		return "imported"
+	}
+	return name
 }

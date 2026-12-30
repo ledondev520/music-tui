@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -1111,5 +1112,48 @@ func TestDuplicatePlaylistErrorsAndFavorites(t *testing.T) {
 	tracks, _ := st.GetPlaylistTracks(cp.ID)
 	if len(tracks) != 1 || tracks[0].ID != "f1" {
 		t.Fatalf("favorites copy tracks = %+v", tracks)
+	}
+}
+
+func TestImportPlaylistMatchesPathsInOrder(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, count, err := st.ImportPlaylist("Mix", []string{"/music/c.mp3", "/nope.mp3", "/music/a.mp3", "/music/c.mp3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 2 {
+		t.Fatalf("count = %d, want 2", count)
+	}
+	if pl.Name != "Mix" {
+		t.Fatalf("name = %q", pl.Name)
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	var ids []string
+	for _, tr := range tracks {
+		ids = append(ids, tr.ID)
+	}
+	if strings.Join(ids, ",") != "c,a" {
+		t.Fatalf("imported ids = %v, want [c a]", ids)
+	}
+	// Second import with the same name gets a numeric suffix.
+	pl2, _, err := st.ImportPlaylist("Mix", []string{"/music/b.mp3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pl2.Name != "Mix (2)" {
+		t.Fatalf("second name = %q, want Mix (2)", pl2.Name)
+	}
+	// Zero matches still creates an empty playlist.
+	pl3, count3, err := st.ImportPlaylist("Empty Mix", []string{"/missing.mp3"})
+	if err != nil || count3 != 0 || pl3.TrackCount != 0 {
+		t.Fatalf("empty import = %+v count=%d err=%v", pl3, count3, err)
+	}
+	if _, _, err := st.ImportPlaylist("   ", []string{"/music/a.mp3"}); err == nil {
+		t.Fatal("blank name should error")
 	}
 }

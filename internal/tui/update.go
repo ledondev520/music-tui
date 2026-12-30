@@ -386,6 +386,23 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case noopMsg:
 		return a, nil
 
+	case playlistImportedMsg:
+		if msg.err != nil {
+			a.statusMsg = fmt.Sprintf(T("playlist_import_error"), msg.err.Error())
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		prevPlID := a.currentPlaylist().ID
+		a.playlists = msg.playlists
+		a.refreshPlaylistListFilter(prevPlID)
+		a.focusPlaylistInList(msg.playlistID)
+		a.clampPlaylistCursor()
+		a.syncPlaylistRowMarquee()
+		a.refreshPlListMaxColW()
+		a.statusMsg = fmt.Sprintf(T("playlist_imported"), msg.count, msg.name)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case playlistExportedMsg:
 		if msg.err != nil {
 			a.statusMsg = fmt.Sprintf(T("playlist_export_error"), msg.err.Error())

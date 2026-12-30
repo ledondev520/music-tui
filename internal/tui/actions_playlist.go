@@ -142,6 +142,35 @@ func (a *App) cmdExportPlaylist(playlistID, name string) tea.Cmd {
 	}
 }
 
+// playlistImportedMsg carries the result of importing an M3U file.
+type playlistImportedMsg struct {
+	playlists  []store.Playlist
+	playlistID string
+	name       string
+	count      int
+	err        error
+}
+
+// cmdImportPlaylist parses the M3U file at path and creates a playlist named
+// name from the library tracks whose paths match its entries.
+func (a *App) cmdImportPlaylist(path, name string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistImportedMsg{err: fmt.Errorf("no store")}
+		}
+		paths, err := library.ParseM3U(path)
+		if err != nil {
+			return playlistImportedMsg{err: err}
+		}
+		pl, count, err := a.st.ImportPlaylist(name, paths)
+		if err != nil {
+			return playlistImportedMsg{err: err}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistImportedMsg{playlists: pls, playlistID: pl.ID, name: pl.Name, count: count, err: err}
+	}
+}
+
 // cmdRenamePlaylist renames the playlist with id and reloads the list.
 func (a *App) cmdRenamePlaylist(id, name string) tea.Cmd {
 	return func() tea.Msg {

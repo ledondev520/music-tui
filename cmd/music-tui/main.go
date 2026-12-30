@@ -81,6 +81,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.importPlaylist != "" {
+		code := runImportPlaylist(st, cli.importPlaylist, cli.importName, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -213,6 +218,8 @@ type cliArgs struct {
 	code           int
 	exportPlaylist string // playlist name for --export-playlist mode
 	exportOut      string // output path for --export-out
+	importPlaylist string // M3U path for --import-playlist mode
+	importName     string // optional playlist name for --import-name
 }
 
 func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
@@ -224,13 +231,17 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
+	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
+	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
 			"  -h, --help                 print this help and exit\n" +
 			"  -v, --version              print version and exit\n" +
 			"  --export-playlist <name>   export the named playlist to M3U and exit\n" +
-			"  --export-out <path>        output path for --export-playlist\n"
+			"  --export-out <path>        output path for --export-playlist\n" +
+			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
+			"  --import-name <name>       playlist name for --import-playlist\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -251,6 +262,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist\n")
 		return cliArgs{code: 2}
 	}
+	if *importName != "" && *importPlaylist == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
+		return cliArgs{code: 2}
+	}
 	rest := fs.Args()
 	if len(rest) > 1 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
@@ -260,7 +275,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName}
 }
 
 func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
@@ -278,7 +293,28 @@ func defaultExportPath(name string) string {
 	return filepath.Join(dir, "exports", library.SanitizeFilename(name)+".m3u")
 }
 
-// runExportPlaylist writes the named playlist to an M3U file and prints a
+// runImportPlaylist parses the M3U file at path and creates a new playlist
+// (named name, or derived from the file name when empty), printing a
+// one-line summary.  It returns the process exit code.
+func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Writer) int {
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
+		return 1
+	}
+	if strings.TrimSpace(name) == "" {
+		name = library.M3UImportName(path)
+	}
+	pl, count, err := st.ImportPlaylist(name, paths)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Imported %d tracks into %s\n", count, pl.Name)
+	return 0
+}
+
+// runExportPlaylist writes the named playlist to a M3U file and prints a
 // one-line summary.  It returns the process exit code.  The lookup accepts
 // the built-in Favorites name ("favorites") in addition to stored names.
 func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.Writer) int {

@@ -188,9 +188,14 @@ func (a *App) syncAddInputWidth(innerW int) {
 
 // syncNameInputWidth sizes the inline playlist name input.
 func (a *App) syncNameInputWidth(innerW int) {
-	prompt := T("playlist_new_prompt")
-	if a.inputMode == playlistInputRename {
+	var prompt string
+	switch a.inputMode {
+	case playlistInputRename:
 		prompt = T("playlist_rename_prompt")
+	case playlistInputImport:
+		prompt = T("playlist_import_prompt")
+	default:
+		prompt = T("playlist_new_prompt")
 	}
 	promptW := strWidth(ansiStyled(prompt+": ", yellow, "", true)) + strWidth(a.nameInput.Prompt)
 	a.nameInput.Width = maxInt(innerW-promptW-1, 1)

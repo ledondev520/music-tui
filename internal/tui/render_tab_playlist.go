@@ -143,9 +143,14 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	// Inline input (new / rename).
 	inputLines := 0
 	if a.inputMode != playlistInputNone {
-		prompt := T("playlist_new_prompt")
-		if a.inputMode == playlistInputRename {
+		var prompt string
+		switch a.inputMode {
+		case playlistInputRename:
 			prompt = T("playlist_rename_prompt")
+		case playlistInputImport:
+			prompt = T("playlist_import_prompt")
+		default:
+			prompt = T("playlist_new_prompt")
 		}
 		promptText := ansiStyled(prompt+": ", yellow, "", true)
 		a.syncNameInputWidth(innerW)

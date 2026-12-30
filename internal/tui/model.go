@@ -256,6 +256,7 @@ const (
 	playlistInputNone   playlistInputMode = iota // no input active
 	playlistInputCreate                          // creating a new playlist
 	playlistInputRename                          // renaming the selected playlist
+	playlistInputImport                          // importing an M3U file path
 )
 
 // ── Play mode ────────────────────────────────────────────────────────────────
