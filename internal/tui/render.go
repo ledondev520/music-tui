@@ -210,15 +210,22 @@ func centerLines(s string, w int, fg string, bold bool) string {
 	if strings.ContainsAny(s, "\t\r") {
 		return lipglossCenterFallback(s, w, fg, bold)
 	}
-	lines := strings.Split(s, "\n")
 	widest := 0
-	widths := make([]int, len(lines))
-	for i, ln := range lines {
-		lw := strWidth(ln)
-		widths[i] = lw
-		if lw > widest {
+	nLines := 1
+	for start := 0; ; {
+		end := strings.IndexByte(s[start:], '\n')
+		ln := s[start:]
+		if end >= 0 {
+			ln = s[start : start+end]
+			nLines++
+		}
+		if lw := strWidth(ln); lw > widest {
 			widest = lw
 		}
+		if end < 0 {
+			break
+		}
+		start += end + 1
 	}
 	if w > 0 && widest > w {
 		return lipglossCenterFallback(s, w, fg, bold)
@@ -228,13 +235,19 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		target = w
 	}
 	var sb strings.Builder
-	sb.Grow(len(s) + target*len(lines) + 20*len(lines))
-	for i, ln := range lines {
-		if i > 0 {
+	sb.Grow(len(s) + target*nLines + 20*nLines)
+	for start := 0; ; {
+		end := strings.IndexByte(s[start:], '\n')
+		ln := s[start:]
+		if end >= 0 {
+			ln = s[start : start+end]
+		}
+		if start > 0 {
 			sb.WriteByte('\n')
 		}
-		left := (target - widths[i]) / 2
-		right := target - widths[i] - left
+		lw := strWidth(ln)
+		left := (target - lw) / 2
+		right := target - lw - left
 		if left > 0 {
 			sb.WriteString(strings.Repeat(" ", left))
 		}
@@ -246,6 +259,10 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		if right > 0 {
 			sb.WriteString(strings.Repeat(" ", right))
 		}
+		if end < 0 {
+			break
+		}
+		start += end + 1
 	}
 	return sb.String()
 }
@@ -553,6 +570,32 @@ func joinHorizontalTop(blocks ...string) string {
 	if len(blocks) == 1 {
 		return blocks[0]
 	}
+	// Single-line blocks (the common case for bars and chips): no line
+	// slicing, one output row.
+	multi := false
+	for _, b := range blocks {
+		if strings.IndexByte(b, '\n') >= 0 {
+			multi = true
+			break
+		}
+	}
+	if !multi {
+		widths := make([]int, len(blocks))
+		total := 0
+		for i, b := range blocks {
+			widths[i] = strWidth(b)
+			total += widths[i]
+		}
+		var sb strings.Builder
+		sb.Grow(total)
+		for i, b := range blocks {
+			sb.WriteString(b)
+			if pad := widths[i] - strWidth(b); pad > 0 {
+				sb.WriteString(strings.Repeat(" ", pad))
+			}
+		}
+		return sb.String()
+	}
 	rows := make([][]string, len(blocks))
 	widths := make([]int, len(blocks))
 	height := 0
@@ -563,7 +606,12 @@ func joinHorizontalTop(blocks ...string) string {
 			height = len(rows[i])
 		}
 	}
+	total := 0
+	for _, w := range widths {
+		total += w
+	}
 	var sb strings.Builder
+	sb.Grow(total*height + height)
 	for r := 0; r < height; r++ {
 		if r > 0 {
 			sb.WriteByte('\n')
@@ -593,18 +641,37 @@ func joinVertical(center bool, blocks ...string) string {
 	if len(blocks) == 1 {
 		return blocks[0]
 	}
-	rows := make([][]string, len(blocks))
 	widest := 0
-	for i, b := range blocks {
-		rows[i] = splitLines(b)
-		if w := widestLine(rows[i]); w > widest {
-			widest = w
+	nLines := 0
+	total := 0
+	for _, b := range blocks {
+		nLines += strings.Count(b, "\n") + 1
+		total += len(b)
+		for start := 0; ; {
+			end := strings.IndexByte(b[start:], '\n')
+			line := b[start:]
+			if end >= 0 {
+				line = b[start : start+end]
+			}
+			if w := strWidth(line); w > widest {
+				widest = w
+			}
+			if end < 0 {
+				break
+			}
+			start += end + 1
 		}
 	}
 	var sb strings.Builder
+	sb.Grow(total + (widest+1)*nLines)
 	first := true
-	for _, lines := range rows {
-		for _, line := range lines {
+	for _, b := range blocks {
+		for start := 0; ; {
+			end := strings.IndexByte(b[start:], '\n')
+			line := b[start:]
+			if end >= 0 {
+				line = b[start : start+end]
+			}
 			if !first {
 				sb.WriteByte('\n')
 			}
@@ -612,9 +679,7 @@ func joinVertical(center bool, blocks ...string) string {
 			w := widest - strWidth(line)
 			if w <= 0 {
 				sb.WriteString(line)
-				continue
-			}
-			if center {
+			} else if center {
 				// lipgloss: split = round(w/2) on the left, the rest right.
 				left := (w + 1) / 2
 				sb.WriteString(strings.Repeat(" ", left))
@@ -624,6 +689,10 @@ func joinVertical(center bool, blocks ...string) string {
 				sb.WriteString(line)
 				sb.WriteString(strings.Repeat(" ", w))
 			}
+			if end < 0 {
+				break
+			}
+			start += end + 1
 		}
 	}
 	return sb.String()
@@ -1064,7 +1133,7 @@ func measurePanelLines(content string, innerW int) ([]int, bool) {
 			if j >= len(content) || content[j] != 'm' {
 				return nil, false
 			}
-			styleActive = sgrLeavesStyle(content[i+2:j], styleActive)
+			styleActive = sgrLeavesStyle(content[i+2 : j])
 			i = j + 1
 		case b >= 0x20 && b < 0x7f:
 			start := i
@@ -1096,21 +1165,30 @@ func panelBorderFits(content string, innerW int) bool {
 	return ok
 }
 
-// sgrLeavesStyle updates the active-style flag for one SGR parameter list
-// (the bytes between ESC[ and the final m): a reset ("", "0") clears it and
-// any other parameter applies a style.
-func sgrLeavesStyle(params string, active bool) bool {
+// sgrLeavesStyle reports whether one SGR parameter list (the bytes between
+// ESC[ and the final m) leaves a style active: the last parameter decides —
+// a reset ("", "0") clears the style, any other parameter applies one.
+func sgrLeavesStyle(params string) bool {
 	if params == "" {
 		return false
 	}
-	for _, p := range strings.Split(params, ";") {
-		if p == "" || p == "0" {
-			active = false
-		} else {
-			active = true
+	cur := false
+	for start := 0; ; {
+		end := strings.IndexByte(params[start:], ';')
+		p := params[start:]
+		if end >= 0 {
+			p = params[start : start+end]
 		}
+		if p == "" || p == "0" {
+			cur = false
+		} else {
+			cur = true
+		}
+		if end < 0 {
+			return cur
+		}
+		start += end + 1
 	}
-	return active
 }
 
 // centerBlock centres content horizontally and vertically inside a block of
@@ -1120,25 +1198,41 @@ func sgrLeavesStyle(params string, active bool) bool {
 // spaces directly, skipping lipgloss' per-line ansi.StringWidth pass and
 // whitespace style allocations.
 func centerBlock(content string, w, h int) string {
-	lines := strings.Split(content, "\n")
 	widest := 0
-	widths := make([]int, len(lines))
-	for i, ln := range lines {
-		lw := strWidth(ln)
-		widths[i] = lw
-		if lw > widest {
+	nLines := 1
+	for start := 0; ; {
+		end := strings.IndexByte(content[start:], '\n')
+		ln := content[start:]
+		if end >= 0 {
+			ln = content[start : start+end]
+			nLines++
+		}
+		if lw := strWidth(ln); lw > widest {
 			widest = lw
 		}
+		if end < 0 {
+			break
+		}
+		start += end + 1
 	}
+	lines := nLines
 	placedW := widest
 	if gap := w - widest; gap > 0 {
 		placedW = w
 		var b strings.Builder
-		b.Grow(len(content) + w*widest - sumInts(widths) + len(lines))
-		for i, ln := range lines {
+		b.Grow(len(content) + w*nLines)
+		for start := 0; ; {
+			end := strings.IndexByte(content[start:], '\n')
+			ln := content[start:]
+			if end >= 0 {
+				ln = content[start : start+end]
+			}
+			if start > 0 {
+				b.WriteByte('\n')
+			}
 			// lipgloss: totalGap = gap + (widest - lineWidth) = w - lineWidth,
 			// split = round(totalGap/2) goes right, the rest goes left.
-			total := w - widths[i]
+			total := w - strWidth(ln)
 			right := (total + 1) / 2
 			left := total - right
 			if left > 0 {
@@ -1148,13 +1242,14 @@ func centerBlock(content string, w, h int) string {
 			if right > 0 {
 				b.WriteString(strings.Repeat(" ", right))
 			}
-			if i < len(lines)-1 {
-				b.WriteByte('\n')
+			if end < 0 {
+				break
 			}
+			start += end + 1
 		}
 		content = b.String()
 	}
-	if gap := h - len(lines); gap > 0 {
+	if gap := h - lines; gap > 0 {
 		spilt := (gap + 1) / 2
 		top := gap - spilt
 		bottom := gap - top
@@ -1173,14 +1268,6 @@ func centerBlock(content string, w, h int) string {
 		content = b.String()
 	}
 	return content
-}
-
-func sumInts(xs []int) int {
-	n := 0
-	for _, v := range xs {
-		n += v
-	}
-	return n
 }
 
 // clipToWidth truncates a styled row to w visible columns without

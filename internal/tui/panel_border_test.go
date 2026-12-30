@@ -72,7 +72,7 @@ func TestSGRLeavesStyle(t *testing.T) {
 		{"31;0;1;4", true, true},
 	}
 	for _, tc := range cases {
-		if got := sgrLeavesStyle(tc.params, tc.in); got != tc.want {
+		if got := sgrLeavesStyle(tc.params); got != tc.want {
 			t.Errorf("sgrLeavesStyle(%q, %v) = %v, want %v", tc.params, tc.in, got, tc.want)
 		}
 	}
