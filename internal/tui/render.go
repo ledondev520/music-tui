@@ -292,6 +292,74 @@ func mauveBorderEdgesFor(w int) mauveBorderEdges {
 
 var overlayBorderGlyph = lipgloss.NewStyle().Foreground(lipgloss.Color(mauve))
 
+// writeStyled appends the concatenation of parts styled with ansiStyled's
+// exact SGR bytes directly to b, avoiding an intermediate joined string and
+// styled copy on the per-row render path.
+func writeStyled(b *strings.Builder, fg, bg string, bold bool, parts ...string) {
+	if fg == "" && bg == "" && !bold {
+		for _, p := range parts {
+			b.WriteString(p)
+		}
+		return
+	}
+	switch lipgloss.ColorProfile().Name() {
+	case "Ascii":
+		for _, p := range parts {
+			b.WriteString(p)
+		}
+		return
+	case "TrueColor":
+		b.WriteString("\x1b[")
+		first := true
+		if bold {
+			b.WriteByte('1')
+			first = false
+		}
+		if fg != "" {
+			if !first {
+				b.WriteByte(';')
+			}
+			writeHexColor(b, "38;2;", fg)
+			first = false
+		}
+		if bg != "" {
+			if !first {
+				b.WriteByte(';')
+			}
+			writeHexColor(b, "48;2;", bg)
+		}
+		b.WriteByte('m')
+		for _, p := range parts {
+			b.WriteString(p)
+		}
+		b.WriteString("\x1b[0m")
+		return
+	}
+	b.WriteString(ansiStyled(strings.Join(parts, ""), fg, bg, bold))
+}
+
+// panelDividerCache caches the styled horizontal divider row of a panel by
+// profile and width (used by the track-list header and similar panels).
+var panelDividerCache sync.Map // [2]any{profile string, w int} -> string
+
+// dividerRow returns the styled "─" run of width w in the given colour,
+// cached by profile, colour and width.
+func dividerRow(w int, colour string) string {
+	if w < 0 {
+		w = 0
+	}
+	key := [3]any{lipgloss.ColorProfile().Name(), colour, w}
+	if v, ok := panelDividerCache.Load(key); ok {
+		return v.(string)
+	}
+	s := ansiStyled(strings.Repeat("─", w), colour, "", false)
+	panelDividerCache.Store(key, s)
+	return s
+}
+
+// panelDividerRow returns the surface1-styled "─" run of width w.
+func panelDividerRow(w int) string { return dividerRow(w, surface1) }
+
 // renderOverlayBox draws rows inside the overlay box: rounded mauve border,
 // one blank row of vertical padding and two columns of side padding, every
 // row padded to innerW.  It matches

@@ -31,7 +31,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 	var sb strings.Builder
 	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
+	sb.WriteString(panelDividerRow(innerW) + "\n")
 
 	const headerLines = 2
 	maxRows := innerH - headerLines

@@ -106,7 +106,7 @@ func (a *App) renderFullLyrics() string {
 	}
 
 	header := ansiStyled(iconWithSpace(iconLyrics())+T("lyrics_panel_title"), lavender, "", true) + "\n" +
-		ansiStyled(strings.Repeat("─", innerW), surface1, "", false)
+		panelDividerRow(innerW)
 
 	var lyricsContent string
 	switch {

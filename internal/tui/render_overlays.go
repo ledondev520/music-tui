@@ -122,7 +122,7 @@ func (a *App) renderHelpOverlay() string {
 		actionW = 8
 	}
 
-	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
+	div := dividerRow(innerW, overlay0)
 	titleRows := []string{
 		ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true),
 		div,
@@ -172,7 +172,7 @@ func (a *App) renderInfoOverlay() string {
 	// indent aligns continuation lines with the value column.
 	indent := strings.Repeat(" ", 2+labelW+2)
 
-	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
+	div := dividerRow(innerW, overlay0)
 	titleRows := []string{
 		ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true),
 		div,
@@ -544,7 +544,7 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 
 func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
-	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
+	div := dividerRow(innerW, overlay0)
 
 	titleRows := []string{
 		ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true),
@@ -583,7 +583,7 @@ func (a *App) renderDeletePlaylistOverlay() string {
 	const idealW = 44
 	const minW = 28
 	innerW := a.overlayInnerW(idealW, minW)
-	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
+	div := dividerRow(innerW, overlay0)
 
 	pl := a.currentPlaylist()
 	if a.deletePlaylistID != "" {
@@ -619,7 +619,7 @@ func (a *App) renderDeletePlaylistOverlay() string {
 // the user presses 'a' in the Library tab.
 func (a *App) renderAddToPlaylistOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
-	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
+	div := dividerRow(innerW, overlay0)
 
 	if a.overlayCreating {
 		titleRows := []string{

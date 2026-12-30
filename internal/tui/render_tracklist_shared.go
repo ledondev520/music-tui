@@ -82,7 +82,8 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation, innerW) + "\n")
 		}
 	}
-	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
+	sb.WriteString(panelDividerRow(innerW))
+	sb.WriteByte('\n')
 
 	headerLines := 2
 	if searchActive {
@@ -193,32 +194,27 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			}
 		}
 
-		// ── Assemble line ─────────────────────────────────────────────────
-		var line string
+		// ── Assemble and write the row ────────────────────────────────────
+		// The four row states are just foreground/background/bold
+		// combinations; output is byte-identical to concatenating
+		// icon + midPadded + rightPadded and applying styleTrackRow*.Render.
 		switch {
 		case isPlaying && isSelected:
-			line = fgColorBoldBg(icon, blue, surface0) +
-				midPadded +
-				fgColorBoldBg(rightPadded, blue, surface0)
+			writeStyled(&sb, "", surface0, true,
+				fgColorBoldBg(icon, blue, surface0),
+				midPadded,
+				fgColorBoldBg(rightPadded, blue, surface0))
 		case isPlaying:
-			line = fgColorBold(icon, blue) + midPadded + fgColorBold(rightPadded, blue)
-		default:
-			line = icon + midPadded + rightPadded
-		}
-
-		// Apply the row style directly (the four row states are just
-		// foreground/background/bold combinations); output is byte-identical
-		// to styleTrackRow*.Render(line).
-		switch {
-		case isPlaying && isSelected:
-			sb.WriteString(ansiStyled(line, "", surface0, true) + "\n")
-		case isPlaying:
-			sb.WriteString(ansiStyled(line, "", "", true) + "\n")
+			writeStyled(&sb, "", "", true,
+				fgColorBold(icon, blue),
+				midPadded,
+				fgColorBold(rightPadded, blue))
 		case isSelected:
-			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
+			writeStyled(&sb, text, surface0, true, icon, midPadded, rightPadded)
 		default:
-			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
+			writeStyled(&sb, subtext0, "", false, icon, midPadded, rightPadded)
 		}
+		sb.WriteByte('\n')
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")

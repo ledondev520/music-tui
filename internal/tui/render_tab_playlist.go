@@ -55,7 +55,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		}
 	}
 	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
+	sb.WriteString(panelDividerRow(innerW) + "\n")
 
 	const headerLines = 2
 
@@ -153,7 +153,7 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 			breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
 	backHint := ansiStyled("  "+T("playlist_back_hint"), overlay0, "", false)
 	sb.WriteString(clipToWidth(title+backHint, innerW) + "\n")
-	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
+	sb.WriteString(panelDividerRow(innerW) + "\n")
 
 	// Search input row, registry footer, then divider. The footer sits
 	// directly below the input, matching the library search panel. Size the
@@ -162,7 +162,7 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 	a.syncAddInputWidth(innerW)
 	sb.WriteString(clipToWidth(prompt+a.addInput.View(), innerW) + "\n")
 	sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputAddTracks), innerW) + "\n")
-	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
+	sb.WriteString(panelDividerRow(innerW) + "\n")
 
 	const fixedRows = 5
 	maxRows := innerH - fixedRows

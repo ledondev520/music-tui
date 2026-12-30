@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Track-list row writes and cached dividers** — track rows now write directly into the panel builder via `writeStyled` (no per-row concatenated line), and styled panel/overlay divider rows are cached by profile, colour and width (`BenchmarkViewNormal10K`: ~393 -> ~325 allocs/op, ~203us -> ~190us; `BenchmarkRenderQueueOverlay200`: ~212 -> ~153 allocs).
 - **Lyrics panel direct rendering** — lyric rows, active/browse decorations and plain lyrics now use `centerLines`/`ansiStyled` instead of lipgloss styles (`BenchmarkViewFullscreen10K`: ~785 -> ~390 allocs/op, ~319us -> ~196us; `BenchmarkViewNormal10K`: ~434 -> ~393 allocs thanks to an Ascii-profile fast path in `centerLines`).
 - **Settings overlay direct styling** — settings labels, values and selected-row highlight now emit SGR directly (`BenchmarkRenderSettingsOverlay`: 140 -> 64 allocs/op, ~80us -> ~57us), with a new benchmark and a cross-profile equivalence test against lipgloss.
 - **Single-line styles via ansiStyled** — headers, dividers, search prompts, footer chips and overlay titles/text now emit SGR directly instead of `lipgloss.Style.Render` (`BenchmarkViewNormal10K`: ~450 -> ~434 allocs/op; `BenchmarkViewFullscreen10K` and `BenchmarkRenderGroupList10K` also improved).
