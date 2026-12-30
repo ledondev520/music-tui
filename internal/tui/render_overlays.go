@@ -101,9 +101,32 @@ const (
 // is always the cancel/close action.
 func (a *App) renderFooterChips(s Scope) string {
 	hints := a.footerHints(s)
+	profile := lipgloss.ColorProfile().Name()
 	var sb strings.Builder
 	sb.Grow(16 + len(hints)*28)
 	sb.WriteString("  ")
+	if profile == "TrueColor" || profile == "Ascii" {
+		tc := profile == "TrueColor"
+		for _, h := range hints {
+			if tc {
+				writeStyledOpen(&sb, lavender, "", true)
+			}
+			sb.WriteString("❮")
+			sb.WriteString(h.key)
+			sb.WriteString("❯")
+			if tc {
+				sb.WriteString("\x1b[0m")
+				writeStyledOpen(&sb, overlay0, "", false)
+			}
+			sb.WriteByte(' ')
+			sb.WriteString(h.label)
+			sb.WriteString("  ")
+			if tc {
+				sb.WriteString("\x1b[0m")
+			}
+		}
+		return sb.String()
+	}
 	for _, h := range hints {
 		writeStyled(&sb, lavender, "", true, "❮", h.key, "❯")
 		writeStyled(&sb, overlay0, "", false, " ", h.label, "  ")

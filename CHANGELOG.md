@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Footer chips written directly** — `renderFooterChips` resolves the colour profile once and writes the TrueColor key-chip and label segments with `writeStyledOpen`/reset directly (plain for Ascii), avoiding per-chip `writeStyled` dispatch on every overlay frame.
 - **Search prompt row written directly** — the search-active header writes the styled search icon prompt and textinput view into one builder for TrueColor and Ascii when the row fits, avoiding a per-frame `ansiStyled` prompt string and concatenation before `clipToWidth`.
 - **Shared track list resolves the colour profile once** — the plain row loop calls `writeRowPlainProfile` with a profile resolved before the row loop instead of looking it up per row.
 - **Add-tracks results resolve the colour profile once** — `writeRowPlainProfile` takes a pre-resolved profile name so the add-tracks results loop no longer calls `lipgloss.ColorProfile().Name()` per visible row.
