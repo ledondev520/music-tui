@@ -387,26 +387,55 @@ func writeStyled(b *strings.Builder, fg, bg string, bold bool, parts ...string) 
 // prefix once at the start and a single reset at the end; writeStyled appends
 // the reset itself after the parts.
 func writeStyledOpen(b *strings.Builder, fg, bg string, bold bool) {
-	b.WriteString("\x1b[")
+	var buf [64]byte
+	p := append(buf[:0], 0x1b, '[')
 	first := true
 	if bold {
-		b.WriteByte('1')
+		p = append(p, '1')
 		first = false
 	}
 	if fg != "" {
 		if !first {
-			b.WriteByte(';')
+			p = append(p, ';')
 		}
-		writeHexColor(b, "38;2;", fg)
+		p = appendSGRColor(p, "38;2;", fg)
 		first = false
 	}
 	if bg != "" {
 		if !first {
-			b.WriteByte(';')
+			p = append(p, ';')
 		}
-		writeHexColor(b, "48;2;", bg)
+		p = appendSGRColor(p, "48;2;", bg)
 	}
-	b.WriteByte('m')
+	p = append(p, 'm')
+	b.Write(p)
+}
+
+// appendSGRColor appends "prefix;R;G;B" (prefix includes its trailing
+// semicolon, e.g. "38;2;") to dst, quantising each channel the same way
+// writeHexColor does.
+func appendSGRColor(dst []byte, prefix, hex string) []byte {
+	c := strings.TrimPrefix(hex, "#")
+	if len(c) != 6 {
+		c = "ffffff"
+	}
+	dst = append(dst, prefix...)
+	for i := 0; i < 3; i++ {
+		if i > 0 {
+			dst = append(dst, ';')
+		}
+		v := hexPair(c[i*2 : i*2+2])
+		f := float64(v) * (1.0 / 255.0)
+		u := uint8(f * 255)
+		if u >= 100 {
+			dst = append(dst, '0'+u/100, '0'+(u/10)%10, '0'+u%10)
+		} else if u >= 10 {
+			dst = append(dst, '0'+u/10, '0'+u%10)
+		} else {
+			dst = append(dst, '0'+u)
+		}
+	}
+	return dst
 }
 
 // panelDividerCache caches the styled horizontal divider row of a panel by
