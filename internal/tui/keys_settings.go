@@ -139,6 +139,28 @@ func (a *App) settingsActivateField() tea.Cmd {
 		// the next frame re-renders with the new set.
 		a.coverRendered = ""
 		return nil
+
+	case settingsFieldRightMode:
+		if a.rightMode == rightPanelLyrics {
+			a.rightMode = rightPanelPlayer
+		} else {
+			a.rightMode = rightPanelLyrics
+		}
+		if a.st != nil {
+			a.saveSetting(store.KeyRightPanelMode, rightPanelModeKey(a.rightMode))
+		}
+		return nil
+
+	case settingsFieldCollapsed:
+		a.rightCollapsed = !a.rightCollapsed
+		if a.st != nil {
+			val := store.ValRightExpanded
+			if a.rightCollapsed {
+				val = store.ValRightCollapsed
+			}
+			a.saveSetting(store.KeyRightCollapsed, val)
+		}
+		return nil
 	}
 	return nil
 }

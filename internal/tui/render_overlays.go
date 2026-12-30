@@ -613,6 +613,31 @@ func (a *App) renderSettingsOverlay() string {
 	iconSetLabel := fieldLabel(T("settings_icon_set_label"), iconSetPad, iconSetActive)
 	iconSetLine := buildFieldLine(iconSetLabel, fieldValue(iconSetDisplayLabel(ActiveIconSet()), iconSetActive), iconSetActive)
 
+	// ── Interface section ──────────────────────────────────────────────────
+	rightModeActive := a.settingsActive == settingsFieldRightMode
+	rightModePad := labelColW - 2 - strWidth(T("settings_right_mode_label"))
+	if rightModePad < 0 {
+		rightModePad = 0
+	}
+	rightModeLabel := fieldLabel(T("settings_right_mode_label"), rightModePad, rightModeActive)
+	rightModeValue := T("settings_right_mode_player")
+	if a.rightMode == rightPanelLyrics {
+		rightModeValue = T("settings_right_mode_lyrics")
+	}
+	rightModeLine := buildFieldLine(rightModeLabel, fieldValue(rightModeValue, rightModeActive), rightModeActive)
+
+	collapsedActive := a.settingsActive == settingsFieldCollapsed
+	collapsedPad := labelColW - 2 - strWidth(T("settings_collapsed_label"))
+	if collapsedPad < 0 {
+		collapsedPad = 0
+	}
+	collapsedLabel := fieldLabel(T("settings_collapsed_label"), collapsedPad, collapsedActive)
+	collapsedValue := T("settings_collapsed_off")
+	if a.rightCollapsed {
+		collapsedValue = T("settings_collapsed_on")
+	}
+	collapsedLine := buildFieldLine(collapsedLabel, fieldValue(collapsedValue, collapsedActive), collapsedActive)
+
 	// ── Footer ────────────────────────────────────────────────────────────
 	footerScope := scopeOverlaySettingsBrowse
 	if a.settingsEditing {
@@ -650,6 +675,12 @@ func (a *App) renderSettingsOverlay() string {
 			return sectionLabel(T("settings_section_icon"))
 		case settingsRowIcon:
 			return iconSetLine
+		case settingsRowSectionUI:
+			return sectionLabel(T("settings_section_ui"))
+		case settingsRowRightMode:
+			return rightModeLine
+		case settingsRowCollapsed:
+			return collapsedLine
 		default:
 			return ""
 		}

@@ -167,11 +167,13 @@ func TestFilteredPosUsesCache(t *testing.T) {
 func TestSettingsFieldRowsMatchPlan(t *testing.T) {
 	rows := settingsFieldRows()
 	expected := map[settingsField]settingsRow{
-		settingsFieldMusicDir: settingsRowDir,
-		settingsFieldChipOpts: settingsRowOpts,
-		settingsFieldLanguage: settingsRowLang,
-		settingsFieldFormat:   settingsRowFmt,
-		settingsFieldIconSet:  settingsRowIcon,
+		settingsFieldMusicDir:  settingsRowDir,
+		settingsFieldChipOpts:  settingsRowOpts,
+		settingsFieldLanguage:  settingsRowLang,
+		settingsFieldFormat:    settingsRowFmt,
+		settingsFieldIconSet:   settingsRowIcon,
+		settingsFieldRightMode: settingsRowRightMode,
+		settingsFieldCollapsed: settingsRowCollapsed,
 	}
 	prev := -1
 	for f := settingsField(0); f < settingsFieldCount; f++ {

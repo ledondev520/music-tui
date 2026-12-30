@@ -61,11 +61,17 @@ func TestSettingsOverlayNavigationAndToggle(t *testing.T) {
 	if a.settingsActive != settingsFieldMusicDir {
 		t.Fatalf("settingsActive = %v, want music dir after wrap", a.settingsActive)
 	}
-	// Up from the first field wraps to the last (icon set).
+	// Up from the first field wraps to the last field (collapsed panel).
 	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
-	if a.settingsActive != settingsFieldIconSet {
-		t.Fatalf("settingsActive = %v, want icon set on wrap", a.settingsActive)
+	if a.settingsActive != settingsFieldCollapsed {
+		t.Fatalf("settingsActive = %v, want collapsed panel on wrap", a.settingsActive)
 	}
+	// Pressing Down from the wrapped last field returns to the first field.
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if a.settingsActive != settingsFieldMusicDir {
+		t.Fatalf("settingsActive = %v, want music dir after wrap forward", a.settingsActive)
+	}
+	a.settingsActive = settingsFieldIconSet
 
 	// Enter on icon set cycles and persists.
 	before := ActiveIconSet()

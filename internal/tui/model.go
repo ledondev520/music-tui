@@ -60,12 +60,14 @@ type groupRef struct {
 type settingsField int
 
 const (
-	settingsFieldMusicDir settingsField = iota // music library directory input
-	settingsFieldChipOpts                      // p2chip options input
-	settingsFieldLanguage                      // language toggle (no text input)
-	settingsFieldFormat                        // format preference toggle (no text input)
-	settingsFieldIconSet                       // icon set toggle (no text input)
-	settingsFieldCount                         // sentinel — must be last
+	settingsFieldMusicDir  settingsField = iota // music library directory input
+	settingsFieldChipOpts                       // p2chip options input
+	settingsFieldLanguage                       // language toggle (no text input)
+	settingsFieldFormat                         // format preference toggle (no text input)
+	settingsFieldIconSet                        // icon set toggle (no text input)
+	settingsFieldRightMode                      // right panel mode toggle (player / lyrics)
+	settingsFieldCollapsed                      // collapse right panel toggle (on / off)
+	settingsFieldCount                          // sentinel — must be last
 )
 
 // ── Right panel mode ─────────────────────────────────────────────────────────
@@ -120,6 +122,9 @@ const (
 	settingsRowFmt
 	settingsRowSectionIcon
 	settingsRowIcon
+	settingsRowSectionUI
+	settingsRowRightMode
+	settingsRowCollapsed
 )
 
 var settingsBodyPlan = []settingsRow{
@@ -147,6 +152,11 @@ var settingsBodyPlan = []settingsRow{
 	settingsRowSectionIcon,
 	settingsRowBlank,
 	settingsRowIcon,
+	settingsRowBlank,
+	settingsRowSectionUI,
+	settingsRowBlank,
+	settingsRowRightMode,
+	settingsRowCollapsed,
 }
 
 // settingsFieldRows returns the body row index of each settings field.
@@ -164,6 +174,10 @@ func settingsFieldRows() [settingsFieldCount]int {
 			rows[settingsFieldFormat] = i
 		case settingsRowIcon:
 			rows[settingsFieldIconSet] = i
+		case settingsRowRightMode:
+			rows[settingsFieldRightMode] = i
+		case settingsRowCollapsed:
+			rows[settingsFieldCollapsed] = i
 		}
 	}
 	return rows

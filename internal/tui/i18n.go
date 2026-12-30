@@ -129,6 +129,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"settings_section_lang": "Language",
 	"settings_section_fmt":  "Format",
 	"settings_section_icon": "Icons",
+	"settings_section_ui":   "Interface",
 	"chip_converting":       " 8-bit Converting… ",
 	"chip_switching":        " 8-bit Switching… ",
 	"chip_busy":             " 8-bit… ",
@@ -291,10 +292,16 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"fmt_pref_mp3_only":       "MP3 only",
 
 	// ── Icon set ─────────────────────────────────────────────────────────
-	"settings_icon_set_label": "Icons",
-	"icon_set_nerd":           "Nerd Font",
-	"icon_set_emoji":          "Emoji",
-	"icon_set_plain":          "Plain",
+	"settings_icon_set_label":    "Icons",
+	"settings_right_mode_label":  "Right panel",
+	"settings_right_mode_player": "Player",
+	"settings_right_mode_lyrics": "Lyrics",
+	"settings_collapsed_label":   "Collapsed",
+	"settings_collapsed_on":      "On",
+	"settings_collapsed_off":     "Off",
+	"icon_set_nerd":              "Nerd Font",
+	"icon_set_emoji":             "Emoji",
+	"icon_set_plain":             "Plain",
 
 	// ── Tabs ─────────────────────────────────────────────────────────────
 	"tab_local":    "Local",
@@ -483,6 +490,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"settings_section_lang": "语言设置",
 		"settings_section_fmt":  "格式筛选",
 		"settings_section_icon": "图标风格",
+		"settings_section_ui":   "界面",
 		"chip_converting":       " 8-bit 转换中… ",
 		"chip_switching":        " 8-bit 切换中… ",
 		"chip_busy":             " 8-bit… ",
@@ -645,10 +653,16 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"fmt_pref_mp3_only":       "仅 MP3",
 
 		// ── Icon set ─────────────────────────────────────────────────────────
-		"settings_icon_set_label": "图标风格",
-		"icon_set_nerd":           "Nerd Font",
-		"icon_set_emoji":          "Emoji",
-		"icon_set_plain":          "纯文字",
+		"settings_icon_set_label":    "图标风格",
+		"settings_right_mode_label":  "右侧面板",
+		"settings_right_mode_player": "播放器",
+		"settings_right_mode_lyrics": "歌词",
+		"settings_collapsed_label":   "折叠面板",
+		"settings_collapsed_on":      "开",
+		"settings_collapsed_off":     "关",
+		"icon_set_nerd":              "Nerd Font",
+		"icon_set_emoji":             "Emoji",
+		"icon_set_plain":             "纯文字",
 
 		// ── Tabs ─────────────────────────────────────────────────────────────
 		"tab_local":    "本地",

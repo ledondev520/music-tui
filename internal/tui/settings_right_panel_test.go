@@ -1,0 +1,137 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func TestSettingsRightPanelTogglePersists(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	a, st := newSettingsTestApp(t)
+
+	if a.rightMode != rightPanelPlayer || a.rightCollapsed {
+		t.Fatalf("setup rightMode=%v collapsed=%v", a.rightMode, a.rightCollapsed)
+	}
+	a.settingsActive = settingsFieldRightMode
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.rightMode != rightPanelLyrics {
+		t.Fatalf("rightMode after Enter = %v, want lyrics", a.rightMode)
+	}
+	if got, _ := st.GetSetting(store.KeyRightPanelMode); got != "lyrics" {
+		t.Fatalf("persisted right panel mode = %q, want lyrics", got)
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.rightMode != rightPanelPlayer {
+		t.Fatalf("rightMode after second Enter = %v, want player", a.rightMode)
+	}
+	if got, _ := st.GetSetting(store.KeyRightPanelMode); got != "player" {
+		t.Fatalf("persisted right panel mode = %q, want player", got)
+	}
+
+	a.settingsActive = settingsFieldCollapsed
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if !a.rightCollapsed {
+		t.Fatal("rightCollapsed did not become true")
+	}
+	if got, _ := st.GetSetting(store.KeyRightCollapsed); got != store.ValRightCollapsed {
+		t.Fatalf("persisted collapsed = %q, want collapsed", got)
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.rightCollapsed {
+		t.Fatal("rightCollapsed did not return to false")
+	}
+	if got, _ := st.GetSetting(store.KeyRightCollapsed); got != store.ValRightExpanded {
+		t.Fatalf("persisted collapsed = %q, want expanded", got)
+	}
+}
+
+func TestSettingsRightPanelNavigationReachesNewFields(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	a, _ := newSettingsTestApp(t)
+	a.settingsActive = settingsFieldIconSet
+	rows := settingsFieldRows()
+
+	a.settingsMoveNext()
+	if a.settingsActive != settingsFieldRightMode {
+		t.Fatalf("next after icons = %v, want right mode", a.settingsActive)
+	}
+	if a.ovlScrollRow != rows[settingsFieldRightMode] {
+		t.Fatalf("scroll row = %d, want %d", a.ovlScrollRow, rows[settingsFieldRightMode])
+	}
+	a.settingsMoveNext()
+	if a.settingsActive != settingsFieldCollapsed {
+		t.Fatalf("next after right mode = %v, want collapsed", a.settingsActive)
+	}
+	a.settingsMoveNext()
+	if a.settingsActive != settingsFieldMusicDir {
+		t.Fatalf("next after collapsed = %v, want wrap to music dir", a.settingsActive)
+	}
+	a.settingsMovePrev()
+	if a.settingsActive != settingsFieldCollapsed {
+		t.Fatalf("prev from music dir = %v, want collapsed", a.settingsActive)
+	}
+}
+
+func TestSettingsRightPanelRendersValuesAndAsciiPlain(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	old := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	a, _ := newSettingsTestApp(t)
+	a.W, a.H = 100, 40
+	a.settingsActive = settingsFieldRightMode
+	a.rightMode = rightPanelLyrics
+	a.rightCollapsed = true
+
+	lipgloss.SetColorProfile(termenv.Ascii)
+	out := a.renderSettingsOverlay()
+	for _, want := range []string{T("settings_section_ui"), T("settings_right_mode_label"), T("settings_right_mode_lyrics"), T("settings_collapsed_label"), T("settings_collapsed_on")} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("settings overlay missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "\x1b[") {
+		t.Fatalf("Ascii settings overlay contains escape sequences:\n%q", out)
+	}
+	// TrueColor renders the same labels with styling.
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	tcOut := a.renderSettingsOverlay()
+	plainOut := auditANSI.ReplaceAllString(tcOut, "")
+	for _, want := range []string{T("settings_section_ui"), T("settings_right_mode_lyrics"), T("settings_collapsed_on")} {
+		if !strings.Contains(plainOut, want) {
+			t.Fatalf("TrueColor settings overlay missing %q", want)
+		}
+	}
+}
+
+func TestSettingsRightPanelDoesNotAffectShowMiniPlayerUntilClosed(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	a, _ := newSettingsTestApp(t)
+	a.W = 120
+	a.settingsActive = settingsFieldCollapsed
+	if !a.showMiniPlayer() {
+		t.Fatal("setup: mini player should be visible on a wide terminal")
+	}
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.showMiniPlayer() {
+		t.Fatal("collapsing via settings did not hide the mini player")
+	}
+	a.settingsActive = settingsFieldRightMode
+	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.rightMode != rightPanelLyrics {
+		t.Fatalf("right mode = %v, want lyrics", a.rightMode)
+	}
+}
