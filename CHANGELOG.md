@@ -6,6 +6,7 @@
 
 ### Added
 
+- **ASCII fast path in `SanitizeDisplayText`** — printable-ASCII titles/artists/albums are validated and trimmed in a single byte scan without Unicode table lookups or allocation.
 - **Single-write SGR prefix** — `writeStyledOpen` assembles its escape prefix in a stack buffer and writes it once, cutting builder calls per styled segment.
 - **Marquee profile pass-through** — add `writeMarqueeCenteredProfile` and pass the frame-level colour profile from the direct mini/full content builders.
 - **Lyrics scroll profile hoist** — resolve the colour profile once per frame in `renderLyricsScroll` and route centred lyric rows through a profile-aware writer.
