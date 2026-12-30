@@ -123,6 +123,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.renamePlaylist != "" {
+		code := runRenamePlaylist(st, cli.renamePlaylist, cli.renameTo, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.deletePlaylist != "" {
+		code := runDeletePlaylist(st, cli.deletePlaylist, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -263,6 +273,9 @@ type cliArgs struct {
 	searchQueue    string   // append matching tracks to the queue and exit
 	stats          bool     // print library statistics and exit
 	exportQueue    string   // write the saved queue as M3U and exit
+	renamePlaylist string   // playlist name to rename
+	renameTo       string   // new name for --rename-playlist
+	deletePlaylist string   // playlist name to delete
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -292,6 +305,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
 	stats := fs.Bool("stats", false, "print library statistics and exit")
 	exportQueue := fs.String("export-queue", "", "export the saved play queue to M3U and exit")
+	renamePlaylist := fs.String("rename-playlist", "", "rename the named playlist and exit")
+	renameTo := fs.String("rename-to", "", "new name for --rename-playlist")
+	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -306,7 +322,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --search <query>           print tracks matching the TUI search query and exit\n" +
 			"  --search-queue <query>     append matching tracks to the saved queue and exit\n" +
 			"  --stats                    print library statistics and exit\n" +
-			"  --export-queue <path>      export the saved play queue to M3U and exit\n"
+			"  --export-queue <path>      export the saved play queue to M3U and exit\n" +
+			"  --rename-playlist <name>   rename the named playlist and exit\n" +
+			"  --rename-to <name>         new name for --rename-playlist\n" +
+			"  --delete-playlist <name>   delete the named playlist and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -348,6 +367,21 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	searchQueueSet := flagProvided(fs, "search-queue")
 	statsSet := flagProvided(fs, "stats")
 	exportQueueSet := flagProvided(fs, "export-queue")
+	renameSet := flagProvided(fs, "rename-playlist")
+	renameToSet := flagProvided(fs, "rename-to")
+	deleteSet := flagProvided(fs, "delete-playlist")
+	if renameToSet && !renameSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --rename-to requires --rename-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if renameSet && (strings.TrimSpace(*renamePlaylist) == "" || strings.TrimSpace(*renameTo) == "") {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --rename-playlist requires non-empty names\n")
+		return cliArgs{code: 2}
+	}
+	if deleteSet && strings.TrimSpace(*deletePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --delete-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
 	if searchSet && strings.TrimSpace(*search) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --search requires a non-empty query\n")
 		return cliArgs{code: 2}
@@ -361,7 +395,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet} {
 		if set {
 			modeCount++
 		}
@@ -390,6 +424,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --stats cannot be combined with other modes\n")
 		case exportQueueSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue cannot be combined with other modes\n")
+		case renameSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --rename-playlist cannot be combined with other modes\n")
+		case deleteSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --delete-playlist cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -404,7 +442,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -717,19 +755,68 @@ func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Wri
 // runExportPlaylist writes the named playlist to a M3U file and prints a
 // one-line summary.  It returns the process exit code.  The lookup accepts
 // the built-in Favorites name ("favorites") in addition to stored names.
-func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.Writer) int {
-	var (
-		pl  store.Playlist
-		err error
-	)
+// lookupPlaylistForCLI resolves a playlist by name for the one-shot CLI
+// modes.  The literal name "favorites" (case-insensitive) maps to the built-in
+// favorites playlist.  Returns ok=false (already reported on stderr) when no
+// playlist matches.
+func lookupPlaylistForCLI(st *store.Store, name string, stderr io.Writer) (store.Playlist, bool) {
 	if strings.EqualFold(name, store.FavoritesPlaylistID) {
-		pl.ID = store.FavoritesPlaylistID
-	} else {
-		pl, err = st.GetPlaylistByName(name)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: playlist not found: %s\n", name)
-			return 1
-		}
+		return store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}, true
+	}
+	pl, err := st.GetPlaylistByName(name)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: playlist not found: %s\n", name)
+		return store.Playlist{}, false
+	}
+	return pl, true
+}
+
+// runRenamePlaylist renames a user playlist and prints a one-line summary.
+// The built-in favorites playlist and the reserved name "favorites" as the
+// new name are rejected.
+func runRenamePlaylist(st *store.Store, oldName, newName string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, oldName, stderr)
+	if !ok {
+		return 1
+	}
+	if pl.ID == store.FavoritesPlaylistID {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename the built-in favorites playlist\n")
+		return 1
+	}
+	if strings.EqualFold(newName, store.FavoritesPlaylistID) {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename a playlist to the reserved name %s\n", newName)
+		return 1
+	}
+	if err := st.RenamePlaylist(pl.ID, newName); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: rename playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Renamed %s to %s\n", pl.Name, newName)
+	return 0
+}
+
+// runDeletePlaylist deletes a user playlist and prints a one-line summary.
+func runDeletePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if pl.ID == store.FavoritesPlaylistID {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot delete the built-in favorites playlist\n")
+		return 1
+	}
+	if err := st.DeletePlaylist(pl.ID); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: delete playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Deleted playlist %s\n", pl.Name)
+	return 0
+}
+
+func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
 	}
 	tracks, err := st.GetPlaylistTracks(pl.ID)
 	if err != nil {

@@ -951,3 +951,126 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 		t.Fatalf("unwritable code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestParseArgsRenameAndDeletePlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--rename-playlist", "Road", "--rename-to", "Highway"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.renamePlaylist != "Road" || cli.renameTo != "Highway" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"-delete-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.deletePlaylist != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	help := out.String()
+	for _, want := range []string{"--rename-playlist <name>", "--rename-to <name>", "--delete-playlist <name>"} {
+		if !strings.Contains(help, want) {
+			t.Fatalf("help missing %q: %q", want, help)
+		}
+	}
+	for _, args := range [][]string{
+		{"--rename-to", "X"},
+		{"--rename-playlist", "Road"},
+		{"--rename-playlist", "  ", "--rename-to", "X"},
+		{"--rename-playlist", "Road", "--rename-to", " "},
+		{"--delete-playlist", ""},
+		{"--delete-playlist", "  "},
+		{"--rename-playlist", "Road", "--rename-to", "X", "--list-playlists"},
+		{"--delete-playlist", "Road", "--list-playlists"},
+		{"--delete-playlist", "Road", "--rename-playlist", "A", "--rename-to", "B"},
+		{"--delete-playlist", "Road", "--search", "x"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunRenamePlaylist(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "r.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if _, err := st.CreatePlaylist("Road"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runRenamePlaylist(st, "Road", "Highway", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Renamed Road to Highway\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	if _, err := st.GetPlaylistByName("Highway"); err != nil {
+		t.Fatalf("renamed playlist missing: %v", err)
+	}
+	if _, err := st.GetPlaylistByName("Road"); err == nil {
+		t.Fatal("old name still present")
+	}
+	// Missing playlist fails.
+	out.Reset()
+	if code := runRenamePlaylist(st, "Missing", "X", &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d", code)
+	}
+	// Favorites cannot be renamed (old or target).
+	errOut.Reset()
+	if code := runRenamePlaylist(st, "favorites", "Mine", &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("favorites source code=%d", code)
+	}
+	errOut.Reset()
+	if code := runRenamePlaylist(st, "Highway", "favorites", &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("favorites target code=%d", code)
+	}
+	if _, err := st.GetPlaylistByName("Highway"); err != nil {
+		t.Fatalf("Highway changed after rejected rename: %v", err)
+	}
+}
+
+func TestRunDeletePlaylist(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "d.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runDeletePlaylist(st, "Road", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Deleted playlist Road\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	if _, err := st.GetPlaylistByName("Road"); err == nil {
+		t.Fatal("playlist still present after delete")
+	}
+	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 0 {
+		t.Fatalf("orphaned tracks remain: %v", tracks)
+	}
+	// Missing and favorites fail without touching data.
+	out.Reset()
+	errOut.Reset()
+	if code := runDeletePlaylist(st, "Road", &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d", code)
+	}
+	errOut.Reset()
+	if code := runDeletePlaylist(st, "favorites", &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("favorites code=%d", code)
+	}
+}
