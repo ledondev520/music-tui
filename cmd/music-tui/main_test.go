@@ -648,7 +648,7 @@ func TestParseArgsSearch(t *testing.T) {
 		{"--search", "x", "--search-queue", "y"},
 		{"--search", "x", "--list-playlists"},
 		{"--search", "x", "--export-playlist", "Road"},
-		{"--search", "x", "--export-out", "/tmp/x.m3u"},
+		{"--search-queue", "x", "--export-out", "/tmp/x.m3u"},
 		{"--search-queue", "x", "--import-playlist", "/tmp/x.m3u"},
 		{"--search-queue", "x", "--queue", "/m/a.mp3"},
 	} {
@@ -863,5 +863,91 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 	}
 	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable path code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestParseArgsSearchExport(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--search", "s:cole", "--export-out", "/tmp/a.m3u"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.searchQuery != "s:cole" || cli.exportOut != "/tmp/a.m3u" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "output path for --export-playlist or --search") {
+		t.Fatalf("help missing updated --export-out description: %q", out.String())
+	}
+	// --export-out alone or with --search-queue (no --search) still fails.
+	for _, args := range [][]string{
+		{"--export-out", "/tmp/a.m3u"},
+		{"--search-queue", "x", "--export-out", "/tmp/a.m3u"},
+		{"--export-out", "  ", "--search", "x"},
+		{"--search", "x", "--export-out", "/tmp/a.m3u", "--export-playlist", "Road"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+	}
+}
+
+func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "se.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	tracks := []library.Track{
+		{ID: "n1", Path: "/m/night.mp3", Title: "Night Train", Artist: "Oscar", AlbumArtist: "Oscar", Album: "Night", TrackNumber: "2"},
+		{ID: "d1", Path: "/m/day.mp3", Title: "Daylight", Artist: "Other", Album: "Day", TrackNumber: "1"},
+		{ID: "n2", Path: "/m/night2.mp3", Title: "Night and Day", Artist: "Cole", AlbumArtist: "Cole", Album: "Night", TrackNumber: "1"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "night.m3u")
+	var out, errOut bytes.Buffer
+	if code := runSearchExport(st, "t:night", path, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Exported 2 tracks to "+path+"\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.HasPrefix(text, "#EXTM3U\n") {
+		t.Fatalf("missing header: %q", text)
+	}
+	// Library order: Cole before Oscar.
+	if strings.Index(text, "/m/night2.mp3") > strings.Index(text, "/m/night.mp3") {
+		t.Fatalf("export order wrong: %q", text)
+	}
+	if strings.Contains(text, "/m/day.mp3") {
+		t.Fatalf("non-matching track exported: %q", text)
+	}
+	// No matches: header-only file, exit 0.
+	empty := filepath.Join(t.TempDir(), "none.m3u")
+	out.Reset()
+	if code := runSearchExport(st, "zzz", empty, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+		t.Fatalf("no-match code=%d out=%q", code, out.String())
+	}
+	data, err = os.ReadFile(empty)
+	if err != nil || strings.TrimSpace(string(data)) != "#EXTM3U" {
+		t.Fatalf("empty export = %q err=%v", data, err)
+	}
+	// Unwritable destination fails with a readable error.
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("unwritable code=%d stderr=%q", code, errOut.String())
 	}
 }

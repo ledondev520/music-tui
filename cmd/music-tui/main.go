@@ -99,7 +99,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.searchQuery != "" {
-		code := runSearchTracks(st, cli.searchQuery, false, os.Stdout, os.Stderr)
+		var code int
+		if cli.exportOut != "" {
+			code = runSearchExport(st, cli.searchQuery, cli.exportOut, os.Stdout, os.Stderr)
+		} else {
+			code = runSearchTracks(st, cli.searchQuery, false, os.Stdout, os.Stderr)
+		}
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -293,7 +298,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  -h, --help                 print this help and exit\n" +
 			"  -v, --version              print version and exit\n" +
 			"  --export-playlist <name>   export the named playlist to M3U and exit\n" +
-			"  --export-out <path>        output path for --export-playlist\n" +
+			"  --export-out <path>        output path for --export-playlist or --search\n" +
 			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
 			"  --import-name <name>       playlist name for --import-playlist\n" +
 			"  --list-playlists           print playlists (name and track count) and exit\n" +
@@ -318,8 +323,13 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
 		return cliArgs{code: 0}
 	}
-	if *exportOut != "" && *exportPlaylist == "" {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist\n")
+	searchProvided := flagProvided(fs, "search")
+	if flagProvided(fs, "export-out") && strings.TrimSpace(*exportOut) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if *exportOut != "" && *exportPlaylist == "" && !searchProvided {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist or --search\n")
 		return cliArgs{code: 2}
 	}
 	if *importName != "" && *importPlaylist == "" {
@@ -357,8 +367,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		}
 	}
 	// Count the legacy modes once so any pairing of two one-shot modes fails.
+	// --export-out is not a mode of its own: it modifies --export-playlist or
+	// --search (search export), so it is excluded here.
 	legacyCount := 0
-	if *exportPlaylist != "" || *exportOut != "" {
+	if *exportPlaylist != "" {
 		legacyCount++
 	}
 	if *importPlaylist != "" || *importName != "" {
@@ -482,16 +494,12 @@ func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) i
 	return 0
 }
 
-// runSearchTracks matches the library against a TUI search query.  In print
-// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
-// library order followed by "Matched N tracks"; with queue set it appends
-// the matching track IDs to the persisted play queue (skipping IDs already
-// queued) and prints "Queued N tracks".
-func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr io.Writer) int {
+// matchLibraryTracks returns the library tracks matching query in library
+// order using the shared search semantics.
+func matchLibraryTracks(st *store.Store, query string) ([]library.Track, error) {
 	tracks, err := st.AllTracks()
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
-		return 1
+		return nil, err
 	}
 	tokens := library.TokenizeSearch(query)
 	flags := library.TokenASCIIFlags(tokens)
@@ -500,6 +508,36 @@ func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr i
 		if library.TrackMatchesTokens(tracks[i], tokens, flags) {
 			matched = append(matched, tracks[i])
 		}
+	}
+	return matched, nil
+}
+
+// runSearchExport writes the tracks matching query as an extended M3U file
+// at path and prints a one-line summary.
+func runSearchExport(st *store.Store, query, path string, stdout, stderr io.Writer) int {
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	if err := library.WriteM3U(path, matched); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(matched), path)
+	return 0
+}
+
+// runSearchTracks matches the library against a TUI search query.  In print
+// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
+// library order followed by "Matched N tracks"; with queue set it appends
+// the matching track IDs to the persisted play queue (skipping IDs already
+// queued) and prints "Queued N tracks".
+func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr io.Writer) int {
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
 	}
 	if !queue {
 		for i := range matched {

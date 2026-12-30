@@ -71,7 +71,7 @@
 
 #### Scenario: 缺少歌单名称
 
-- **WHEN** 用户只提供 `--export-out /tmp/x.m3u`
+- **WHEN** 用户只提供 `--export-out /tmp/x.m3u`（未同时提供 `--export-playlist` 或 `--search`）
 - **THEN** 输出参数错误并退出非 0
 
 #### Scenario: 导出收藏歌单
@@ -154,7 +154,7 @@
 
 ### Requirement: 曲库搜索命令行
 
-命令行 SHALL 支持 `-search <查询>` / `--search <查询>` 与 `-search-queue <查询>` / `--search-queue <查询>`，查询采用与 TUI 列表搜索相同的语义（字段前缀、多词 AND、引号短语、大小写不敏感）。应用打开本地数据库后按曲库默认排序遍历：`--search` 每首匹配曲目打印一行 `艺术家<TAB>标题<TAB>路径` 并最后打印 `Matched N tracks`；`--search-queue` 按同一顺序把匹配曲目追加到持久化队列末尾（跳过已在队列的 ID）并打印 `Queued N tracks`。两者均退出 0 且不启动 TUI、不初始化音频、不修改会话播放状态。空查询、两选项互斥或与任何其他一次性模式同时提供时作为参数错误退出非 0；读写数据库失败时向标准错误输出可读错误并退出非 0 且不修改队列；帮助输出列出这两个选项。
+命令行 SHALL 支持 `-search <查询>` / `--search <查询>` 与 `-search-queue <查询>` / `--search-queue <查询>`，查询采用与 TUI 列表搜索相同的语义（字段前缀、多词 AND、引号短语、大小写不敏感）。应用打开本地数据库后按曲库默认排序遍历：`--search` 每首匹配曲目打印一行 `艺术家<TAB>标题<TAB>路径` 并最后打印 `Matched N tracks`（与 `--export-out <路径>` 组合时改为写出 M3U 文件，见搜索导出要求）；`--search-queue` 按同一顺序把匹配曲目追加到持久化队列末尾（跳过已在队列的 ID）并打印 `Queued N tracks`。两者均退出 0 且不启动 TUI、不初始化音频、不修改会话播放状态。空查询、两选项互斥或与除搜索导出外的任何其他一次性模式同时提供时作为参数错误退出非 0；读写数据库失败时向标准错误输出可读错误并退出非 0 且不修改队列；帮助输出列出这两个选项。
 
 #### Scenario: 搜索并打印匹配曲目
 
@@ -220,3 +220,23 @@
 
 - **WHEN** 用户只提供 `--export-queue` 而不带路径，或同时提供 `--export-queue /tmp/q.m3u` 与 `--list-playlists`
 - **THEN** 标准错误输出参数错误并退出非 0
+
+### Requirement: 搜索导出命令行
+
+`--search <查询>` 与 `--export-out <路径>` 同时提供时，应用 SHALL 把匹配该查询的曲目按曲库默认排序写出为扩展 M3U 文件（`#EXTM3U` 头与每首的 `#EXTINF` 行，与歌单导出格式一致，原子写），向标准输出打印 `Exported N tracks to <路径>` 并退出 0；无匹配时 SHALL 写出仅含 `#EXTM3U` 头的文件并同样退出 0。写出失败时 SHALL 向标准错误输出可读错误并退出非 0。该模式 SHALL NOT 启动 TUI、初始化音频或修改曲库与歌单。`--export-out` 未配合 `--export-playlist` 或 `--search`、`--search` 与 `--search-queue` 或 `--export-playlist` 同时提供时 SHALL 作为参数错误退出非 0。
+
+#### Scenario: 导出搜索结果
+
+- **WHEN** 曲库含艺术家 A 与艺术家 B 的曲目，用户运行 `music-tui --search "s:A" --export-out /tmp/a.m3u`
+- **THEN** `/tmp/a.m3u` 按曲库默认顺序写出艺术家 A 的匹配曲目
+- **AND** 标准输出打印 `Exported N tracks to /tmp/a.m3u` 并退出 0
+
+#### Scenario: 无匹配导出空歌单文件
+
+- **WHEN** 查询没有任何匹配曲目且提供了 `--export-out`
+- **THEN** 目标文件只含 `#EXTM3U` 头行且退出 0
+
+#### Scenario: 缺少导出目标时仍为输出模式
+
+- **WHEN** 用户只提供 `--search "s:A"` 而未提供 `--export-out`
+- **THEN** 仍按打印匹配曲目与 `Matched N tracks` 的模式运行并退出 0
