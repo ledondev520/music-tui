@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Playlist list rows built in one buffer** — `renderPlaylistListLevel` pre-sizes the panel builder and writes each row (favourites icon, count template and TrueColor styling) directly, with a legacy-equivalence test across all colour profiles (`BenchmarkRenderPlaylistListLevel`: 703 → 699 allocs/op).
 - **Pre-sized group-list builder** — `renderGroupList` reserves the panel area before writing header and visible rows (`BenchmarkRenderGroupList10K`: 13 → 9 allocs/op).
 - **Allocation-free lossless-first dedup hashing** — `applyFormatPreferenceIndices` keys an open-addressed table by a folded hash and compares full dedup keys only on collisions; `BenchmarkApplyFilter10K/LosslessFirst` drops from ~10k to 40 allocs/op.
 - **Nerd Font icon width fast path** — supplementary private-use planes (U+F0000–U+FFFFD and U+100000–U+10FFFD) are measured without grapheme iteration, so header, tab, control and status rows containing icons no longer fall back to `ansi.StringWidth`.

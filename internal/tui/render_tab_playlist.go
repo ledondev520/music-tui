@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -91,34 +93,54 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		midAvail, rightColW := playlistListCols(innerW, leftFixW, a.plListMaxColW)
 
 		start, end := visibleWindow(a.listCursor, len(a.playlists), maxRows)
+		sb.Grow(innerW*(end-start+2) + 256)
+		useFg := lipgloss.ColorProfile().Name() == "TrueColor"
+		countPre, countSuf, countSimple := splitCountTemplate(T("playlist_track_count"))
+		var rb strings.Builder
+		rb.Grow(innerW + 64)
 		for i := start; i < end; i++ {
 			pl := a.playlists[i]
 			isSelected := i == a.listCursor
 			isFav := pl.ID == store.FavoritesPlaylistID
 
-			// Left icon column (2 cols).
-			leftIcon := "  "
-			if isFav {
-				leftIcon = fgColorBold(iconHeartFilled(), mauve) + " "
+			rb.Reset()
+			if useFg {
+				if isSelected {
+					writeStyledOpen(&rb, text, surface0, true)
+				} else {
+					writeStyledOpen(&rb, subtext0, "", false)
+				}
 			}
-
-			// Right: track count (loaded with the playlist list).  Truncate to
-			// the column so narrow panels never wrap the count onto a second
-			// line.
-			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)
-			rightStr := fgColor(fitWidthLeft(countStr, rightColW), overlay0)
+			// Left icon column (2 cols).
+			if isFav {
+				writeOpenFgBoldHex(&rb, mauve)
+				rb.WriteString(iconHeartFilled())
+				rb.WriteByte(' ')
+			} else {
+				rb.WriteString("  ")
+			}
 
 			// Middle: playlist name (elastic, marquee on selected row).
-			var namePadded string
 			if isSelected {
-				// Use the marquee scroller for the selected row.
-				namePadded = a.mqPlRow.Render(midAvail)
+				rb.WriteString(a.mqPlRow.Render(midAvail))
 			} else {
-				namePadded = fitWidth(a.playlistDisplayName(pl), midAvail)
+				rb.WriteString(fitWidth(a.playlistDisplayName(pl), midAvail))
 			}
 
-			line := leftIcon + namePadded + rightStr
-
+			// Right: track count.  Truncate to the column so narrow panels
+			// never wrap the count onto a second line.
+			writeOpenFgHex(&rb, overlay0)
+			if countSimple {
+				writeFitWidthLeftRow(&rb, countPre, pl.TrackCount, countSuf, rightColW)
+			} else {
+				rb.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount), rightColW))
+			}
+			if useFg {
+				rb.WriteString("\x1b[0m\n")
+				sb.WriteString(rb.String())
+				continue
+			}
+			line := rb.String()
 			if isSelected {
 				sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 			} else {
@@ -283,4 +305,30 @@ func playlistListCols(innerW, leftFixW, maxColW int) (midAvail, rightColW int) {
 		}
 	}
 	return midAvail, rightColW
+}
+
+// writeOpenFgHex writes a foreground-only 24-bit SGR prefix matching
+// fgColor's byte output without wrapping a string.
+func writeOpenFgHex(b *strings.Builder, fgHex string) {
+	c := parseHexStop(fgHex)
+	b.WriteString("\x1b[38;2;")
+	writeUint8(b, clampU8(c.r))
+	b.WriteByte(';')
+	writeUint8(b, clampU8(c.g))
+	b.WriteByte(';')
+	writeUint8(b, clampU8(c.b))
+	b.WriteByte('m')
+}
+
+// writeOpenFgBoldHex writes a bold foreground 24-bit SGR prefix matching
+// fgColorBold's prefix byte output.
+func writeOpenFgBoldHex(b *strings.Builder, fgHex string) {
+	c := parseHexStop(fgHex)
+	b.WriteString("\x1b[1;38;2;")
+	writeUint8(b, clampU8(c.r))
+	b.WriteByte(';')
+	writeUint8(b, clampU8(c.g))
+	b.WriteByte(';')
+	writeUint8(b, clampU8(c.b))
+	b.WriteByte('m')
 }

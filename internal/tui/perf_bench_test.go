@@ -303,3 +303,27 @@ func BenchmarkRenderSettingsOverlay(b *testing.B) {
 		_ = a.renderSettingsOverlay()
 	}
 }
+
+// BenchmarkRenderPlaylistListLevel measures rendering the playlist list panel
+// with a full visible window of playlists.
+func BenchmarkRenderPlaylistListLevel(b *testing.B) {
+	a := testApp()
+	a.W, a.H = 100, 30
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthList
+	a.playlists = make([]store.Playlist, 40)
+	for i := range a.playlists {
+		id := fmt.Sprintf("p%d", i)
+		if i == 0 {
+			id = store.FavoritesPlaylistID
+		}
+		a.playlists[i] = store.Playlist{ID: id, Name: fmt.Sprintf("Playlist %d", i), TrackCount: i * 37}
+	}
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	innerW, innerH := a.trackListInnerW(), a.panelInnerH()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_ = a.renderPlaylistListLevel(innerW, innerH)
+	}
+}
