@@ -3,6 +3,8 @@ package tui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // renderSharedTrackList renders a track-list panel using the supplied
@@ -39,13 +41,11 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 
 		// Track count annotation.
 		total := ctx.Count()
-		var countText string
 		playPos := -1
 		if a.currentTrack != nil {
 			playPos = ctx.PlayingPos(a.currentTrack.ID)
 		}
-		countText = trackListCountText(playPos, total)
-		count := ansiStyled(countText, overlay0, "", false)
+		countW := trackListCountWidth(playPos, total)
 
 		// Active search filter: keep it visible after the input closes so the
 		// shortened list is never unexplained.
@@ -64,7 +64,6 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		var playStatus string
 		if !a.showMiniPlayer() && a.currentTrack != nil {
 			titleW := strWidth(title)
-			countW := strWidth(countText)
 			filterW := strWidth(filterChip)
 			rightAnnotationW := strWidth(rightAnnotation)
 			remainW := innerW - titleW - countW - filterW - rightAnnotationW - 2
@@ -72,40 +71,40 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 
 		if playStatus != "" {
-			usedW := strWidth(title) + strWidth(countText) + strWidth(filterChip) + strWidth(rightAnnotation)
+			usedW := strWidth(title) + countW + strWidth(filterChip) + strWidth(rightAnnotation)
 			gap := innerW - usedW - strWidth(playStatus)
 			if gap < 1 {
 				gap = 1
 			}
 			lineW := usedW + gap + strWidth(playStatus)
 			if lineW <= innerW && !strings.ContainsAny(title, "\n\t\r") &&
-				!strings.ContainsAny(countText, "\n\t\r") &&
+				!countHasControl(playPos) &&
 				!strings.ContainsAny(filterChip, "\n\t\r") &&
 				!strings.ContainsAny(rightAnnotation, "\n\t\r") &&
 				!strings.ContainsAny(playStatus, "\n\t\r") {
 				sb.WriteString(title)
-				sb.WriteString(count)
+				writeTrackListCount(&sb, playPos, total, overlay0)
 				sb.WriteString(filterChip)
 				sb.WriteString(rightAnnotation)
 				writeSpaces(&sb, gap)
 				sb.WriteString(playStatus)
 			} else {
-				sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation+
+				sb.WriteString(clipToWidth(title+ansiStyled(trackListCountText(playPos, total), overlay0, "", false)+filterChip+rightAnnotation+
 					strings.Repeat(" ", gap)+playStatus, innerW))
 			}
 			sb.WriteByte('\n')
 		} else {
-			if innerW > 0 && strWidth(title)+strWidth(countText)+strWidth(filterChip)+strWidth(rightAnnotation) <= innerW &&
+			if innerW > 0 && strWidth(title)+countW+strWidth(filterChip)+strWidth(rightAnnotation) <= innerW &&
 				!strings.ContainsAny(title, "\n\t\r") &&
-				!strings.ContainsAny(countText, "\n\t\r") &&
+				!countHasControl(playPos) &&
 				!strings.ContainsAny(filterChip, "\n\t\r") &&
 				!strings.ContainsAny(rightAnnotation, "\n\t\r") {
 				sb.WriteString(title)
-				sb.WriteString(count)
+				writeTrackListCount(&sb, playPos, total, overlay0)
 				sb.WriteString(filterChip)
 				sb.WriteString(rightAnnotation)
 			} else {
-				sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation, innerW))
+				sb.WriteString(clipToWidth(title+ansiStyled(trackListCountText(playPos, total), overlay0, "", false)+filterChip+rightAnnotation, innerW))
 			}
 			sb.WriteByte('\n')
 		}
@@ -305,4 +304,65 @@ func trackListCountText(playPos, total int) string {
 		return sb.String()
 	}
 	return fmt.Sprintf("  "+T("library_count"), total)
+}
+
+// trackListCountParts returns the split parts of the localized track-count
+// template for the given playing position (-1 when no playing track is
+// visible in the list).
+func trackListCountParts(playPos int) (pre, mid, suf string, two, ok bool) {
+	if playPos >= 0 {
+		pre, mid, suf, ok = splitTwoCountTemplate(T("library_count_playing"))
+		return pre, mid, suf, true, ok
+	}
+	pre, suf, ok = splitCountTemplate(T("library_count"))
+	return pre, "", suf, false, ok
+}
+
+// trackListCountWidth returns the display width of trackListCountText without
+// formatting it, falling back to strWidth for unexpected templates.
+func trackListCountWidth(playPos, total int) int {
+	if pre, mid, suf, two, ok := trackListCountParts(playPos); ok {
+		w := 2 + strWidth(pre) + digitsWidth(total) + strWidth(suf)
+		if two {
+			w += digitsWidth(playPos+1) + strWidth(mid)
+		}
+		return w
+	}
+	return strWidth(trackListCountText(playPos, total))
+}
+
+// writeTrackListCount writes the styled track-count annotation directly into
+// sb, matching writeStyled(sb, fg, "", false, trackListCountText(playPos, total)).
+func writeTrackListCount(sb *strings.Builder, playPos, total int, fg string) {
+	pre, mid, suf, two, ok := trackListCountParts(playPos)
+	profile := lipgloss.ColorProfile().Name()
+	if ok && (profile == "TrueColor" || profile == "Ascii") {
+		styled := profile == "TrueColor" && fg != ""
+		if styled {
+			writeStyledOpen(sb, fg, "", false)
+		}
+		sb.WriteString("  ")
+		sb.WriteString(pre)
+		if two {
+			writeIntBytes(sb, playPos+1)
+			sb.WriteString(mid)
+		}
+		writeIntBytes(sb, total)
+		sb.WriteString(suf)
+		if styled {
+			sb.WriteString("\x1b[0m")
+		}
+		return
+	}
+	sb.WriteString(ansiStyled(trackListCountText(playPos, total), fg, "", false))
+}
+
+// countHasControl reports whether any part of the localized track-count
+// template contains a newline, tab or carriage return.
+func countHasControl(playPos int) bool {
+	pre, mid, suf, _, ok := trackListCountParts(playPos)
+	if !ok {
+		return strings.ContainsAny(trackListCountText(playPos, 0), "\n\t\r")
+	}
+	return strings.ContainsAny(pre, "\n\t\r") || strings.ContainsAny(mid, "\n\t\r") || strings.ContainsAny(suf, "\n\t\r")
 }
