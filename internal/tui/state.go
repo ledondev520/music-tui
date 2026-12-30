@@ -249,10 +249,23 @@ type QueueState struct {
 	undoClear *undoQueueClear
 }
 
+// undoQueueKind distinguishes the queue mutation captured by an undo
+// snapshot: clearing the whole queue or removing a single entry.
+type undoQueueKind int
+
+const (
+	undoQueueClearOp undoQueueKind = iota
+	undoQueueRemoveOp
+)
+
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full
-// queue order and the real cursor index before clearing.
+// queue order and the real cursor index before the mutation.  For a remove
+// snapshot expected holds the queue contents right after the removal so the
+// undo only applies while the queue is still in that state.
 type undoQueueClear struct {
+	kind      undoQueueKind
 	ids       []string
+	expected  []string
 	cursor    int
 	expiresAt time.Time
 }

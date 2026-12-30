@@ -319,7 +319,23 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	case actionQueueRemove:
 		a.clampQueueCursor()
 		if idx := a.queueIndexOf(a.cursor); idx >= 0 {
+			realCursor := a.queueIndexOf(a.cursor)
+			if realCursor < 0 {
+				realCursor = 0
+			}
+			// Record the snapshot with the queue contents right after the
+			// removal (expected) so the undo applies only while the queue is
+			// still in that state; any later enqueue/move/clear keeps the
+			// snapshot but changes the queue, so u reports undo expired.
+			snap := &undoQueueClear{
+				kind:      undoQueueRemoveOp,
+				ids:       append([]string(nil), a.ids...),
+				cursor:    realCursor,
+				expiresAt: time.Now().Add(queueUndoWindow),
+			}
 			a.ids = append(a.ids[:idx], a.ids[idx+1:]...)
+			snap.expected = append([]string(nil), a.ids...)
+			a.undoClear = snap
 			a.refreshQueueFilter()
 			a.keepQueueCursorVisible()
 		}
@@ -336,6 +352,7 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 				realCursor = 0
 			}
 			a.undoClear = &undoQueueClear{
+				kind:      undoQueueClearOp,
 				ids:       append([]string(nil), a.ids...),
 				cursor:    realCursor,
 				expiresAt: time.Now().Add(queueUndoWindow),
@@ -401,25 +418,58 @@ func (a *App) undoQueueClear() tea.Cmd {
 	}
 	expired := time.Now().After(u.expiresAt)
 	a.undoClear = nil
-	if expired || len(a.ids) != 0 {
+	if !expired {
+		switch u.kind {
+		case undoQueueRemoveOp:
+			expired = !equalQueueIDs(a.ids, u.expected)
+		default:
+			expired = len(a.ids) != 0
+		}
+	}
+	if expired {
 		a.statusMsg = T("undo_expired")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
 	}
 	a.ids = append([]string(nil), u.ids...)
+	a.refreshQueueFilter()
+	// Put the cursor back on the restored entry in the displayed (possibly
+	// filtered) list; fall back to clamping when it is hidden by the filter.
 	a.cursor = u.cursor
-	if a.cursor >= len(a.ids) {
-		a.cursor = len(a.ids) - 1
+	if a.qFiltered != nil {
+		a.cursor = 0
+		for i, idx := range a.qFiltered {
+			if idx == u.cursor {
+				a.cursor = i
+				break
+			}
+		}
+	}
+	if a.cursor >= a.queueViewLen() {
+		a.cursor = a.queueViewLen() - 1
 	}
 	if a.cursor < 0 {
 		a.cursor = 0
 	}
-	a.refreshQueueFilter()
 	a.ovlScrollRow = 0
 	a.keepQueueCursorVisible()
 	a.statusMsg = fmt.Sprintf(T("queue_restored"), len(a.ids))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	return nil
+}
+
+// equalQueueIDs reports whether two queue ID slices are identical in length
+// and order (nil and empty are equal).
+func equalQueueIDs(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // keepQueueCursorVisible scrolls the overlay body so the queue cursor stays
