@@ -61,9 +61,17 @@ func (a *App) renderTabBar() string {
 			if tc {
 				// Keep the same segment boundaries as the former per-part
 				// ansiStyled calls so the emitted bytes are identical.
-				writeStyled(&sb, mauve, "", true, activeMark)
-				writeStyled(&sb, mauve, "", true, t.icon, tabBodySep(t.icon), t.label)
-				writeStyled(&sb, mauve, "", true, " ")
+				writeStyledOpen(&sb, mauve, "", true)
+				sb.WriteString(activeMark)
+				sb.WriteString("\x1b[0m")
+				writeStyledOpen(&sb, mauve, "", true)
+				sb.WriteString(t.icon)
+				sb.WriteString(tabBodySep(t.icon))
+				sb.WriteString(t.label)
+				sb.WriteString("\x1b[0m")
+				writeStyledOpen(&sb, mauve, "", true)
+				sb.WriteByte(' ')
+				sb.WriteString("\x1b[0m")
 			} else {
 				sb.WriteString(activeMark)
 				sb.WriteString(t.icon)
@@ -73,7 +81,13 @@ func (a *App) renderTabBar() string {
 			}
 		} else {
 			if tc {
-				writeStyled(&sb, overlay0, "", false, inactiveMark, t.icon, tabBodySep(t.icon), t.label, " ")
+				writeStyledOpen(&sb, overlay0, "", false)
+				sb.WriteString(inactiveMark)
+				sb.WriteString(t.icon)
+				sb.WriteString(tabBodySep(t.icon))
+				sb.WriteString(t.label)
+				sb.WriteByte(' ')
+				sb.WriteString("\x1b[0m")
 			} else {
 				sb.WriteString(inactiveMark)
 				sb.WriteString(t.icon)

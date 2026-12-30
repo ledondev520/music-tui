@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Tab bar styled segments written with the known profile** — `renderTabBar` uses `writeStyledOpen`/reset directly on its TrueColor path instead of `writeStyled` per segment, keeping the same segment boundaries.
 - **Collapsed play status written in one builder** — `buildCollapsedPlayStatus` writes the mode icon, title, separator+artist and time segments straight into one pre-sized builder for TrueColor and Ascii when the title fits, falling back to the legacy path for marquee-overflow and quantised profiles (verified equal across profiles by `TestCollapsedPlayStatusDirectMatchesLegacy`).
 - **Search input read once per track-list frame** — `renderSharedTrackList` snapshots `TrimSpace(searchInput.Value())` once and reuses it for the filter chip and empty-search state instead of copying the textinput rune buffer twice.
 - **Normal frame joined directly when blocks span the full width** — when the tab bar, body and status bar each already occupy `a.W` columns and `topPad` is zero, `renderUnclipped` concatenates them with newlines instead of running the `joinVerticalLeft` measurement and padding copy.
