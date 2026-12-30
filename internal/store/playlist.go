@@ -618,6 +618,94 @@ func (s *Store) MovePlaylist(playlistID string, delta int) error {
 	return tx.Commit()
 }
 
+// PlaylistOrder returns the IDs of all playlists except the built-in
+// Favorites playlist in display order (manual position, then creation time
+// and insertion order for ties).  It is the sequence ReorderPlaylists accepts.
+func (s *Store) PlaylistOrder() ([]string, error) {
+	rows, err := s.db.Query(`
+		SELECT id FROM playlists
+		WHERE id != ?
+		ORDER BY position ASC, created_at ASC, rowid ASC
+	`, FavoritesPlaylistID)
+	if err != nil {
+		return nil, fmt.Errorf("playlist order: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan playlist order: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// ReorderPlaylists persists ids as the new order of all playlists except the
+// built-in Favorites playlist.  ids must be exactly the current set of those
+// playlists with no duplicates, unknown or missing IDs.  Positions are
+// rewritten to 0..n-1 in one transaction; the Favorites playlist stays fixed
+// first.  An empty playlist set is a no-op.
+func (s *Store) ReorderPlaylists(ids []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("reorder playlists begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.Query(`
+		SELECT id FROM playlists
+		WHERE id != ?
+		ORDER BY position ASC, created_at ASC, rowid ASC
+	`, FavoritesPlaylistID)
+	if err != nil {
+		return fmt.Errorf("reorder playlists query: %w", err)
+	}
+	currentSet := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("reorder playlists scan: %w", err)
+		}
+		currentSet[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("reorder playlists rows: %w", err)
+	}
+	_ = rows.Close()
+
+	if len(ids) != len(currentSet) {
+		return fmt.Errorf("reorder playlists: got %d playlists, have %d", len(ids), len(currentSet))
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !currentSet[id] {
+			return fmt.Errorf("reorder playlists: playlist %q not found", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("reorder playlists: duplicate playlist %q", id)
+		}
+		seen[id] = true
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	stmt, err := tx.Prepare(`UPDATE playlists SET position = ? WHERE id = ?`)
+	if err != nil {
+		return fmt.Errorf("reorder playlists prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, id); err != nil {
+			return fmt.Errorf("reorder playlists update: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
 // RenamePlaylist updates the name of an existing playlist.
 func (s *Store) RenamePlaylist(id, name string) error {
 	res, err := s.db.Exec(`UPDATE playlists SET name = ? WHERE id = ?`, name, id)

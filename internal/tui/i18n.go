@@ -215,7 +215,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"action_playlist_import":          "Import playlist from M3U",
 	"action_remove_track":             "Remove track",
 	"action_undo":                     "Undo remove or reorder  (5 seconds)",
-	"action_playlist_undo_delete":     "Undo delete playlist  (5 seconds)",
+	"action_playlist_undo_delete":     "Undo delete or move  (5 seconds)",
 
 	"action_cancel":                   "Cancel / close",
 	"action_force_quit":               "Quit immediately",
@@ -602,7 +602,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"action_playlist_import":          "从 M3U 导入歌单",
 		"action_remove_track":             "移除曲目",
 		"action_undo":                     "撤销移除或重排（5 秒内）",
-		"action_playlist_undo_delete":     "撤销删除歌单（5 秒内）",
+		"action_playlist_undo_delete":     "撤销删除或移动（5 秒内）",
 
 		"action_cancel":                   "取消 / 关闭",
 		"action_force_quit":               "立即退出",

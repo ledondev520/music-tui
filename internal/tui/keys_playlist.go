@@ -152,6 +152,14 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			return nil
 		}
 		a.undoDelete = nil
+		if undo.kind == undoPlaylistKindMove {
+			if !a.playlistListOrderMatches(undo.target) {
+				a.statusMsg = T("undo_expired")
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return nil
+			}
+			return a.cmdReorderPlaylists(undo.order, undo.movedID)
+		}
 		return a.cmdRestorePlaylist(undo.snapshot)
 	case actionPlaylistDuplicate:
 		pl := a.currentPlaylist()
@@ -173,6 +181,15 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		delta := 1
 		if action == actionPlaylistListMoveUp {
 			delta = -1
+		}
+		if moved := movedPlaylistOrder(a.playlistListOrderIDs(), pl.ID, delta); moved != nil {
+			a.undoDelete = &undoPlaylistDelete{
+				kind:      undoPlaylistKindMove,
+				order:     a.playlistListOrderIDs(),
+				target:    moved,
+				movedID:   pl.ID,
+				expiresAt: time.Now().Add(playlistUndoWindow),
+			}
 		}
 		return a.cmdMovePlaylist(pl.ID, delta)
 	case actionPause:

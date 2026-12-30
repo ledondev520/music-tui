@@ -148,11 +148,26 @@ type undoRemove struct {
 	cursorID string
 }
 
-// undoPlaylistDelete records the most recently deleted playlist so it can be
-// restored within the undo window.
+// undoPlaylistKind selects what a playlist-list undo snapshot restores.
+type undoPlaylistKind int
+
+const (
+	// undoPlaylistKindDelete restores a deleted playlist from its snapshot.
+	undoPlaylistKindDelete undoPlaylistKind = iota
+	// undoPlaylistKindMove restores the playlist list order before a J/K move.
+	undoPlaylistKindMove
+)
+
+// undoPlaylistDelete records the most recently deleted playlist or playlist
+// list move so it can be undone within the undo window.
 type undoPlaylistDelete struct {
 	snapshot  store.PlaylistSnapshot
 	expiresAt time.Time
+
+	kind    undoPlaylistKind
+	order   []string // order before the move (Favorites excluded)
+	target  []string // order after the move, used to detect later changes
+	movedID string   // playlist moved by J/K, focused on undo
 }
 
 // PlaylistState holds playlist management state.

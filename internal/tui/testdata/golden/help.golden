@@ -77,7 +77,7 @@
            │    ❮d❯             Delete playlist                                         │           
            │    ❮I❯             Append playlist to queue                                │           
            │    ❮H❯             Play playlist next                                      │           
-           │    ❮u❯             Undo delete playlist  (5 seconds)                       │           
+           │    ❮u❯             Undo delete or move  (5 seconds)                        │           
            │    ❮J❯             Move playlist down                                      │           
            │    ❮K❯             Move playlist up                                        │           
            │    ❮y❯             Duplicate playlist                                      │           

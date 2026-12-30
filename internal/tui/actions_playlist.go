@@ -115,6 +115,81 @@ func (a *App) cmdMovePlaylist(id string, delta int) tea.Cmd {
 	}
 }
 
+// playlistListOrderIDs returns the IDs of the cached playlists in display
+// order, excluding the built-in Favorites playlist (which stays fixed first).
+func (a *App) playlistListOrderIDs() []string {
+	ids := make([]string, 0, len(a.playlists))
+	for i := range a.playlists {
+		if a.playlists[i].ID == store.FavoritesPlaylistID {
+			continue
+		}
+		ids = append(ids, a.playlists[i].ID)
+	}
+	return ids
+}
+
+// movedPlaylistOrder returns a copy of order with id moved by delta positions,
+// or nil when the move is out of bounds.
+func movedPlaylistOrder(order []string, id string, delta int) []string {
+	from := -1
+	for i, cur := range order {
+		if cur == id {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		return nil
+	}
+	to := from + delta
+	if to < 0 || to >= len(order) {
+		return nil
+	}
+	next := append([]string(nil), order...)
+	next[from], next[to] = next[to], next[from]
+	return next
+}
+
+// playlistListOrderMatches reports whether the current playlist list still
+// has target as its non-Favorites order and still contains every ID of the
+// saved snapshot order, i.e. no later move, delete, create, import or
+// duplicate changed the list since the snapshot was taken.
+func (a *App) playlistListOrderMatches(target []string) bool {
+	cur := a.playlistListOrderIDs()
+	if len(cur) != len(target) {
+		return false
+	}
+	for i := range target {
+		if cur[i] != target[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// cmdReorderPlaylists persists order as the new non-Favorites playlist order,
+// reloads the list and focuses focusID.  The local cache is updated before the
+// command runs so a rollback path reports undo expired when the store order
+// no longer matches.
+func (a *App) cmdReorderPlaylists(order []string, focusID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{err: errors.New("no store")}
+		}
+		if err := a.st.ReorderPlaylists(order); err != nil {
+			pls, loadErr := a.st.GetPlaylists()
+			return playlistsLoadedMsg{playlists: pls, err: errors.Join(err, loadErr), successMsg: T("undo_expired")}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistsLoadedMsg{
+			playlists:       pls,
+			err:             err,
+			focusPlaylistID: focusID,
+			successMsg:      T("playlist_order_restored"),
+		}
+	}
+}
+
 // cmdDuplicatePlaylist copies playlistID (tracks and order) into a new
 // playlist and reloads the list, focusing the copy and confirming its name.
 func (a *App) cmdDuplicatePlaylist(id string) tea.Cmd {
