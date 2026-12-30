@@ -141,6 +141,17 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					a.trackCursor = next
 					a.syncPlaylistTrackMarquee()
 				}
+				order := playlistIDSequence(a.plTracks)
+				if target := movedPlaylistOrder(order, t.ID, delta); target != nil {
+					a.undoRemove = &undoRemove{
+						kind:       undoKindOrder,
+						playlistID: pl.ID,
+						order:      order,
+						target:     target,
+						cursorID:   t.ID,
+						expiresAt:  time.Now().Add(playlistUndoWindow),
+					}
+				}
 				return true, a.cmdMoveTrack(pl.ID, t.ID, delta)
 			case actionPlaylistShuffle:
 				pl := a.currentPlaylist()

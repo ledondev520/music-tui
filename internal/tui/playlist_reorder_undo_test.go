@@ -117,16 +117,28 @@ func TestPlaylistReorderUndoExpiresWhenPlaylistChanged(t *testing.T) {
 	a := reorderUndoApp(t)
 	a.trackCursor = 0
 	runPlaylistKey(t, a, "o") // sorted: t3,t2,t4,t1
-	// Move the cursor track one step down: the playlist order changed.
+	// Remove a track: the playlist no longer has the post-sort sequence and
+	// the removal's own snapshot replaces the order snapshot.
 	a.trackCursor = 0
-	runPlaylistKey(t, a, "J")
-	moved := playlistIDs(a.plTracks)
-	if moved == "t3,t2,t4,t1" {
-		t.Fatal("move did not change order")
+	runPlaylistKey(t, a, "x")
+	if a.undoRemove == nil || a.undoRemove.kind != undoKindRemove {
+		t.Fatalf("snapshot after remove = %#v", a.undoRemove)
 	}
-	runPlaylistKey(t, a, "u")
-	if got := playlistIDs(a.plTracks); got != moved {
-		t.Fatalf("undo after change = %s, want unchanged %s", got, moved)
+	// A stale order snapshot must also expire when the playlist changed.
+	a.undoRemove = &undoRemove{
+		kind:       undoKindOrder,
+		playlistID: a.currentPlaylist().ID,
+		order:      []string{"t1", "t2", "t3", "t4"},
+		target:     []string{"t3", "t2", "t4", "t1"},
+		expiresAt:  time.Now().Add(time.Minute),
+	}
+	before := playlistIDs(a.plTracks)
+	cmd := a.handlePlaylistTracksKey(runeMsg("u"))
+	if cmd != nil {
+		t.Fatal("stale order snapshot issued a command")
+	}
+	if got := playlistIDs(a.plTracks); got != before {
+		t.Fatalf("undo after change = %s, want unchanged %s", got, before)
 	}
 	if a.statusMsg != T("undo_expired") {
 		t.Fatalf("status = %q, want undo_expired", a.statusMsg)
