@@ -72,14 +72,37 @@ func containsFoldPre(s, q string, qASCII bool) bool {
 	if n > len(s) {
 		return false
 	}
-	q0 := q[0]
-	for i := 0; i+n <= len(s); i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
+	if n == 1 {
+		q0 := q[0]
+		if q0 >= 'a' && q0 <= 'z' {
+			return strings.IndexByte(s, q0) >= 0 || strings.IndexByte(s, q0-('a'-'A')) >= 0
 		}
-		if c != q0 {
-			continue
+		return strings.IndexByte(s, q0) >= 0
+	}
+	// Locate the first query byte in either case with IndexByte (SIMD scan),
+	// then verify the remaining n-1 bytes with case folding.
+	q0 := q[0]
+	upper := byte(0)
+	if q0 >= 'a' && q0 <= 'z' {
+		upper = q0 - ('a' - 'A')
+	}
+	from := 0
+	for from+n <= len(s) {
+		lo := strings.IndexByte(s[from:], q0)
+		hi := -1
+		if upper != 0 {
+			hi = strings.IndexByte(s[from:], upper)
+		}
+		if lo < 0 && hi < 0 {
+			return false
+		}
+		off := lo
+		if lo < 0 || (hi >= 0 && hi < lo) {
+			off = hi
+		}
+		i := from + off
+		if i+n > len(s) {
+			return false
 		}
 		match := true
 		for j := 1; j < n; j++ {
@@ -95,6 +118,7 @@ func containsFoldPre(s, q string, qASCII bool) bool {
 		if match {
 			return true
 		}
+		from = i + 1
 	}
 	return false
 }

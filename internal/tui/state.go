@@ -59,16 +59,17 @@ type PlaybackState struct {
 // []int approach, IDs remain valid after filter changes — the next-track
 // logic skips IDs that are not currently in filteredIdxs.
 type LibraryState struct {
-	tracks       []library.Track
-	filteredIdxs []int             // positions in a.tracks that pass the current filter
-	identityIdxs []int             // cached 0..len(tracks)-1 slice for the unfiltered view
-	posByID      map[string]int    // Track.ID → position in filteredIdxs (O(1) lookup)
-	trackPosByID map[string]int    // Track.ID → position in tracks (O(1) lookup)
-	shuffleIDs   []string          // Track.ID values in shuffled order (random play mode)
-	cursorPos    int               // position in filteredIdxs of the cursor-selected track
-	formatPref   formatPreference  // active format-display preference
-	sortOrder    library.SortOrder // active local library sort order
-	lastQuery    string            // last applied search query; used to detect query changes
+	tracks        []library.Track
+	filteredIdxs  []int             // positions in a.tracks that pass the current filter
+	identityIdxs  []int             // cached 0..len(tracks)-1 slice for the unfiltered view
+	posByID       map[string]int    // Track.ID → position in filteredIdxs (O(1) lookup)
+	posByIdentity bool              // filteredIdxs is the identity table; filteredPos uses trackPos
+	trackPosByID  map[string]int    // Track.ID → position in tracks (O(1) lookup)
+	shuffleIDs    []string          // Track.ID values in shuffled order (random play mode)
+	cursorPos     int               // position in filteredIdxs of the cursor-selected track
+	formatPref    formatPreference  // active format-display preference
+	sortOrder     library.SortOrder // active local library sort order
+	lastQuery     string            // last applied search query; used to detect query changes
 
 	// Grouped browsing.  The group caches are rebuilt lazily whenever tracks or
 	// the format preference change; render and key handling only read them.

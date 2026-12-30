@@ -145,11 +145,28 @@ func TestFilteredPosUsesCache(t *testing.T) {
 		tracks[i] = library.Track{ID: fmt.Sprintf("id-%d", i), Title: "t"}
 	}
 	a := testApp(tracks...)
-	if len(a.posByID) != len(tracks) {
-		t.Fatalf("posByID len = %d, want %d", len(a.posByID), len(tracks))
+	// The unfiltered view reuses the full-library position cache instead of
+	// building a second map for the identity filter table.
+	if !a.posByIdentity || a.posByID != nil {
+		t.Fatalf("identity=%v posByID=%v, want identity fast path", a.posByIdentity, a.posByID != nil)
 	}
 	if got := a.filteredPos("id-9999"); got != 9999 {
 		t.Fatalf("filteredPos = %d, want 9999", got)
+	}
+	if len(a.trackPosByID) != len(tracks) {
+		t.Fatalf("trackPosByID len = %d, want %d", len(a.trackPosByID), len(tracks))
+	}
+	// A non-identity filter still builds and reuses the filtered map.  The
+	// fixture titles are all "t", so filter by artist instead to keep matches.
+	for i := range a.tracks {
+		a.tracks[i].Artist = "Artist"
+	}
+	a.tracks[3].Artist = "Other"
+	a.searchInput.SetValue("s:other")
+	a.lastQuery = ""
+	a.applyFilter()
+	if a.posByIdentity || a.posByID == nil || a.filteredPos("id-3") != 0 {
+		t.Fatalf("filtered posByIdentity=%v map=%v pos=%d", a.posByIdentity, a.posByID != nil, a.filteredPos("id-3"))
 	}
 	ctx := a.localTrackListCtx()
 	if allocs := testing.AllocsPerRun(100, func() {

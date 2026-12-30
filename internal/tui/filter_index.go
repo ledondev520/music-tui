@@ -20,11 +20,38 @@ func (a *App) filteredTrack(pos int) library.Track {
 	return a.tracks[a.filteredIdxs[pos]]
 }
 
-// rebuildFilteredPos rebuilds the ID → filtered-position cache.
+// filteredIdentity reports whether filteredIdxs is the identity table
+// 0..n-1 (unfiltered view without a drilldown).
+func (a *App) filteredIdentity() bool {
+	if len(a.filteredIdxs) != len(a.tracks) {
+		return false
+	}
+	for i, idx := range a.filteredIdxs {
+		if idx != i {
+			return false
+		}
+	}
+	return true
+}
+
+// rebuildFilteredPos rebuilds the ID → filtered-position cache.  For the
+// unfiltered identity view the filtered position equals the full-library
+// position, so the existing trackPosByID cache is reused instead of building
+// a second 10k-entry map on every applyFilter.
 func (a *App) rebuildFilteredPos() {
-	a.posByID = make(map[string]int, len(a.filteredIdxs))
-	for pos, idx := range a.filteredIdxs {
-		a.posByID[a.tracks[idx].ID] = pos
+	if a.filteredIdentity() {
+		a.posByID = nil
+		a.posByIdentity = true
+	} else {
+		a.posByIdentity = false
+		if a.posByID == nil {
+			a.posByID = make(map[string]int, len(a.filteredIdxs))
+		} else {
+			clear(a.posByID)
+		}
+		for pos, idx := range a.filteredIdxs {
+			a.posByID[a.tracks[idx].ID] = pos
+		}
 	}
 	// Filtering never changes the track set, so the cached right-column width
 	// stays valid; only compute it when it has not been initialised yet
@@ -135,6 +162,9 @@ func (a *App) trackPos(id string) int {
 // filteredPos returns the position of the track with the given ID in the
 // filtered list, or -1 if it is not present.
 func (a *App) filteredPos(id string) int {
+	if a.posByIdentity {
+		return a.trackPos(id)
+	}
 	if a.posByID != nil {
 		if pos, ok := a.posByID[id]; ok {
 			return pos
