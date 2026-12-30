@@ -21,6 +21,110 @@ func (a *App) renderMiniPlayer() string {
 }
 
 func (a *App) buildMiniPlayerContent(w, h int) string {
+	if a.currentTrack != nil {
+		profile := lipgloss.ColorProfile().Name()
+		narrow := profile != "TrueColor" && profile != "Ascii"
+		if !narrow && w >= 4 {
+			metaAvail := w - 2
+			metaOK := a.mqMeta.text != "" &&
+				a.mqMeta.textW <= metaAvail &&
+				!strings.ContainsAny(a.mqMeta.text, "\t\r")
+			parts, nParts := a.controlBarParts()
+			textW := 0
+			for _, p := range parts[:nParts] {
+				textW += strWidth(p)
+			}
+			if metaOK && textW <= w {
+				return a.buildMiniPlayerContentDirect(w, h, parts[:nParts], textW)
+			}
+		}
+	}
+	return a.buildMiniPlayerContentLegacy(w, h)
+}
+
+// buildMiniPlayerContentDirect is the direct-row fast path for the mini
+// player: it writes every padded row straight into one pre-sized builder
+// instead of assembling per-row builders and joining them vertically.
+// Callers must have verified that the meta marquee fits and the controls
+// fit within w for the TrueColor or Ascii profile.
+func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int) string {
+	const belowRows = 12
+	const coverPad = 2
+	coverAvailRows := h - belowRows - coverPad
+	coverOuterRows := coverAvailRows
+	if maxCols := (w - 2); coverOuterRows*2 > maxCols {
+		coverOuterRows = maxCols / 2
+	}
+	if coverOuterRows < coverMinSize {
+		coverOuterRows = coverMinSize
+	}
+	coverOuterCols := coverOuterRows * 2
+	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
+	rows := strings.Count(cover, "\n") + 1
+
+	titleAvail := w - 2
+	metaAvail := w - 2
+	var content strings.Builder
+	content.Grow(len(cover) + (rows+11)*w + 40*titleAvail + w*24 + 256)
+
+	writeCenteredBlock(&content, cover, w)
+
+	// Blank row.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+
+	// Title gradient centred in the w-2 title column, with one column of
+	// outer padding on each side.
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	writeCenteredGradientText(&content, a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	content.WriteByte(' ')
+
+	// Meta marquee centred in the w-2 meta column.
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	writeMarqueeCentered(&content, a.mqMeta, metaAvail, 0, subtext0)
+	content.WriteByte(' ')
+
+	// Blank row + divider.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	div := dividerRow(w-2, surface1)
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	content.WriteString(div)
+	content.WriteByte(' ')
+
+	// Lyric line.
+	lyricText := truncate(a.currentLyricPreview(), w)
+	content.WriteByte('\n')
+	writeCenterLines(&content, lyricText, w, overlay1, false)
+
+	// Divider + blank row.
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	content.WriteString(div)
+	content.WriteByte(' ')
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+
+	// Progress bar, time pair and controls.
+	pos := a.framePlayback.position
+	dur := a.framePlayback.duration
+	pct := progressPct(pos, dur)
+	a.progressBar.Width = w - 4
+	content.WriteByte('\n')
+	a.writeCenteredProgressBar(&content, w-4, w, pct)
+	content.WriteByte('\n')
+	writeCenteredTimePair(&content, pos, dur, w, overlay0)
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+	writeControlParts(&content, parts, textW, w)
+	return content.String()
+}
+
+func (a *App) buildMiniPlayerContentLegacy(w, h int) string {
 	// Stopped state: do NOT show the cover art placeholder box.
 	// Just show the text prompt so the UI is clean and consistent.
 	if a.currentTrack == nil {
@@ -130,7 +234,9 @@ func (a *App) currentLyricPreview() string {
 	}
 }
 
-func (a *App) buildControls(w int) string {
+// controlBarParts builds the control segments for the current playback
+// state and returns the populated prefix and its length.
+func (a *App) controlBarParts() ([13]string, int) {
 	state := a.framePlayback.state
 	playIcon := iconPlay()
 	if state == audio.StatePlaying {
@@ -151,8 +257,6 @@ func (a *App) buildControls(w int) string {
 		heartIcon = ansiStyled(iconHeartFilled(), mauve, "", true)
 	}
 
-	// Build the control bar in one builder, centred inside w columns using
-	// the same padding arithmetic as centerLines (left = (w - width) / 2).
 	parts := [13]string{
 		iconPrev(), "  ", playIcon, "  ", iconNext(), "    ",
 		modeIcon, "  ", volIcon, " ", volText, "", "",
@@ -163,36 +267,51 @@ func (a *App) buildControls(w int) string {
 		parts[12] = heartIcon
 		nParts = 13
 	}
-	textW := 0
-	for _, p := range parts[:nParts] {
-		textW += strWidth(p)
-	}
+	return parts, nParts
+}
+
+// writeControlParts appends the control bar segments centred inside w columns
+// for the TrueColor and Ascii profiles when they fit.  It returns false when
+// the caller must fall back to writeCenterLines.
+func writeControlParts(sb *strings.Builder, parts []string, textW, w int) bool {
 	profile := lipgloss.ColorProfile().Name()
 	if textW > w || (profile != "TrueColor" && profile != "Ascii") {
-		// Fit/wrap and quantised-profile paths keep writeCenterLines.
-		var line strings.Builder
-		line.Grow(textW + 32)
-		for _, p := range parts[:nParts] {
-			line.WriteString(p)
-		}
-		return centerLines(line.String(), w, subtext1, false)
+		return false
 	}
 	left := (w - textW) / 2
 	right := w - textW - left
-	var sb strings.Builder
-	sb.Grow(w + 64)
-	writeSpaces(&sb, left)
+	writeSpaces(sb, left)
 	if profile == "TrueColor" {
-		writeStyledOpen(&sb, subtext1, "", false)
+		writeStyledOpen(sb, subtext1, "", false)
 	}
-	for _, p := range parts[:nParts] {
+	for _, p := range parts {
 		sb.WriteString(p)
 	}
 	if profile == "TrueColor" {
 		sb.WriteString("\x1b[0m")
 	}
-	writeSpaces(&sb, right)
-	return sb.String()
+	writeSpaces(sb, right)
+	return true
+}
+
+func (a *App) buildControls(w int) string {
+	parts, nParts := a.controlBarParts()
+	textW := 0
+	for _, p := range parts[:nParts] {
+		textW += strWidth(p)
+	}
+	var sb strings.Builder
+	sb.Grow(w + 64)
+	if writeControlParts(&sb, parts[:nParts], textW, w) {
+		return sb.String()
+	}
+	// Fit/wrap and quantised-profile paths keep writeCenterLines.
+	var line strings.Builder
+	line.Grow(textW + 32)
+	for _, p := range parts[:nParts] {
+		line.WriteString(p)
+	}
+	return centerLines(line.String(), w, subtext1, false)
 }
 
 // volumePercent maps the volume knob to the displayed 0-100 scale.
