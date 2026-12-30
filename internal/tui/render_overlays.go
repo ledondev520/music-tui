@@ -650,8 +650,20 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	// clipRow clips a pre-rendered (possibly ANSI-coloured) string to innerW
 	// visible columns.  This prevents any single row from stretching the box
 	// beyond the intended width.
-	clipStyle := lipgloss.NewStyle().MaxWidth(innerW)
-	clipRow := func(s string) string { return clipOverlayRow(s, innerW, clipStyle) }
+	// Build the MaxWidth clip style lazily: most rows already fit and never
+	// need lipgloss style construction.
+	var clipStyle lipgloss.Style
+	clipStyleReady := false
+	clipRow := func(s string) string {
+		if !strings.ContainsAny(s, "\n\t\r") && strWidth(s) <= innerW {
+			return s
+		}
+		if !clipStyleReady {
+			clipStyle = lipgloss.NewStyle().MaxWidth(innerW)
+			clipStyleReady = true
+		}
+		return clipOverlayRow(s, innerW, clipStyle)
+	}
 
 	if total == 0 {
 		total = 1

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Overlay clip style created lazily** — `renderScrollableOverlayLazy` only constructs the lipgloss `MaxWidth` style when a row actually overflows `innerW` or contains control characters, skipping style construction on the common fit path.
 - **Clipped track-list header built in one builder** — the overflow fallbacks in `renderSharedTrackList` now assemble title, styled count, filter chip, right annotation, gap spaces and collapsed play status in one pre-sized builder using `writeTrackListCount`/`writeSpaces` before `clipToWidth`, avoiding `ansiStyled` count strings and `strings.Repeat` padding.
 - **Fullscreen lyrics placeholder rows styled through `writeStyledText`** — `renderFullLyrics` builds its loading spinner and no-lyrics/hint lines with the direct TrueColor/Ascii writer instead of `ansiStyled` per frame.
 - **Mini lyrics loading and placeholder rows styled through `writeStyledText`** — both mini-lyrics content builders now build their spinner/no-lyrics row through the direct TrueColor/Ascii writer instead of `ansiStyled` per frame.
