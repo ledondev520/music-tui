@@ -914,24 +914,35 @@ func (a *App) renderAddToPlaylistOverlay() string {
 	titleRows := []string{addTitle, div}
 
 	total := len(a.ovlPlaylists)
+	profile := lipgloss.ColorProfile().Name()
+	cursorPrefix := "  " + iconCursor() + " "
+	cursorPrefixW := strWidth(cursorPrefix)
+	const blankPrefixW = 4
+	emptyRow := ""
+	if total == 0 {
+		var eb strings.Builder
+		if writeOverlayBodyRow(&eb, T("playlist_empty"), overlay0) {
+			emptyRow = eb.String()
+		} else {
+			emptyRow = "  " + ansiStyled(T("playlist_empty"), overlay0, "", false)
+		}
+	}
 	rowAt := func(i int) string {
 		if total == 0 {
-			return "  " + ansiStyled(T("playlist_empty"), overlay0, "", false)
+			return emptyRow
 		}
 		pl := a.ovlPlaylists[i]
 		name := a.playlistDisplayName(pl)
-		var prefix string
-		if i == a.ovlPlCursor {
-			prefix = "  " + iconCursor() + " "
-		} else {
-			prefix = "    "
+		selected := i == a.ovlPlCursor
+		prefix, prefixW := "    ", blankPrefixW
+		if selected {
+			prefix, prefixW = cursorPrefix, cursorPrefixW
 		}
 		nameW := strWidth(name)
-		prefixW := strWidth(prefix)
 		rowW := prefixW + nameW
 		if rowW > innerW || innerW <= 0 {
 			// Overlong rows keep the clipping path so truncation is exact.
-			if i == a.ovlPlCursor {
+			if selected {
 				return ansiStyled(padRight(prefix+name, innerW), text, surface0, true)
 			}
 			return ansiStyled(padRight(prefix+name, innerW), subtext0, "", false)
@@ -939,10 +950,13 @@ func (a *App) renderAddToPlaylistOverlay() string {
 		var rb strings.Builder
 		rb.Grow(max(innerW, 0) + 64)
 		pad := innerW - rowW
-		switch lipgloss.ColorProfile().Name() {
+		switch profile {
 		case "TrueColor":
-			if i == a.ovlPlCursor {
-				writeStyled(&rb, text, surface0, true, prefix, name)
+			if selected {
+				writeStyledOpen(&rb, text, surface0, true)
+				rb.WriteString(prefix)
+				rb.WriteString(name)
+				rb.WriteString("\x1b[0m")
 				if pad > 0 {
 					rb.WriteString("\x1b[48;2;")
 					writeHexColor(&rb, "", surface0)
@@ -951,7 +965,10 @@ func (a *App) renderAddToPlaylistOverlay() string {
 					rb.WriteString("\x1b[0m")
 				}
 			} else {
-				writeStyled(&rb, subtext0, "", false, prefix, name)
+				writeStyledOpen(&rb, subtext0, "", false)
+				rb.WriteString(prefix)
+				rb.WriteString(name)
+				rb.WriteString("\x1b[0m")
 				writeSpaces(&rb, pad)
 			}
 		case "Ascii":
@@ -959,7 +976,7 @@ func (a *App) renderAddToPlaylistOverlay() string {
 			rb.WriteString(name)
 			writeSpaces(&rb, pad)
 		default:
-			if i == a.ovlPlCursor {
+			if selected {
 				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), text, surface0, true))
 			} else {
 				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), subtext0, "", false))
