@@ -1,0 +1,139 @@
+package tui
+
+import (
+	"math"
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/lucasb-eyer/go-colorful"
+)
+
+// writeProgressBar appends the playback progress bar of outer width to b.
+// It emits the same bytes as bubbles/progress.Model.ViewAs(pct) with the
+// default gradient ramp (#89B4FA → #CBA6F7 filled, #606060 empty, no
+// percentage) in TrueColor, writing cells straight into b instead of
+// formatting a termenv style per cell.  Other profiles return false so the
+// caller falls back to the model renderer and colour quantisation stays
+// identical.
+func writeProgressBar(b *strings.Builder, width int, pct float64) bool {
+	if width <= 0 || lipgloss.ColorProfile().Name() != "TrueColor" {
+		return false
+	}
+	if pct < 0 {
+		pct = 0
+	} else if pct > 1 {
+		pct = 1
+	}
+	fw := int(math.Round(float64(width) * pct))
+	if fw < 0 {
+		fw = 0
+	} else if fw > width {
+		fw = width
+	}
+	for i := 0; i < fw; i++ {
+		var t float64
+		if fw == 1 {
+			t = 0.5
+		} else {
+			t = float64(i) / float64(width-1)
+		}
+		r, g, bl := progressRampRGB(t)
+		writeProgressCell(b, r, g, bl, progressFullGlyph)
+	}
+	for i := fw; i < width; i++ {
+		writeProgressCell(b, 0x60, 0x60, 0x60, progressEmptyGlyph)
+	}
+	return true
+}
+
+// writeProgressCell writes one foreground-coloured bar glyph followed by a
+// reset, matching termenv.String(glyph).Foreground(RGB(hex)).String().
+func writeProgressCell(b *strings.Builder, r, g, bl uint8, glyph string) {
+	b.WriteString("\x1b[38;2;")
+	writeUint8(b, r)
+	b.WriteByte(';')
+	writeUint8(b, g)
+	b.WriteByte(';')
+	writeUint8(b, bl)
+	b.WriteByte('m')
+	b.WriteString(glyph)
+	b.WriteString("\x1b[0m")
+}
+
+// progressFullGlyph and progressEmptyGlyph are the bubbles/progress defaults
+// for the filled and empty bar cells.
+const (
+	progressFullGlyph  = "█"
+	progressEmptyGlyph = "░"
+)
+
+// progressRampRGB interpolates the progress-bar gradient stops
+// (#89B4FA → #CBA6F7) in L*u*v* space at t in [0,1], matching
+// colorful.BlendLuv used by bubbles/progress.  Channels are rounded the same
+// way colorful.Color.Hex does (uint8(v*255+0.5)) before termenv reads them
+// back as uint8(f*255).
+func progressRampRGB(t float64) (r, g, bl uint8) {
+	c := progressRampA.BlendLuv(progressRampB, t)
+	r = hexRoundU8(c.R)
+	g = hexRoundU8(c.G)
+	bl = hexRoundU8(c.B)
+	return r, g, bl
+}
+
+func hexRoundU8(v float64) uint8 {
+	b := uint8(v*255.0 + 0.5)
+	// termenv's RGBColor.Sequence reads the hex back as (b/255)*255; the
+	// reciprocal-multiply step truncates some channels by one, exactly as
+	// writeHexColor reproduces for lipgloss colours.
+	f := float64(b) * (1.0 / 255.0)
+	return uint8(f * 255.0)
+}
+
+var progressRampA, progressRampB = func() (a, b colorful.Color) {
+	a, _ = colorful.Hex("#89B4FA")
+	b, _ = colorful.Hex("#CBA6F7")
+	return a, b
+}()
+
+// writePlaybackProgressBar writes the progress bar for a playback percentage
+// into b.  The configured progress.Model uses the default gradient ramp in
+// TrueColor, so the fast writer emits the same bytes directly; other profiles
+// and any model whose output differs fall back to ViewAs.
+func (a *App) writePlaybackProgressBar(b *strings.Builder, width int, pct float64) {
+	if width <= 0 {
+		return
+	}
+	if lipgloss.ColorProfile().Name() != "TrueColor" {
+		b.WriteString(a.progressBar.ViewAs(pct))
+		return
+	}
+	if a.progressFast == 0 {
+		a.progressFast = -1
+		m := a.progressBar
+		m.Width = 4
+		var probe strings.Builder
+		if writeProgressBar(&probe, 4, 0.5) && probe.String() == m.ViewAs(0.5) {
+			a.progressFast = 1
+		}
+	}
+	if a.progressFast == 1 {
+		writeProgressBar(b, width, pct)
+		return
+	}
+	m := a.progressBar
+	m.Width = width
+	b.WriteString(m.ViewAs(pct))
+}
+
+// progressBarLine returns the progress bar of outer width as a string.
+func (a *App) progressBarLine(width int, pct float64) string {
+	if width <= 0 {
+		return ""
+	}
+	var sb strings.Builder
+	if a.progressFast == 1 {
+		sb.Grow(width*24 + 24)
+	}
+	a.writePlaybackProgressBar(&sb, width, pct)
+	return sb.String()
+}

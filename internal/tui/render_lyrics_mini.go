@@ -73,7 +73,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	dur := a.framePlayback.duration
 	pct := progressPct(pos, dur)
 	a.progressBar.Width = w - 4
-	bar := centerLines(a.progressBar.ViewAs(pct), w, "", false)
+	bar := centerLines(a.progressBarLine(w-4, pct), w, "", false)
 	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls
