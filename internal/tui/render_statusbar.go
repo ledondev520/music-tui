@@ -98,7 +98,6 @@ func (a *App) renderStatusBar() string {
 		}
 		sb.WriteString("\x1b[0m")
 	}
-	_ = writeChip
 
 	// Labels and widths are computed first so the hint budget is known before
 	// any styling work happens.

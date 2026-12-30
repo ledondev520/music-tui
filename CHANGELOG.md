@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Dead code cleanup** — remove the leftover `_ = writeChip` blank assignment in `renderStatusBar`.
 - **ASCII fast path in `SanitizeDisplayText`** — printable-ASCII titles/artists/albums are validated and trimmed in a single byte scan without Unicode table lookups or allocation.
 - **Single-write SGR prefix** — `writeStyledOpen` assembles its escape prefix in a stack buffer and writes it once, cutting builder calls per styled segment.
 - **Marquee profile pass-through** — add `writeMarqueeCenteredProfile` and pass the frame-level colour profile from the direct mini/full content builders.
