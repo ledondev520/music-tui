@@ -1081,6 +1081,32 @@ func writeGradientRunes(out *strings.Builder, s string, totalW int, bold bool, b
 	}
 }
 
+// writeGradientRule writes n copies of the "─" box-drawing rune coloured by
+// the gradient defined by stops, matching gradientText(strings.Repeat("─", n),
+// false, colors...) where stops are the pre-parsed colours.
+func writeGradientRule(out *strings.Builder, n int, stops []rgbStop) {
+	if n <= 0 || len(stops) < 2 {
+		return
+	}
+	out.Grow(out.Len() + n*32)
+	col := 0
+	for range n {
+		var t float64
+		if n > 1 {
+			t = float64(col) / float64(n-1)
+		}
+		c := interpolateStops(stops, t)
+		out.WriteString("\x1b[38;2;")
+		writeUint8(out, clampU8(c.r))
+		out.WriteByte(';')
+		writeUint8(out, clampU8(c.g))
+		out.WriteByte(';')
+		writeUint8(out, clampU8(c.b))
+		out.WriteString("m─\x1b[0m")
+		col++
+	}
+}
+
 // writeUint8 writes a uint8 value in decimal to b without any allocation.
 func writeUint8(b *strings.Builder, v uint8) {
 	if v >= 100 {

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Lyric decoration rules written as gradient runs** — `writeGradientRule` emits the repeated `─` gradient rules directly from the pre-parsed stop tables instead of `strings.Repeat` + `gradientText` per side (`BenchmarkViewFullscreen10K`: 27 → 24 allocs/op, ~68.8KB → ~62.6KB/op).
 - **Plain-ASCII truncation fast path** — `truncate` byte-slices printable ASCII text to `maxW-1` columns plus the ellipsis instead of running the grapheme/ANSI-aware `ansi.Truncate` scanner (verified equal for all widths; non-ASCII and escape sequences keep the generic path).
 - **Cover art rows centred in place** — `writeCenteredBlock` skips the intermediate `centerLines` string for the mini and fullscreen cover blocks (`BenchmarkViewNormal10K`: ~49.6KB → ~49.2KB/op; `BenchmarkViewFullscreen10K`: ~69.2KB → ~68.8KB/op).
 - **Fullscreen lyrics panel assembled in one builder** — `renderFullLyrics` writes the header rows and the lyrics body into a single pre-sized content builder instead of concatenating a header string (`BenchmarkViewFullscreen10K`: 29 → 27 allocs/op, ~69.6KB → ~69.2KB/op).

@@ -273,13 +273,8 @@ func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
 		return
 	}
 
-	rule := strings.Repeat("─", ruleLen)
-
 	// Left rule: outer (dim) → inner (bright), approaching the text.
-	leftRule := gradientText(rule, false, overlay0, overlay1, overlay2, subtext0)
 	// Right rule: inner (bright) → outer (dim), leaving the text.
-	rightRule := gradientText(rule, false, subtext0, overlay2, overlay1, overlay0)
-
 	mid := ansiStyled(text, mauve, "", true)
 
 	// Centre short text within maxTextW.
@@ -293,16 +288,16 @@ func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
 	if contentW < w {
 		outerPad = w - contentW
 	}
-	sb.Grow(sb.Len() + w + len(leftRule) + len(rightRule) + 64)
+	sb.Grow(sb.Len() + w + 2*ruleLen*32 + 64)
 	if outerPad > 0 {
 		writeSpaces(sb, outerPad/2)
 	}
 	writeSpaces(sb, lyricRuleMargin)
-	sb.WriteString(leftRule)
+	writeGradientRule(sb, ruleLen, lyricRuleStopsLeft[:])
 	writeSpaces(sb, lyricRuleGap+padL)
 	sb.WriteString(mid)
 	writeSpaces(sb, padR+lyricRuleGap)
-	sb.WriteString(rightRule)
+	writeGradientRule(sb, ruleLen, lyricRuleStopsRight[:])
 	writeSpaces(sb, lyricRuleMargin)
 	if outerPad > 0 {
 		writeSpaces(sb, outerPad-outerPad/2)
@@ -359,12 +354,8 @@ func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
 		return
 	}
 
-	rule := strings.Repeat("─", ruleLen)
 	// Rules gradient: overlay0→overlay1→overlay2→subtext0 (same stops,
 	// colour stays neutral — no mauve so it doesn't look "playing").
-	leftRule := gradientText(rule, false, overlay0, overlay1, overlay2, subtext0)
-	rightRule := gradientText(rule, false, subtext0, overlay2, overlay1, overlay0)
-
 	midText := ansiStyled(lyric, text, "", true)
 
 	padTotal := maxTextW - lyricW
@@ -380,17 +371,17 @@ func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
 	if lineW < w {
 		outerPad = w - lineW
 	}
-	sb.Grow(sb.Len() + w + len(leftRule) + len(rightRule) + 64)
+	sb.Grow(sb.Len() + w + 2*ruleLen*32 + 64)
 	if outerPad > 0 {
 		writeSpaces(sb, outerPad/2)
 	}
 	sb.WriteString(ansiStyled(" "+ic, overlay1, "", false))
 	sb.WriteString("  ")
-	sb.WriteString(leftRule)
+	writeGradientRule(sb, ruleLen, lyricRuleStopsLeft[:])
 	writeSpaces(sb, lyricRuleGap+padL)
 	sb.WriteString(midText)
 	writeSpaces(sb, padR+lyricRuleGap)
-	sb.WriteString(rightRule)
+	writeGradientRule(sb, ruleLen, lyricRuleStopsRight[:])
 	writeSpaces(sb, lyricRuleMargin)
 	if outerPad > 0 {
 		writeSpaces(sb, outerPad-outerPad/2)
