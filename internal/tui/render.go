@@ -2098,7 +2098,25 @@ func writeRowMid(b *strings.Builder, t library.Track, w int) {
 		total += 3 * nParts // one " · " separator before every part except the first
 	}
 	if total > w {
-		b.WriteString(fitWidth(rowMidText(t), w))
+		var raw strings.Builder
+		raw.Grow(len(album) + len(artist) + len(title) + 6)
+		sep := false
+		if album != "" {
+			raw.WriteString(album)
+			sep = true
+		}
+		if artist != "" {
+			if sep {
+				raw.WriteString(" · ")
+			}
+			raw.WriteString(artist)
+			sep = true
+		}
+		if sep {
+			raw.WriteString(" · ")
+		}
+		raw.WriteString(title)
+		b.WriteString(fitWidth(raw.String(), w))
 		return
 	}
 	sep := false
