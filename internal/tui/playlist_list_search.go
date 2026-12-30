@@ -145,7 +145,7 @@ func playlistNameMatches(name, raw string) bool {
 		return true
 	}
 	for _, tok := range tokens {
-		if !containsFold(name, tok.term) {
+		if !containsFold(name, tok.Term) {
 			return false
 		}
 	}

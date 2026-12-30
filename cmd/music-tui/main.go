@@ -96,6 +96,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.searchQuery != "" {
+		code := runSearchTracks(st, cli.searchQuery, false, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.searchQueue != "" {
+		code := runSearchTracks(st, cli.searchQueue, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -232,6 +242,8 @@ type cliArgs struct {
 	importName     string   // optional playlist name for --import-name
 	listPlaylists  bool     // print playlists and exit
 	queuePaths     []string // audio paths to append to the persisted queue
+	searchQuery    string   // print matching tracks and exit
+	searchQueue    string   // append matching tracks to the queue and exit
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -257,6 +269,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
 	var queuePaths stringListFlag
 	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
+	search := fs.String("search", "", "print tracks matching a query and exit")
+	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -267,7 +281,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
 			"  --import-name <name>       playlist name for --import-playlist\n" +
 			"  --list-playlists           print playlists (name and track count) and exit\n" +
-			"  --queue <path>             append an audio file to the saved queue (repeatable)\n"
+			"  --queue <path>             append an audio file to the saved queue (repeatable)\n" +
+			"  --search <query>           print tracks matching the TUI search query and exit\n" +
+			"  --search-queue <query>     append matching tracks to the saved queue and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -300,6 +316,22 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --queue cannot be combined with other modes\n")
 		return cliArgs{code: 2}
 	}
+	searchSet := flagProvided(fs, "search")
+	searchQueueSet := flagProvided(fs, "search-queue")
+	if searchSet && strings.TrimSpace(*search) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if searchQueueSet && strings.TrimSpace(*searchQueue) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search-queue requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if (searchSet || searchQueueSet) && (searchSet && searchQueueSet ||
+		*exportPlaylist != "" || *exportOut != "" || *importPlaylist != "" || *importName != "" ||
+		*listPlaylists || len(queuePaths) > 0) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
 	rest := fs.Args()
 	if len(rest) > 1 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
@@ -309,7 +341,18 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue}
+}
+
+// flagProvided reports whether name was explicitly passed on the command line.
+func flagProvided(fs *flag.FlagSet, name string) bool {
+	found := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			found = true
+		}
+	})
+	return found
 }
 
 func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
@@ -366,6 +409,70 @@ func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) i
 	}
 	added := 0
 	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		existing = append(existing, id)
+		added++
+	}
+	if added > 0 {
+		encoded, err := json.Marshal(existing)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: encode queue: %v\n", err)
+			return 1
+		}
+		if err := st.SetSetting(store.KeyQueueIDs, string(encoded)); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
+// runSearchTracks matches the library against a TUI search query.  In print
+// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
+// library order followed by "Matched N tracks"; with queue set it appends
+// the matching track IDs to the persisted play queue (skipping IDs already
+// queued) and prints "Queued N tracks".
+func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	matched := make([]library.Track, 0)
+	for i := range tracks {
+		if library.TrackMatchesTokens(tracks[i], tokens, flags) {
+			matched = append(matched, tracks[i])
+		}
+	}
+	if !queue {
+		for i := range matched {
+			tr := &matched[i]
+			artist := ""
+			if tr.Artist != "" {
+				artist = library.SanitizeDisplayText(tr.Artist)
+			} else if tr.AlbumArtist != "" {
+				artist = library.SanitizeDisplayText(tr.AlbumArtist)
+			}
+			_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", artist, tr.DisplayTitle(), tr.Path)
+		}
+		_, _ = fmt.Fprintf(stdout, "Matched %d tracks\n", len(matched))
+		return 0
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(matched))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	added := 0
+	for i := range matched {
+		id := matched[i].ID
 		if _, dup := seen[id]; dup {
 			continue
 		}

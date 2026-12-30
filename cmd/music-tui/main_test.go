@@ -624,3 +624,97 @@ func TestRunQueueTracksRejectsUnknownPath(t *testing.T) {
 		t.Fatalf("queue modified by failed run: %q", raw)
 	}
 }
+
+func TestParseArgsSearch(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--search", "s:miles g:jazz"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.searchQuery != "s:miles g:jazz" || cli.searchQueue != "" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"-search-queue", "t:night"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.searchQueue != "t:night" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	help := out.String()
+	if !strings.Contains(help, "--search <query>") || !strings.Contains(help, "--search-queue <query>") {
+		t.Fatalf("help missing search options: %q", help)
+	}
+	for _, args := range [][]string{
+		{"--search", "  "},
+		{"--search-queue", ""},
+		{"--search", "x", "--search-queue", "y"},
+		{"--search", "x", "--list-playlists"},
+		{"--search", "x", "--export-playlist", "Road"},
+		{"--search", "x", "--export-out", "/tmp/x.m3u"},
+		{"--search-queue", "x", "--import-playlist", "/tmp/x.m3u"},
+		{"--search-queue", "x", "--queue", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "search.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	tracks := []library.Track{
+		{ID: "n1", Path: "/m/night1.mp3", Title: "Night Train", Artist: "Oscar", AlbumArtist: "Oscar Peterson", Album: "Night", TrackNumber: "1", Year: "1962"},
+		{ID: "d1", Path: "/m/day.mp3", Title: "Daylight", Artist: "Other", Album: "Day", TrackNumber: "1", Year: "2000"},
+		{ID: "n2", Path: "/m/night2.mp3", Title: "Night and Day", Artist: "Cole", AlbumArtist: "Cole", Album: "Night", TrackNumber: "2", Year: "1960"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	// Title search "night" matches n1 and n2 in default library order
+	// (album artist Cole before Oscar).
+	if code := runSearchTracks(st, "t:night", false, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	wantLines := []string{
+		"Cole\tNight and Day\t/m/night2.mp3",
+		"Oscar\tNight Train\t/m/night1.mp3",
+		"Matched 2 tracks",
+	}
+	if got := strings.Split(strings.TrimRight(out.String(), "\n"), "\n"); strings.Join(got, "|") != strings.Join(wantLines, "|") {
+		t.Fatalf("stdout = %q, want %q", got, wantLines)
+	}
+	// No match still exits 0 and prints the summary.
+	out.Reset()
+	if code := runSearchTracks(st, "zzz", false, &out, &errOut); code != 0 || out.String() != "Matched 0 tracks\n" {
+		t.Fatalf("no-match code=%d out=%q", code, out.String())
+	}
+	// Queue mode appends matching IDs in result order; existing IDs are skipped.
+	if err := st.SetSetting(store.KeyQueueIDs, `["d1","n2"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSearchTracks(st, "t:night", true, &out, &errOut); code != 0 {
+		t.Fatalf("queue mode code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Queued 1 tracks\n" {
+		t.Fatalf("queue stdout = %q", out.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if got := parseQueueIDs(raw); strings.Join(got, ",") != "d1,n2,n1" {
+		t.Fatalf("queue ids = %v, want d1,n2,n1", got)
+	}
+	// A query matching only queued tracks adds nothing.
+	out.Reset()
+	if code := runSearchTracks(st, "s:cole", true, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
+		t.Fatalf("all-queued code=%d out=%q", code, out.String())
+	}
+}
