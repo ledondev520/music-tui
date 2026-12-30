@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Panel border edge cache** — styled top/bottom/side border strings are cached per inner width and colour profile, rows are sliced without `strings.Split` and padding uses a reusable space block (`BenchmarkViewNormal10K`: ~496 -> ~450 allocs/op).
 - **Fewer per-row allocations** — `fitWidth`/`fitWidthLeft`, `rowMidText` and `trackRightColText` build padded strings with one pre-sized buffer, and `clipToTerminal` skips splitting frames that already fit (`BenchmarkViewNormal10K`: ~531 -> ~496 allocs/op).
 - **Row style fast path** — track, playlist, group and overlay rows plus mode icons render with `ansiStyled` directly instead of `lipgloss.Style.Render` (`BenchmarkViewNormal10K`: ~0.33ms/712 allocs -> ~0.26ms/531 allocs).
 - **Centered player styles fast path** — mini player, fullscreen player and mini lyrics centre lines through `centerLines` (plain padding + `ansiStyled`, lipgloss fallback for wrapping/quantised profiles) instead of `Style.Render` (`BenchmarkViewNormal10K`: ~0.42ms/762 allocs -> ~0.39ms/712 allocs).

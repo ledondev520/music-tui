@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -837,34 +838,93 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 	if !ok {
 		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
 	}
-	lines := strings.Split(content, "\n")
-	rows := len(lines)
+	rows := len(widths)
 	if innerH > rows {
 		rows = innerH
 	}
+	edges := borderEdgesFor(innerW)
 	var sb strings.Builder
 	// Each row grows to innerW+2 visible columns; leave room for ANSI.
 	sb.Grow((innerW+2)*rows*2 + len(content) + 64)
-	edge := stylePanelBorderGlyph.Render
-	sb.WriteString(edge("╭" + strings.Repeat("─", innerW) + "╮"))
-	left := edge("│")
+	sb.WriteString(edges.top)
+	pos := 0
 	for i := 0; i < rows; i++ {
 		sb.WriteByte('\n')
-		sb.WriteString(left)
-		if i < len(lines) {
-			line := lines[i]
+		sb.WriteString(edges.left)
+		if i < len(widths) {
+			end := strings.IndexByte(content[pos:], '\n')
+			var line string
+			if end < 0 {
+				line = content[pos:]
+				pos = len(content)
+			} else {
+				line = content[pos : pos+end]
+				pos += end + 1
+			}
 			sb.WriteString(line)
 			if w := widths[i]; w < innerW {
-				sb.WriteString(strings.Repeat(" ", innerW-w))
+				writeSpaces(&sb, innerW-w)
 			}
 		} else {
-			sb.WriteString(strings.Repeat(" ", innerW))
+			writeSpaces(&sb, innerW)
 		}
-		sb.WriteString(left)
+		sb.WriteString(edges.left)
 	}
 	sb.WriteByte('\n')
-	sb.WriteString(edge("╰" + strings.Repeat("─", innerW) + "╯"))
+	sb.WriteString(edges.bottom)
 	return sb.String()
+}
+
+// borderEdges caches the styled top edge, side glyph and bottom edge strings
+// for one inner width and colour profile.  The glyphs are constant across
+// frames, so repeating them per panel would allocate every render.
+type borderEdges struct {
+	top    string
+	left   string
+	bottom string
+}
+
+type borderEdgeKey struct {
+	profile string
+	w       int
+}
+
+var borderEdgeCache sync.Map // borderEdgeKey -> borderEdges
+
+func borderEdgesFor(w int) borderEdges {
+	key := borderEdgeKey{profile: lipgloss.ColorProfile().Name(), w: w}
+	if v, ok := borderEdgeCache.Load(key); ok {
+		return v.(borderEdges)
+	}
+	edge := stylePanelBorderGlyph.Render
+	e := borderEdges{
+		top:    edge("╭" + strings.Repeat("─", w) + "╮"),
+		left:   edge("│"),
+		bottom: edge("╰" + strings.Repeat("─", w) + "╯"),
+	}
+	borderEdgeCache.Store(key, e)
+	return e
+}
+
+// spaceBlock is a reusable run of spaces; writeSpaces slices it to avoid a
+// strings.Repeat allocation on every padded row.
+const spaceBlock = "                                                                " +
+	"                                                                " +
+	"                                                                " +
+	"                                                                " +
+	"                                                                " +
+	"                                                                " +
+	"                                                                " +
+	"                                                                "
+
+func writeSpaces(sb *strings.Builder, n int) {
+	for n > len(spaceBlock) {
+		sb.WriteString(spaceBlock)
+		n -= len(spaceBlock)
+	}
+	if n > 0 {
+		sb.WriteString(spaceBlock[:n])
+	}
 }
 
 // measurePanelLines validates content for renderPanelBorder's direct path
