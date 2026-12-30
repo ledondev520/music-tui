@@ -69,25 +69,33 @@ func formatDedupKey(t *library.Track) string {
 	artist := t.DisplayArtist()
 	album := t.Album
 	title := t.DisplayTitle()
-	var b strings.Builder
-	b.Grow(len(artist) + len(album) + len(title) + 2)
-	writeLowerASCII(&b, artist)
-	b.WriteByte(0)
-	writeLowerASCII(&b, album)
-	b.WriteByte(0)
-	writeLowerASCII(&b, title)
-	return b.String()
+	n := len(artist) + len(album) + len(title) + 2
+	var kbuf [256]byte
+	if n <= len(kbuf) {
+		buf := appendLowerASCII(kbuf[:0], artist)
+		buf = append(buf, 0)
+		buf = appendLowerASCII(buf, album)
+		buf = append(buf, 0)
+		buf = appendLowerASCII(buf, title)
+		return string(buf)
+	}
+	buf := make([]byte, 0, n)
+	buf = appendLowerASCII(buf, artist)
+	buf = append(buf, 0)
+	buf = appendLowerASCII(buf, album)
+	buf = append(buf, 0)
+	buf = appendLowerASCII(buf, title)
+	return string(buf)
 }
 
-// writeLowerASCII writes the lower-cased form of s to b without allocating
-// when s contains only ASCII bytes (the common case for metadata).  Strings
-// with non-ASCII bytes fall back to strings.ToLower so Unicode case folding
-// matches the previous implementation.
-func writeLowerASCII(b *strings.Builder, s string) {
+// appendLowerASCII appends the lower-cased form of s to dst without
+// allocating when s contains only ASCII bytes (the common case for metadata).
+// Strings with non-ASCII bytes fall back to strings.ToLower so Unicode case
+// folding matches the original behaviour.
+func appendLowerASCII(dst []byte, s string) []byte {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 0x80 {
-			b.WriteString(strings.ToLower(s))
-			return
+			return append(dst, strings.ToLower(s)...)
 		}
 	}
 	for i := 0; i < len(s); i++ {
@@ -95,8 +103,9 @@ func writeLowerASCII(b *strings.Builder, s string) {
 		if c >= 'A' && c <= 'Z' {
 			c += 'a' - 'A'
 		}
-		b.WriteByte(c)
+		dst = append(dst, c)
 	}
+	return dst
 }
 
 // applyFormatPreferenceIndices is the position-based counterpart of
