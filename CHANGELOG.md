@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Mini lyrics loading and placeholder rows styled through `writeStyledText`** — both mini-lyrics content builders now build their spinner/no-lyrics row through the direct TrueColor/Ascii writer instead of `ansiStyled` per frame.
 - **Control-bar icons styled with a direct helper** — `styledIcon` returns TrueColor SGR-wrapped icons (and plain Ascii icons) without going through `ansiStyled`, used for the playback mode icon and favourite heart segment in `controlBarParts`.
 - **Decorated lyric text and browse marker written directly** — `writeStyledText` emits the TrueColor/Ascii text segment (and plain Ascii text) straight into the lyric row builder; `writeActiveLyricLine` and `writeBrowseCursorLine` use it for the lyric text and the browse-cursor marker instead of `ansiStyled`, keeping the quantised fallback.
 - **Removed unused lyric colour wrapper** — deleted `lyricColorForDistance`, a redundant alias of `lyricColourForDistance` with no remaining callers.

@@ -34,6 +34,15 @@ func (a *App) renderMiniLyrics() string {
 	return renderPanelBorder(centered, innerW, innerH)
 }
 
+// styledRow returns text wrapped in the fg style via writeStyledText, using
+// the direct TrueColor/Ascii segment writers.
+func styledRow(text, fg string) string {
+	var b strings.Builder
+	b.Grow(len(text) + 32)
+	writeStyledText(&b, fg, false, text)
+	return b.String()
+}
+
 func (a *App) buildMiniLyricsContent(w, h int) string {
 	if a.currentTrack != nil && w >= 4 {
 		profile := lipgloss.ColorProfile().Name()
@@ -68,11 +77,9 @@ func (a *App) buildMiniLyricsContentDirect(w, h int, parts []string, textW int) 
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
-		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
-		lyricsContent = centerBlock(spinner, w, lyricsH)
+		lyricsContent = centerBlock(styledRow(lyricsLoadingText(), overlay1), w, lyricsH)
 	case len(a.lines) == 0:
-		placeholder := ansiStyled(T("no_lyrics"), overlay1, "", false)
-		lyricsContent = centerBlock(placeholder, w, lyricsH)
+		lyricsContent = centerBlock(styledRow(T("no_lyrics"), overlay1), w, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(w, lyricsH)
 	}
@@ -165,11 +172,9 @@ func (a *App) buildMiniLyricsContentLegacy(w, h int) string {
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
-		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
-		lyricsContent = centerBlock(spinner, w, lyricsH)
+		lyricsContent = centerBlock(styledRow(lyricsLoadingText(), overlay1), w, lyricsH)
 	case len(a.lines) == 0:
-		placeholder := ansiStyled(T("no_lyrics"), overlay1, "", false)
-		lyricsContent = centerBlock(placeholder, w, lyricsH)
+		lyricsContent = centerBlock(styledRow(T("no_lyrics"), overlay1), w, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(w, lyricsH)
 	}
