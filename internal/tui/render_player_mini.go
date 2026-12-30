@@ -49,7 +49,9 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	coverOuterCols := coverOuterRows * 2
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
-	coverLine := centerLines(cover, w, "", false)
+	var coverBuilder strings.Builder
+	writeCenteredBlock(&coverBuilder, cover, w)
+	coverLine := coverBuilder.String()
 
 	div := dividerRow(w-2, surface1)
 

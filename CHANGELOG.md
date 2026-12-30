@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Cover art rows centred in place** — `writeCenteredBlock` skips the intermediate `centerLines` string for the mini and fullscreen cover blocks (`BenchmarkViewNormal10K`: ~49.6KB → ~49.2KB/op; `BenchmarkViewFullscreen10K`: ~69.2KB → ~68.8KB/op).
 - **Fullscreen lyrics panel assembled in one builder** — `renderFullLyrics` writes the header rows and the lyrics body into a single pre-sized content builder instead of concatenating a header string (`BenchmarkViewFullscreen10K`: 29 → 27 allocs/op, ~69.6KB → ~69.2KB/op).
 - **Track-count annotation written straight into the header** — `trackListCountWidth`/`writeTrackListCount` measure and style the "N tracks" / "N/M tracks" annotation from the split template without building an intermediate string (`BenchmarkViewNormal10K`: 27 → 26 allocs/op).
 - **Pre-sized player row builders** — the mini player, mini lyrics and fullscreen player reserve their title/meta/artist row builders before the direct writers fill them (`BenchmarkViewNormal10K`: 28 → 27 allocs/op; `BenchmarkViewFullscreen10K`: 30 → 29 allocs/op).

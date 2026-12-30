@@ -2115,3 +2115,78 @@ func writeFitWidthLeftRow(b *strings.Builder, pre string, n int, suf string, w i
 	writeIntBytes(b, n)
 	b.WriteString(suf)
 }
+
+// writeCenteredBlock appends block centred inside w columns, matching
+// writeCenterLines(sb, block, w, "", false) for unstyled multi-line blocks
+// whose lines fit w. Lines wider than w or containing tabs/CRs fall back to
+// writeCenterLines so wrapping stays identical.
+func writeCenteredBlock(sb *strings.Builder, block string, w int) {
+	if strings.ContainsAny(block, "\t\r") {
+		writeCenterLines(sb, block, w, "", false)
+		return
+	}
+	var wbuf [64]int
+	nW := 0
+	widest := 0
+	nLines := 1
+	for start := 0; ; {
+		end := strings.IndexByte(block[start:], '\n')
+		ln := block[start:]
+		if end >= 0 {
+			ln = block[start : start+end]
+			nLines++
+		}
+		lw := strWidth(ln)
+		if nW < len(wbuf) {
+			wbuf[nW] = lw
+			nW++
+		}
+		if lw > widest {
+			widest = lw
+		}
+		if end < 0 {
+			break
+		}
+		start += end + 1
+	}
+	if w > 0 && widest > w {
+		writeCenterLines(sb, block, w, "", false)
+		return
+	}
+	target := widest
+	if w > target {
+		target = w
+	}
+	sb.Grow(sb.Len() + len(block) + target*nLines + 16)
+	idx := 0
+	for start := 0; ; {
+		end := strings.IndexByte(block[start:], '\n')
+		ln := block[start:]
+		if end >= 0 {
+			ln = block[start : start+end]
+		}
+		if start > 0 {
+			sb.WriteByte('\n')
+		}
+		lw := 0
+		if idx < nW {
+			lw = wbuf[idx]
+		} else {
+			lw = strWidth(ln)
+		}
+		idx++
+		left := (target - lw) / 2
+		right := target - lw - left
+		if left > 0 {
+			writeSpaces(sb, left)
+		}
+		sb.WriteString(ln)
+		if right > 0 {
+			writeSpaces(sb, right)
+		}
+		if end < 0 {
+			break
+		}
+		start += end + 1
+	}
+}

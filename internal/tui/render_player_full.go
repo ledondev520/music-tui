@@ -51,7 +51,9 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	coverOuterCols := coverOuterRows * 2
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
-	coverLine := centerLines(cover, w, "", false)
+	var coverBuilder strings.Builder
+	writeCenteredBlock(&coverBuilder, cover, w)
+	coverLine := coverBuilder.String()
 
 	// Track info lines — Marquee scrolling for overflow.
 	avail := w - 2
