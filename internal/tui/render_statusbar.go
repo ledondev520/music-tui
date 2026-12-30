@@ -93,8 +93,21 @@ func (a *App) renderStatusBar() string {
 	var queueText string
 	queueW := 0
 	if len(a.ids) > 0 {
-		queueText = " " + fmt.Sprintf(T("queue_count"), len(a.ids)) + " "
-		queueW = 2 + strWidth(queueText)
+		queueTmpl := T("queue_count")
+		if pre, suf, ok := splitCountTemplate(queueTmpl); ok {
+			var qb strings.Builder
+			qb.Grow(len(pre) + digitsWidth(len(a.ids)) + len(suf) + 2)
+			qb.WriteByte(' ')
+			qb.WriteString(pre)
+			writeIntBytes(&qb, len(a.ids))
+			qb.WriteString(suf)
+			qb.WriteByte(' ')
+			queueText = qb.String()
+			queueW = 2 + strWidth(pre) + digitsWidth(len(a.ids)) + strWidth(suf)
+		} else {
+			queueText = " " + fmt.Sprintf(queueTmpl, len(a.ids)) + " "
+			queueW = 2 + strWidth(queueText)
+		}
 	}
 
 	// Hints are generated once; pinned chips define the width that must be
