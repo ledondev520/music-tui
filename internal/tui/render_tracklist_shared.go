@@ -201,6 +201,13 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			continue
 		}
 
+		if ctx.UseMarquee && !isPlaying {
+			if writeSelectedMarqueeRow(&sb, icon, a.mqRow, t, midAvail, rightColW, text, surface0, true) {
+				sb.WriteByte('\n')
+				continue
+			}
+		}
+
 		rightText := trackRightColText(&t)
 		rightPadded := fitWidthLeft(rightText, rightColW)
 		midText := rowMidText(t)

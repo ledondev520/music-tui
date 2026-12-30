@@ -2133,6 +2133,35 @@ func retroLabel(idx int) string {
 // bytes as writeStyled(prefix+fitWidth(rowMidText(t), midW)+
 // fitWidthLeft(trackRightColText(&t), rightW), fg, bg, bold) without the
 // intermediate cell strings.
+// writeSelectedMarqueeRow writes the selected, non-playing marquee row
+// straight into b, matching writeStyled(b, fg, bg, bold, icon,
+// m.Render(midW), fitWidthLeft(trackRightColText(&t), rightW)) for the
+// TrueColor and Ascii profiles when the marquee text fits.  It returns
+// false when the legacy path must be used.
+func writeSelectedMarqueeRow(b *strings.Builder, icon string, m *Marquee, t library.Track, midW, rightW int, fg, bg string, bold bool) bool {
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		return false
+	}
+	if m.text == "" || strings.ContainsAny(m.text, "\t\r") || m.textW > midW {
+		return false
+	}
+	styled := profile == "TrueColor" && (fg != "" || bg != "" || bold)
+	if styled {
+		writeStyledOpen(b, fg, bg, bold)
+	}
+	b.WriteString(icon)
+	b.WriteString(m.text)
+	if pad := midW - m.textW; pad > 0 {
+		writeSpaces(b, pad)
+	}
+	writeRightColLeft(b, &t, rightW)
+	if styled {
+		b.WriteString("\x1b[0m")
+	}
+	return true
+}
+
 func writeRowPlain(b *strings.Builder, prefix string, t library.Track, midW, rightW int, fg, bg string, bold bool) {
 	switch lipgloss.ColorProfile().Name() {
 	case "TrueColor":

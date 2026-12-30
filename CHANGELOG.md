@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Selected marquee row written directly** — `writeSelectedMarqueeRow` emits the selected non-playing track row (style prefix, icon, fitted marquee text, right format/duration column and reset) into the panel builder without building `trackRightColText`/`fitWidthLeft`/`rowMidText`/`Marquee.Render` strings (`BenchmarkViewNormal10K`: 15 → 11 allocs/op, ~46.6KB → ~46.5KB/op).
 - **No-lyrics placeholder written in place** — `writeNoLyricsPreview` writes the centred lyrics icon and label straight into the mini player builder instead of allocating `lyricsNoneText()` → `truncate` → `centerLines` every frame (`BenchmarkViewNormal10K`: 16 → 15 allocs/op).
 - **Direct-row fullscreen player builder** — `buildFullPlayerContent` writes the cover, title, artist, album, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini lyrics builder** — `buildMiniLyricsContent` writes the top blank row, centred lyrics rows, title, meta, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
