@@ -225,6 +225,7 @@ const (
 	overlayQueue                  // Q key — temporary play queue
 	overlayRecent                 // 5 key — recently played history
 	overlayQueueSearch            // / inside the queue overlay — filter the queue
+	overlayRecentSearch           // / inside the recent overlay — filter history
 )
 
 // ── Tab ───────────────────────────────────────────────────────────────────────

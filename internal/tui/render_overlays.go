@@ -965,28 +965,67 @@ func (a *App) renderRecentOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
-	var recentTitle string
-	{
-		var b strings.Builder
-		if writeOverlayTitleRow(&b, iconWithSpace(iconHistory()), T("recent_title")) {
-			recentTitle = b.String()
+	searchActive := a.activeOvl == overlayRecentSearch
+	var titleRows []string
+	if searchActive {
+		// Search mode: the title row becomes the shared search input followed
+		// by the input footer, matching the queue overlay search header.
+		titleRows = make([]string, 0, 3)
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		prof := lipgloss.ColorProfile().Name()
+		if prof == "TrueColor" || prof == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if prof == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			titleRows = append(titleRows, row)
 		} else {
-			recentTitle = ansiStyled(iconWithSpace(iconHistory())+T("recent_title"), mauve, "", true)
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			titleRows = append(titleRows, clipToWidth(prompt+view, innerW))
 		}
+		titleRows = append(titleRows, clipToWidth(a.renderFooterChips(scopeInputSearch), innerW), div)
+	} else {
+		var recentTitle string
+		{
+			var b strings.Builder
+			if writeOverlayTitleRow(&b, iconWithSpace(iconHistory()), T("recent_title")) {
+				recentTitle = b.String()
+			} else {
+				recentTitle = ansiStyled(iconWithSpace(iconHistory())+T("recent_title"), mauve, "", true)
+			}
+		}
+		if a.rQuery != "" {
+			recentTitle += a.searchFilterChip(a.rQuery)
+		}
+		titleRows = []string{recentTitle, div}
 	}
-	titleRows := []string{recentTitle, div}
 
-	total := len(a.recentTracks)
+	historyLen := len(a.recentTracks)
+	viewLen := a.recentViewLen()
 	now := time.Now()
 	// Relative play times per visible-position row; the widest label sets the
 	// right-aligned time column so rows line up.  Zero times render nothing.
 	var timeLabels []string
 	timeColW := 0
-	if total > 0 {
-		timeLabels = make([]string, total)
+	if historyLen > 0 && viewLen > 0 {
+		timeLabels = make([]string, viewLen)
 		lang := ActiveLang()
-		for i := 0; i < total; i++ {
-			labels := formatRelativePlayedAt(recentPlayedAt(a, i), now, lang)
+		for i := 0; i < viewLen; i++ {
+			realIdx := a.recentIndexOf(i)
+			labels := formatRelativePlayedAt(recentPlayedAt(a, realIdx), now, lang)
 			timeLabels[i] = labels
 			if w := strWidth(labels); w > timeColW {
 				timeColW = w
@@ -994,13 +1033,20 @@ func (a *App) renderRecentOverlay() string {
 		}
 	}
 	rowAt := func(i int) string {
-		if total == 0 {
+		if historyLen == 0 {
 			return centerEmptyLines([]string{T("recent_empty")}, innerW, 1)
 		}
-		t := a.recentTracks[i]
+		if viewLen == 0 {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.rQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
+		realIdx := a.recentIndexOf(i)
+		t := a.recentTracks[realIdx]
 		title, artist := t.DisplayTitle(), displayArtist(t)
 		playing := a.currentTrack != nil && a.currentTrack.ID == t.ID
-		numW := digitsWidth(i + 1)
+		num := realIdx + 1
+		numW := digitsWidth(num)
 		if numW < 2 {
 			numW = 2
 		}
@@ -1047,7 +1093,7 @@ func (a *App) renderRecentOverlay() string {
 				}
 				b.WriteString(iconPlaying())
 			} else {
-				writeQueueNum(b, i+1)
+				writeQueueNum(b, num)
 			}
 			b.WriteString("  ")
 			b.WriteString(title)
@@ -1091,7 +1137,7 @@ func (a *App) renderRecentOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayRecent)}
 
-	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
 }
 
 // ── Delete-playlist confirm overlay ──────────────────────────────────────────

@@ -326,6 +326,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.recentTracks = msg.tracks
 		a.recentTimes = msg.times
 		a.recentLoaded = true
+		a.refreshRecentFilter()
 		a.clampRecentCursor()
 		if a.activeOvl == overlayRecent {
 			a.keepRecentCursorVisible()
@@ -541,7 +542,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -557,6 +558,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.queueSearchScope() {
 				a.applyQueueFilter()
 				a.keepQueueCursorVisible()
+			} else if a.recentSearchScope() {
+				a.applyRecentFilter()
+				a.keepRecentCursorVisible()
 			} else {
 				a.applyFilter()
 			}

@@ -245,8 +245,13 @@ type QueueState struct {
 type RecentState struct {
 	recentTracks []library.Track // recent tracks, newest first
 	recentTimes  []time.Time     // latest play time per recentTracks entry (parallel; zero = unknown)
-	recentCursor int             // cursor inside the recent overlay
+	recentCursor int             // cursor inside the recent overlay (display index while filtered)
 	recentLoaded bool            // true once history has been fetched
+
+	// Recent overlay search state.  rFiltered holds positions into
+	// recentTracks that pass rQuery; nil means the whole history is shown.
+	rFiltered []int
+	rQuery    string
 }
 
 // LyricsState holds the lyrics for the currently playing track.

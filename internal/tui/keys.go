@@ -299,6 +299,10 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionReplayOpen:
 		a.activeOvl = overlayRecent
 		a.ovlScrollRow = 0
+		if a.rQuery != "" {
+			a.searchInput.SetValue(a.rQuery)
+		}
+		a.refreshRecentFilter()
 		a.clampRecentCursor()
 		a.keepRecentCursorVisible()
 		return a.cmdLoadRecent(), true
@@ -326,6 +330,21 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 				a.searchInput.SetValue(a.qQuery)
 			case a.searchInput.Value() != "":
 				// Input belongs to another list; start the queue query empty.
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
+		if a.activeOvl == overlayRecent {
+			// Recent overlay search: reuse the shared input to filter the
+			// displayed history rows without touching the history itself.
+			a.activeOvl = overlayRecentSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.rQuery != "":
+				a.searchInput.SetValue(a.rQuery)
+			case a.searchInput.Value() != "":
 				a.searchInput.SetValue("")
 			}
 			cmd := a.searchInput.Focus()
@@ -491,22 +510,28 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		// bubbles can scroll long queries horizontally with the cursor visible.
 		a.syncSearchInputWidth(a.trackListInnerW())
 		a.searchInput, cmd = a.searchInput.Update(msg)
-		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		if a.queueSearchScope() {
+			// Queue overlay search: filter displayed queue rows only.
+			a.applyQueueFilter()
+			a.keepQueueCursorVisible()
+			break
+		}
+		if a.recentSearchScope() {
+			// Recent overlay search: filter displayed history rows only.
+			a.applyRecentFilter()
+			a.keepRecentCursorVisible()
+			break
+		}
+		if a.playlistSearchScope() {
 			// Playlist-scoped search: filter plTracks only.
 			a.applyPlaylistFilter()
 			a.syncPlaylistTrackMarquee()
 			break
 		}
-		if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
+		if a.playlistListSearchScope() {
 			// Playlist list-scoped search: filter playlists only.
 			a.applyPlaylistListFilter()
 			a.syncPlaylistRowMarquee()
-			break
-		}
-		if a.queueSearchScope() {
-			// Queue overlay search: filter displayed queue rows only.
-			a.applyQueueFilter()
-			a.keepQueueCursorVisible()
 			break
 		}
 		// Only switch to the flat search view while a query is present; an

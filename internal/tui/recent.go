@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -65,10 +66,162 @@ func (a *App) cmdClearHistory() tea.Cmd {
 	}
 }
 
-// clampRecentCursor keeps the recent-overlay cursor inside the history range.
+// ── Recent overlay filter ────────────────────────────────────────────────────
+
+// recentViewLen returns the number of rows shown in the recent overlay
+// (filtered count while a filter is active).
+func (a *App) recentViewLen() int {
+	if a.rFiltered != nil {
+		return len(a.rFiltered)
+	}
+	return len(a.recentTracks)
+}
+
+// recentIndexOf maps a displayed row position to the real index in
+// recentTracks.  Returns -1 when pos is out of range.
+func (a *App) recentIndexOf(pos int) int {
+	if a.rFiltered != nil {
+		if pos < 0 || pos >= len(a.rFiltered) {
+			return -1
+		}
+		return a.rFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.recentTracks) {
+		return -1
+	}
+	return pos
+}
+
+// recentTrackAt returns the track at displayed position pos.
+func (a *App) recentTrackAt(pos int) library.Track {
+	idx := a.recentIndexOf(pos)
+	if idx < 0 {
+		return library.Track{}
+	}
+	return a.recentTracks[idx]
+}
+
+// recentFilterVisible reports whether a recent-overlay filter is active.
+func (a *App) recentFilterVisible() bool {
+	return a.rQuery != ""
+}
+
+// recentSearchScope reports whether the shared search input currently drives
+// the recent overlay filter.
+func (a *App) recentSearchScope() bool {
+	return a.activeOvl == overlayRecentSearch
+}
+
+// recentMatches reports whether the history track at real index idx matches
+// the lower-case query q (title or artist substring).
+func (a *App) recentMatches(idx int, q string) bool {
+	if idx < 0 || idx >= len(a.recentTracks) {
+		return false
+	}
+	t := a.recentTracks[idx]
+	hay := strings.ToLower(t.DisplayTitle() + " " + displayArtist(t))
+	return strings.Contains(hay, q)
+}
+
+// applyRecentFilter rebuilds rFiltered from the shared search input.  When the
+// query becomes empty the filter is cleared while the selected entry keeps its
+// position in the full history.
+func (a *App) applyRecentFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		if a.rFiltered == nil && a.rQuery == "" {
+			return
+		}
+		keepIdx := -1
+		if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
+			keepIdx = a.rFiltered[a.recentCursor]
+		}
+		a.rFiltered = nil
+		a.rQuery = ""
+		if keepIdx >= 0 {
+			a.recentCursor = keepIdx
+		}
+		a.clampRecentCursor()
+		return
+	}
+	q := strings.ToLower(raw)
+	prevReal := -1
+	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
+		prevReal = a.rFiltered[a.recentCursor]
+	}
+	idxs := make([]int, 0, len(a.recentTracks))
+	for i := range a.recentTracks {
+		if a.recentMatches(i, q) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.rFiltered = idxs
+	a.rQuery = raw
+	a.recentCursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.recentCursor = i
+				break
+			}
+		}
+	}
+	a.clampRecentCursor()
+}
+
+// refreshRecentFilter recomputes the active filter after the history changed.
+func (a *App) refreshRecentFilter() {
+	if a.rQuery == "" {
+		a.clampRecentCursor()
+		return
+	}
+	prevReal := -1
+	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
+		prevReal = a.rFiltered[a.recentCursor]
+	}
+	q := strings.ToLower(a.rQuery)
+	idxs := make([]int, 0, len(a.recentTracks))
+	for i := range a.recentTracks {
+		if a.recentMatches(i, q) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.rFiltered = idxs
+	a.recentCursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.recentCursor = i
+				break
+			}
+		}
+	}
+	a.clampRecentCursor()
+}
+
+// clearRecentFilter resets the recent overlay filter and the shared input.
+// The cursor returns to the real history entry that was selected.
+func (a *App) clearRecentFilter() {
+	keepIdx := -1
+	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
+		keepIdx = a.rFiltered[a.recentCursor]
+	}
+	a.rFiltered = nil
+	a.rQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	if keepIdx >= 0 {
+		a.recentCursor = keepIdx
+	}
+	a.clampRecentCursor()
+}
+
+// clampRecentCursor keeps the recent-overlay cursor inside the displayed
+// history range (filtered count while a search is active).
 func (a *App) clampRecentCursor() {
-	if a.recentCursor >= len(a.recentTracks) {
-		a.recentCursor = len(a.recentTracks) - 1
+	n := a.recentViewLen()
+	if a.recentCursor >= n {
+		a.recentCursor = n - 1
 	}
 	if a.recentCursor < 0 {
 		a.recentCursor = 0
@@ -91,8 +244,11 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	switch action {
 	case actionReplayClose, actionCancel:
 		a.closeOverlay()
+	case actionClearFilter:
+		a.clearRecentFilter()
+		a.keepRecentCursorVisible()
 	case actionNavDown:
-		if a.recentCursor < len(a.recentTracks)-1 {
+		if a.recentCursor < a.recentViewLen()-1 {
 			a.recentCursor++
 			a.keepRecentCursorVisible()
 		}
@@ -105,20 +261,20 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.recentCursor = 0
 		a.keepRecentCursorVisible()
 	case actionNavBottom:
-		if len(a.recentTracks) > 0 {
-			a.recentCursor = len(a.recentTracks) - 1
+		if n := a.recentViewLen(); n > 0 {
+			a.recentCursor = n - 1
 			a.keepRecentCursorVisible()
 		}
 	case actionNavPageDown:
-		if len(a.recentTracks) > 0 {
+		if n := a.recentViewLen(); n > 0 {
 			a.recentCursor += a.overlayBodyAvail()
-			if a.recentCursor >= len(a.recentTracks) {
-				a.recentCursor = len(a.recentTracks) - 1
+			if a.recentCursor >= n {
+				a.recentCursor = n - 1
 			}
 			a.keepRecentCursorVisible()
 		}
 	case actionNavPageUp:
-		if len(a.recentTracks) > 0 {
+		if n := a.recentViewLen(); n > 0 {
 			a.recentCursor -= a.overlayBodyAvail()
 			if a.recentCursor < 0 {
 				a.recentCursor = 0
@@ -126,17 +282,19 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.keepRecentCursorVisible()
 		}
 	case actionReplayPlaySel:
-		if a.recentCursor < 0 || a.recentCursor >= len(a.recentTracks) {
+		idx := a.recentIndexOf(a.recentCursor)
+		if idx < 0 {
 			return nil
 		}
-		t := a.recentTracks[a.recentCursor]
+		t := a.recentTracks[idx]
 		a.closeOverlay()
 		return a.cmdPlayTrackByID(t.ID)
 	case actionQueueAppend, actionQueueInsert:
-		if a.recentCursor < 0 || a.recentCursor >= len(a.recentTracks) {
+		idx := a.recentIndexOf(a.recentCursor)
+		if idx < 0 {
 			return nil
 		}
-		t := a.recentTracks[a.recentCursor]
+		t := a.recentTracks[idx]
 		if a.findTrackByID(t.ID) == nil {
 			return nil
 		}
@@ -147,6 +305,10 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.recentTracks = nil
 		a.recentTimes = nil
+		a.rFiltered = nil
+		a.rQuery = ""
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
 		a.recentCursor = 0
 		a.ovlScrollRow = 0
 		a.statusMsg = T("history_cleared")
@@ -160,10 +322,11 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 // when it still exists in the library, or nil.  Used by likeTarget for
 // overlay-scoped favorite toggling.
 func (a *App) recentCursorTrack() *library.Track {
-	if a.recentCursor < 0 || a.recentCursor >= len(a.recentTracks) {
+	idx := a.recentIndexOf(a.recentCursor)
+	if idx < 0 {
 		return nil
 	}
-	t := a.recentTracks[a.recentCursor]
+	t := a.recentTracks[idx]
 	if a.findTrackByID(t.ID) == nil {
 		return nil
 	}

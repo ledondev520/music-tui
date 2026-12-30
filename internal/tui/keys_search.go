@@ -16,13 +16,15 @@ func (a *App) handleSearchKey(msg tea.KeyMsg) tea.Cmd {
 // playlistSearchScope reports whether the shared search input currently
 // drives the Playlist tab's track list rather than the Local library.
 func (a *App) playlistSearchScope() bool {
-	return a.activeTab == tabPlaylist && a.depth == playlistDepthTracks
+	return a.activeTab == tabPlaylist && a.depth == playlistDepthTracks &&
+		(a.activeOvl == overlaySearch || a.activeOvl == overlayNone)
 }
 
 // playlistListSearchScope reports whether the shared search input currently
 // drives the Playlist tab's list of playlists.
 func (a *App) playlistListSearchScope() bool {
-	return a.activeTab == tabPlaylist && a.depth == playlistDepthList && a.playlists != nil
+	return a.activeTab == tabPlaylist && a.depth == playlistDepthList && a.playlists != nil &&
+		(a.activeOvl == overlaySearch || a.activeOvl == overlayNone)
 }
 
 func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
@@ -34,6 +36,9 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	}
 	if a.queueSearchScope() {
 		return a.handleQueueSearchAction(action, msg)
+	}
+	if a.recentSearchScope() {
+		return a.handleRecentSearchAction(action, msg)
 	}
 	switch action {
 	case actionSearchPlay:
@@ -253,6 +258,65 @@ func (a *App) handleQueueSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 				a.cursor = 0
 			}
 			a.keepQueueCursorVisible()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// handleRecentSearchAction routes actions resolved in the recent overlay's
+// search input: Enter plays the selected history entry, Esc cancels and clears
+// the filter, navigation moves the displayed cursor, and all other keys go to
+// the shared text input.
+func (a *App) handleRecentSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		return a.handleRecentAction(actionReplayPlaySel, msg)
+	case actionSearchCancel:
+		a.activeOvl = overlayRecent
+		a.clearRecentFilter()
+		a.keepRecentCursorVisible()
+		return nil
+	case actionQueueAppend, actionQueueInsert:
+		return a.handleRecentAction(action, msg)
+	case actionNavDown:
+		if a.recentCursor < a.recentViewLen()-1 {
+			a.recentCursor++
+			a.keepRecentCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.recentCursor > 0 {
+			a.recentCursor--
+			a.keepRecentCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.recentCursor = 0
+		a.keepRecentCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.recentViewLen(); n > 0 {
+			a.recentCursor = n - 1
+			a.keepRecentCursorVisible()
+		}
+		return nil
+	case actionNavPageDown:
+		if n := a.recentViewLen(); n > 0 {
+			a.recentCursor += a.overlayBodyAvail()
+			if a.recentCursor >= n {
+				a.recentCursor = n - 1
+			}
+			a.keepRecentCursorVisible()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.recentViewLen(); n > 0 {
+			a.recentCursor -= a.overlayBodyAvail()
+			if a.recentCursor < 0 {
+				a.recentCursor = 0
+			}
+			a.keepRecentCursorVisible()
 		}
 		return nil
 	}
