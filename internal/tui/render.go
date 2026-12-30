@@ -492,12 +492,17 @@ func renderOverlayBoxSized(rows []string, innerW int) (string, int) {
 	if innerW < 1 || len(rows) == 0 {
 		return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 	}
+	var wbuf [64]int
 	widest := 0
-	for _, r := range rows {
+	for i, r := range rows {
 		if strings.ContainsAny(r, "\n\t\r") {
 			return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 		}
-		if w := strWidth(r); w > widest {
+		w := strWidth(r)
+		if i < len(wbuf) {
+			wbuf[i] = w
+		}
+		if w > widest {
 			widest = w
 		}
 	}
@@ -510,26 +515,33 @@ func renderOverlayBoxSized(rows []string, innerW int) (string, int) {
 	var sb strings.Builder
 	sb.Grow((w + 8) * (len(rows) + 4))
 	sb.WriteString(edges.top)
-	blank := "  " + strings.Repeat(" ", w) + "  "
-	sb.WriteByte('\n')
-	sb.WriteString(edges.side)
-	sb.WriteString(blank)
-	sb.WriteString(edges.side)
-	for _, r := range rows {
+	writeBlank := func() {
+		sb.WriteByte('\n')
+		sb.WriteString(edges.side)
+		sb.WriteString("  ")
+		writeSpaces(&sb, w)
+		sb.WriteString("  ")
+		sb.WriteString(edges.side)
+	}
+	writeBlank()
+	for i, r := range rows {
 		sb.WriteByte('\n')
 		sb.WriteString(edges.side)
 		sb.WriteString("  ")
 		sb.WriteString(r)
-		if rw := strWidth(r); rw < w {
+		rw := 0
+		if i < len(wbuf) {
+			rw = wbuf[i]
+		} else {
+			rw = strWidth(r)
+		}
+		if rw < w {
 			writeSpaces(&sb, w-rw)
 		}
 		sb.WriteString("  ")
 		sb.WriteString(edges.side)
 	}
-	sb.WriteByte('\n')
-	sb.WriteString(edges.side)
-	sb.WriteString(blank)
-	sb.WriteString(edges.side)
+	writeBlank()
 	sb.WriteByte('\n')
 	sb.WriteString(edges.bottom)
 	return sb.String(), w + 6
