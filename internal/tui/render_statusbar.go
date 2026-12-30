@@ -165,6 +165,15 @@ func (a *App) renderStatusBar() string {
 		}
 	}
 
+	// Persistent lyrics-offset badge: shown after the queue chip when the
+	// current track has synced lyrics and a non-zero offset.
+	var offsetText string
+	offsetW := 0
+	if a.lyricsOffsetBadgeVisible() {
+		offsetText = " " + formatLyricsOffsetBadge(a.offset) + " "
+		offsetW = 2 + strWidth(offsetText)
+	}
+
 	// Hints are generated once; pinned chips define the width that must be
 	// reserved for the status message.
 	hints := a.shortHints(a.currentHintScope())
@@ -180,7 +189,7 @@ func (a *App) renderStatusBar() string {
 	msgW := 0
 	if a.statusMsg != "" {
 		msgText = a.statusMsg
-		baseW := 1 + stateW + retroW + chipW + queueW + 1
+		baseW := 1 + stateW + retroW + chipW + queueW + offsetW + 1
 		maxMsgW := a.W - baseW - pinnedW - 2
 		if maxMsgW >= 4 {
 			if strWidth(msgText) > maxMsgW {
@@ -193,7 +202,30 @@ func (a *App) renderStatusBar() string {
 		}
 	}
 
-	prefixW := 1 + stateW + retroW + chipW + queueW + msgW + 2
+	// A persistent offset badge must never push the bar past the terminal
+	// width on very narrow screens: drop it when the fixed prefix alone would
+	// exceed the width (the fullscreen lyrics header still shows it).
+	if offsetText != "" && 1+stateW+retroW+chipW+queueW+offsetW+2 > a.W {
+		offsetText = ""
+		offsetW = 0
+		if msgText != "" {
+			baseW := 1 + stateW + retroW + chipW + queueW + 1
+			maxMsgW := a.W - baseW - pinnedW - 2
+			if maxMsgW >= 4 {
+				msg := a.statusMsg
+				if strWidth(msg) > maxMsgW {
+					msg = truncate(msg, maxMsgW)
+				}
+				msgText = " " + msg + " "
+				msgW = 1 + strWidth(msgText)
+			} else {
+				msgText = ""
+				msgW = 0
+			}
+		}
+	}
+
+	prefixW := 1 + stateW + retroW + chipW + queueW + offsetW + msgW + 2
 	available := a.W - prefixW
 	if available < 0 {
 		available = 0
@@ -246,6 +278,15 @@ func (a *App) renderStatusBar() string {
 		} else {
 			sb.WriteString("  ")
 			sb.WriteString(queueText)
+		}
+	}
+	if offsetText != "" {
+		if tc {
+			sb.WriteString("  ")
+			writeChip(&sb, blue, surface0, true, offsetText)
+		} else {
+			sb.WriteString("  ")
+			sb.WriteString(offsetText)
 		}
 	}
 	if msgText != "" {
@@ -303,6 +344,14 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 		queueChip = "  " + ansiStyled(" "+fmt.Sprintf(T("queue_count"), len(a.ids))+" ", blue, surface0, true)
 	}
 
+	var offsetChip string
+	if a.lyricsOffsetBadgeVisible() {
+		offsetChip = "  " + ansiStyled(" "+formatLyricsOffsetBadge(a.offset)+" ", blue, surface0, true)
+		if 1+strWidth(stateChipStr)+strWidth(retroChip)+strWidth(chipChip)+strWidth(queueChip)+strWidth(offsetChip)+2 > a.W {
+			offsetChip = ""
+		}
+	}
+
 	hints := a.shortHints(a.currentHintScope())
 	pinnedW := 0
 	for _, h := range hints {
@@ -314,7 +363,7 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 	var msgChip string
 	if a.statusMsg != "" {
 		msgText := a.statusMsg
-		basePrefix := " " + stateChipStr + retroChip + chipChip + queueChip + " "
+		basePrefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + " "
 		maxMsgW := a.W - strWidth(basePrefix) - pinnedW - 2
 		if maxMsgW >= 4 {
 			if strWidth(msgText) > maxMsgW {
@@ -323,7 +372,7 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 			msgChip = " " + ansiStyled(" "+msgText+" ", blue, surface0, true)
 		}
 	}
-	prefix := " " + stateChipStr + retroChip + chipChip + queueChip + msgChip + "  "
+	prefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + msgChip + "  "
 	prefixW := strWidth(prefix)
 
 	available := a.W - prefixW

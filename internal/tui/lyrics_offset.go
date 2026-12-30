@@ -78,6 +78,22 @@ func (a *App) adjustLyricsOffset(delta time.Duration) {
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
+// formatLyricsOffsetBadge renders the compact persistent offset badge shown
+// in the status bar and fullscreen lyrics header.  A zero offset yields "".
+func formatLyricsOffsetBadge(d time.Duration) string {
+	if d == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%+.1fs", d.Seconds())
+}
+
+// lyricsOffsetBadgeVisible reports whether the persistent offset badge should
+// be shown for the current playback state: a non-zero offset on a track with
+// synced lyrics.  Plain-text lyrics ignore offsets, so no badge appears.
+func (a *App) lyricsOffsetBadgeVisible() bool {
+	return a.offset != 0 && a.currentTrack != nil && a.synced && len(a.lines) > 0
+}
+
 // lyricIndexAt returns the index of the last line whose timestamp is at or
 // before pos, after applying the offset.  Returns -1 when no line has started.
 func lyricIndexAt(lines []lyrics.Line, pos, offset time.Duration) int {

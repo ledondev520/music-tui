@@ -248,6 +248,16 @@ func (a *App) renderFullLyrics() string {
 	var content strings.Builder
 	content.Grow(len(lyricsContent) + innerW + 128)
 	writeStyled(&content, lavender, "", true, iconWithSpace(iconLyrics()), T("lyrics_panel_title"))
+	if a.lyricsOffsetBadgeVisible() {
+		badge := formatLyricsOffsetBadge(a.offset)
+		titleW := strWidth(iconWithSpace(iconLyrics())) + strWidth(T("lyrics_panel_title"))
+		// Right-align the badge when it fits beside the title; otherwise omit
+		// it so narrow panels keep the title intact.
+		if gap := innerW - titleW - strWidth(badge) - 2; gap >= 1 {
+			writeSpaces(&content, gap)
+			writeStyled(&content, overlay0, "", false, badge, " ")
+		}
+	}
 	content.WriteByte('\n')
 	content.WriteString(panelDividerRow(innerW))
 	content.WriteByte('\n')
