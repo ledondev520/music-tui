@@ -21,7 +21,10 @@ import (
 //     character cell represents a 2×1 pixel block (upper half-block ▀ with
 //     foreground colour for the top pixel row, background colour for the
 //     bottom pixel row).
-//   - Colours use ANSI 24-bit true-colour escape sequences.
+//   - Colours use ANSI 24-bit true-colour escape sequences.  In the
+//     colourless Ascii profile the same half-block layout is rendered as
+//     plain text (opaque cells as ▀, transparent cells as spaces) with no
+//     SGR sequences.
 //   - The rendered image is centred inside the maxW×maxH area.
 //
 // Returns an empty string when data is nil/empty, the image cannot be decoded,

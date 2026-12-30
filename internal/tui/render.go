@@ -1776,7 +1776,8 @@ func centerEmptyLines(lines []string, innerW, maxRows int) string {
 
 // fgColor returns s wrapped in a 24-bit ANSI foreground colour sequence
 // WITHOUT a trailing reset, so the caller's outer lipgloss.Style.Render can
-// apply its own background and reset correctly.
+// apply its own background and reset correctly.  In the colourless Ascii
+// profile it returns s unchanged (matching ansiStyled's plain output).
 // fgHex must be a "#RRGGBB" string.
 func fgColor(s, fgHex string) string {
 	if lipgloss.ColorProfile().Name() == "Ascii" {
@@ -1795,7 +1796,8 @@ func fgColor(s, fgHex string) string {
 	return b.String()
 }
 
-// fgColorBold is like fgColor but also enables bold.
+// fgColorBold is like fgColor but also enables bold; Ascii returns s
+// unchanged.
 func fgColorBold(s, fgHex string) string {
 	if lipgloss.ColorProfile().Name() == "Ascii" {
 		return s
@@ -1816,7 +1818,7 @@ func fgColorBold(s, fgHex string) string {
 // fgColorBoldBg applies foreground colour + bold to s, and also sets a
 // background colour.  Neither a leading nor a trailing reset is emitted, so
 // the sequence can be placed inside an outer lipgloss.Style.Render without
-// disrupting that style's background.
+// disrupting that style's background.  Ascii returns s unchanged.
 func fgColorBoldBg(s, fgHex, bgHex string) string {
 	if lipgloss.ColorProfile().Name() == "Ascii" {
 		return s

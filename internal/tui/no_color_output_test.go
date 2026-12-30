@@ -121,7 +121,8 @@ func TestNoColorViewsEmitPlainText(t *testing.T) {
 	a.synced = true
 	check("fullscreen")
 	a.currentView = viewNormal
-	for _, ovl := range []overlay{overlayHelp, overlayInfo, overlayQueue, overlaySettings, overlayAddToPlaylist} {
+	a.recentTracks = goldenTracks()[:3]
+	for _, ovl := range []overlay{overlayHelp, overlayInfo, overlayQueue, overlayRecent, overlaySettings, overlayAddToPlaylist} {
 		a.activeOvl = ovl
 		check("overlay")
 	}

@@ -1,0 +1,120 @@
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+           [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
+           [95m│[0m  [94m────────────────────────────────────────────────────────────────────────[0m  [95m│[0m           
+           [95m│[0m  [94m  ── Current context ──────────────────────────[0m                           [95m│[0m           
+           [95m│[0m    [1;94m❮Enter❯[0m         [95mPlay selected track[0m                                     [95m│[0m           
+           [95m│[0m    [1;94m❮/❯[0m             [95mSearch  (s: artist  a: album  t: title  f: format)[0m      [95m│[0m           
+           [95m│[0m    [1;94m❮a❯[0m             [95mAdd to a playlist[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮i❯[0m             [95mTrack info[0m                                              [95m│[0m           
+           [95m│[0m    [1;94m❮1❯[0m             [95mShow tracks view[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮2❯[0m             [95mShow albums view[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮3❯[0m             [95mShow artists view[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮,❯[0m             [95mSettings  (music dir · p2chip options)[0m                  [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m  [94m  ── Global ────────────────────────────────[0m                              [95m│[0m           
+           [95m│[0m    [1;94m❮Esc❯[0m           [95mCancel / close[0m                                          [95m│[0m           
+           [95m│[0m    [1;94m❮Ctrl+C❯[0m        [95mQuit immediately[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮q❯[0m             [95mQuit[0m                                                    [95m│[0m           
+           [95m│[0m    [1;94m❮Space❯[0m         [95mPause / Resume[0m                                          [95m│[0m           
+           [95m│[0m    [1;94m❮n❯[0m             [95mNext track[0m                                              [95m│[0m           
+           [95m│[0m    [1;94m❮p❯[0m             [95mPrevious track[0m                                          [95m│[0m           
+           [95m│[0m    [1;94m❮<❯[0m             [95mSeek −5s[0m                                                [95m│[0m           
+           [95m│[0m    [1;94m❮>❯[0m             [95mSeek +5s[0m                                                [95m│[0m           
+           [95m│[0m    [1;94m❮+ / =❯[0m         [95mVolume up[0m                                               [95m│[0m           
+           [95m│[0m    [1;94m❮-❯[0m             [95mVolume down[0m                                             [95m│[0m           
+           [95m│[0m    [1;94m❮m❯[0m             [95mCycle play mode[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮M❯[0m             [95mMute / unmute[0m                                           [95m│[0m           
+           [95m│[0m    [1;94m❮b❯[0m             [95mToggle 8-bit chip mode  (converts + crossfades)[0m         [95m│[0m           
+           [95m│[0m    [1;94m❮r❯[0m             [95mLo-Fi lower sample rate[0m                                 [95m│[0m           
+           [95m│[0m    [1;94m❮R❯[0m             [95mLo-Fi raise sample rate[0m                                 [95m│[0m           
+           [95m│[0m    [1;94m❮4❯[0m             [95mOpen play queue[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮f❯[0m             [95mToggle fullscreen[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮5❯[0m             [95mOpen recently played[0m                                    [95m│[0m           
+           [95m│[0m    [1;94m❮l❯[0m             [95mToggle lyrics / player panel[0m                            [95m│[0m           
+           [95m│[0m    [1;94m❮\❯[0m             [95mCollapse / expand right panel[0m                           [95m│[0m           
+           [95m│[0m    [1;94m❮Tab❯[0m           [95mSwitch tab[0m                                              [95m│[0m           
+           [95m│[0m    [1;94m❮?❯[0m             [95mThis help[0m                                               [95m│[0m           
+           [95m│[0m    [1;94m❮Ctrl+R❯[0m        [95mReload library[0m                                          [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m  [94m  ── Track list ────────────────────────────[0m                              [95m│[0m           
+           [95m│[0m    [1;94m❮j / ↓❯[0m         [95mMove down[0m                                               [95m│[0m           
+           [95m│[0m    [1;94m❮k / ↑❯[0m         [95mMove up[0m                                                 [95m│[0m           
+           [95m│[0m    [1;94m❮g❯[0m             [95mTop[0m                                                     [95m│[0m           
+           [95m│[0m    [1;94m❮G❯[0m             [95mBottom[0m                                                  [95m│[0m           
+           [95m│[0m    [1;94m❮PgDn / Ctrl+D❯[0m  [95mPage down[0m                                              [95m│[0m           
+           [95m│[0m    [1;94m❮PgUp / Ctrl+U❯[0m  [95mPage up[0m                                                [95m│[0m           
+           [95m│[0m    [1;94m❮c❯[0m             [95mJump to playing track[0m                                   [95m│[0m           
+           [95m│[0m    [1;94m❮[❯[0m             [95mLyrics earlier (0.5s)[0m                                   [95m│[0m           
+           [95m│[0m    [1;94m❮]❯[0m             [95mLyrics later (0.5s)[0m                                     [95m│[0m           
+           [95m│[0m    [1;94m❮L❯[0m             [95mToggle like / Favorites[0m                                 [95m│[0m           
+           [95m│[0m    [1;94m❮e❯[0m             [95mAdd to queue tail[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮E❯[0m             [95mPlay next[0m                                               [95m│[0m           
+           [95m│[0m    [1;94m❮Esc❯[0m           [95mBack[0m                                                    [95m│[0m           
+           [95m│[0m    [1;94m❮Enter❯[0m         [95mOpen group[0m                                              [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m  [94m  ── Playlists ─────────────────────────────[0m                              [95m│[0m           
+           [95m│[0m    [1;94m❮Enter❯[0m         [95mOpen playlist[0m                                           [95m│[0m           
+           [95m│[0m    [1;94m❮N❯[0m             [95mNew playlist[0m                                            [95m│[0m           
+           [95m│[0m    [1;94m❮F2❯[0m            [95mRename playlist[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮d❯[0m             [95mDelete playlist[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮Esc❯[0m           [95mBack to playlist list[0m                                   [95m│[0m           
+           [95m│[0m    [1;94m❮a❯[0m             [95mAdd or remove track[0m                                     [95m│[0m           
+           [95m│[0m    [1;94m❮x❯[0m             [95mRemove track[0m                                            [95m│[0m           
+           [95m│[0m    [1;94m❮u❯[0m             [95mUndo remove  (5 seconds)[0m                                [95m│[0m           
+           [95m│[0m    [1;94m❮J❯[0m             [95mMove track down[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮K❯[0m             [95mMove track up[0m                                           [95m│[0m           
+           [95m│[0m    [1;94m❮Enter❯[0m         [95mConfirm[0m                                                 [95m│[0m           
+           [95m│[0m    [1;94m❮Enter❯[0m         [95mCreate playlist and add the track[0m                       [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m  [94m  ── Media Keys ────────────────────────────[0m                              [95m│[0m           
+           [95m│[0m    [1;94m❮F7❯[0m            [95mPlay / Pause (media key mapping)[0m                        [95m│[0m           
+           [95m│[0m    [1;94m❮F8❯[0m            [95mStop (media key mapping)[0m                                [95m│[0m           
+           [95m│[0m    [1;94m❮F9❯[0m            [95mNext track (media key mapping)[0m                          [95m│[0m           
+           [95m│[0m    [1;94m❮F6❯[0m            [95mPrevious track (media key mapping)[0m                      [95m│[0m           
+           [95m│[0m    [1;94m❮F11❯[0m           [95mVolume down (media key mapping)[0m                         [95m│[0m           
+           [95m│[0m    [1;94m❮F12❯[0m           [95mVolume up (media key mapping)[0m                           [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m│[0m    [1;94m❮↑/↓❯[0m[94m Scroll  [0m[1;94m❮?❯[0m[94m Close  [0m[1;94m❮Esc❯[0m[94m Cancel  [0m                                 [95m│[0m           
+           [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
+           [95m│[0m                                                                            [95m│[0m           
+           [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    

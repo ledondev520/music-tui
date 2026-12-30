@@ -91,97 +91,103 @@ func newGoldenApp(t *testing.T) *App {
 	return a
 }
 
+type goldenCase struct {
+	name string
+	prep func(a *App)
+}
+
+// goldenCases is the shared fixture list used by the default-profile golden
+// snapshots and the profile-pinned colour snapshots.
+var goldenCases = []goldenCase{
+	{"normal", func(a *App) {
+		a.cursorPos = 1
+		a.syncRowMarquee()
+	}},
+	{"search", func(a *App) {
+		a.activeOvl = overlaySearch
+		a.searchInput.SetValue("blue")
+		a.applyFilter()
+	}},
+	{"album-groups", func(a *App) {
+		a.view = libraryViewAlbums
+	}},
+	{"fullscreen", func(a *App) {
+		a.currentView = viewFullscreen
+		a.lines = goldenLyrics()
+		a.activeIdx = 2
+		a.synced = true
+		a.mqTitle.SetText(a.currentTrack.DisplayTitle())
+		a.mqArtist.SetText(a.currentTrack.DisplayArtist())
+		a.mqAlbum.SetText(a.currentTrack.Album)
+	}},
+	{"fullscreen-plain-lyrics", func(a *App) {
+		a.currentView = viewFullscreen
+		a.lines = goldenLyrics()
+		a.synced = false
+		a.activeIdx = -1
+	}},
+	{"help", func(a *App) {
+		a.activeOvl = overlayHelp
+		// Tall viewport so the golden captures every generated section.
+		a.H = 120
+	}},
+	{"settings", func(a *App) {
+		a.activeOvl = overlaySettings
+		a.musicDirInput.SetValue("/music")
+	}},
+	{"queue", func(a *App) {
+		a.activeOvl = overlayQueue
+		a.ids = []string{"t2", "t4"}
+		a.cursor = 0
+	}},
+	{"recent", func(a *App) {
+		a.activeOvl = overlayRecent
+		a.recentTracks = goldenTracks()[:3]
+		a.recentCursor = 1
+	}},
+	{"playlist-list", func(a *App) {
+		a.activeTab = tabPlaylist
+		a.depth = playlistDepthList
+		a.playlists = []store.Playlist{
+			{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 3},
+			{ID: "p2", Name: "Late Night", TrackCount: 2},
+		}
+		a.plListMaxColW = 2
+	}},
+	{"add-to-playlist", func(a *App) {
+		a.activeOvl = overlayAddToPlaylist
+		a.ovlPlaylists = []store.Playlist{
+			{ID: store.FavoritesPlaylistID, Name: "Favorites"},
+			{ID: "p2", Name: "Late Night"},
+		}
+	}},
+	{"zh-normal", func(a *App) {
+		SetLang(LangZH)
+	}},
+	{"collapsed", func(a *App) {
+		a.rightCollapsed = true
+	}},
+	{"playlist-tracks", func(a *App) {
+		a.activeTab = tabPlaylist
+		a.depth = playlistDepthTracks
+		a.playlists = []store.Playlist{{ID: "p", Name: "Late Night"}}
+		a.plTracks = goldenTracks()[:3]
+		a.trackCursor = 0
+	}},
+	{"info", func(a *App) {
+		a.activeOvl = overlayInfo
+	}},
+	{"empty-playlist", func(a *App) {
+		a.activeTab = tabPlaylist
+		a.depth = playlistDepthTracks
+		a.playlists = []store.Playlist{{ID: "p", Name: "Late Night"}}
+		a.plTracks = nil
+		a.trackCursor = 0
+	}},
+}
+
 func TestGoldenRender(t *testing.T) {
-	cases := []struct {
-		name string
-		prep func(a *App)
-	}{
-		{"normal", func(a *App) {
-			a.cursorPos = 1
-			a.syncRowMarquee()
-		}},
-		{"search", func(a *App) {
-			a.activeOvl = overlaySearch
-			a.searchInput.SetValue("blue")
-			a.applyFilter()
-		}},
-		{"album-groups", func(a *App) {
-			a.view = libraryViewAlbums
-		}},
-		{"fullscreen", func(a *App) {
-			a.currentView = viewFullscreen
-			a.lines = goldenLyrics()
-			a.activeIdx = 2
-			a.synced = true
-			a.mqTitle.SetText(a.currentTrack.DisplayTitle())
-			a.mqArtist.SetText(a.currentTrack.DisplayArtist())
-			a.mqAlbum.SetText(a.currentTrack.Album)
-		}},
-		{"fullscreen-plain-lyrics", func(a *App) {
-			a.currentView = viewFullscreen
-			a.lines = goldenLyrics()
-			a.synced = false
-			a.activeIdx = -1
-		}},
-		{"help", func(a *App) {
-			a.activeOvl = overlayHelp
-			// Tall viewport so the golden captures every generated section.
-			a.H = 120
-		}},
-		{"settings", func(a *App) {
-			a.activeOvl = overlaySettings
-			a.musicDirInput.SetValue("/music")
-		}},
-		{"queue", func(a *App) {
-			a.activeOvl = overlayQueue
-			a.ids = []string{"t2", "t4"}
-			a.cursor = 0
-		}},
-		{"recent", func(a *App) {
-			a.activeOvl = overlayRecent
-			a.recentTracks = goldenTracks()[:3]
-			a.recentCursor = 1
-		}},
-		{"playlist-list", func(a *App) {
-			a.activeTab = tabPlaylist
-			a.depth = playlistDepthList
-			a.playlists = []store.Playlist{
-				{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 3},
-				{ID: "p2", Name: "Late Night", TrackCount: 2},
-			}
-			a.plListMaxColW = 2
-		}},
-		{"add-to-playlist", func(a *App) {
-			a.activeOvl = overlayAddToPlaylist
-			a.ovlPlaylists = []store.Playlist{
-				{ID: store.FavoritesPlaylistID, Name: "Favorites"},
-				{ID: "p2", Name: "Late Night"},
-			}
-		}},
-		{"zh-normal", func(a *App) {
-			SetLang(LangZH)
-		}},
-		{"collapsed", func(a *App) {
-			a.rightCollapsed = true
-		}},
-		{"playlist-tracks", func(a *App) {
-			a.activeTab = tabPlaylist
-			a.depth = playlistDepthTracks
-			a.playlists = []store.Playlist{{ID: "p", Name: "Late Night"}}
-			a.plTracks = goldenTracks()[:3]
-			a.trackCursor = 0
-		}},
-		{"info", func(a *App) {
-			a.activeOvl = overlayInfo
-		}},
-		{"empty-playlist", func(a *App) {
-			a.activeTab = tabPlaylist
-			a.depth = playlistDepthTracks
-			a.playlists = []store.Playlist{{ID: "p", Name: "Late Night"}}
-			a.plTracks = nil
-			a.trackCursor = 0
-		}},
-	}
+	cases := goldenCases
 
 	dir := filepath.Join("testdata", "golden")
 	if *updateGolden {

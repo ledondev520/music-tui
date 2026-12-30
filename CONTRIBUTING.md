@@ -41,6 +41,8 @@ go test -race $(go list ./... | grep -v internal/audio)
 
 `internal/audio` 的 oto 初始化竞态是上游已知问题，`-race` 排除该包。真实播放测试需要设置 `MUSIC_TUI_TEST_MP3` 指向一个本地音频文件；未设置、文件不存在或没有可用音频设备时测试会跳过。
 
+渲染快照：`internal/tui/testdata/golden/` 默认以无色 Ascii 配置生成（应不含 SGR 转义）；`internal/tui/testdata/golden/profile/` 锁定 TrueColor / ANSI256 / ANSI 彩色帧。有意变更渲染输出时运行 `CGO_ENABLED=1 go test ./internal/tui -run Golden -update-golden` 并提交两组快照的 diff。
+
 大型功能或网络功能额外要求：
 
 - 网络请求使用录制 fixture，测试不依赖线上 API。

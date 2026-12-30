@@ -428,7 +428,8 @@ func playlistListCols(innerW, leftFixW, maxColW int) (midAvail, rightColW int) {
 }
 
 // writeOpenFgHex writes a foreground-only 24-bit SGR prefix matching
-// fgColor's byte output without wrapping a string.
+// fgColor's TrueColor byte output without wrapping a string.  Callers skip it
+// in the colourless Ascii profile, where rows stay plain text.
 func writeOpenFgHex(b *strings.Builder, fgHex string) {
 	var buf [32]byte
 	p := append(buf[:0], 0x1b, '[')
@@ -438,7 +439,7 @@ func writeOpenFgHex(b *strings.Builder, fgHex string) {
 }
 
 // writeOpenFgBoldHex writes a bold foreground 24-bit SGR prefix matching
-// fgColorBold's prefix byte output.
+// fgColorBold's TrueColor prefix byte output.  Callers skip it in Ascii.
 func writeOpenFgBoldHex(b *strings.Builder, fgHex string) {
 	var buf [32]byte
 	p := append(buf[:0], 0x1b, '[', '1', ';')
