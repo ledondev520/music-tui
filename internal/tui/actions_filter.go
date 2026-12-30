@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -116,30 +117,7 @@ func applyFormatPreferenceIndices(tracks []library.Track, idxs []int, pref forma
 		return idxs
 
 	case formatPrefLosslessFirst:
-		type entry struct {
-			pos     int
-			quality int
-		}
-		best := make(map[string]entry, len(idxs))
-		for _, i := range idxs {
-			t := &tracks[i]
-			key := formatDedupKey(t)
-			q := library.QualityOf(t.Format())
-			if prev, ok := best[key]; !ok || q > prev.quality {
-				best[key] = entry{pos: i, quality: q}
-			}
-		}
-		keep := make([]bool, len(tracks))
-		for _, e := range best {
-			keep[e.pos] = true
-		}
-		out := make([]int, 0, len(best))
-		for _, i := range idxs {
-			if keep[i] {
-				out = append(out, i)
-			}
-		}
-		return out
+		return losslessFirstIndices(tracks, idxs)
 
 	case formatPrefLosslessOnly:
 		const losslessThreshold = 30
@@ -163,6 +141,114 @@ func applyFormatPreferenceIndices(tracks []library.Track, idxs []int, pref forma
 	default:
 		return idxs
 	}
+}
+
+// losslessFirstIndices keeps the highest-quality copy of each
+// (artist, album, title) group in input order.  It uses an open-addressed
+// table keyed by a folded hash and compares full dedup keys only on hash
+// matches, so unique tracks do not allocate a key string each.
+func losslessFirstIndices(tracks []library.Track, idxs []int) []int {
+	n := len(idxs)
+	if n == 0 {
+		return []int{}
+	}
+	size := 8
+	for size < n*2 {
+		size <<= 1
+	}
+	table := make([]dedupSlot, size)
+	mask := uint64(size - 1)
+	slots := make([]int, 0, n)
+	for ord, i := range idxs {
+		t := &tracks[i]
+		h := dedupHash(t)
+		if h == 0 {
+			h = 1
+		}
+		q := int16(library.QualityOf(t.Format()))
+		idx := h & mask
+		for {
+			sl := &table[idx]
+			if sl.hash == 0 {
+				*sl = dedupSlot{hash: h, order: int32(ord), quality: q}
+				slots = append(slots, int(idx))
+				break
+			}
+			if sl.hash == h && dedupKeysEqual(tracks, idxs[sl.order], i) {
+				if q > sl.quality {
+					sl.quality = q
+					sl.order = int32(ord)
+				}
+				break
+			}
+			idx = (idx + 1) & mask
+		}
+	}
+	orders := make([]int32, len(slots))
+	for k, si := range slots {
+		orders[k] = table[si].order
+	}
+	slices.Sort(orders)
+	out := make([]int, len(orders))
+	for k, ord := range orders {
+		out[k] = idxs[ord]
+	}
+	return out
+}
+
+type dedupSlot struct {
+	hash    uint64 // folded key hash; 0 marks an empty slot
+	order   int32  // index into idxs of the current winner
+	quality int16  // format quality score of the winner
+}
+
+// dedupHash hashes the folded (artist, album, title) dedup key without
+// building the key string.  Strings with non-ASCII bytes hash their
+// strings.ToLower form so equal keys under Unicode folding share a hash.
+func dedupHash(t *library.Track) uint64 {
+	const (
+		offset64 = 14695981039346656037
+		prime64  = 1099511628211
+	)
+	h := uint64(offset64)
+	h = hashFolded(h, t.DisplayArtist())
+	h ^= 0
+	h *= prime64
+	h = hashFolded(h, t.Album)
+	h ^= 0
+	h *= prime64
+	h = hashFolded(h, t.DisplayTitle())
+	return h
+}
+
+func hashFolded(h uint64, s string) uint64 {
+	const prime64 = 1099511628211
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if !ascii {
+		s = strings.ToLower(s)
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		h ^= uint64(c)
+		h *= prime64
+	}
+	return h
+}
+
+// dedupKeysEqual reports whether two tracks share the same dedup key.  It is
+// only called on hash matches, so duplicate tracks pay for two key strings
+// while unique tracks never build one.
+func dedupKeysEqual(tracks []library.Track, a, b int) bool {
+	return formatDedupKey(&tracks[a]) == formatDedupKey(&tracks[b])
 }
 
 // applyFormatPreference filters or deduplicates tracks according to pref.

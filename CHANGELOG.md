@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Allocation-free lossless-first dedup hashing** — `applyFormatPreferenceIndices` keys an open-addressed table by a folded hash and compares full dedup keys only on collisions; `BenchmarkApplyFilter10K/LosslessFirst` drops from ~10k to 40 allocs/op.
 - **Nerd Font icon width fast path** — supplementary private-use planes (U+F0000–U+FFFFD and U+100000–U+10FFFD) are measured without grapheme iteration, so header, tab, control and status rows containing icons no longer fall back to `ansi.StringWidth`.
 - **Pre-sized lyric decoration rows** — active and browse-cursor lyric rows reserve the gradient rules' byte size up front so the row is emitted in one buffer (`BenchmarkViewFullscreen10K`: 48 → 46 allocs/op).
 - **Exact horizontal join sizing** — `joinHorizontalTop` grows its builder from the actual line bytes plus padding budget instead of the widest-line product, and pads single-line blocks with `writeSpaces` (`BenchmarkViewNormal10K`: ~55.7KB → ~50.9KB/op).
