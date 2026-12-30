@@ -109,22 +109,6 @@ var (
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color(mauve)).
 			Padding(1, 2)
-
-	// styleOverlayKey renders registry-generated shortcut chips with Unicode
-	// angle quotation marks (U+276E / U+276F).  No background fill is used to
-	// avoid the rectangular colour-block artefacts that appear on some terminals
-	// when a lipgloss style with Background + Width is rendered inside a box
-	// that already has a background colour.
-	styleOverlayKey = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(lavender)).
-			Bold(true)
-
-	styleOverlayValue = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(text))
-
-	// styleSettingsSelected highlights the currently selected settings field row.
-	styleSettingsSelected = lipgloss.NewStyle().
-				Background(lipgloss.Color(surface0))
 )
 
 // ansiStyled renders a single-line, known-safe string with a foreground

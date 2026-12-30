@@ -290,3 +290,16 @@ func BenchmarkClipToWidth(b *testing.B) {
 		}
 	})
 }
+
+// BenchmarkRenderSettingsOverlay measures a full settings overlay frame.
+func BenchmarkRenderSettingsOverlay(b *testing.B) {
+	a := benchApp10K(b)
+	a.activeOvl = overlaySettings
+	a.settingsInput = textinput.New()
+	a.settingsInput.SetValue("/music")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_ = a.renderSettingsOverlay()
+	}
+}
