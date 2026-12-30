@@ -28,11 +28,77 @@ func TestStrWidthMatchesANSI(t *testing.T) {
 		"line\nbreak",
 		"\x7fdel",
 		"mix ASCII 中文 and 🎶",
+		// Fast-path ranges and mixed content.
+		"╭────╮│╰╯",
+		"❮Enter❯ Play  ❮J/K❯ Move",
+		"• — – … « » ° ± × ÷",
+		"a\x1b[1;38;2;137;180;250m\uf0386 b\x1b[0mc",
+		"\x1b[38;2;137;180;250mKind of Blue\x1b[0m · Miles Davis",
+		"\x1b[1m",
+		"\x1b[m",
+		"\x1b[0K",
+		"a\x1b[",
+		"\x1bX",
+		"\u00ada",
+		"\u200bzero\u200dwidth",
+		"\u25fd▢",
+		"\u2795\u27b0",
+		"éàüñ",
+		"日本語テスト",
+		"\uf02cc Library",
+		"\x1b[1m\uf0386 console\x1b[0m",
 	}
 	for _, s := range cases {
 		if got, want := strWidth(s), ansi.StringWidth(s); got != want {
 			t.Errorf("strWidth(%q) = %d, want %d", s, got, want)
 		}
+	}
+}
+
+// TestNarrowSingleWidthRuneMatchesANSI exhaustively checks every rune the
+// fast path accepts, both alone and adjacent to an ASCII letter (so any
+// combining behaviour would show up as a mismatch).
+func TestNarrowSingleWidthRuneMatchesANSI(t *testing.T) {
+	ranges := [][2]rune{
+		{0x00A0, 0x00FF},
+		{0x2000, 0x206F},
+		{0x2190, 0x21FF},
+		{0x2500, 0x259F},
+		{0x2795, 0x27BF},
+		{0x25FD, 0x25FE},
+	}
+	for _, rg := range ranges {
+		for r := rg[0]; r <= rg[1]; r++ {
+			if !narrowSingleWidthRune(r) {
+				continue
+			}
+			rs := string(r)
+			if got, want := strWidth(rs), ansi.StringWidth(rs); got != want {
+				t.Errorf("strWidth(%U) = %d, want %d", r, got, want)
+			}
+			mix := "a" + rs + "b"
+			if got, want := strWidth(mix), ansi.StringWidth(mix); got != want {
+				t.Errorf("strWidth(%q) = %d, want %d", mix, got, want)
+			}
+		}
+	}
+	for r := rune(0xE000); r <= 0xF8FF; r++ {
+		if !narrowSingleWidthRune(r) {
+			continue
+		}
+		rs := string(r)
+		if got, want := strWidth(rs), ansi.StringWidth(rs); got != want {
+			t.Errorf("strWidth(%U) = %d, want %d", r, got, want)
+		}
+	}
+}
+
+func TestStrWidthUnicodeFastPathAllocFree(t *testing.T) {
+	allocs := testing.AllocsPerRun(100, func() {
+		_ = strWidth("╭─\uf02cc Library\x1b[1;38;2;137;180;250m · Kind of Blue\x1b[0m")
+	})
+	if allocs != 0 {
+		t.Errorf("unicode strWidth allocated %v times, want 0", allocs)
 	}
 }
 

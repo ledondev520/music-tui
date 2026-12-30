@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -644,17 +645,62 @@ func absInt(n int) int {
 // strWidth returns the terminal display width of s (handles CJK, Nerd Font, etc.)
 // using the same wcwidth table that lipgloss uses internally.
 //
-// Fast path: strings made only of printable ASCII bytes (0x20–0x7E) are
-// exactly len(s) columns wide, with no ANSI or wide characters possible, so
-// the ANSI parser and grapheme iterator can be skipped. Any control byte
-// (including ESC), DEL, or non-ASCII byte falls back to ansi.StringWidth.
+// Fast path: printable ASCII bytes count one column; complete SGR sequences
+// (ESC [ params m) take no columns; runes in the narrow, non-combining ranges
+// the UI commonly renders (Latin-1 punctuation, general punctuation except
+// invisible format characters, arrows, box drawing/block elements and the
+// Nerd Font private-use area) count one column. Anything else — control
+// bytes, non-SGR escapes, combining marks, wide CJK, emoji — falls back to
+// ansi.StringWidth so the result is always identical to it.
 func strWidth(s string) int {
-	for i := 0; i < len(s); i++ {
-		if b := s[i]; b < 0x20 || b >= 0x7f {
+	w := 0
+	for i := 0; i < len(s); {
+		b := s[i]
+		switch {
+		case b >= 0x20 && b < 0x7f:
+			w++
+			i++
+		case b == 0x1b:
+			if i+1 >= len(s) || s[i+1] != '[' {
+				return ansi.StringWidth(s)
+			}
+			j := i + 2
+			for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
+				j++
+			}
+			if j >= len(s) || s[j] != 'm' {
+				return ansi.StringWidth(s)
+			}
+			i = j + 1
+		case b >= 0x80:
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if size == 1 || !narrowSingleWidthRune(r) {
+				return ansi.StringWidth(s)
+			}
+			w++
+			i += size
+		default:
 			return ansi.StringWidth(s)
 		}
 	}
-	return len(s)
+	return w
+}
+
+// narrowSingleWidthRune reports whether r is known to occupy exactly one
+// terminal column and never combine with adjacent characters. Every range
+// below is verified exhaustively against ansi.StringWidth in width_test.go.
+func narrowSingleWidthRune(r rune) bool {
+	switch {
+	case r >= 0x00A0 && r <= 0x00FF:
+		return r != 0x00AD
+	case r >= 0x2000 && r <= 0x200A, r >= 0x2010 && r <= 0x2017,
+		r >= 0x201A && r <= 0x2027, r >= 0x202F && r <= 0x205F, r == 0x2065:
+		return true
+	case r >= 0x2190 && r <= 0x21FF, r >= 0x2500 && r <= 0x259F,
+		r >= 0xE000 && r <= 0xF8FF:
+		return true
+	}
+	return false
 }
 
 // stylePanelBorderGlyph renders the border glyphs with the same foreground

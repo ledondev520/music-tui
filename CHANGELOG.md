@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Unicode-aware width fast path** — `strWidth` counts printable ASCII, skips SGR sequences and accepts narrow UI punctuation/box-drawing/Nerd Font runes directly, falling back to `ansi.StringWidth` for everything else (`BenchmarkViewNormal10K`: ~0.81ms -> ~0.45ms).
 - **Join fast paths** — panel bodies, tab bar, mini player and overlays join blocks with `joinHorizontalTop` / `joinVerticalLeft` / `joinVerticalCenter`, measuring lines through `strWidth` instead of lipgloss `Join*` per-line `ansi.StringWidth` (`BenchmarkViewNormal10K`: ~0.86ms -> ~0.83ms).
 - **Single-pass panel border measurement** — `renderPanelBorder` validates and measures every line in one scan (ASCII fast path, CSI sequences skipped, non-ASCII delegated to `strWidth`) and reuses the widths when padding (`BenchmarkViewNormal10K`: ~0.89ms/897 allocs -> ~0.84ms/899 allocs).
 - **Centering fast path** — mini player, mini lyrics, fullscreen player and empty-state placeholders centre content with `centerBlock`, measuring plain ASCII lines without lipgloss `Place` (`BenchmarkViewNormal10K`: ~0.93ms/956 allocs -> ~0.93ms/897 allocs).
