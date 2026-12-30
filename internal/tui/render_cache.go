@@ -185,8 +185,15 @@ func (a *App) keepOvlCursorVisible() {
 func (a *App) refreshPlListMaxColW() {
 	const minW = 4
 	a.plListMaxColW = minW
+	tmpl := T("playlist_track_count")
 	for _, pl := range a.playlists {
-		if w := strWidth(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)); w > a.plListMaxColW {
+		if w, ok := countTextWidth(tmpl, pl.TrackCount); ok {
+			if w > a.plListMaxColW {
+				a.plListMaxColW = w
+			}
+			continue
+		}
+		if w := strWidth(fmt.Sprintf(tmpl, pl.TrackCount)); w > a.plListMaxColW {
 			a.plListMaxColW = w
 		}
 	}

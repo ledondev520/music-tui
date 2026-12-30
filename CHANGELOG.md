@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Playlist count column width without formatting** — `refreshPlListMaxColW` measures the localized playlist track-count template with `countTextWidth` (template parts + digit count) instead of formatting a string per playlist, keeping the `fmt` fallback for non-simple templates.
 - **Scan progress formatted without `fmt`** — `formatScanProgress` writes the two-digit localized scanning-progress label via `writeIntBytes` when the template holds two `%d` placeholders, falling back to `fmt.Sprintf` otherwise.
 - **Active search-filter chip written directly** — `renderSharedTrackList` builds the "Search: query" annotation plus clear-filter chip in one builder for TrueColor and Ascii when the localized template has a single `%s` placeholder, avoiding `fmt.Sprintf` and `ansiStyled` concatenation per frame.
 - **Overlay boxes centred with known geometry** — `renderOverlayBoxSized` reports the rendered box width and `renderScrollableOverlayLazy` pads the box lines straight into the final frame via `centerBoxDirect` when the box fits `a.W`, avoiding the second ANSI width scan and rebuild in `centerBlock` (`BenchmarkRenderSettingsOverlay`: ~20KB → ~16.8KB/op; queue overlay ~21.9KB → ~18.6KB/op).
