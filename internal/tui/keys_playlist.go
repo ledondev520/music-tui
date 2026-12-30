@@ -123,6 +123,12 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			return nil
 		}
 		return a.cmdDuplicatePlaylist(pl.ID)
+	case actionQueuePlaylistAppend, actionQueuePlaylistNext:
+		pl := a.currentPlaylist()
+		if pl.ID == "" {
+			return nil
+		}
+		return a.cmdQueuePlaylist(pl.ID, a.playlistDisplayName(pl), action == actionQueuePlaylistNext)
 	case actionPlaylistListMoveDown, actionPlaylistListMoveUp:
 		pl := a.currentPlaylist()
 		if pl.ID == "" || pl.ID == store.FavoritesPlaylistID {

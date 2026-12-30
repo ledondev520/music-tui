@@ -243,6 +243,34 @@ func (a *App) cmdShufflePlaylist(playlistID string) tea.Cmd {
 	}
 }
 
+// playlistQueuedMsg carries the valid track IDs of a playlist queued from
+// the playlist list level back to Update.
+type playlistQueuedMsg struct {
+	name  string
+	ids   []string
+	front bool
+	err   error
+}
+
+// cmdQueuePlaylist loads the valid tracks of playlistID in order so Update
+// can enqueue them (tail, or front in order for play-next).
+func (a *App) cmdQueuePlaylist(playlistID, name string, front bool) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistQueuedMsg{name: name, front: front}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		if err != nil {
+			return playlistQueuedMsg{name: name, front: front, err: err}
+		}
+		ids := make([]string, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		return playlistQueuedMsg{name: name, ids: ids, front: front}
+	}
+}
+
 // cmdSortPlaylist persists a new playlist track order and reloads the
 // playlist's tracks so counts and cached state stay in sync.
 func (a *App) cmdSortPlaylist(playlistID string, ids []string) tea.Cmd {

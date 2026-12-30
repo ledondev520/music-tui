@@ -401,6 +401,40 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case noopMsg:
 		return a, nil
 
+	case playlistQueuedMsg:
+		if msg.err != nil {
+			a.statusMsg = T("playlist_load_error")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		if len(msg.ids) == 0 {
+			a.statusMsg = T("playlist_queue_empty")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		added := 0
+		if msg.front {
+			// Insert in reverse so the playlist order appears at the queue front.
+			for i := len(msg.ids) - 1; i >= 0; i-- {
+				if a.enqueue(msg.ids[i], true) {
+					added++
+				}
+			}
+		} else {
+			for _, id := range msg.ids {
+				if a.enqueue(id, false) {
+					added++
+				}
+			}
+		}
+		if added == 0 {
+			a.statusMsg = fmt.Sprintf(T("queue_all_in_queue"), len(msg.ids))
+		} else {
+			a.statusMsg = fmt.Sprintf(T("playlist_queued"), added, msg.name)
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case queueSavedMsg:
 		if msg.err != nil {
 			a.statusMsg = fmt.Sprintf(T("queue_save_error"), msg.err.Error())
