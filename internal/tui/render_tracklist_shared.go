@@ -147,8 +147,15 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 				writeSpaces(&sb, gap)
 				sb.WriteString(playStatus)
 			} else {
-				sb.WriteString(clipToWidth(title+ansiStyled(trackListCountText(playPos, total), overlay0, "", false)+filterChip+rightAnnotation+
-					strings.Repeat(" ", gap)+playStatus, innerW))
+				var hb strings.Builder
+				hb.Grow(len(title) + countW + len(filterChip) + len(rightAnnotation) + gap + len(playStatus) + 128)
+				hb.WriteString(title)
+				writeTrackListCount(&hb, playPos, total, overlay0)
+				hb.WriteString(filterChip)
+				hb.WriteString(rightAnnotation)
+				writeSpaces(&hb, gap)
+				hb.WriteString(playStatus)
+				sb.WriteString(clipToWidth(hb.String(), innerW))
 			}
 			sb.WriteByte('\n')
 		} else {
@@ -162,7 +169,13 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 				sb.WriteString(filterChip)
 				sb.WriteString(rightAnnotation)
 			} else {
-				sb.WriteString(clipToWidth(title+ansiStyled(trackListCountText(playPos, total), overlay0, "", false)+filterChip+rightAnnotation, innerW))
+				var hb strings.Builder
+				hb.Grow(len(title) + countW + len(filterChip) + len(rightAnnotation) + 128)
+				hb.WriteString(title)
+				writeTrackListCount(&hb, playPos, total, overlay0)
+				hb.WriteString(filterChip)
+				hb.WriteString(rightAnnotation)
+				sb.WriteString(clipToWidth(hb.String(), innerW))
 			}
 			sb.WriteByte('\n')
 		}
