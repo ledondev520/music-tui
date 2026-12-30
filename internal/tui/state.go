@@ -238,6 +238,18 @@ type QueueState struct {
 	// queue entries that pass qQuery; nil means the whole queue is shown.
 	qFiltered []int
 	qQuery    string
+
+	// undoClear remembers the queue snapshot taken by the most recent
+	// queue.clear so it can be restored within the undo window.
+	undoClear *undoQueueClear
+}
+
+// undoQueueClear is the snapshot restored by queue.undo_clear: the full
+// queue order and the real cursor index before clearing.
+type undoQueueClear struct {
+	ids       []string
+	cursor    int
+	expiresAt time.Time
 }
 
 // RecentState holds the recently-played history shown in the recent overlay.

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -80,6 +81,11 @@ func (a *App) enqueueTrackFeedback(t library.Track, front bool) {
 // popPlayableQueueID removes and returns the first queued track that still
 // exists in the library.  Returns "" when the queue is exhausted.
 func (a *App) popPlayableQueueID() string {
+	if len(a.ids) > 0 {
+		// Consuming a queued track invalidates a pending clear-undo snapshot:
+		// restoring the pre-clear queue would resurrect consumed items.
+		a.undoClear = nil
+	}
 	for len(a.ids) > 0 {
 		id := a.ids[0]
 		a.ids = a.ids[1:]
@@ -326,6 +332,19 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	case actionQueueMoveUp:
 		a.moveQueueCursor(-1)
 	case actionQueueClear:
+		if len(a.ids) > 0 {
+			realCursor := a.queueIndexOf(a.cursor)
+			if realCursor < 0 {
+				realCursor = 0
+			}
+			a.undoClear = &undoQueueClear{
+				ids:       append([]string(nil), a.ids...),
+				cursor:    realCursor,
+				expiresAt: time.Now().Add(queueUndoWindow),
+			}
+			a.statusMsg = T("queue_cleared")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		}
 		a.qFiltered = nil
 		a.qQuery = ""
 		a.searchInput.SetValue("")
@@ -333,7 +352,45 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ids = nil
 		a.cursor = 0
 		a.ovlScrollRow = 0
+	case actionQueueUndoClear:
+		return a.undoQueueClear()
 	}
+	return nil
+}
+
+// queueUndoWindow is how long a cleared queue can be restored.
+const queueUndoWindow = 5 * time.Second
+
+// undoQueueClear restores the queue snapshot taken by queue.clear while the
+// undo window is open and the queue is still empty.  An expired snapshot, a
+// queue that was refilled or an absent snapshot never changes the queue.
+func (a *App) undoQueueClear() tea.Cmd {
+	u := a.undoClear
+	if u == nil {
+		a.statusMsg = T("queue_undo_none")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	expired := time.Now().After(u.expiresAt)
+	a.undoClear = nil
+	if expired || len(a.ids) != 0 {
+		a.statusMsg = T("undo_expired")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	a.ids = append([]string(nil), u.ids...)
+	a.cursor = u.cursor
+	if a.cursor >= len(a.ids) {
+		a.cursor = len(a.ids) - 1
+	}
+	if a.cursor < 0 {
+		a.cursor = 0
+	}
+	a.refreshQueueFilter()
+	a.ovlScrollRow = 0
+	a.keepQueueCursorVisible()
+	a.statusMsg = fmt.Sprintf(T("queue_restored"), len(a.ids))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	return nil
 }
 
@@ -384,6 +441,7 @@ func (a *App) playSelectedQueueItem() tea.Cmd {
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
 	}
+	a.undoClear = nil
 	a.ids = a.ids[idx+1:]
 	a.refreshQueueFilter()
 	a.clampQueueCursor()
