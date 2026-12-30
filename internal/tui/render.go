@@ -1448,27 +1448,53 @@ func centerBlock(content string, w, h int) string {
 	}
 	lines := nLines
 	placedW := widest
-	if gap := w - widest; gap > 0 {
+	horiz := false
+	if w > widest {
 		placedW = w
-		var b strings.Builder
-		b.Grow(len(content) + w*nLines)
-		idx := 0
-		for start := 0; ; {
-			end := strings.IndexByte(content[start:], '\n')
-			ln := content[start:]
-			if end >= 0 {
-				ln = content[start : start+end]
-			}
-			if start > 0 {
-				b.WriteByte('\n')
-			}
-			lw := 0
-			if idx < nW {
-				lw = wbuf[idx]
-			} else {
-				lw = strWidth(ln)
-			}
-			idx++
+		horiz = true
+	}
+	gap := 0
+	top, bottom := 0, 0
+	if h > lines {
+		gap = h - lines
+		spilt := (gap + 1) / 2
+		top = gap - spilt
+		bottom = gap - top
+	}
+	if !horiz && gap == 0 {
+		return content
+	}
+	var b strings.Builder
+	size := len(content) + 16
+	if horiz {
+		size += w * nLines
+	}
+	if gap > 0 {
+		size += gap * (placedW + 1)
+	}
+	b.Grow(size)
+	for i := 0; i < top; i++ {
+		writeSpaces(&b, placedW)
+		b.WriteByte('\n')
+	}
+	idx := 0
+	for start := 0; ; {
+		end := strings.IndexByte(content[start:], '\n')
+		ln := content[start:]
+		if end >= 0 {
+			ln = content[start : start+end]
+		}
+		if start > 0 {
+			b.WriteByte('\n')
+		}
+		lw := 0
+		if idx < nW {
+			lw = wbuf[idx]
+		} else {
+			lw = strWidth(ln)
+		}
+		idx++
+		if horiz {
 			// lipgloss: totalGap = gap + (widest - lineWidth) = w - lineWidth,
 			// split = round(totalGap/2) goes right, the rest goes left.
 			total := w - lw
@@ -1481,32 +1507,19 @@ func centerBlock(content string, w, h int) string {
 			if right > 0 {
 				writeSpaces(&b, right)
 			}
-			if end < 0 {
-				break
-			}
-			start += end + 1
+		} else {
+			b.WriteString(ln)
 		}
-		content = b.String()
+		if end < 0 {
+			break
+		}
+		start += end + 1
 	}
-	if gap := h - lines; gap > 0 {
-		spilt := (gap + 1) / 2
-		top := gap - spilt
-		bottom := gap - top
-		empty := strings.Repeat(" ", placedW)
-		var b strings.Builder
-		b.Grow(len(content) + gap*(placedW+1))
-		for i := 0; i < top; i++ {
-			b.WriteString(empty)
-			b.WriteByte('\n')
-		}
-		b.WriteString(content)
-		for i := 0; i < bottom; i++ {
-			b.WriteByte('\n')
-			b.WriteString(empty)
-		}
-		content = b.String()
+	for i := 0; i < bottom; i++ {
+		b.WriteByte('\n')
+		writeSpaces(&b, placedW)
 	}
-	return content
+	return b.String()
 }
 
 // clipToWidth truncates a styled row to w visible columns without

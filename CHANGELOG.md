@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Single-pass block centring** — `centerBlock` applies horizontal and vertical padding in one pre-sized builder instead of building the block twice (`BenchmarkRenderQueueOverlay200`: 40 → 39 allocs/op, ~28.0KB → ~21.9KB/op; `BenchmarkRenderSettingsOverlay`: 49 → 48 allocs/op, ~25.9KB → ~20.5KB/op).
 - **In-place decorated lyric rows** — active and browse-cursor lyric rows write straight into the lyrics scroll builder instead of returning an intermediate row string (`BenchmarkViewFullscreen10K`: 32 → 31 allocs/op, ~71.0KB → ~69.6KB/op).
 - **Single-builder playback controls bar** — `buildControls` measures the control segments once and writes the centred bar straight into one pre-sized builder instead of building the line and re-centring it (`BenchmarkViewNormal10K`: 32 → 31 allocs/op; `BenchmarkViewFullscreen10K`: 33 → 32 allocs/op).
 - **Inline centred progress bars** — mini player, mini lyrics and fullscreen player write the progress bar centred in one builder instead of materialising a bar string and re-centring it (`BenchmarkViewNormal10K`: ~50.8KB → ~49.7KB/op; `BenchmarkViewFullscreen10K`: ~72.0KB → ~71.1KB/op).
