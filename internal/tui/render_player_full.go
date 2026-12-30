@@ -59,9 +59,13 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 		avail = 0
 	}
 	// Title with gradient.
-	title := centeredGradientText(a.mqTitle.RenderCentered(avail), avail)
-	artist := centerLines(a.mqArtist.RenderCentered(avail), w, subtext0, false)
-	album := centerLines(a.mqAlbum.RenderCentered(avail), w, overlay1, false)
+	title := centeredGradientText(a.mqTitle.FittedWindow(avail), avail)
+	var lb strings.Builder
+	a.mqArtist.WriteCentered(&lb, avail)
+	artist := centerLines(lb.String(), w, subtext0, false)
+	lb.Reset()
+	a.mqAlbum.WriteCentered(&lb, avail)
+	album := centerLines(lb.String(), w, overlay1, false)
 
 	// Progress bar + time (single line each)
 	pos := a.framePlayback.position
@@ -104,8 +108,12 @@ func (a *App) renderFullLyrics() string {
 		lyricsH = 1
 	}
 
-	header := ansiStyled(iconWithSpace(iconLyrics())+T("lyrics_panel_title"), lavender, "", true) + "\n" +
-		panelDividerRow(innerW)
+	var hb strings.Builder
+	hb.Grow(innerW + 64)
+	writeStyled(&hb, lavender, "", true, iconWithSpace(iconLyrics()), T("lyrics_panel_title"))
+	hb.WriteByte('\n')
+	hb.WriteString(panelDividerRow(innerW))
+	header := hb.String()
 
 	var lyricsContent string
 	switch {
@@ -123,8 +131,12 @@ func (a *App) renderFullLyrics() string {
 		lyricsContent = a.renderLyricsScroll(innerW, lyricsH)
 	}
 
-	content := header + "\n" + lyricsContent
-	return renderPanelBorder(content, innerW, innerH)
+	var content strings.Builder
+	content.Grow(len(header) + 1 + len(lyricsContent))
+	content.WriteString(header)
+	content.WriteByte('\n')
+	content.WriteString(lyricsContent)
+	return renderPanelBorder(content.String(), innerW, innerH)
 }
 
 // renderLyricsScroll renders the lyric lines with the active line fixed at the

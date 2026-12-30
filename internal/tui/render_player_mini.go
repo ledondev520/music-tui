@@ -53,12 +53,12 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 
 	// Track info — use Marquee for scrolling when text overflows.
 	titleAvail := w - 2
-	titleText := a.mqTitle.RenderCentered(titleAvail)
-	title := centeredGradientText(titleText, titleAvail)
+	title := centeredGradientText(a.mqTitle.FittedWindow(titleAvail), titleAvail)
 
 	metaAvail := w - 2
-	metaText := a.mqMeta.RenderCentered(metaAvail)
-	meta := centerLines(metaText, 0, subtext0, false)
+	var mb strings.Builder
+	a.mqMeta.WriteCentered(&mb, metaAvail)
+	meta := centerLines(mb.String(), 0, subtext0, false)
 
 	// Current lyric line — truncated to the panel width so a long line can
 	// never stretch or misalign the mini player layout.

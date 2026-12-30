@@ -1,7 +1,5 @@
 package tui
 
-import ()
-
 // ── Mini lyrics panel ─────────────────────────────────────────────────────────
 
 // renderMiniLyrics renders the right panel in lyrics mode.
@@ -64,8 +62,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 
 	// Track info
 	titleAvail := w - 2
-	titleText := a.mqTitle.RenderCentered(titleAvail)
-	title := centeredGradientText(titleText, titleAvail)
+	title := centeredGradientText(a.mqTitle.FittedWindow(titleAvail), titleAvail)
 
 	metaAvail := w - 2
 	metaText := a.mqMeta.RenderCentered(metaAvail)

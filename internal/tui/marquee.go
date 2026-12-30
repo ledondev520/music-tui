@@ -164,6 +164,37 @@ func (m *Marquee) RenderCentered(width int) string {
 	return colSlice(buf, m.offset, width)
 }
 
+// FittedWindow returns the text window of exactly `width` columns without
+// centring padding: the raw text when it fits, or the scrolling window when
+// it overflows.  Callers that strip surrounding whitespace before re-centring
+// (centeredGradientText) use this to skip the padding allocations.
+func (m *Marquee) FittedWindow(width int) string {
+	if width <= 0 {
+		return ""
+	}
+	if m.textW <= width {
+		return m.text
+	}
+	return colSlice(m.loopBuf, m.offset, width)
+}
+
+// WriteCentered writes RenderCentered(width) into b without intermediate
+// padding strings.
+func (m *Marquee) WriteCentered(b *strings.Builder, width int) {
+	if width <= 0 {
+		return
+	}
+	if m.textW <= width {
+		pad := width - m.textW
+		left := pad / 2
+		writeSpaces(b, left)
+		b.WriteString(m.text)
+		writeSpaces(b, pad-left)
+		return
+	}
+	b.WriteString(colSlice(m.loopBuf, m.offset, width))
+}
+
 // colSlice returns `width` display columns from `s` starting at display
 // column `start`.
 //
