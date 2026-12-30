@@ -81,6 +81,25 @@ func (a *App) renderStatusBar() string {
 	}
 	tc := profile == "TrueColor"
 
+	// chip writes a styled chip segment directly on the known profile:
+	// matching writeStyled for TrueColor and Ascii without per-call profile
+	// lookup.  The quantised path is handled earlier, so only those two
+	// profiles reach here.
+	writeChip := func(sb *strings.Builder, fg, bg string, bold bool, parts ...string) {
+		if !tc {
+			for _, p := range parts {
+				sb.WriteString(p)
+			}
+			return
+		}
+		writeStyledOpen(sb, fg, bg, bold)
+		for _, p := range parts {
+			sb.WriteString(p)
+		}
+		sb.WriteString("\x1b[0m")
+	}
+	_ = writeChip
+
 	// Labels and widths are computed first so the hint budget is known before
 	// any styling work happens.
 	stateLabelText := stateLabel(displayState)
@@ -181,14 +200,14 @@ func (a *App) renderStatusBar() string {
 	}
 	sb.WriteByte(' ')
 	if tc {
-		writeStyled(&sb, blue, surface0, true, stateLabelText)
+		writeChip(&sb, blue, surface0, true, stateLabelText)
 	} else {
 		sb.WriteString(stateLabelText)
 	}
 	if retroText != "" {
 		if tc {
 			sb.WriteString("  ")
-			writeStyled(&sb, blue, surface0, true, retroText)
+			writeChip(&sb, blue, surface0, true, retroText)
 		} else {
 			sb.WriteString("  ")
 			sb.WriteString(retroText)
@@ -197,7 +216,7 @@ func (a *App) renderStatusBar() string {
 	if chipText != "" {
 		if tc {
 			sb.WriteString("  ")
-			writeStyled(&sb, blue, surface0, true, chipText)
+			writeChip(&sb, blue, surface0, true, chipText)
 		} else {
 			sb.WriteString("  ")
 			sb.WriteString(chipText)
@@ -206,7 +225,7 @@ func (a *App) renderStatusBar() string {
 	if queueText != "" {
 		if tc {
 			sb.WriteString("  ")
-			writeStyled(&sb, blue, surface0, true, queueText)
+			writeChip(&sb, blue, surface0, true, queueText)
 		} else {
 			sb.WriteString("  ")
 			sb.WriteString(queueText)
@@ -215,7 +234,7 @@ func (a *App) renderStatusBar() string {
 	if msgText != "" {
 		if tc {
 			sb.WriteString(" ")
-			writeStyled(&sb, blue, surface0, true, msgText)
+			writeChip(&sb, blue, surface0, true, msgText)
 		} else {
 			sb.WriteString(" ")
 			sb.WriteString(msgText)
@@ -224,8 +243,8 @@ func (a *App) renderStatusBar() string {
 	sb.WriteString("  ")
 	for _, h := range kept {
 		if tc {
-			writeStyled(&sb, subtext1, surface0, true, " ", h.key, " ")
-			writeStyled(&sb, overlay0, "", false, " ", h.label, " ")
+			writeChip(&sb, subtext1, surface0, true, " ", h.key, " ")
+			writeChip(&sb, overlay0, "", false, " ", h.label, " ")
 		} else {
 			sb.WriteString(" ")
 			sb.WriteString(h.key)
