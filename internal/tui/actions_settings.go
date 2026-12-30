@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -46,10 +47,12 @@ func (a *App) adjustVolume(delta float64) {
 		a.volume = clampVolume(a.preMuteVolume)
 		a.preMuteVolume = 0
 		a.applyVolume()
+		a.showVolumeStatus()
 		return
 	}
 	a.volume = clampVolume(a.volume + delta)
 	a.applyVolume()
+	a.showVolumeStatus()
 }
 
 // toggleMute mutes playback (volume → 0) or restores the volume saved before
@@ -68,6 +71,25 @@ func (a *App) toggleMute() {
 		a.preMuteVolume = 0
 	}
 	a.applyVolume()
+	a.showVolumeStatus()
+}
+
+// volumeStatusText returns the localised transient status-bar text for the
+// current volume: "Muted" at 0, otherwise "Volume NN%" (or "Volume 100%+"
+// above unity gain).  Both languages use the same percent scale as the
+// control-bar volume readout.
+func (a *App) volumeStatusText() string {
+	if a.volume <= 0 {
+		return T("volume_muted_status")
+	}
+	return fmt.Sprintf(T("volume_status"), formatVolumePercent(a.volume))
+}
+
+// showVolumeStatus sets the transient status-bar volume feedback for the
+// standard status-message window.
+func (a *App) showVolumeStatus() {
+	a.statusMsg = a.volumeStatusText()
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // ── Lyrics ────────────────────────────────────────────────────────────────────

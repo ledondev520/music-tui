@@ -66,6 +66,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"lyrics_panel_title":        "Lyrics",
 	"lyrics_offset_status":      "Lyrics offset %+.1fs",
 	"lyrics_offset_synced_only": "Timing offset only applies to synced lyrics",
+	"volume_status":             "Volume %s",
+	"volume_muted_status":       "Muted",
 
 	// ── Status bar ───────────────────────────────────────────────────────
 	"state_stopped":         "  Stopped ",
@@ -343,6 +345,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"lyrics_panel_title":        "歌词",
 		"lyrics_offset_status":      "歌词偏移 %+.1fs",
 		"lyrics_offset_synced_only": "仅同步歌词支持时间偏移",
+		"volume_status":             "音量 %s",
+		"volume_muted_status":       "静音",
 
 		// ── Status bar ───────────────────────────────────────────────────────
 		"state_stopped":         "  已停止 ",
