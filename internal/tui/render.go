@@ -733,13 +733,6 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 		joinVerticalLeft(tab, body, status), false
 }
 
-// renderUnclipped renders the full frame without terminal clipping.  Used by
-// tests and callers that need the raw frame.
-func (a *App) renderUnclipped() string {
-	frame, _ := a.renderUnclippedWidthSafe()
-	return frame
-}
-
 // blockLinesWidth reports whether every line in s has display width w.
 // Empty strings are rejected so an absent block still takes the generic join.
 func blockLinesWidth(s string, w int) bool {

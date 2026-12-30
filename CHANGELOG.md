@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Removed unused `renderUnclipped` wrapper** — delete the dead helper left after `render` switched to `renderUnclippedWidthSafe`; lint back to 0 issues.
 - **Skip terminal-width clip for verified full-width frames** — `renderUnclippedWidthSafe` reports when the tab/body/status blocks all span exactly `a.W`, letting `render` skip the per-line `clipToTerminal` scan on the common main-view path.
 - **Play-mode and Lo-Fi switch feedback** — switching playback mode or Lo-Fi preset now shows a 2-second localised status-bar message (`Sequential` / `Loop` / `Repeat one` / `Shuffle`, `Lo-Fi 344 Hz` / `Lo-Fi off`), complementing the control-bar icons.
 - **Settings overlay direct rows** — the settings overlay resolves the colour profile once per frame, reuses the cached overlay divider for its top/bottom rules, writes title/labels/values/hint rows straight into styled segments on TrueColor/Ascii, and builds the active-row inner line in one builder (`BenchmarkRenderSettingsOverlay`: 42 → 41 allocs/op).
