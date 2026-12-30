@@ -269,10 +269,28 @@ func (a *App) renderSettingsOverlay() string {
 	title := ansiStyled("  "+T("settings_title"), mauve, "", true)
 	topDiv := ansiStyled(strings.Repeat("─", lineW), overlay0, "", false)
 
+	sectionProfile := lipgloss.ColorProfile().Name()
 	sectionLabel := func(label string) string {
 		fill := lineW - strWidth(label) - 4
 		if fill < 0 {
 			fill = 0
+		}
+		if sectionProfile == "TrueColor" || sectionProfile == "Ascii" {
+			var b strings.Builder
+			b.Grow(len(label) + 3 + fill*3 + 32)
+			if sectionProfile == "TrueColor" {
+				writeStyledOpen(&b, overlay0, "", false)
+			}
+			b.WriteString("── ")
+			b.WriteString(label)
+			b.WriteByte(' ')
+			for i := 0; i < fill; i++ {
+				b.WriteString("─")
+			}
+			if sectionProfile == "TrueColor" {
+				b.WriteString("\x1b[0m")
+			}
+			return b.String()
 		}
 		return ansiStyled("── "+label+" "+strings.Repeat("─", fill), overlay0, "", false)
 	}
