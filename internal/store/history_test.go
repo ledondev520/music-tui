@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -346,5 +347,64 @@ func TestTrackPlayStatsEmptyID(t *testing.T) {
 	stat, err := st.TrackPlayStats("")
 	if err != nil || stat.PlayCount != 0 {
 		t.Fatalf("empty id stats = %+v err %v", stat, err)
+	}
+}
+
+func TestTopPlayedTracksOrderAndMissing(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: "T" + id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	// a: 3 plays; b: 3 plays newer; c: 1 play; d missing from library.
+	for i := 0; i < 3; i++ {
+		if err := st.RecordPlayAt("a", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.RecordPlayAt("b", base.Add(time.Duration(i+10)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordPlayAt("c", base); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("d", base); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`DELETE FROM tracks WHERE id = 'd'`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.TopPlayedTracks(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, e := range got {
+		ids = append(ids, e.Track.ID)
+	}
+	if strings.Join(ids, ",") != "b,a,c" {
+		t.Fatalf("top order = %v, want [b a c]", ids)
+	}
+	if got[0].PlayCount != 3 || got[2].PlayCount != 1 {
+		t.Fatalf("counts = %d %d", got[0].PlayCount, got[2].PlayCount)
+	}
+	if !got[0].LastPlayedAt.Equal(base.Add(12 * time.Minute)) {
+		t.Fatalf("b last played = %v", got[0].LastPlayedAt)
+	}
+	// Limit caps the result.
+	if lim, _ := st.TopPlayedTracks(1); len(lim) != 1 || lim[0].Track.ID != "b" {
+		t.Fatalf("limited = %+v", lim)
+	}
+	// ClearPlayStats wipes stats but not history.
+	if err := st.ClearPlayStats(); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := st.TopPlayedTracks(0); len(after) != 0 {
+		t.Fatalf("after clear = %+v", after)
+	}
+	if n, _ := st.HistoryCount(); n == 0 {
+		t.Fatal("ClearPlayStats cleared play history")
 	}
 }

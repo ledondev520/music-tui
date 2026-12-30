@@ -12,7 +12,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -47,6 +46,7 @@
            [95m│[0m    [1;94m❮t❯[0m             [95mCycle sleep timer[0m                                       [95m│[0m           
            [95m│[0m    [1;94m❮T❯[0m             [95mCancel sleep timer[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮4❯[0m             [95mOpen play queue[0m                                         [95m│[0m           
+           [95m│[0m    [1;94m❮6❯[0m             [95mMost played[0m                                             [95m│[0m           
            [95m│[0m    [1;94m❮f❯[0m             [95mToggle fullscreen[0m                                       [95m│[0m           
            [95m│[0m    [1;94m❮5❯[0m             [95mOpen recently played[0m                                    [95m│[0m           
            [95m│[0m    [1;94m❮l❯[0m             [95mToggle lyrics / player panel[0m                            [95m│[0m           

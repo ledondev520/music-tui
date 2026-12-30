@@ -1330,3 +1330,200 @@ func writeQueueNum(b *strings.Builder, n int) {
 	}
 	writeIntBytes(b, n)
 }
+
+// renderTopPlayedOverlay renders the most-played statistics overlay (6 key).
+func (a *App) renderTopPlayedOverlay() string {
+	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
+	div := dividerRow(innerW, overlay0)
+
+	searchActive := a.activeOvl == overlayTopPlayedSearch
+	var titleRows []string
+	if searchActive {
+		titleRows = make([]string, 0, 3)
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		prof := lipgloss.ColorProfile().Name()
+		if prof == "TrueColor" || prof == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if prof == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			titleRows = append(titleRows, row)
+		} else {
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			titleRows = append(titleRows, clipToWidth(prompt+view, innerW))
+		}
+		titleRows = append(titleRows, clipToWidth(a.renderFooterChips(scopeInputSearch), innerW), div)
+	} else {
+		var title string
+		{
+			var b strings.Builder
+			if writeOverlayTitleRow(&b, iconWithSpace(iconHistory()), T("top_played_title")) {
+				title = b.String()
+			} else {
+				title = ansiStyled(iconWithSpace(iconHistory())+T("top_played_title"), mauve, "", true)
+			}
+		}
+		if a.tpQuery != "" {
+			title += a.searchFilterChip(a.tpQuery)
+		}
+		titleRows = []string{title, div}
+	}
+
+	entryLen := len(a.tpEntries)
+	viewLen := a.topPlayedViewLen()
+	now := time.Now()
+	lang := ActiveLang()
+	var countLabels, timeLabels []string
+	countColW, timeColW := 0, 0
+	if entryLen > 0 && viewLen > 0 {
+		countLabels = make([]string, viewLen)
+		timeLabels = make([]string, viewLen)
+		for i := 0; i < viewLen; i++ {
+			realIdx := a.topPlayedIndexOf(i)
+			e := a.tpEntries[realIdx]
+			cl, tl := formatTopPlayedCount(e.PlayCount, e.LastPlayedAt, now, lang)
+			countLabels[i] = cl
+			timeLabels[i] = tl
+			if w := strWidth(cl); w > countColW {
+				countColW = w
+			}
+			if w := strWidth(tl); w > timeColW {
+				timeColW = w
+			}
+		}
+	}
+	rowAt := func(i int) string {
+		if entryLen == 0 {
+			return centerEmptyLines([]string{T("top_played_empty")}, innerW, 1)
+		}
+		if viewLen == 0 {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.tpQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
+		realIdx := a.topPlayedIndexOf(i)
+		t := a.tpEntries[realIdx].Track
+		title, artist := t.DisplayTitle(), displayArtist(t)
+		playing := a.currentTrack != nil && a.currentTrack.ID == t.ID
+		num := realIdx + 1
+		numW := digitsWidth(num)
+		if numW < 2 {
+			numW = 2
+		}
+		if playing {
+			if iw := strWidth(iconPlaying()); iw > numW {
+				numW = iw
+			}
+		}
+		countLabel, timeLabel := "", ""
+		if i < len(countLabels) {
+			countLabel = countLabels[i]
+			timeLabel = timeLabels[i]
+		}
+		// Right-aligned stats columns: count always, time when it fits.  Drop
+		// the time column first, then the count column, on narrow widths.
+		countW := 0
+		if countColW > 0 {
+			countW = countColW + 2
+		}
+		timeW := 0
+		if timeColW > 0 {
+			timeW = timeColW + 2
+		}
+		if numW+2+countW+timeW+4 > innerW {
+			timeLabel = ""
+			timeW = 0
+		}
+		if countW > 0 && numW+2+countW+4 > innerW {
+			countLabel = ""
+			countW = 0
+		}
+		statsW := countW + timeW
+		titleW := strWidth(title)
+		artistW := strWidth(artist)
+		textW := titleW
+		if artistW > 0 {
+			textW += 3 + artistW
+		}
+		rowW := numW + 2 + textW
+		if statsW > 0 {
+			rowW += statsW
+		}
+		selected := i == a.tpCursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		writeRow := func(b *strings.Builder) {
+			if playing {
+				if pad := numW - strWidth(iconPlaying()); pad > 0 {
+					writeSpaces(b, pad)
+				}
+				b.WriteString(iconPlaying())
+			} else {
+				writeQueueNum(b, num)
+			}
+			b.WriteString("  ")
+			b.WriteString(title)
+			if artistW > 0 {
+				b.WriteString(" · ")
+				b.WriteString(artist)
+			}
+			if countW > 0 {
+				if pad := innerW - rowW; pad > 0 {
+					writeSpaces(b, pad)
+				}
+				if gap := countColW - strWidth(countLabel); gap > 0 {
+					writeSpaces(b, gap)
+				}
+				b.WriteString(countLabel)
+				if timeW > 0 {
+					writeSpaces(b, 2)
+					if gap := timeColW - strWidth(timeLabel); gap > 0 {
+						writeSpaces(b, gap)
+					}
+					b.WriteString(timeLabel)
+				}
+			} else if pad := innerW - rowW; pad > 0 {
+				writeSpaces(b, pad)
+			}
+		}
+		if rowW > innerW && innerW > 0 {
+			var raw strings.Builder
+			writeRow(&raw)
+			return ansiStyled(padRight(raw.String(), innerW), fg, bg, selected)
+		}
+		profile := lipgloss.ColorProfile().Name()
+		var row strings.Builder
+		row.Grow(innerW + 64)
+		if profile == "TrueColor" {
+			writeStyledOpen(&row, fg, bg, selected)
+		}
+		writeRow(&row)
+		switch profile {
+		case "TrueColor":
+			row.WriteString("\x1b[0m")
+			return row.String()
+		case "Ascii":
+			return row.String()
+		}
+		return ansiStyled(row.String(), fg, bg, selected)
+	}
+
+	hintRows := []string{div, a.renderFooterChips(scopeOverlayTopPlayed)}
+
+	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
+}

@@ -173,3 +173,65 @@ func (s *Store) HistoryCount() (int, error) {
 	}
 	return n, nil
 }
+
+// PlayStatEntry pairs a track with its cumulative play statistics.
+type PlayStatEntry struct {
+	Track        library.Track
+	PlayCount    int
+	LastPlayedAt time.Time
+}
+
+// TopPlayedTracks returns tracks with recorded play statistics ordered by
+// play count (highest first), then by most recent play.  Tracks no longer in
+// the library are skipped via the JOIN.  limit <= 0 defaults to 50.
+func (s *Store) TopPlayedTracks(limit int) ([]PlayStatEntry, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.Query(`
+		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
+		       t.year, t.track_number, t.genre, t.comment,
+		       t.duration_ms, t.cover_path, t.format,
+		       ts.play_count, ts.last_played_at
+		FROM track_stats ts
+		INNER JOIN tracks t ON t.id = ts.track_id
+		WHERE ts.play_count > 0
+		ORDER BY ts.play_count DESC, ts.last_played_at DESC, t.id ASC
+		LIMIT ?
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("top played tracks: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var entries []PlayStatEntry
+	for rows.Next() {
+		var e PlayStatEntry
+		var durationMs, count, lastNs int64
+		if err := rows.Scan(
+			&e.Track.ID, &e.Track.Path, &e.Track.Title, &e.Track.Artist,
+			&e.Track.AlbumArtist, &e.Track.Album, &e.Track.Year,
+			&e.Track.TrackNumber, &e.Track.Genre, &e.Track.Comment,
+			&durationMs, &e.Track.CoverPath, &e.Track.FileFormat,
+			&count, &lastNs,
+		); err != nil {
+			return nil, fmt.Errorf("scan top played track: %w", err)
+		}
+		e.Track.Duration = time.Duration(durationMs) * time.Millisecond
+		e.PlayCount = int(count)
+		if lastNs > 0 {
+			e.LastPlayedAt = time.Unix(0, lastNs)
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
+}
+
+// ClearPlayStats removes every cumulative play-statistics row.  Play history,
+// tracks, playlists and settings are unaffected.
+func (s *Store) ClearPlayStats() error {
+	if _, err := s.db.Exec(`DELETE FROM track_stats`); err != nil {
+		return fmt.Errorf("clear play stats: %w", err)
+	}
+	return nil
+}

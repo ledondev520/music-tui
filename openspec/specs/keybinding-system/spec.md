@@ -23,13 +23,18 @@
 
 ### Requirement: 最终键位映射
 
-注册表 SHALL 把下列 ActionID 绑定到所列物理键：`library.view_tracks` / `library.view_albums` / `library.view_artists` → `1` / `2` / `3`；`queue.open` → `4`；`queue.append` → `e`；`queue.insert_next` → `E`；`queue.move_down` / `queue.move_up` → `J` / `K`；`queue.play_selected` → `Enter`；`playlist.new` → `N`；`playlist.rename` → `F2`；`playback.next` → `n`；`lyrics.offset_earlier` / `lyrics.offset_later` → `[` / `]` 与 `,` / `.`。
+注册表 SHALL 把下列 ActionID 绑定到所列物理键：`library.view_tracks` / `library.view_albums` / `library.view_artists` → `1` / `2` / `3`；`queue.open` → `4`；`library.top_played` → `6`；`queue.append` → `e`；`queue.insert_next` → `E`；`queue.move_down` / `queue.move_up` → `J` / `K`；`queue.play_selected` → `Enter`；`playlist.new` → `N`；`playlist.rename` → `F2`；`playback.next` → `n`；`lyrics.offset_earlier` / `lyrics.offset_later` → `[` / `]` 与 `,` / `.`。
 
 #### Scenario: 新键生效
 
 - **WHEN** 用户在曲目列表按 `4`
 - **THEN** 队列面板打开
 - **AND** 按 `Q` 无任何效果
+
+#### Scenario: 最常播放键
+
+- **WHEN** 用户按 `6`
+- **THEN** 解析为 `library.top_played` 并打开最常播放浮层
 
 #### Scenario: 入队键区分
 

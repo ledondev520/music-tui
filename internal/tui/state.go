@@ -266,6 +266,16 @@ type RecentState struct {
 	rQuery    string
 }
 
+// TopPlayedState holds the most-played overlay loaded from cumulative play
+// statistics.
+type TopPlayedState struct {
+	tpEntries  []store.PlayStatEntry
+	tpCursor   int
+	tpLoaded   bool
+	tpFiltered []int // positions into tpEntries passing tpQuery; nil = unfiltered
+	tpQuery    string
+}
+
 // LyricsState holds the lyrics for the currently playing track.
 // It is embedded in App and accessed via a.lines, a.activeIdx, etc.
 type LyricsState struct {

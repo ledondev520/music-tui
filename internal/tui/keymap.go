@@ -45,6 +45,7 @@ const (
 	scopeOverlayInfo           Scope = "overlay.info"
 	scopeOverlayQueue          Scope = "overlay.queue"
 	scopeOverlayRecent         Scope = "overlay.recent"
+	scopeOverlayTopPlayed      Scope = "overlay.top_played"
 	scopeOverlayAddList        Scope = "overlay.add.list"
 	scopeOverlayAddCreate      Scope = "overlay.add.create"
 	scopeOverlaySettingsBrowse Scope = "overlay.settings.browse"
@@ -132,6 +133,10 @@ const (
 	actionReplayClose          ActionID = "replay.close"
 	actionReplayPlaySel        ActionID = "replay.play_selected"
 	actionReplayClear          ActionID = "replay.clear"
+	actionTopPlayedClose       ActionID = "top_played.close"
+	actionTopPlayedPlaySel     ActionID = "top_played.play_selected"
+	actionTopPlayedClear       ActionID = "top_played.clear"
+	actionTopPlayed            ActionID = "library.top_played"
 	actionPlaylistNew          ActionID = "playlist.new"
 	actionPlaylistRename       ActionID = "playlist.rename"
 	actionPlaylistDelete       ActionID = "playlist.delete"
@@ -229,6 +234,10 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayRecent), func(a *App) bool { return a.recentFilterVisible() }),
 	b(actionReplayClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
 		allScopes(scopeOverlayRecent)),
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 99,
+		allScopes(scopeOverlayTopPlayed), func(a *App) bool { return a.topPlayedFilterVisible() }),
+	b(actionTopPlayedClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
+		allScopes(scopeOverlayTopPlayed)),
 	b(actionSettingsClose, []string{"esc"}, "Esc", "Esc", "settings_cancel", "action_close", groupExit, 98,
 		allScopes(scopeOverlaySettingsBrowse)),
 	b(actionSettingsCancel, []string{"esc"}, "Esc", "Esc", "settings_cancel", "action_cancel", groupExit, 98,
@@ -270,17 +279,17 @@ var keyBindings = []Binding{
 
 	// ── Navigation ──────────────────────────────────────────────────────────
 	b(actionNavDown, []string{"j", "down"}, "j / ↓", "j/k", "hint_nav", "action_move_down", groupNav, 80,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionNavUp, []string{"k", "up"}, "k / ↑", "↑/↓", "hint_nav", "action_move_up", groupNav, 79,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionNavTop, []string{"g"}, "g", "g", "action_top", "action_top", groupNav, 70,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionNavBottom, []string{"G"}, "G", "G", "action_bottom", "action_bottom", groupNav, 69,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayAddList, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionNavPageDown, []string{"pgdown", "ctrl+d"}, "PgDn / Ctrl+D", "PgDn", "action_page_down", "action_page_down", groupNav, 68,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayAddList, scopeInputSearch, scopeInputAddTracks, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayAddList, scopeInputSearch, scopeInputAddTracks, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionNavPageUp, []string{"pgup", "ctrl+u"}, "PgUp / Ctrl+U", "PgUp", "action_page_up", "action_page_up", groupNav, 67,
-		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayAddList, scopeInputSearch, scopeInputAddTracks, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayAddList, scopeInputSearch, scopeInputAddTracks, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionJumpPlaying, []string{"c"}, "c", "c", "hint_jump_playing", "action_jump_playing", groupNav, 66,
 		allScopes(scopeTracklist, scopeGroup)),
 	b(actionBrowseUp, []string{"up", "k"}, "↑ / k", "↑/↓", "hint_browse", "action_browse_up", groupNav, 78,
@@ -360,17 +369,17 @@ var keyBindings = []Binding{
 
 	// ── Object actions ──────────────────────────────────────────────────────
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
-		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList, scopeOverlayQueue, scopeOverlayRecent)),
+		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
 		allScopes(scopeLocalTracks)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
 		allScopes(scopeLocalTracks, scopePlaylistTracks, scopeGroup)),
 	b(actionLike, []string{"L"}, "L", "L", "hint_like_toggle", "action_like", groupObject, 51,
-		allScopes(scopeTracklist, scopeGroup, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeGroup, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionQueueAppend, []string{"e"}, "e", "e", "hint_queue", "action_queue_append", groupObject, 50,
-		allScopes(scopeTracklist, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionQueueInsert, []string{"E"}, "E", "E", "hint_queue", "action_queue_insert_next", groupObject, 49,
-		allScopes(scopeTracklist, scopeOverlayRecent)),
+		allScopes(scopeTracklist, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionQueueRemove, []string{"x", "delete"}, "x", "x", "queue_remove", "action_remove_track", groupObject, 48,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueClear, []string{"C"}, "C", "C", "queue_clear", "action_queue_clear", groupObject, 47,
@@ -389,6 +398,10 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayClear, []string{"C"}, "C", "C", "action_replay_clear", "action_replay_clear", groupObject, 47,
 		allScopes(scopeOverlayRecent)),
+	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
+		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedClear, []string{"C"}, "C", "C", "action_top_played_clear", "action_top_played_clear", groupObject, 47,
+		allScopes(scopeOverlayTopPlayed)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),
 	b(actionPlaylistRename, []string{"f2"}, "F2", "F2", "hint_playlist_rename", "action_rename_playlist", groupObject, 45,
@@ -426,6 +439,8 @@ var keyBindings = []Binding{
 	b(actionQueueOpen, []string{"4"}, "4", "4", "hint_queue", "action_queue_open", groupView, 35,
 		allScopes(scopeGlobal)),
 	b(actionReplayOpen, []string{"5"}, "5", "5", "hint_recent", "action_replay_open", groupView, 34,
+		allScopes(scopeGlobal)),
+	b(actionTopPlayed, []string{"6"}, "6", "6", "hint_top_played", "action_top_played", groupView, 34,
 		allScopes(scopeGlobal)),
 	b(actionFullscreen, []string{"f"}, "f", "f", "hint_fullscreen", "action_fullscreen", groupView, 34,
 		allScopes(scopeGlobal)),
@@ -589,7 +604,7 @@ func (a *App) activeScopes() []Scope {
 	switch {
 	case a.activeOvl == overlaySettings && a.settingsEditing:
 		scopes = append(scopes, scopeOverlaySettingsEdit)
-	case a.activeOvl == overlaySearch, a.activeOvl == overlayQueueSearch, a.activeOvl == overlayRecentSearch:
+	case a.activeOvl == overlaySearch, a.activeOvl == overlayQueueSearch, a.activeOvl == overlayRecentSearch, a.activeOvl == overlayTopPlayedSearch:
 		scopes = append(scopes, scopeInputSearch)
 	case a.activeOvl == overlayAddToPlaylist && a.overlayCreating:
 		scopes = append(scopes, scopeOverlayAddCreate)
@@ -614,6 +629,8 @@ func (a *App) activeScopes() []Scope {
 		scopes = append(scopes, scopeOverlayQueue)
 	case overlayRecent:
 		scopes = append(scopes, scopeOverlayRecent)
+	case overlayTopPlayed:
+		scopes = append(scopes, scopeOverlayTopPlayed)
 	case overlayAddToPlaylist:
 		if !a.overlayCreating {
 			scopes = append(scopes, scopeOverlayAddList)

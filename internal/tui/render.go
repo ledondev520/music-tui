@@ -708,6 +708,8 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 		return a.renderQueueOverlay(), a.frameWidthSafe
 	case overlayRecent, overlayRecentSearch:
 		return a.renderRecentOverlay(), a.frameWidthSafe
+	case overlayTopPlayed, overlayTopPlayedSearch:
+		return a.renderTopPlayedOverlay(), a.frameWidthSafe
 	}
 
 	// Fullscreen player replaces everything except status bar.

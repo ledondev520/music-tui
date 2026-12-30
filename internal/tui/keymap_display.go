@@ -39,6 +39,7 @@ var shortSlots = map[Scope][]ActionID{
 var footerSlots = map[Scope][]ActionID{
 	scopeOverlayQueue:          {actionQueuePlaySel, actionQueueMoveDown, actionQueueRemove, actionQueueClose},
 	scopeOverlayRecent:         {actionReplayPlaySel, actionQueueAppend, actionLike, actionReplayClear, actionReplayClose},
+	scopeOverlayTopPlayed:      {actionTopPlayedPlaySel, actionQueueAppend, actionLike, actionTopPlayedClear, actionTopPlayedClose},
 	scopeOverlayAddList:        {actionConfirm, actionPlaylistNew, actionCancel},
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},
 	scopeConfirm:               {actionDeleteConfirm, actionCancel},
@@ -133,6 +134,9 @@ func (a *App) footerHints(s Scope) []keyHint {
 	}
 	if s == scopeOverlayRecent && len(a.recentTracks) == 0 {
 		actions = []ActionID{actionReplayClose}
+	}
+	if s == scopeOverlayTopPlayed && len(a.tpEntries) == 0 {
+		actions = []ActionID{actionTopPlayedClose}
 	}
 	out := a.footerScratch[:0]
 	for i, action := range actions {
@@ -266,6 +270,7 @@ func ReadmeKeyTables() string {
 		{"全屏 / Fullscreen", []Scope{scopeFullscreen}},
 		{"队列浮层 / Queue", []Scope{scopeOverlayQueue}},
 		{"最近播放 / Recent", []Scope{scopeOverlayRecent}},
+		{"最常播放 / Top played", []Scope{scopeOverlayTopPlayed}},
 		{"设置浏览 / Settings browse", []Scope{scopeOverlaySettingsBrowse}},
 		{"设置编辑 / Settings edit", []Scope{scopeOverlaySettingsEdit}},
 	}

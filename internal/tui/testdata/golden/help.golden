@@ -12,7 +12,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -47,6 +46,7 @@
            │    ❮t❯             Cycle sleep timer                                       │           
            │    ❮T❯             Cancel sleep timer                                      │           
            │    ❮4❯             Open play queue                                         │           
+           │    ❮6❯             Most played                                             │           
            │    ❮f❯             Toggle fullscreen                                       │           
            │    ❮5❯             Open recently played                                    │           
            │    ❮l❯             Toggle lyrics / player panel                            │           

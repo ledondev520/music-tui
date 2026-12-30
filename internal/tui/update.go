@@ -325,6 +325,21 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case topPlayedLoadedMsg:
+		if msg.err != nil {
+			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		a.tpEntries = msg.entries
+		a.tpLoaded = true
+		a.refreshTopPlayedFilter()
+		a.clampTopPlayedCursor()
+		if a.activeOvl == overlayTopPlayed {
+			a.keepTopPlayedCursorVisible()
+		}
+		return a, nil
+
 	case recentLoadedMsg:
 		if msg.err != nil {
 			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
@@ -592,7 +607,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -611,6 +626,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.recentSearchScope() {
 				a.applyRecentFilter()
 				a.keepRecentCursorVisible()
+			} else if a.topPlayedSearchScope() {
+				a.applyTopPlayedFilter()
+				a.keepTopPlayedCursorVisible()
 			} else {
 				a.applyFilter()
 			}

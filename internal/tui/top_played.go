@@ -1,0 +1,371 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+// ── Most-played overlay ──────────────────────────────────────────────────────
+
+// topPlayedLoadedMsg carries the cumulative play statistics fetched from the
+// store for the most-played overlay.
+type topPlayedLoadedMsg struct {
+	entries []store.PlayStatEntry
+	err     error
+}
+
+// cmdLoadTopPlayed loads the top-played statistics from the store.
+func (a *App) cmdLoadTopPlayed() tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return topPlayedLoadedMsg{}
+		}
+		entries, err := a.st.TopPlayedTracks(0)
+		if err != nil {
+			return topPlayedLoadedMsg{err: err}
+		}
+		return topPlayedLoadedMsg{entries: entries}
+	}
+}
+
+// cmdClearPlayStats deletes all cumulative play statistics.
+func (a *App) cmdClearPlayStats() tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return noopMsg{}
+		}
+		_ = a.st.ClearPlayStats()
+		return noopMsg{}
+	}
+}
+
+// ── Filter ───────────────────────────────────────────────────────────────────
+
+// topPlayedViewLen returns the number of rows shown in the top-played overlay
+// (filtered count while a filter is active).
+func (a *App) topPlayedViewLen() int {
+	if a.tpFiltered != nil {
+		return len(a.tpFiltered)
+	}
+	return len(a.tpEntries)
+}
+
+// topPlayedIndexOf maps a displayed row position to the real index in
+// tpEntries.  Returns -1 when pos is out of range.
+func (a *App) topPlayedIndexOf(pos int) int {
+	if a.tpFiltered != nil {
+		if pos < 0 || pos >= len(a.tpFiltered) {
+			return -1
+		}
+		return a.tpFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.tpEntries) {
+		return -1
+	}
+	return pos
+}
+
+// topPlayedAt returns the entry at displayed position pos.
+func (a *App) topPlayedAt(pos int) store.PlayStatEntry {
+	idx := a.topPlayedIndexOf(pos)
+	if idx < 0 {
+		return store.PlayStatEntry{}
+	}
+	return a.tpEntries[idx]
+}
+
+// topPlayedFilterVisible reports whether a top-played overlay filter is active.
+func (a *App) topPlayedFilterVisible() bool {
+	return a.tpQuery != ""
+}
+
+// topPlayedSearchScope reports whether the shared search input currently
+// drives the top-played overlay filter.
+func (a *App) topPlayedSearchScope() bool {
+	return a.activeOvl == overlayTopPlayedSearch
+}
+
+// topPlayedMatches reports whether the entry at real index idx matches the
+// raw query using the shared library search semantics.
+func (a *App) topPlayedMatches(idx int, raw string) bool {
+	if idx < 0 || idx >= len(a.tpEntries) {
+		return false
+	}
+	return matchTrackQuery(a.tpEntries[idx].Track, raw)
+}
+
+// applyTopPlayedFilter rebuilds tpFiltered from the shared search input.
+func (a *App) applyTopPlayedFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		if a.tpFiltered == nil && a.tpQuery == "" {
+			return
+		}
+		keepIdx := -1
+		if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
+			keepIdx = a.tpFiltered[a.tpCursor]
+		}
+		a.tpFiltered = nil
+		a.tpQuery = ""
+		if keepIdx >= 0 {
+			a.tpCursor = keepIdx
+		}
+		a.clampTopPlayedCursor()
+		return
+	}
+	prevReal := -1
+	if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
+		prevReal = a.tpFiltered[a.tpCursor]
+	}
+	idxs := make([]int, 0, len(a.tpEntries))
+	for i := range a.tpEntries {
+		if a.topPlayedMatches(i, raw) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.tpFiltered = idxs
+	a.tpQuery = raw
+	a.tpCursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.tpCursor = i
+				break
+			}
+		}
+	}
+	a.clampTopPlayedCursor()
+}
+
+// refreshTopPlayedFilter recomputes the active filter after stats changed.
+func (a *App) refreshTopPlayedFilter() {
+	if a.tpQuery == "" {
+		a.clampTopPlayedCursor()
+		return
+	}
+	prevReal := -1
+	if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
+		prevReal = a.tpFiltered[a.tpCursor]
+	}
+	idxs := make([]int, 0, len(a.tpEntries))
+	for i := range a.tpEntries {
+		if a.topPlayedMatches(i, a.tpQuery) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.tpFiltered = idxs
+	a.tpCursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.tpCursor = i
+				break
+			}
+		}
+	}
+	a.clampTopPlayedCursor()
+}
+
+// clearTopPlayedFilter resets the filter and the shared search input.
+func (a *App) clearTopPlayedFilter() {
+	keepIdx := -1
+	if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
+		keepIdx = a.tpFiltered[a.tpCursor]
+	}
+	a.tpFiltered = nil
+	a.tpQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	if keepIdx >= 0 {
+		a.tpCursor = keepIdx
+	}
+	a.clampTopPlayedCursor()
+}
+
+// clampTopPlayedCursor keeps tpCursor inside the displayed range.
+func (a *App) clampTopPlayedCursor() {
+	n := a.topPlayedViewLen()
+	if a.tpCursor >= n {
+		a.tpCursor = n - 1
+	}
+	if a.tpCursor < 0 {
+		a.tpCursor = 0
+	}
+}
+
+// keepTopPlayedCursorVisible scrolls the overlay body so the cursor stays
+// inside the visible rows.
+func (a *App) keepTopPlayedCursorVisible() {
+	a.scrollOverlayToCursor(a.tpCursor)
+}
+
+// handleTopPlayedKey is the test-facing entry point for the overlay.
+func (a *App) handleTopPlayedKey(msg tea.KeyMsg) tea.Cmd {
+	return a.runAction([]Scope{scopeOverlayTopPlayed, scopeGlobal}, msg, a.handleTopPlayedAction)
+}
+
+// handleTopPlayedAction handles top-played overlay actions.
+func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionTopPlayedClose, actionCancel:
+		a.closeOverlay()
+	case actionClearFilter:
+		a.clearTopPlayedFilter()
+		a.keepTopPlayedCursorVisible()
+	case actionNavDown:
+		if a.tpCursor < a.topPlayedViewLen()-1 {
+			a.tpCursor++
+			a.keepTopPlayedCursorVisible()
+		}
+	case actionNavUp:
+		if a.tpCursor > 0 {
+			a.tpCursor--
+			a.keepTopPlayedCursorVisible()
+		}
+	case actionNavTop:
+		a.tpCursor = 0
+		a.keepTopPlayedCursorVisible()
+	case actionNavBottom:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor = n - 1
+			a.keepTopPlayedCursorVisible()
+		}
+	case actionNavPageDown:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor += a.overlayBodyAvail()
+			if a.tpCursor >= n {
+				a.tpCursor = n - 1
+			}
+			a.keepTopPlayedCursorVisible()
+		}
+	case actionNavPageUp:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor -= a.overlayBodyAvail()
+			if a.tpCursor < 0 {
+				a.tpCursor = 0
+			}
+			a.keepTopPlayedCursorVisible()
+		}
+	case actionTopPlayedPlaySel:
+		idx := a.topPlayedIndexOf(a.tpCursor)
+		if idx < 0 {
+			return nil
+		}
+		t := a.tpEntries[idx].Track
+		a.closeOverlay()
+		return a.cmdPlayTrackByID(t.ID)
+	case actionQueueAppend, actionQueueInsert:
+		idx := a.topPlayedIndexOf(a.tpCursor)
+		if idx < 0 {
+			return nil
+		}
+		t := a.tpEntries[idx].Track
+		if a.findTrackByID(t.ID) == nil {
+			return nil
+		}
+		a.enqueueTrackFeedback(t, action == actionQueueInsert)
+	case actionTopPlayedClear:
+		if len(a.tpEntries) == 0 {
+			return nil
+		}
+		a.tpEntries = nil
+		a.tpFiltered = nil
+		a.tpQuery = ""
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
+		a.tpCursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = T("stats_cleared")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdClearPlayStats()
+	}
+	return nil
+}
+
+// topPlayedCursorTrack returns the track under the overlay cursor when it
+// still exists in the library, or nil.  Used by likeTarget.
+func (a *App) topPlayedCursorTrack() *library.Track {
+	idx := a.topPlayedIndexOf(a.tpCursor)
+	if idx < 0 {
+		return nil
+	}
+	t := a.tpEntries[idx].Track
+	if a.findTrackByID(t.ID) == nil {
+		return nil
+	}
+	return &t
+}
+
+// handleTopPlayedSearchAction routes actions resolved in the overlay's search
+// input.
+func (a *App) handleTopPlayedSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		return a.handleTopPlayedAction(actionTopPlayedPlaySel, msg)
+	case actionSearchCancel:
+		a.activeOvl = overlayTopPlayed
+		a.clearTopPlayedFilter()
+		a.keepTopPlayedCursorVisible()
+		return nil
+	case actionQueueAppend, actionQueueInsert:
+		return a.handleTopPlayedAction(action, msg)
+	case actionNavDown:
+		if a.tpCursor < a.topPlayedViewLen()-1 {
+			a.tpCursor++
+			a.keepTopPlayedCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.tpCursor > 0 {
+			a.tpCursor--
+			a.keepTopPlayedCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.tpCursor = 0
+		a.keepTopPlayedCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor = n - 1
+			a.keepTopPlayedCursorVisible()
+		}
+		return nil
+	case actionNavPageDown:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor += a.overlayBodyAvail()
+			if a.tpCursor >= n {
+				a.tpCursor = n - 1
+			}
+			a.keepTopPlayedCursorVisible()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.topPlayedViewLen(); n > 0 {
+			a.tpCursor -= a.overlayBodyAvail()
+			if a.tpCursor < 0 {
+				a.tpCursor = 0
+			}
+			a.keepTopPlayedCursorVisible()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// formatTopPlayedCount renders the right-side stats cell for one entry:
+// the play count with an "x" suffix and, when available, the relative last
+// played time.  Zero times omit the time part.
+func formatTopPlayedCount(count int, lastPlayed, now time.Time, _ Lang) (countLabel, timeLabel string) {
+	countLabel = fmt.Sprintf("%dx", count)
+	if !lastPlayed.IsZero() {
+		timeLabel = formatRelativePlayedAt(lastPlayed, now, ActiveLang())
+	}
+	return countLabel, timeLabel
+}

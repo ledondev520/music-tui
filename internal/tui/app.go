@@ -38,6 +38,7 @@ type App struct {
 	OverlayState
 	QueueState
 	RecentState
+	TopPlayedState
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model

@@ -122,6 +122,9 @@ func (a *App) likeTarget() *library.Track {
 	if a.activeOvl == overlayRecent {
 		return a.recentCursorTrack()
 	}
+	if a.activeOvl == overlayTopPlayed {
+		return a.topPlayedCursorTrack()
+	}
 	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
 		groups := a.activeGroups()
 		if a.groupCursor >= 0 && a.groupCursor < len(groups) {
@@ -313,6 +316,16 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.clampRecentCursor()
 		a.keepRecentCursorVisible()
 		return a.cmdLoadRecent(), true
+	case actionTopPlayed:
+		a.activeOvl = overlayTopPlayed
+		a.ovlScrollRow = 0
+		if a.tpQuery != "" {
+			a.searchInput.SetValue(a.tpQuery)
+		}
+		a.refreshTopPlayedFilter()
+		a.clampTopPlayedCursor()
+		a.keepTopPlayedCursorVisible()
+		return a.cmdLoadTopPlayed(), true
 	case actionSettingsOpen:
 		a.openSettings()
 		return nil, true
@@ -351,6 +364,19 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			switch {
 			case a.rQuery != "":
 				a.searchInput.SetValue(a.rQuery)
+			case a.searchInput.Value() != "":
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
+		if a.activeOvl == overlayTopPlayed {
+			a.activeOvl = overlayTopPlayedSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.tpQuery != "":
+				a.searchInput.SetValue(a.tpQuery)
 			case a.searchInput.Value() != "":
 				a.searchInput.SetValue("")
 			}
@@ -487,6 +513,8 @@ func (a *App) dispatchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.handleQueueAction(action, msg)
 	case top == scopeOverlayRecent:
 		return a.handleRecentAction(action, msg)
+	case top == scopeOverlayTopPlayed:
+		return a.handleTopPlayedAction(action, msg)
 	case top == scopeOverlayHelp, top == scopeOverlayInfo:
 		return a.handleOverlayScrollAction(action, msg)
 	case top == scopeOverlayAddList, top == scopeOverlayAddCreate:
@@ -527,6 +555,11 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 			// Recent overlay search: filter displayed history rows only.
 			a.applyRecentFilter()
 			a.keepRecentCursorVisible()
+			break
+		}
+		if a.topPlayedSearchScope() {
+			a.applyTopPlayedFilter()
+			a.keepTopPlayedCursorVisible()
 			break
 		}
 		if a.playlistSearchScope() {
