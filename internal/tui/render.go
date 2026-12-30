@@ -303,21 +303,50 @@ type mauveBorderEdges struct {
 	bottom string // ╰─…─╯ for content width w
 }
 
-var mauveBorderCache sync.Map // [2]any{profile string, w int} -> mauveBorderEdges
+type mauveBorderKey struct {
+	profile int
+	width   int
+}
+
+var (
+	mauveBorderMu    sync.RWMutex
+	mauveBorderCache = map[mauveBorderKey]mauveBorderEdges{}
+)
+
+// profileID maps the active lipgloss colour profile to a small integer for
+// map keys.
+func profileID() int {
+	switch lipgloss.ColorProfile().Name() {
+	case "TrueColor":
+		return 0
+	case "Ascii":
+		return 1
+	case "ANSI256":
+		return 2
+	case "ANSI":
+		return 3
+	}
+	return 4
+}
 
 func mauveBorderEdgesFor(w int) mauveBorderEdges {
 	width := w + 4 // border + padding(1,2) on each side
-	key := [2]any{lipgloss.ColorProfile().Name(), width}
-	if v, ok := mauveBorderCache.Load(key); ok {
-		return v.(mauveBorderEdges)
+	key := mauveBorderKey{profile: profileID(), width: width}
+	mauveBorderMu.RLock()
+	if e, ok := mauveBorderCache[key]; ok {
+		mauveBorderMu.RUnlock()
+		return e
 	}
+	mauveBorderMu.RUnlock()
 	edge := overlayBorderGlyph.Render
 	e := mauveBorderEdges{
 		top:    edge("╭" + strings.Repeat("─", width) + "╮"),
 		side:   edge("│"),
 		bottom: edge("╰" + strings.Repeat("─", width) + "╯"),
 	}
-	mauveBorderCache.Store(key, e)
+	mauveBorderMu.Lock()
+	mauveBorderCache[key] = e
+	mauveBorderMu.Unlock()
 	return e
 }
 
@@ -378,8 +407,17 @@ func writeStyledOpen(b *strings.Builder, fg, bg string, bold bool) {
 }
 
 // panelDividerCache caches the styled horizontal divider row of a panel by
-// profile and width (used by the track-list header and similar panels).
-var panelDividerCache sync.Map // [2]any{profile string, w int} -> string
+// profile, colour and width.
+type dividerKey struct {
+	profile int
+	colour  string
+	w       int
+}
+
+var (
+	panelDividerMu    sync.RWMutex
+	panelDividerCache = map[dividerKey]string{}
+)
 
 // dividerRow returns the styled "─" run of width w in the given colour,
 // cached by profile, colour and width.
@@ -387,12 +425,17 @@ func dividerRow(w int, colour string) string {
 	if w < 0 {
 		w = 0
 	}
-	key := [3]any{lipgloss.ColorProfile().Name(), colour, w}
-	if v, ok := panelDividerCache.Load(key); ok {
-		return v.(string)
+	key := dividerKey{profile: profileID(), colour: colour, w: w}
+	panelDividerMu.RLock()
+	if s, ok := panelDividerCache[key]; ok {
+		panelDividerMu.RUnlock()
+		return s
 	}
+	panelDividerMu.RUnlock()
 	s := ansiStyled(strings.Repeat("─", w), colour, "", false)
-	panelDividerCache.Store(key, s)
+	panelDividerMu.Lock()
+	panelDividerCache[key] = s
+	panelDividerMu.Unlock()
 	return s
 }
 
@@ -521,11 +564,24 @@ func (a *App) clipToTerminalHeight(s string) string {
 	if a.H <= 0 {
 		return s
 	}
-	lines := strings.Split(s, "\n")
-	if len(lines) <= a.H {
+	cut := -1
+	lines := 1
+	for i := 0; ; {
+		nl := strings.IndexByte(s[i:], '\n')
+		if nl < 0 {
+			break
+		}
+		lines++
+		if lines > a.H {
+			cut = i + nl
+			break
+		}
+		i += nl + 1
+	}
+	if cut < 0 {
 		return s
 	}
-	return strings.Join(lines[:a.H], "\n")
+	return s[:cut]
 }
 
 func (a *App) renderUnclipped() string {
@@ -1055,7 +1111,8 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 	if innerW <= 0 || innerH <= 0 {
 		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
 	}
-	widths, ok := measurePanelLines(content, innerW)
+	var wbuf [64]int
+	widths, ok := measurePanelLinesInto(content, innerW, wbuf[:0])
 	if !ok {
 		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
 	}
@@ -1106,24 +1163,32 @@ type borderEdges struct {
 }
 
 type borderEdgeKey struct {
-	profile string
+	profile int
 	w       int
 }
 
-var borderEdgeCache sync.Map // borderEdgeKey -> borderEdges
+var (
+	borderEdgeMu    sync.RWMutex
+	borderEdgeCache = map[borderEdgeKey]borderEdges{}
+)
 
 func borderEdgesFor(w int) borderEdges {
-	key := borderEdgeKey{profile: lipgloss.ColorProfile().Name(), w: w}
-	if v, ok := borderEdgeCache.Load(key); ok {
-		return v.(borderEdges)
+	key := borderEdgeKey{profile: profileID(), w: w}
+	borderEdgeMu.RLock()
+	if e, ok := borderEdgeCache[key]; ok {
+		borderEdgeMu.RUnlock()
+		return e
 	}
+	borderEdgeMu.RUnlock()
 	edge := stylePanelBorderGlyph.Render
 	e := borderEdges{
 		top:    edge("╭" + strings.Repeat("─", w) + "╮"),
 		left:   edge("│"),
 		bottom: edge("╰" + strings.Repeat("─", w) + "╯"),
 	}
-	borderEdgeCache.Store(key, e)
+	borderEdgeMu.Lock()
+	borderEdgeCache[key] = e
+	borderEdgeMu.Unlock()
 	return e
 }
 
@@ -1157,7 +1222,13 @@ func writeSpaces(sb *strings.Builder, n int) {
 // open (or any other CSI sequence) fall back to the style renderer and stay
 // byte-identical.
 func measurePanelLines(content string, innerW int) ([]int, bool) {
-	widths := make([]int, 0, strings.Count(content, "\n")+1)
+	return measurePanelLinesInto(content, innerW, nil)
+}
+
+// measurePanelLinesInto is measurePanelLines writing widths into buf (which
+// may be a caller stack array; append grows it for very tall content).
+func measurePanelLinesInto(content string, innerW int, buf []int) ([]int, bool) {
+	widths := buf[:0]
 	lineW := 0
 	styleActive := false
 	for i := 0; i < len(content); {

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Typed render caches, stack border measuring and split-free height clipping** — border/divider caches use int-keyed maps, `renderPanelBorder` measures lines into a stack buffer and `clipToTerminalHeight` scans newlines (`BenchmarkViewNormal10K`: ~71 -> ~66 allocs/op, ~120us -> ~117us; `BenchmarkViewFullscreen10K`: ~201 -> ~175 allocs).
 - **Track rows fitted in place** — plain track rows and add-tracks results now write format, duration, album, artist and title directly into the panel builder, avoiding per-row cell strings (`BenchmarkViewNormal10K`: ~191 -> ~71 allocs/op in the test profile).
 - **Allocation-free time and volume formatting** — `formatTimePair`, `writeDuration` and `formatVolumePercent` replace `fmt.Sprintf` and intermediate duration strings in the player panels and track rows (`BenchmarkViewNormal10K`: ~229 -> ~191 allocs/op).
 - **Status bar and tab bar built in one buffer** — chips and hint labels no longer allocate per styled fragment and the tab bar skips the parts slice and double copy (`BenchmarkViewNormal10K`: ~252 -> ~229 allocs/op), with byte-identical output verified across all colour profiles.
