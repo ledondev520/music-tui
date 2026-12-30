@@ -4,6 +4,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/lonsty/music-tui/internal/audio"
 )
 
@@ -136,24 +138,48 @@ func (a *App) buildControls(w int) string {
 		heartIcon = ansiStyled(iconHeartFilled(), mauve, "", true)
 	}
 
-	var sb strings.Builder
-	sb.Grow(64)
-	sb.WriteString(iconPrev())
-	sb.WriteString("  ")
-	sb.WriteString(playIcon)
-	sb.WriteString("  ")
-	sb.WriteString(iconNext())
-	sb.WriteString("    ")
-	sb.WriteString(modeIcon)
-	sb.WriteString("  ")
-	sb.WriteString(volIcon)
-	sb.WriteByte(' ')
-	sb.WriteString(volText)
-	if heartIcon != "" {
-		sb.WriteString("    ")
-		sb.WriteString(heartIcon)
+	// Build the control bar in one builder, centred inside w columns using
+	// the same padding arithmetic as centerLines (left = (w - width) / 2).
+	parts := [13]string{
+		iconPrev(), "  ", playIcon, "  ", iconNext(), "    ",
+		modeIcon, "  ", volIcon, " ", volText, "", "",
 	}
-	return centerLines(sb.String(), w, subtext1, false)
+	nParts := 11
+	if heartIcon != "" {
+		parts[11] = "    "
+		parts[12] = heartIcon
+		nParts = 13
+	}
+	textW := 0
+	for _, p := range parts[:nParts] {
+		textW += strWidth(p)
+	}
+	profile := lipgloss.ColorProfile().Name()
+	if textW > w || (profile != "TrueColor" && profile != "Ascii") {
+		// Fit/wrap and quantised-profile paths keep writeCenterLines.
+		var line strings.Builder
+		line.Grow(textW + 32)
+		for _, p := range parts[:nParts] {
+			line.WriteString(p)
+		}
+		return centerLines(line.String(), w, subtext1, false)
+	}
+	left := (w - textW) / 2
+	right := w - textW - left
+	var sb strings.Builder
+	sb.Grow(w + 64)
+	writeSpaces(&sb, left)
+	if profile == "TrueColor" {
+		writeStyledOpen(&sb, subtext1, "", false)
+	}
+	for _, p := range parts[:nParts] {
+		sb.WriteString(p)
+	}
+	if profile == "TrueColor" {
+		sb.WriteString("\x1b[0m")
+	}
+	writeSpaces(&sb, right)
+	return sb.String()
 }
 
 // volumePercent maps the volume knob to the displayed 0-100 scale.
