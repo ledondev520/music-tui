@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Decorated lyric text and browse marker written directly** — `writeStyledText` emits the TrueColor/Ascii text segment (and plain Ascii text) straight into the lyric row builder; `writeActiveLyricLine` and `writeBrowseCursorLine` use it for the lyric text and the browse-cursor marker instead of `ansiStyled`, keeping the quantised fallback.
 - **Removed unused lyric colour wrapper** — deleted `lyricColorForDistance`, a redundant alias of `lyricColourForDistance` with no remaining callers.
 - **Lyrics blank and off-centre active rows written directly** — `writeStyledCenteredLine` is shared by the non-active lyric writer, the top/bottom blank padding rows and the browse-mode off-centre active line so they all emit the centred padded row straight into the scroll builder on TrueColor and Ascii.
 - **Non-active lyric rows centred directly** — `renderLyricsScroll` now appends non-active, non-cursor lyric rows via `writeLyricLineCentered`, which writes the TrueColor/Ascii left padding, styled text segment and right padding straight into the scroll builder instead of going through `writeCenterLines`, keeping the old path for quantised profiles and overflowing lines (verified by `TestWriteLyricLineCenteredMatchesCenterLines`).

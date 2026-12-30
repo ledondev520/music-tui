@@ -301,6 +301,26 @@ func writeLyricLineCentered(sb *strings.Builder, text string, w, dist int, isAct
 	writeStyledCenteredLine(sb, text, w, colour, bold)
 }
 
+// writeStyledText appends s wrapped with the fg/bold style, matching
+// sb.WriteString(ansiStyled(s, fg, "", bold)) on TrueColor, Ascii and
+// quantised profiles.  TrueColor and Ascii segments are emitted directly.
+func writeStyledText(sb *strings.Builder, fg string, bold bool, s string) {
+	if fg == "" && !bold {
+		sb.WriteString(s)
+		return
+	}
+	switch lipgloss.ColorProfile().Name() {
+	case "TrueColor":
+		writeStyledOpen(sb, fg, "", bold)
+		sb.WriteString(s)
+		sb.WriteString("\x1b[0m")
+	case "Ascii":
+		sb.WriteString(s)
+	default:
+		sb.WriteString(ansiStyled(s, fg, "", bold))
+	}
+}
+
 // writeStyledCenteredLine appends a single line styled with colour/bold and
 // centred in w columns, matching writeCenterLines(sb, text, w, colour, bold)
 // for TrueColor and Ascii text that fits w.
@@ -384,10 +404,6 @@ func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
 		return
 	}
 
-	// Left rule: outer (dim) → inner (bright), approaching the text.
-	// Right rule: inner (bright) → outer (dim), leaving the text.
-	mid := ansiStyled(text, mauve, "", true)
-
 	// Centre short text within maxTextW.
 	padTotal := maxTextW - textW
 	padL := padTotal / 2
@@ -406,7 +422,7 @@ func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
 	writeSpaces(sb, lyricRuleMargin)
 	writeGradientRule(sb, ruleLen, lyricRuleStopsLeft[:])
 	writeSpaces(sb, lyricRuleGap+padL)
-	sb.WriteString(mid)
+	writeStyledText(sb, mauve, true, text)
 	writeSpaces(sb, padR+lyricRuleGap)
 	writeGradientRule(sb, ruleLen, lyricRuleStopsRight[:])
 	writeSpaces(sb, lyricRuleMargin)
@@ -465,10 +481,6 @@ func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
 		return
 	}
 
-	// Rules gradient: overlay0→overlay1→overlay2→subtext0 (same stops,
-	// colour stays neutral — no mauve so it doesn't look "playing").
-	midText := ansiStyled(lyric, text, "", true)
-
 	padTotal := maxTextW - lyricW
 	padL := padTotal / 2
 	padR := padTotal - padL
@@ -486,11 +498,11 @@ func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
 	if outerPad > 0 {
 		writeSpaces(sb, outerPad/2)
 	}
-	sb.WriteString(ansiStyled(" "+ic, overlay1, "", false))
+	writeStyledText(sb, overlay1, false, " "+ic)
 	sb.WriteString("  ")
 	writeGradientRule(sb, ruleLen, lyricRuleStopsLeft[:])
 	writeSpaces(sb, lyricRuleGap+padL)
-	sb.WriteString(midText)
+	writeStyledText(sb, text, true, lyric)
 	writeSpaces(sb, padR+lyricRuleGap)
 	writeGradientRule(sb, ruleLen, lyricRuleStopsRight[:])
 	writeSpaces(sb, lyricRuleMargin)
