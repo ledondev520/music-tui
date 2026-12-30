@@ -34,7 +34,11 @@ func (a *App) enqueue(id string, front bool) bool {
 		return false
 	}
 	if front {
-		a.ids = append([]string{id}, a.ids...)
+		// Insert in place: grow by one slot and shift the existing entries
+		// right; avoids allocating a fresh []string{id} slice per call.
+		a.ids = append(a.ids, "")
+		copy(a.ids[1:], a.ids[:len(a.ids)-1])
+		a.ids[0] = id
 	} else {
 		a.ids = append(a.ids, id)
 	}
@@ -67,6 +71,11 @@ func (a *App) popPlayableQueueID() string {
 	for len(a.ids) > 0 {
 		id := a.ids[0]
 		a.ids = a.ids[1:]
+		if cap(a.ids) > 64 && cap(a.ids) > 4*len(a.ids) {
+			// Drop the oversized backing array so popped IDs are not kept
+			// reachable through the original buffer.
+			a.ids = append([]string(nil), a.ids...)
+		}
 		if a.findTrackByID(id) != nil {
 			a.clampQueueCursor()
 			return id
