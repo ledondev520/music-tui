@@ -2,6 +2,8 @@ package tui
 
 import (
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // ── Fullscreen player ─────────────────────────────────────────────────────────
@@ -33,6 +35,89 @@ func (a *App) renderFullPlayer() string {
 }
 
 func (a *App) buildFullPlayerContent(w, h int) string {
+	if w >= 6 {
+		profile := lipgloss.ColorProfile().Name()
+		if profile == "TrueColor" || profile == "Ascii" {
+			avail := w - 2
+			artistOK := a.mqArtist.text != "" &&
+				a.mqArtist.textW <= avail &&
+				!strings.ContainsAny(a.mqArtist.text, "\t\r")
+			albumOK := a.mqAlbum.text != "" &&
+				a.mqAlbum.textW <= avail &&
+				!strings.ContainsAny(a.mqAlbum.text, "\t\r")
+			parts, nParts := a.controlBarParts()
+			textW := 0
+			for _, p := range parts[:nParts] {
+				textW += strWidth(p)
+			}
+			if artistOK && albumOK && textW <= w {
+				return a.buildFullPlayerContentDirect(w, h, parts[:nParts], textW)
+			}
+		}
+	}
+	return a.buildFullPlayerContentLegacy(w, h)
+}
+
+// buildFullPlayerContentDirect writes every fullscreen player row straight
+// into one pre-sized builder, padded to w columns and vertically centred in
+// one pass.  Callers have already verified the marquees and controls fit.
+func (a *App) buildFullPlayerContentDirect(w, h int, parts []string, textW int) string {
+	const belowRows = 9
+	const coverPad = 2
+	coverAvailRows := h - belowRows - coverPad
+	coverOuterRows := coverAvailRows
+	if maxCols := (w - 4); coverOuterRows*2 > maxCols {
+		coverOuterRows = maxCols / 2
+	}
+	if coverOuterRows < coverMinSize {
+		coverOuterRows = coverMinSize
+	}
+	coverOuterCols := coverOuterRows * 2
+	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
+	rows := strings.Count(cover, "\n") + 1
+
+	avail := w - 2
+	var content strings.Builder
+	content.Grow(len(cover) + (rows+9)*w + 40*avail + w*24 + 256)
+
+	writeCenteredBlock(&content, cover, w)
+
+	// Blank row + title gradient + artist + album.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	writeCenteredGradientText(&content, a.mqTitle.FittedWindow(avail), avail)
+	content.WriteByte(' ')
+	content.WriteByte('\n')
+	writeMarqueeCentered(&content, a.mqArtist, avail, w, subtext0)
+	content.WriteByte('\n')
+	writeMarqueeCentered(&content, a.mqAlbum, avail, w, overlay1)
+
+	// Blank row + progress bar + time.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	pos := a.framePlayback.position
+	dur := a.framePlayback.duration
+	pct := progressPct(pos, dur)
+	a.progressBar.Width = w - 6
+	if a.progressBar.Width < 0 {
+		a.progressBar.Width = 0
+	}
+	content.WriteByte('\n')
+	a.writeCenteredProgressBar(&content, a.progressBar.Width, w, pct)
+	content.WriteByte('\n')
+	writeCenteredTimePair(&content, pos, dur, w, overlay0)
+
+	// Blank row + controls.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+	writeControlParts(&content, parts, textW, w)
+	return centerBlock(content.String(), w, h)
+}
+
+func (a *App) buildFullPlayerContentLegacy(w, h int) string {
 	// Fixed rows consumed by everything below the cover art:
 	//   ""(1) + title(1) + artist(1) + album(1) + ""(1) +
 	//   barLine(1) + timeLine(1) + ""(1) + controls(1) = 9

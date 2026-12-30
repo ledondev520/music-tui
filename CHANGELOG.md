@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Direct-row fullscreen player builder** — `buildFullPlayerContent` writes the cover, title, artist, album, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini lyrics builder** — `buildMiniLyricsContent` writes the top blank row, centred lyrics rows, title, meta, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini player builder** — `buildMiniPlayerContent` writes the cover, title, meta, divider, lyric, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise (`BenchmarkViewNormal10K`: 25 → 16 allocs/op, ~49.3KB → ~46.6KB/op).
 - **Time rows formatted into stack buffers** — `writeCenteredTimePair` formats and centres the "mm:ss / mm:ss" row straight into a small builder for the mini player, mini lyrics and fullscreen player (`BenchmarkViewNormal10K`: 26 → 25 allocs/op; `BenchmarkViewFullscreen10K`: 24 → 23 allocs/op).
