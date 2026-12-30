@@ -238,6 +238,25 @@ func (a *App) currentLyricPreview() string {
 	}
 }
 
+// styledIcon returns s wrapped in the fg/bold style, matching
+// ansiStyled(s, fg, "", bold) without the generic call overhead on the
+// TrueColor and Ascii profiles.
+func styledIcon(s, fg string, bold bool) string {
+	switch lipgloss.ColorProfile().Name() {
+	case "TrueColor":
+		var b strings.Builder
+		b.Grow(len(s) + 40)
+		writeStyledOpen(&b, fg, "", bold)
+		b.WriteString(s)
+		b.WriteString("\x1b[0m")
+		return b.String()
+	case "Ascii":
+		return s
+	default:
+		return ansiStyled(s, fg, "", bold)
+	}
+}
+
 // controlBarParts builds the control segments for the current playback
 // state and returns the populated prefix and its length.
 func (a *App) controlBarParts() ([13]string, int) {
@@ -247,7 +266,7 @@ func (a *App) controlBarParts() ([13]string, int) {
 		playIcon = iconPause()
 	}
 
-	modeIcon := ansiStyled(iconPlayMode(a.playMode), mauve, "", true)
+	modeIcon := styledIcon(iconPlayMode(a.playMode), mauve, true)
 	volIcon := iconVolumeOn()
 	if a.volume == 0 {
 		volIcon = iconVolumeMute()
@@ -258,7 +277,7 @@ func (a *App) controlBarParts() ([13]string, int) {
 	// Only show when an icon is available (not empty in Plain mode).
 	heartIcon := iconHeartEmpty()
 	if a.isFavorite {
-		heartIcon = ansiStyled(iconHeartFilled(), mauve, "", true)
+		heartIcon = styledIcon(iconHeartFilled(), mauve, true)
 	}
 
 	parts := [13]string{
