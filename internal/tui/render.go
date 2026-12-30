@@ -475,6 +475,26 @@ func renderOverlayBox(rows []string, innerW int) string {
 	return box
 }
 
+// overlayBoxRow is one body row of an overlay box together with its display
+// width.  width < 0 means the row has not been measured yet; the box renderer
+// measures it once up front.
+type overlayBoxRow struct {
+	text  string
+	width int
+}
+
+// hasOverlayControl reports whether s contains a newline, tab or carriage
+// return, any of which forces the lipgloss fallback path.
+func hasOverlayControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\n', '\t', '\r':
+			return true
+		}
+	}
+	return false
+}
+
 // renderOverlayBoxSized returns the rendered overlay box and its display
 // width when the box is built on the direct path (width 0 when the lipgloss
 // fallback is used, in which case the width is unknown).
@@ -482,22 +502,52 @@ func renderOverlayBoxSized(rows []string, innerW int) (string, int) {
 	if innerW < 1 || len(rows) == 0 {
 		return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 	}
-	var wbuf [64]int
-	widest := 0
+	var wbuf [64]overlayBoxRow
+	measured := wbuf[:0]
+	if len(rows) > len(wbuf) {
+		measured = make([]overlayBoxRow, len(rows))
+	} else {
+		measured = measured[:len(rows)]
+	}
 	for i, r := range rows {
-		if strings.ContainsAny(r, "\n\t\r") {
-			return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
+		measured[i] = overlayBoxRow{text: r, width: -1}
+	}
+	return renderOverlayBoxRows(measured, innerW)
+}
+
+// overlayBoxRowTexts returns the plain row texts of an overlayBoxRow slice for
+// the lipgloss fallback path.
+func overlayBoxRowTexts(rows []overlayBoxRow) []string {
+	out := make([]string, len(rows))
+	for i := range rows {
+		out[i] = rows[i].text
+	}
+	return out
+}
+
+// renderOverlayBoxRows renders the box from pre-built rows whose display
+// widths (if >= 0) are known.  Rows that contain control characters, are wider
+// than innerW or have an invalid innerW fall back to the lipgloss box so the
+// output stays byte-identical.
+func renderOverlayBoxRows(rows []overlayBoxRow, innerW int) (string, int) {
+	if innerW < 1 || len(rows) == 0 {
+		return styleOverlayBox.Render(joinVerticalLeft(overlayBoxRowTexts(rows)...)), 0
+	}
+	widest := 0
+	for i := range rows {
+		r := &rows[i]
+		if hasOverlayControl(r.text) {
+			return styleOverlayBox.Render(joinVerticalLeft(overlayBoxRowTexts(rows)...)), 0
 		}
-		w := strWidth(r)
-		if i < len(wbuf) {
-			wbuf[i] = w
+		if r.width < 0 {
+			r.width = strWidth(r.text)
 		}
-		if w > widest {
-			widest = w
+		if r.width > widest {
+			widest = r.width
 		}
 	}
 	if widest > innerW {
-		return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
+		return styleOverlayBox.Render(joinVerticalLeft(overlayBoxRowTexts(rows)...)), 0
 	}
 	// lipgloss sizes the box to the widest row (not the clip budget).
 	w := widest
@@ -514,19 +564,14 @@ func renderOverlayBoxSized(rows []string, innerW int) (string, int) {
 		sb.WriteString(edges.side)
 	}
 	writeBlank()
-	for i, r := range rows {
+	for i := range rows {
+		r := &rows[i]
 		sb.WriteByte('\n')
 		sb.WriteString(edges.side)
 		sb.WriteString("  ")
-		sb.WriteString(r)
-		rw := 0
-		if i < len(wbuf) {
-			rw = wbuf[i]
-		} else {
-			rw = strWidth(r)
-		}
-		if rw < w {
-			writeSpaces(&sb, w-rw)
+		sb.WriteString(r.text)
+		if r.width < w {
+			writeSpaces(&sb, w-r.width)
 		}
 		sb.WriteString("  ")
 		sb.WriteString(edges.side)

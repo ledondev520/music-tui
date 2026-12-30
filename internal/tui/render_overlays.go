@@ -42,7 +42,21 @@ func settingsValue(s string, active bool) string {
 // settingsRowLine paints an active settings row with the surface0 background
 // across the full lineW, matching styleSettingsSelected.Width(lineW).Render(line).
 func settingsRowLine(line string, lineW int) string {
-	if lipgloss.ColorProfile().Name() != "TrueColor" || lineW < 1 ||
+	profile := lipgloss.ColorProfile().Name()
+	if profile == "Ascii" && lineW >= 1 && !strings.ContainsAny(line, "\n\t\r") {
+		// Ascii emits no styling: a row that fits is just padded to lineW.
+		if w := strWidth(line); w <= lineW {
+			if w == lineW {
+				return line
+			}
+			var b strings.Builder
+			b.Grow(len(line) + lineW - w)
+			b.WriteString(line)
+			writeSpaces(&b, lineW-w)
+			return b.String()
+		}
+	}
+	if profile != "TrueColor" || lineW < 1 ||
 		strings.ContainsAny(line, "\n\t\r") || strWidth(line) > lineW {
 		return lipgloss.NewStyle().
 			Background(lipgloss.Color(surface0)).
@@ -488,15 +502,24 @@ func (a *App) renderSettingsOverlay() string {
 	// path the label styling is written directly, avoiding the repeated
 	// strings.Repeat + ansiStyled concatenation per field.
 	fieldLabel := func(text string, pad int, active bool) string {
-		padded := text + strings.Repeat(" ", pad)
 		if !fast {
-			return settingsLabel(padded, active)
+			return settingsLabel(text+strings.Repeat(" ", pad), active)
 		}
 		fg, bg := lavender, ""
 		if active {
 			fg, bg = mauve, surface0
 		}
-		return directRow(padded, fg, bg, true)
+		if !tc {
+			// Ascii fast path: plain padded label, no SGR.
+			return text + strings.Repeat(" ", pad)
+		}
+		var b strings.Builder
+		b.Grow(len(text) + pad + 48)
+		writeStyledOpen(&b, fg, bg, true)
+		b.WriteString(text)
+		writeSpaces(&b, pad)
+		b.WriteString("\x1b[0m")
+		return b.String()
 	}
 	fieldValue := func(text string, active bool) string {
 		if !fast {
@@ -511,7 +534,13 @@ func (a *App) renderSettingsOverlay() string {
 
 	buildFieldLine := func(label, value string, active bool) string {
 		if !active {
-			return "  " + label + "  " + value
+			var b strings.Builder
+			b.Grow(len(label) + len(value) + 6)
+			b.WriteString("  ")
+			b.WriteString(label)
+			b.WriteString("  ")
+			b.WriteString(value)
+			return b.String()
 		}
 		if !fast {
 			sp := ansiStyled("  ", "", surface0, false)
@@ -752,28 +781,33 @@ func clipOverlayRow(s string, innerW int, style lipgloss.Style) string {
 	return style.Render(s)
 }
 
+// clipRowMeasured clips a pre-rendered (possibly ANSI-coloured) row to innerW
+// visible columns and returns it together with its display width.  A
+// single-line row that already fits is returned unchanged with its measured
+// width; anything else goes through the lazily built MaxWidth style and has
+// width -1 (measured by the box renderer after clipping).
+func clipRowMeasured(s string, innerW int, clipStyle *lipgloss.Style, clipStyleReady *bool) overlayBoxRow {
+	if !strings.ContainsAny(s, "\n\t\r") {
+		if w := strWidth(s); w <= innerW {
+			return overlayBoxRow{text: s, width: w}
+		}
+	}
+	if !*clipStyleReady {
+		*clipStyle = lipgloss.NewStyle().MaxWidth(innerW)
+		*clipStyleReady = true
+	}
+	return overlayBoxRow{text: clipStyle.Render(s), width: -1}
+}
+
 func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt func(int) string, hintRows []string, innerW int) string {
 	const boxBorderH = 2  // top + bottom rounded-border lines
 	const boxPadV = 2     // styleOverlayBox.Padding(1, 2) → 1 top + 1 bottom
 	const outerMargin = 2 // keep 1 blank line above and below the box
 
-	// clipRow clips a pre-rendered (possibly ANSI-coloured) string to innerW
-	// visible columns.  This prevents any single row from stretching the box
-	// beyond the intended width.
 	// Build the MaxWidth clip style lazily: most rows already fit and never
 	// need lipgloss style construction.
 	var clipStyle lipgloss.Style
 	clipStyleReady := false
-	clipRow := func(s string) string {
-		if !strings.ContainsAny(s, "\n\t\r") && strWidth(s) <= innerW {
-			return s
-		}
-		if !clipStyleReady {
-			clipStyle = lipgloss.NewStyle().MaxWidth(innerW)
-			clipStyleReady = true
-		}
-		return clipStyle.Render(s)
-	}
 
 	if total == 0 {
 		total = 1
@@ -824,25 +858,32 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 		scrollIndicator = ansiStyled(" "+up+down, overlay0, "", false)
 	}
 
-	// Assemble title + visible body + hint rows in one slice, clipping each
-	// row to innerW as it is written.
+	// Assemble title + visible body + hint rows in one slice, clipping and
+	// measuring each row to innerW as it is written.  Widths are carried into
+	// the box renderer so no row is scanned twice.
 	nRows := len(titleRows) + (end - offset) + len(hintRows)
-	all := make([]string, 0, nRows)
+	var rbuf [64]overlayBoxRow
+	all := rbuf[:0]
+	if nRows > len(rbuf) {
+		all = make([]overlayBoxRow, 0, nRows)
+	}
 	for _, r := range titleRows {
-		all = append(all, clipRow(r))
+		all = append(all, clipRowMeasured(r, innerW, &clipStyle, &clipStyleReady))
 	}
 	for i := offset; i < end; i++ {
-		all = append(all, clipRow(rowAt(i)))
+		all = append(all, clipRowMeasured(rowAt(i), innerW, &clipStyle, &clipStyleReady))
 	}
 	hintStart := len(all)
 	for _, r := range hintRows {
-		all = append(all, clipRow(r))
+		all = append(all, clipRowMeasured(r, innerW, &clipStyle, &clipStyleReady))
 	}
 	if scrollIndicator != "" && len(all) > hintStart {
-		all[len(all)-1] += scrollIndicator
+		last := &all[len(all)-1]
+		last.text += scrollIndicator
+		last.width = -1
 	}
 
-	box, boxW := renderOverlayBoxSized(all, innerW)
+	box, boxW := renderOverlayBoxRows(all, innerW)
 
 	// Centre the box vertically when it fits; pin to top (with margin) when
 	// the terminal is too short.  When the box width is known and the box
