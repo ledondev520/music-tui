@@ -155,10 +155,27 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			icon = iconPlaying() + " "
 		}
 
-		// ── Right: format + duration (sized to widest track, min 10) ──────
+		// ── Cells: icon (2 cols) | middle | right (fit to column) ─────────
+		// Most rows are plain (not playing, not scrolling): write them
+		// straight into the panel builder in one styled segment.
+		var plainMid bool
+		if ctx.UseMarquee {
+			plainMid = !isSelected && !isPlaying
+		} else {
+			plainMid = !isPlaying
+		}
+		if plainMid {
+			if isSelected {
+				writeRowPlain(&sb, icon, t, midAvail, rightColW, text, surface0, true)
+			} else {
+				writeRowPlain(&sb, icon, t, midAvail, rightColW, subtext0, "", false)
+			}
+			sb.WriteByte('\n')
+			continue
+		}
+
 		rightText := trackRightColText(&t)
 		rightPadded := fitWidthLeft(rightText, rightColW)
-
 		midText := rowMidText(t)
 		var midPadded string
 
@@ -195,9 +212,6 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 
 		// ── Assemble and write the row ────────────────────────────────────
-		// The four row states are just foreground/background/bold
-		// combinations; output is byte-identical to concatenating
-		// icon + midPadded + rightPadded and applying styleTrackRow*.Render.
 		switch {
 		case isPlaying && isSelected:
 			writeStyled(&sb, "", surface0, true,

@@ -220,37 +220,24 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		t := a.tracks[idx]
 		isSelected := i == a.addCursor
 
-		midText := rowMidText(t)
-		midPadded := fitWidth(midText, midAvail)
-		rightText := trackRightColText(&t)
-		rightPadded := fitWidthLeft(rightText, rightColW)
-
-		var line string
-		if isSelected {
-			// Use fgColorBold (no trailing reset) so the selection background
-			// fills the entire row, including the checkmark icon column.
-			var leftIcon string
-			if inPlaylist(t.ID) {
+		var leftIcon string
+		if inPlaylist(t.ID) {
+			if isSelected {
+				// Use fgColorBold (no trailing reset) so the selection background
+				// fills the entire row, including the checkmark icon column.
 				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
 			} else {
-				leftIcon = "  "
-			}
-			line = leftIcon + midPadded + rightPadded
-		} else {
-			var leftIcon string
-			if inPlaylist(t.ID) {
 				leftIcon = fgColorBold(iconCheck(), mauve) + " "
-			} else {
-				leftIcon = "  "
 			}
-			line = leftIcon + midPadded + rightPadded
-		}
-
-		if isSelected {
-			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 		} else {
-			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
+			leftIcon = "  "
 		}
+		if isSelected {
+			writeRowPlain(sb, leftIcon, t, midAvail, rightColW, text, surface0, true)
+		} else {
+			writeRowPlain(sb, leftIcon, t, midAvail, rightColW, subtext0, "", false)
+		}
+		sb.WriteByte('\n')
 	}
 }
 

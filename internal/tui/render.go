@@ -1628,6 +1628,82 @@ func rowMidText(t library.Track) string {
 	return b.String()
 }
 
+// writeRowMid writes the middle-column text (album · artist · title) fitted
+// to exactly w columns, matching fitWidth(rowMidText(t), w) with one width
+// pass and no joined string unless truncation is needed.
+func writeRowMid(b *strings.Builder, t library.Track, w int) {
+	if w <= 0 {
+		return
+	}
+	album := library.SanitizeDisplayText(t.Album)
+	var artist string
+	if t.Artist != "" {
+		artist = displayArtist(t)
+	}
+	title := t.DisplayTitle()
+	aw, arw, tw := strWidth(album), strWidth(artist), strWidth(title)
+	total := aw + arw + tw
+	nParts := 0
+	if aw > 0 {
+		nParts++
+	}
+	if arw > 0 {
+		nParts++
+	}
+	if nParts > 0 {
+		total += 3 * nParts // one " · " separator before every part except the first
+	}
+	if total > w {
+		b.WriteString(fitWidth(rowMidText(t), w))
+		return
+	}
+	sep := false
+	if album != "" {
+		b.WriteString(album)
+		sep = true
+	}
+	if artist != "" {
+		if sep {
+			b.WriteString(" · ")
+		}
+		b.WriteString(artist)
+		sep = true
+	}
+	if sep {
+		b.WriteString(" · ")
+	}
+	b.WriteString(title)
+	if total < w {
+		writeSpaces(b, w-total)
+	}
+}
+
+// writeRightColLeft writes "FORMAT mm:ss" right-aligned to exactly w columns,
+// matching fitWidthLeft(trackRightColText(t), w) without an intermediate
+// string when the text fits.
+func writeRightColLeft(b *strings.Builder, t *library.Track, w int) {
+	if w <= 0 {
+		return
+	}
+	format := t.Format()
+	var buf [64]byte
+	n := len(format)
+	copy(buf[:], format)
+	buf[n] = ' '
+	n++
+	n = writeDuration(buf[:], n, t.Duration)
+	// Format is normally ASCII letters/digits; strWidth handles any glyphs.
+	rw := strWidth(format) + 1 + (n - len(format) - 1)
+	if rw > w {
+		b.WriteString(fitWidthLeft(string(buf[:n]), w))
+		return
+	}
+	if rw < w {
+		writeSpaces(b, w-rw)
+	}
+	b.Write(buf[:n])
+}
+
 // displayArtist returns the localised artist name for display.
 func displayArtist(t library.Track) string {
 	if t.Artist != "" {
@@ -1750,4 +1826,37 @@ func retroLabel(idx int) string {
 		return fmt.Sprintf("%.1fk", float64(hz)/1000.0)
 	}
 	return fmt.Sprintf("%d", hz)
+}
+
+// writeRowPlain appends one plain (non-decorated) track row to b: the 2-col
+// icon or custom prefix, the middle column fitted to midW, and the right
+// column fitted to rightW, wrapped in the given row style.  It emits the same
+// bytes as writeStyled(prefix+fitWidth(rowMidText(t), midW)+
+// fitWidthLeft(trackRightColText(&t), rightW), fg, bg, bold) without the
+// intermediate cell strings.
+func writeRowPlain(b *strings.Builder, prefix string, t library.Track, midW, rightW int, fg, bg string, bold bool) {
+	switch lipgloss.ColorProfile().Name() {
+	case "TrueColor":
+		if fg != "" || bg != "" || bold {
+			writeStyledOpen(b, fg, bg, bold)
+			b.WriteString(prefix)
+			writeRowMid(b, t, midW)
+			writeRightColLeft(b, &t, rightW)
+			b.WriteString("\x1b[0m")
+		} else {
+			b.WriteString(prefix)
+			writeRowMid(b, t, midW)
+			writeRightColLeft(b, &t, rightW)
+		}
+	case "Ascii":
+		b.WriteString(prefix)
+		writeRowMid(b, t, midW)
+		writeRightColLeft(b, &t, rightW)
+	default:
+		var lb strings.Builder
+		lb.WriteString(prefix)
+		writeRowMid(&lb, t, midW)
+		writeRightColLeft(&lb, &t, rightW)
+		b.WriteString(ansiStyled(lb.String(), fg, bg, bold))
+	}
 }
