@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Direct-row mini lyrics builder** — `buildMiniLyricsContent` writes the top blank row, centred lyrics rows, title, meta, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini player builder** — `buildMiniPlayerContent` writes the cover, title, meta, divider, lyric, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise (`BenchmarkViewNormal10K`: 25 → 16 allocs/op, ~49.3KB → ~46.6KB/op).
 - **Time rows formatted into stack buffers** — `writeCenteredTimePair` formats and centres the "mm:ss / mm:ss" row straight into a small builder for the mini player, mini lyrics and fullscreen player (`BenchmarkViewNormal10K`: 26 → 25 allocs/op; `BenchmarkViewFullscreen10K`: 24 → 23 allocs/op).
 - **Lyric decoration rules written as gradient runs** — `writeGradientRule` emits the repeated `─` gradient rules directly from the pre-parsed stop tables instead of `strings.Repeat` + `gradientText` per side (`BenchmarkViewFullscreen10K`: 27 → 24 allocs/op, ~68.8KB → ~62.6KB/op).

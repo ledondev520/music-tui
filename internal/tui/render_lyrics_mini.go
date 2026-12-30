@@ -1,6 +1,10 @@
 package tui
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+)
 
 // ── Mini lyrics panel ─────────────────────────────────────────────────────────
 
@@ -31,6 +35,114 @@ func (a *App) renderMiniLyrics() string {
 }
 
 func (a *App) buildMiniLyricsContent(w, h int) string {
+	if a.currentTrack != nil && w >= 4 {
+		profile := lipgloss.ColorProfile().Name()
+		if profile == "TrueColor" || profile == "Ascii" {
+			metaAvail := w - 2
+			metaOK := a.mqMeta.text != "" &&
+				a.mqMeta.textW <= metaAvail &&
+				!strings.ContainsAny(a.mqMeta.text, "\t\r")
+			parts, nParts := a.controlBarParts()
+			textW := 0
+			for _, p := range parts[:nParts] {
+				textW += strWidth(p)
+			}
+			if metaOK && textW <= w {
+				return a.buildMiniLyricsContentDirect(w, h, parts[:nParts], textW)
+			}
+		}
+	}
+	return a.buildMiniLyricsContentLegacy(w, h)
+}
+
+// buildMiniLyricsContentDirect writes every mini lyrics row straight into a
+// single pre-sized builder, matching joinVerticalCenter over width-padded
+// rows.  Callers have already verified the meta marquee and controls fit.
+func (a *App) buildMiniLyricsContentDirect(w, h int, parts []string, textW int) string {
+	const belowRows = 9
+	const topPadRows = 1
+	lyricsH := h - belowRows - topPadRows
+	if lyricsH < 1 {
+		lyricsH = 1
+	}
+	var lyricsContent string
+	switch {
+	case a.lyricsLoading:
+		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
+		lyricsContent = centerBlock(spinner, w, lyricsH)
+	case len(a.lines) == 0:
+		placeholder := ansiStyled(T("no_lyrics"), overlay1, "", false)
+		lyricsContent = centerBlock(placeholder, w, lyricsH)
+	default:
+		lyricsContent = a.renderLyricsScroll(w, lyricsH)
+	}
+
+	titleAvail := w - 2
+	metaAvail := w - 2
+	var content strings.Builder
+	content.Grow(len(lyricsContent) + (lyricsH+topPadRows+belowRows)*w + 40*titleAvail + w*24 + 256)
+
+	// Top blank row.
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+
+	// Lyrics rows, centred to w columns exactly like joinVerticalCenter.
+	for start := 0; ; {
+		end := strings.IndexByte(lyricsContent[start:], '\n')
+		line := lyricsContent[start:]
+		if end >= 0 {
+			line = lyricsContent[start : start+end]
+		}
+		lw := strWidth(line)
+		if lw < w {
+			left := (w - lw + 1) / 2
+			writeSpaces(&content, left)
+			content.WriteString(line)
+			writeSpaces(&content, w-lw-left)
+		} else {
+			content.WriteString(line)
+		}
+		content.WriteByte('\n')
+		if end < 0 {
+			break
+		}
+		start += end + 1
+	}
+
+	// Blank row + title + meta.
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	writeCenteredGradientText(&content, a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	content.WriteByte(' ')
+	content.WriteByte('\n')
+	content.WriteByte(' ')
+	writeMarqueeCentered(&content, a.mqMeta, metaAvail, 0, subtext0)
+	content.WriteByte(' ')
+
+	// Blank row + progress bar + time.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	pos := a.framePlayback.position
+	dur := a.framePlayback.duration
+	pct := progressPct(pos, dur)
+	a.progressBar.Width = w - 4
+	content.WriteByte('\n')
+	a.writeCenteredProgressBar(&content, w-4, w, pct)
+	content.WriteByte('\n')
+	writeCenteredTimePair(&content, pos, dur, w, overlay0)
+
+	// Blank row + controls + bottom blank row.
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	content.WriteByte('\n')
+	writeControlParts(&content, parts, textW, w)
+	content.WriteByte('\n')
+	writeSpaces(&content, w)
+	return content.String()
+}
+
+func (a *App) buildMiniLyricsContentLegacy(w, h int) string {
 	if a.currentTrack == nil {
 		// Stopped state: no cover placeholder box — just text prompt.
 		idle := joinVerticalCenter("",
