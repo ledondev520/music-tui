@@ -658,7 +658,7 @@ func joinHorizontalTop(blocks ...string) string {
 		for i, b := range blocks {
 			sb.WriteString(b)
 			if pad := widths[i] - strWidth(b); pad > 0 {
-				sb.WriteString(strings.Repeat(" ", pad))
+				writeSpaces(&sb, pad)
 			}
 		}
 		return sb.String()
@@ -714,12 +714,27 @@ func joinHorizontalTop(blocks ...string) string {
 			height = lines
 		}
 	}
-	total := 0
-	for _, w := range wSlice {
-		total += w
+	// Exact output size: every byte of every block's lines, one newline per
+	// row boundary, and spaces for the padding needed to reach each block's
+	// width on every row (including blank rows for shorter blocks).
+	totalBytes := height - 1
+	padBytes := 0
+	for i, b := range blocks {
+		totalBytes += len(b)
+		if lineCount[i] > 0 {
+			// wSlice[i]*height covers all rows of the block; subtract the
+			// visible width already present in its lines.
+			used := 0
+			for r := 0; r < lineCount[i]; r++ {
+				if offsets[i]+r < nW {
+					used += wbuf[offsets[i]+r]
+				}
+			}
+			padBytes += wSlice[i]*height - used
+		}
 	}
 	var sb strings.Builder
-	sb.Grow(total*height + height)
+	sb.Grow(totalBytes + padBytes)
 	// nextStart[i] tracks the byte offset of the next line to write for
 	// block i, so line r of each block is found with one IndexByte.
 	for r := 0; r < height; r++ {
