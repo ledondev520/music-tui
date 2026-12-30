@@ -116,8 +116,12 @@ func (a *App) trackByID(id string) *library.Track {
 }
 
 // likeTarget returns the track the like action applies to. Grouped views use
-// the first track of the selected group; track lists use the cursor row.
+// the first track of the selected group; the recently-played overlay uses its
+// selected history row; track lists use the cursor row.
 func (a *App) likeTarget() *library.Track {
+	if a.activeOvl == overlayRecent {
+		return a.recentCursorTrack()
+	}
 	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
 		groups := a.activeGroups()
 		if a.groupCursor >= 0 && a.groupCursor < len(groups) {

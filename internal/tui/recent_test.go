@@ -308,3 +308,117 @@ func TestRecentOverlayAsciiPlainWithClear(t *testing.T) {
 		t.Errorf("Ascii recent footer/clear rendering unexpected: %q", out)
 	}
 }
+
+func TestRecentQueueAppendAndInsert(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	base := time.Unix(6000, 0)
+	_ = st.RecordPlayAt("t1", base)
+	_ = st.RecordPlayAt("t2", base.Add(time.Second))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	// Cursor 0 -> newest t2.
+	a.handleRecentKey(runeMsg("e"))
+	if len(a.ids) != 1 || a.ids[0] != "t2" {
+		t.Fatalf("queue after append = %v, want [t2]", a.ids)
+	}
+	if a.statusMsg != T("queue_added_back") {
+		t.Fatalf("status after append = %q", a.statusMsg)
+	}
+	if a.activeOvl != overlayRecent {
+		t.Fatalf("append closed the overlay: %v", a.activeOvl)
+	}
+	// Duplicate shows duplicate message and leaves the queue unchanged.
+	a.handleRecentKey(runeMsg("e"))
+	if len(a.ids) != 1 {
+		t.Fatalf("duplicate append changed queue: %v", a.ids)
+	}
+	if a.statusMsg != T("queue_duplicate") {
+		t.Fatalf("status after duplicate = %q", a.statusMsg)
+	}
+	// Move to t1 and insert next.
+	a.handleRecentKey(runeMsg("j"))
+	a.handleRecentKey(runeMsg("E"))
+	if len(a.ids) != 2 || a.ids[0] != "t1" || a.ids[1] != "t2" {
+		t.Fatalf("queue after insert next = %v, want [t1 t2]", a.ids)
+	}
+	if a.statusMsg != T("queue_added_next") {
+		t.Fatalf("status after insert next = %q", a.statusMsg)
+	}
+	if a.recentCursor != 1 {
+		t.Fatalf("cursor moved by enqueue: %d", a.recentCursor)
+	}
+}
+
+func TestRecentLikeTogglesFavorite(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.RecordPlayAt("t1", time.Unix(6100, 0))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	cmd := a.handleRecentKey(runeMsg("L"))
+	if cmd == nil {
+		t.Fatal("like returned nil cmd")
+	}
+	if a.activeOvl != overlayRecent {
+		t.Fatalf("like closed overlay: %v", a.activeOvl)
+	}
+	msg := cmd()
+	a.Update(msg)
+	in, err := st.IsTrackInPlaylist(store.FavoritesPlaylistID, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !in {
+		t.Fatal("like did not add t1 to Favorites")
+	}
+	// Toggle again removes it.
+	cmd = a.handleRecentKey(runeMsg("L"))
+	a.Update(cmd())
+	in, _ = st.IsTrackInPlaylist(store.FavoritesPlaylistID, "t1")
+	if in {
+		t.Fatal("second like did not remove t1 from Favorites")
+	}
+}
+
+func TestRecentQueueAndLikeMissingTrackNoop(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	_ = st.RecordPlayAt("gone", time.Unix(6200, 0))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	// Force a stale history entry pointing at a missing track.
+	a.recentTracks = []library.Track{{ID: "gone", Title: "Gone"}}
+	if cmd := a.handleRecentKey(runeMsg("e")); cmd != nil || len(a.ids) != 0 {
+		t.Fatalf("missing-track append changed queue: ids=%v", a.ids)
+	}
+	if cmd := a.handleRecentKey(runeMsg("E")); cmd != nil || len(a.ids) != 0 {
+		t.Fatalf("missing-track insert changed queue: ids=%v", a.ids)
+	}
+	if cmd := a.handleRecentKey(runeMsg("L")); cmd != nil {
+		t.Fatal("missing-track like returned a cmd")
+	}
+	if a.statusMsg != "" {
+		t.Fatalf("missing-track action set status %q", a.statusMsg)
+	}
+}
+
+func TestRecentFooterHasQueueAndLikeWhenNonEmpty(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	_ = st.RecordPlayAt("t1", time.Unix(6300, 0))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	hints := a.footerHints(scopeOverlayRecent)
+	var seen = map[ActionID]bool{}
+	for _, h := range hints {
+		seen[h.action] = true
+	}
+	for _, want := range []ActionID{actionReplayPlaySel, actionQueueAppend, actionLike, actionReplayClear, actionReplayClose} {
+		if !seen[want] {
+			t.Errorf("recent footer missing %s (got %+v)", want, hints)
+		}
+	}
+	if hints[len(hints)-1].action != actionReplayClose {
+		t.Errorf("last footer hint = %s, want replay.close", hints[len(hints)-1].action)
+	}
+}

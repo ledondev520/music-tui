@@ -121,6 +121,15 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		t := a.recentTracks[a.recentCursor]
 		a.closeOverlay()
 		return a.cmdPlayTrackByID(t.ID)
+	case actionQueueAppend, actionQueueInsert:
+		if a.recentCursor < 0 || a.recentCursor >= len(a.recentTracks) {
+			return nil
+		}
+		t := a.recentTracks[a.recentCursor]
+		if a.findTrackByID(t.ID) == nil {
+			return nil
+		}
+		a.enqueueTrackFeedback(t, action == actionQueueInsert)
 	case actionReplayClear:
 		if len(a.recentTracks) == 0 {
 			return nil
@@ -133,6 +142,20 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.cmdClearHistory()
 	}
 	return nil
+}
+
+// recentCursorTrack returns the history track under the recent-overlay cursor
+// when it still exists in the library, or nil.  Used by likeTarget for
+// overlay-scoped favorite toggling.
+func (a *App) recentCursorTrack() *library.Track {
+	if a.recentCursor < 0 || a.recentCursor >= len(a.recentTracks) {
+		return nil
+	}
+	t := a.recentTracks[a.recentCursor]
+	if a.findTrackByID(t.ID) == nil {
+		return nil
+	}
+	return &t
 }
 
 // recordPlayCmd returns the command that records a successful play.  It is

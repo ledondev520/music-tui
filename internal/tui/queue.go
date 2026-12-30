@@ -51,10 +51,22 @@ func (a *App) enqueueCursor(ctx TrackListContext, front bool) tea.Cmd {
 	if t.ID == "" {
 		return nil
 	}
+	a.enqueueTrackFeedback(t, front)
+	return nil
+}
+
+// enqueueTrackFeedback inserts track into the play queue (front for "play
+// next", back otherwise) and shows the matching transient status message.
+// Shared by track lists and the recently-played overlay so both give the same
+// duplicate and success feedback.
+func (a *App) enqueueTrackFeedback(t library.Track, front bool) {
+	if t.ID == "" {
+		return
+	}
 	if !a.enqueue(t.ID, front) {
 		a.statusMsg = T("queue_duplicate")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-		return nil
+		return
 	}
 	if front {
 		a.statusMsg = T("queue_added_next")
@@ -62,7 +74,6 @@ func (a *App) enqueueCursor(ctx TrackListContext, front bool) tea.Cmd {
 		a.statusMsg = T("queue_added_back")
 	}
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-	return nil
 }
 
 // popPlayableQueueID removes and returns the first queued track that still
