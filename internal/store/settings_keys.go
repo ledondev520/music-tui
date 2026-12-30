@@ -50,6 +50,9 @@ const (
 	KeyPlaylistID = "playlist_id"
 	// KeyLocalCursor stores the Local tab list cursor position (filtered index).
 	KeyLocalCursor = "local_cursor"
+	// KeySortOrder stores the local library sort order.
+	// Valid values are defined by library.SortOrderKey.
+	KeySortOrder = "sort_order"
 	// KeyLyricsOffsetPrefix is the prefix for per-track lyrics timing offsets,
 	// stored in milliseconds.  Append the Track.ID to form the full key.
 	KeyLyricsOffsetPrefix = "lyrics_offset."

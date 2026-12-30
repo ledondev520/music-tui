@@ -357,6 +357,26 @@ func parseFormatPref(s string) formatPreference {
 	}
 }
 
+// ── Library sort order ────────────────────────────────────────────────────────
+
+// sortOrderLabel returns the localised display label for a sort order.
+func sortOrderLabel(o library.SortOrder) string {
+	switch o {
+	case library.SortTitle:
+		return T("sort_title")
+	case library.SortAlbum:
+		return T("sort_album")
+	case library.SortYear:
+		return T("sort_year")
+	case library.SortDuration:
+		return T("sort_duration")
+	case library.SortFormat:
+		return T("sort_format")
+	default:
+		return T("sort_artist_album")
+	}
+}
+
 // ── Tea messages ─────────────────────────────────────────────────────────────
 
 // tickMsg is fired every 500 ms to refresh the progress bar.

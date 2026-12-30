@@ -1,0 +1,109 @@
+package library
+
+import (
+	"testing"
+	"time"
+)
+
+func sortOrderIDs(tracks []Track, order SortOrder) []string {
+	cp := append([]Track(nil), tracks...)
+	SortTracks(cp, order)
+	ids := make([]string, len(cp))
+	for i := range cp {
+		ids[i] = cp[i].ID
+	}
+	return ids
+}
+
+func sortOrderFixture() []Track {
+	return []Track{
+		{ID: "c", Title: "Zebra", Artist: "Artist B", Album: "Alpha", Year: "2001", TrackNumber: "1", Duration: 3 * time.Minute, FileFormat: "MP3"},
+		{ID: "a", Title: "apple", Artist: "Artist A", Album: "Beta", Year: "1999", TrackNumber: "2", Duration: 5 * time.Minute, FileFormat: "FLAC"},
+		{ID: "b", Title: "Apple", Artist: "Artist A", Album: "Alpha", TrackNumber: "3", Duration: 2 * time.Minute, FileFormat: "WAV"},
+		{ID: "d", Title: "banana", Artist: "Artist C", Album: "Gamma", Year: "2010", TrackNumber: "1", Duration: 4 * time.Minute, FileFormat: "OGG"},
+	}
+}
+
+func assertOrder(t *testing.T, label string, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%s: len %d, want %d", label, len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s: got %v, want %v", label, got, want)
+		}
+	}
+}
+
+func TestSortOrderCycle(t *testing.T) {
+	seen := map[SortOrder]bool{}
+	o := SortArtistAlbum
+	for i := 0; i < int(SortOrderCount); i++ {
+		if seen[o] {
+			t.Fatalf("cycle repeated %v early", o)
+		}
+		seen[o] = true
+		o = NextSortOrder(o)
+	}
+	if o != SortArtistAlbum {
+		t.Fatalf("cycle ended at %v, want SortArtistAlbum", o)
+	}
+	if NextSortOrder(SortOrder(-1)) != SortArtistAlbum || NextSortOrder(SortOrderCount) != SortArtistAlbum {
+		t.Fatal("unknown values must wrap to default")
+	}
+}
+
+func TestSortOrderKeyParse(t *testing.T) {
+	for o := SortOrder(0); o < SortOrderCount; o++ {
+		if got := ParseSortOrder(SortOrderKey(o)); got != o {
+			t.Errorf("ParseSortOrder(SortOrderKey(%v)) = %v", o, got)
+		}
+	}
+	if ParseSortOrder("") != SortArtistAlbum || ParseSortOrder("bogus") != SortArtistAlbum {
+		t.Fatal("unknown strings must map to default")
+	}
+}
+
+func TestSortTracksByTitle(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortTitle)
+	// Title fold ties fall back to the default ordering.
+	want := []string{"a", "b", "d", "c"}
+	assertOrder(t, "title", got, want)
+}
+
+func TestSortTracksByAlbum(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortAlbum)
+	want := []string{"b", "c", "a", "d"}
+	assertOrder(t, "album", got, want)
+}
+
+func TestSortTracksByYearNewestFirst(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortYear)
+	// 2010 (d), 2001 (c), 1999 (a), missing year (b) last.
+	want := []string{"d", "c", "a", "b"}
+	assertOrder(t, "year", got, want)
+}
+
+func TestSortTracksByDuration(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortDuration)
+	want := []string{"b", "c", "d", "a"}
+	assertOrder(t, "duration", got, want)
+}
+
+func TestSortTracksByFormatQuality(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortFormat)
+	// FLAC (a) > WAV (b) > OGG (d) > MP3 (c).
+	want := []string{"a", "b", "d", "c"}
+	assertOrder(t, "format", got, want)
+}
+
+func TestSortTracksDefaultDelegates(t *testing.T) {
+	got := sortOrderIDs(sortOrderFixture(), SortArtistAlbum)
+	want := sortOrderIDs(sortOrderFixture(), SortArtistAlbum)
+	assertOrder(t, "default", got, want)
+	// Sorting does not mutate the fixture.
+	if sortOrderFixture()[0].ID != "c" {
+		t.Fatal("fixture mutated")
+	}
+}

@@ -16,7 +16,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -29,6 +28,7 @@
            [95m│[0m    [1;94m❮1❯[0m             [95mShow tracks view[0m                                        [95m│[0m           
            [95m│[0m    [1;94m❮2❯[0m             [95mShow albums view[0m                                        [95m│[0m           
            [95m│[0m    [1;94m❮3❯[0m             [95mShow artists view[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮o❯[0m             [95mCycle library sort order[0m                                [95m│[0m           
            [95m│[0m    [1;94m❮,❯[0m             [95mSettings  (music dir · p2chip options)[0m                  [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [94m  ── Global ────────────────────────────────[0m                              [95m│[0m           

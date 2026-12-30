@@ -138,6 +138,7 @@ const (
 	actionPlaylistMoveUp   ActionID = "playlist.move_up"
 	actionPlaylistBack     ActionID = "playlist.back"
 
+	actionCycleSort    ActionID = "library.cycle_sort"
 	actionViewTracks   ActionID = "library.view_tracks"
 	actionViewAlbums   ActionID = "library.view_albums"
 	actionViewArtists  ActionID = "library.view_artists"
@@ -403,6 +404,8 @@ var keyBindings = []Binding{
 		allScopes(scopeGlobal)),
 	b(actionSwitchTab, []string{"tab"}, "Tab", "Tab", "hint_switch_tab", "action_switch_tab", groupView, 31,
 		allScopes(scopeGlobal)),
+	b(actionCycleSort, []string{"o"}, "o", "o", "hint_sort", "action_cycle_sort", groupView, 31,
+		allScopes(scopeLocalTracks, scopeLocalGroups, scopeGroup)),
 	b(actionSettingsOpen, []string{","}, ",", ",", "hint_settings", "action_settings", groupView, 30,
 		allScopes(scopeLocalTracks, scopeLocalGroups, scopeGroup, scopePlaylistTracks, scopePlaylistList)),
 

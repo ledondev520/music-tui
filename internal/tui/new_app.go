@@ -123,6 +123,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		},
 		LibraryState: LibraryState{
 			formatPref: prefs.formatPref,
+			sortOrder:  prefs.sortOrder,
 		},
 		ChipState: ChipState{
 			tmpDir:       tmpDir,
@@ -155,6 +156,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 type restoredPrefs struct {
 	tab            tabID
 	formatPref     formatPreference
+	sortOrder      library.SortOrder
 	rightCollapsed bool
 	rightMode      rightPanelMode
 	depth          playlistDepth
@@ -187,7 +189,7 @@ func restorePreferences(st *store.Store) restoredPrefs {
 		return restoredPrefs{tab: tabLocal, depth: playlistDepthList}
 	}
 	return restorePreferencesMap(loadSettingMap(st, store.KeyFormatPreference,
-		store.KeyRightCollapsed, store.KeyLocalCursor, store.KeyRightPanelMode,
+		store.KeySortOrder, store.KeyRightCollapsed, store.KeyLocalCursor, store.KeyRightPanelMode,
 		store.KeyLastActiveTab, store.KeyPlaylistDepth, store.KeyPlaylistCursor,
 		store.KeyPlaylistTrackCursor, store.KeyPlaylistID))
 }
@@ -211,6 +213,9 @@ func restorePreferencesMap(settings map[string]string) restoredPrefs {
 
 	if raw := settings[store.KeyFormatPreference]; raw != "" {
 		prefs.formatPref = parseFormatPref(raw)
+	}
+	if raw := settings[store.KeySortOrder]; raw != "" {
+		prefs.sortOrder = library.ParseSortOrder(raw)
 	}
 	if v := settings[store.KeyRightCollapsed]; v == store.ValRightCollapsed {
 		prefs.rightCollapsed = true
@@ -272,7 +277,7 @@ func (a *App) seedLibraryTracks(tracks []library.Track, sess *SessionState) {
 		a.statusMsg = T("no_tracks_hint")
 		return
 	}
-	library.SortByArtistAlbum(tracks)
+	library.SortTracks(tracks, a.sortOrder)
 	a.tracks = tracks
 	a.rebuildTrackPos()
 	a.groupsDirty = true

@@ -4,7 +4,194 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// ── Sort orders ───────────────────────────────────────────────────────────────
+
+// SortOrder selects the ordering applied to the local library track list.
+type SortOrder int
+
+const (
+	// SortArtistAlbum is the default music-library order: album artist,
+	// year (ascending), album, track number, title.
+	SortArtistAlbum SortOrder = iota
+	// SortTitle orders by title (case-insensitive, ASCII fold).
+	SortTitle
+	// SortAlbum orders by album name, then album artist.
+	SortAlbum
+	// SortYear orders by year, newest first; tracks without a year sort last.
+	SortYear
+	// SortDuration orders by duration, shortest first.
+	SortDuration
+	// SortFormat orders by audio quality, lossless before lossy.
+	SortFormat
+
+	// SortOrderCount is the number of sort orders; it cycles back to
+	// SortArtistAlbum.
+	SortOrderCount
+)
+
+// SortOrderKey returns the settings-DB string for a SortOrder value.
+func SortOrderKey(o SortOrder) string {
+	switch o {
+	case SortTitle:
+		return "title"
+	case SortAlbum:
+		return "album"
+	case SortYear:
+		return "year"
+	case SortDuration:
+		return "duration"
+	case SortFormat:
+		return "format"
+	default:
+		return "artist_album"
+	}
+}
+
+// ParseSortOrder converts a DB string back to a SortOrder value.
+// Unknown or empty strings map to SortArtistAlbum.
+func ParseSortOrder(s string) SortOrder {
+	switch s {
+	case "title":
+		return SortTitle
+	case "album":
+		return SortAlbum
+	case "year":
+		return SortYear
+	case "duration":
+		return SortDuration
+	case "format":
+		return SortFormat
+	default:
+		return SortArtistAlbum
+	}
+}
+
+// NextSortOrder returns the order that follows o in the cycle, wrapping back
+// to SortArtistAlbum after the last order.  Unknown values fall back to the
+// default order's successor.
+func NextSortOrder(o SortOrder) SortOrder {
+	if o < 0 || o >= SortOrderCount-1 {
+		return SortArtistAlbum
+	}
+	return o + 1
+}
+
+// SortTracks sorts tracks in place using the given order.  Ties in the primary
+// key always fall back to the default artist-album ordering so results are
+// deterministic for every order.
+func SortTracks(tracks []Track, order SortOrder) {
+	if len(tracks) < 2 || order == SortArtistAlbum {
+		SortByArtistAlbum(tracks)
+		return
+	}
+	keys := make([]sortKey, len(tracks))
+	for i := range tracks {
+		t := &tracks[i]
+		k := makeSortKey(t)
+		switch order {
+		case SortTitle:
+			k.title = foldASCII(SanitizeDisplayText(t.DisplayTitle()))
+		case SortAlbum:
+			k.album = foldASCII(SanitizeDisplayText(t.Album))
+		case SortYear:
+			// k.year already holds the normalised year.
+		case SortDuration:
+			k.duration = t.Duration
+		case SortFormat:
+			k.quality = QualityOf(t.Format())
+		}
+		keys[i] = k
+	}
+	orderIdx := make([]int, len(tracks))
+	for i := range orderIdx {
+		orderIdx[i] = i
+	}
+	slices.SortStableFunc(orderIdx, func(x, y int) int {
+		if c := sortPrimaryCompare(order, &keys[x], &keys[y]); c != 0 {
+			return c
+		}
+		return sortKeyCompare(&keys[x], &keys[y])
+	})
+	visited := make([]bool, len(tracks))
+	for start := 0; start < len(orderIdx); start++ {
+		if visited[start] || orderIdx[start] == start {
+			visited[start] = true
+			continue
+		}
+		cur := start
+		held := tracks[cur]
+		for {
+			visited[cur] = true
+			next := orderIdx[cur]
+			if next == start {
+				tracks[cur] = held
+				break
+			}
+			tracks[cur] = tracks[next]
+			cur = next
+		}
+	}
+}
+
+// sortPrimaryCompare compares the primary key for the non-default orders.
+// It returns 0 when the primary keys are equal so the caller can fall back to
+// the default ordering.
+func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
+	switch order {
+	case SortTitle:
+		if a.title != b.title {
+			if a.title < b.title {
+				return -1
+			}
+			return 1
+		}
+	case SortAlbum:
+		if a.album != b.album {
+			if a.album < b.album {
+				return -1
+			}
+			return 1
+		}
+		if a.artist != b.artist {
+			if a.artist < b.artist {
+				return -1
+			}
+			return 1
+		}
+	case SortYear:
+		if a.year != b.year {
+			if a.year == 0 {
+				return 1
+			}
+			if b.year == 0 {
+				return -1
+			}
+			// Newest first.
+			if a.year > b.year {
+				return -1
+			}
+			return 1
+		}
+	case SortDuration:
+		if a.duration != b.duration {
+			if a.duration < b.duration {
+				return -1
+			}
+			return 1
+		}
+	case SortFormat:
+		if a.quality != b.quality {
+			if a.quality > b.quality {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
 
 // SortByArtistAlbum sorts tracks in-place by the standard music-library order:
 //
@@ -71,11 +258,13 @@ func SortByArtistAlbum(tracks []Track) {
 // them once before sorting avoids rebuilding strings and parsing numbers on
 // every one of the O(n log n) comparisons.
 type sortKey struct {
-	artist string
-	album  string
-	title  string
-	year   int
-	track  int
+	artist   string
+	album    string
+	title    string
+	year     int
+	track    int
+	duration time.Duration
+	quality  int
 }
 
 func makeSortKey(t *Track) sortKey {

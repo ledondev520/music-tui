@@ -1,0 +1,65 @@
+package tui
+
+import (
+	"fmt"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+// ── Library sort order ────────────────────────────────────────────────────────
+
+// cycleSortOrder advances the local library sort order, re-sorts the track
+// slice, refreshes the filter/group caches and keeps the cursor on the track
+// that was selected before the change.  A 2-second status message shows the
+// new order's localised name.
+func (a *App) cycleSortOrder() tea.Cmd {
+	prevID := ""
+	if t := a.cursorTrack(); t != nil {
+		prevID = t.ID
+	}
+	next := library.NextSortOrder(a.sortOrder)
+	a.sortOrder = next
+	if a.st != nil {
+		a.saveSetting(store.KeySortOrder, library.SortOrderKey(next))
+	}
+	library.SortTracks(a.tracks, a.sortOrder)
+	a.rebuildTrackPos()
+	a.groupsDirty = true
+	a.applyFilter()
+	a.rebuildShuffleIDs()
+	if prevID != "" {
+		if pos := a.filteredPos(prevID); pos >= 0 {
+			a.cursorPos = pos
+		}
+	}
+	if a.cursorPos >= a.filteredLen() {
+		a.cursorPos = a.filteredLen() - 1
+	}
+	if a.cursorPos < 0 {
+		a.cursorPos = 0
+	}
+	a.syncRowMarquee()
+	// Group views render from the group caches; clamp the group cursor to the
+	// rebuilt list so it never points past the end.
+	if a.view != libraryViewTracks {
+		a.clampGroupCursor()
+	}
+	a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return nil
+}
+
+// clampGroupCursor keeps groupCursor inside the active group list.
+func (a *App) clampGroupCursor() {
+	n := a.activeGroupCount()
+	if a.groupCursor >= n {
+		a.groupCursor = n - 1
+	}
+	if a.groupCursor < 0 {
+		a.groupCursor = 0
+	}
+}

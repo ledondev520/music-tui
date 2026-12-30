@@ -92,6 +92,9 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 	case actionQueueInsert:
 		return a.enqueueCursor(ctx, true)
 
+	case actionCycleSort:
+		return a.cycleSortOrder()
+
 	case actionClearFilter:
 		a.clearSearchFilter(ctx)
 	case actionPlaylistBack, actionGroupBack, actionCancel:

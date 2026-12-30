@@ -16,7 +16,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -29,6 +28,7 @@
            │    ❮1❯             Show tracks view                                        │           
            │    ❮2❯             Show albums view                                        │           
            │    ❮3❯             Show artists view                                       │           
+           │    ❮o❯             Cycle library sort order                                │           
            │    ❮,❯             Settings  (music dir · p2chip options)                  │           
            │                                                                            │           
            │    ── Global ────────────────────────────────                              │           
