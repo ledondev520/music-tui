@@ -1357,10 +1357,16 @@ func strWidth(s string) int {
 	w := 0
 	for i := 0; i < len(s); {
 		b := s[i]
-		switch {
-		case b >= 0x20 && b < 0x7f:
-			w++
+		if b >= 0x20 && b < 0x7f {
+			start := i
 			i++
+			for i < len(s) && s[i] >= 0x20 && s[i] < 0x7f {
+				i++
+			}
+			w += i - start
+			continue
+		}
+		switch {
 		case b == 0x1b:
 			if i+1 >= len(s) || s[i+1] != '[' {
 				return ansi.StringWidth(s)
@@ -1411,6 +1417,19 @@ func strWidth(s string) int {
 // terminal column and never combine with adjacent characters. Every range
 // below is verified exhaustively against ansi.StringWidth in width_test.go.
 func narrowSingleWidthRune(r rune) bool {
+	// Hot ranges first: box drawing, block elements and ornaments (panel
+	// borders, spinners, separators) are narrow single-width characters and
+	// appear on nearly every rendered line, so they must not walk the long
+	// range list below.
+	switch {
+	case r >= 0x2500 && r <= 0x25FC, r == 0x25FF: // Box Drawing, Block Elements, Geometric Shapes (except 25FD/25FE, 26xx)
+		return true
+	case r >= 0x2010 && r <= 0x2017, r >= 0x201A && r <= 0x2027,
+		r >= 0x202F && r <= 0x205F, r == 0x2065:
+		return true
+	case r >= 0x2190 && r <= 0x21FF: // Arrows
+		return true
+	}
 	switch {
 	case r >= 0x00A0 && r <= 0x00FF:
 		return r != 0x00AD
