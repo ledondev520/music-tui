@@ -234,6 +234,10 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 	}
 
 	start, end := visibleWindow(a.addCursor, len(results), maxRows)
+	if end > start {
+		sb.Grow((end - start) * (innerW + 64))
+	}
+	checkIcon := ""
 	for i := start; i < end; i++ {
 		idx := results[i]
 		if idx < 0 || idx >= len(a.tracks) {
@@ -242,17 +246,18 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		t := a.tracks[idx]
 		isSelected := i == a.addCursor
 
-		var leftIcon string
+		leftIcon := "  "
 		if inPlaylist(t.ID) {
 			if isSelected {
 				// Use fgColorBold (no trailing reset) so the selection background
 				// fills the entire row, including the checkmark icon column.
 				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
 			} else {
-				leftIcon = fgColorBold(iconCheck(), mauve) + " "
+				if checkIcon == "" {
+					checkIcon = fgColorBold(iconCheck(), mauve) + " "
+				}
+				leftIcon = checkIcon
 			}
-		} else {
-			leftIcon = "  "
 		}
 		if isSelected {
 			writeRowPlain(sb, leftIcon, t, midAvail, rightColW, text, surface0, true)
