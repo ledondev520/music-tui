@@ -46,11 +46,18 @@ func settingsRowLine(line string, lineW int) string {
 			Width(lineW).
 			Render(line)
 	}
-	out := ansiStyled(line, "", surface0, false)
-	if w := strWidth(line); w < lineW {
-		out += ansiStyled(strings.Repeat(" ", lineW-w), "", surface0, false)
+	w := strWidth(line)
+	var b strings.Builder
+	b.Grow(len(line) + lineW + 64)
+	writeStyledOpen(&b, "", surface0, false)
+	b.WriteString(line)
+	b.WriteString("\x1b[0m")
+	if w < lineW {
+		writeStyledOpen(&b, "", surface0, false)
+		writeSpaces(&b, lineW-w)
+		b.WriteString("\x1b[0m")
 	}
-	return out
+	return b.String()
 }
 
 // overlayInnerW returns the usable content width (columns) for an overlay box

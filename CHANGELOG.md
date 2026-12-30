@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Settings active row painted directly** — `settingsRowLine` writes the TrueColor surface0 segments (line and trailing padding) into one builder instead of two `ansiStyled` allocations and a `strings.Repeat` padding string.
 - **Already-ordered sort fast path** — `SortByArtistAlbum` checks adjacent precomputed keys and returns before allocating the index permutation and visited buffers when the track list is already in library order (the SQLite load path), with a dedicated `BenchmarkSortByArtistAlbum10KSorted`.
 - **Playlist-list header written directly** — `renderPlaylistListLevel` writes its section title and optional collapsed play status straight into the panel builder for TrueColor and Ascii when the row fits, avoiding the styled title concatenation and clip pass.
 - **Group-list header written directly** — `renderGroupList` writes the Albums/Artists header (icon, library title, view label, count annotation and collapsed play status) into the panel builder for TrueColor and Ascii when the row fits instead of concatenating styled title/count strings and clipping (`BenchmarkRenderGroupList10K`: 9 → 4 allocs/op).
