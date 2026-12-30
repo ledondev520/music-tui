@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -121,13 +119,11 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 
 			line := leftIcon + namePadded + rightStr
 
-			var style lipgloss.Style
 			if isSelected {
-				style = styleTrackRowSelected
+				sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 			} else {
-				style = styleTrackRowDefault
+				sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
 			}
-			sb.WriteString(style.Render(line) + "\n")
 		}
 	}
 
@@ -250,13 +246,11 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			line = leftIcon + midPadded + rightPadded
 		}
 
-		var style lipgloss.Style
 		if isSelected {
-			style = styleTrackRowSelected
+			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 		} else {
-			style = styleTrackRowDefault
+			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
 		}
-		sb.WriteString(style.Render(line) + "\n")
 	}
 }
 

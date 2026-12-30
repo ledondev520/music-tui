@@ -3,8 +3,6 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // renderSharedTrackList renders a track-list panel using the supplied
@@ -208,19 +206,19 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			line = icon + midPadded + rightPadded
 		}
 
-		var style lipgloss.Style
+		// Apply the row style directly (the four row states are just
+		// foreground/background/bold combinations); output is byte-identical
+		// to styleTrackRow*.Render(line).
 		switch {
 		case isPlaying && isSelected:
-			style = styleTrackRowPlayingSelected
+			sb.WriteString(ansiStyled(line, "", surface0, true) + "\n")
 		case isPlaying:
-			style = styleTrackRowPlaying
+			sb.WriteString(ansiStyled(line, "", "", true) + "\n")
 		case isSelected:
-			style = styleTrackRowSelected
+			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 		default:
-			style = styleTrackRowDefault
+			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
 		}
-
-		sb.WriteString(style.Render(line) + "\n")
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")

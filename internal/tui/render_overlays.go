@@ -557,9 +557,9 @@ func (a *App) renderQueueOverlay() string {
 		}
 		row := fmt.Sprintf("%2d  %s", i+1, text)
 		if i == a.cursor {
-			return styleTrackRowSelected.Render(padRight(row, innerW))
+			return ansiStyled(padRight(row, innerW), text, surface0, true)
 		}
-		return styleTrackRowDefault.Render(padRight(row, innerW))
+		return ansiStyled(padRight(row, innerW), subtext0, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayQueue)}
@@ -641,9 +641,9 @@ func (a *App) renderAddToPlaylistOverlay() string {
 		pl := a.ovlPlaylists[i]
 		name := a.playlistDisplayName(pl)
 		if i == a.ovlPlCursor {
-			return styleTrackRowSelected.Render(padRight("  "+iconCursor()+" "+name, innerW))
+			return ansiStyled(padRight("  "+iconCursor()+" "+name, innerW), text, surface0, true)
 		}
-		return styleTrackRowDefault.Render(padRight("    "+name, innerW))
+		return ansiStyled(padRight("    "+name, innerW), subtext0, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayAddList)}

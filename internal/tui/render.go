@@ -71,23 +71,12 @@ var (
 				Background(lipgloss.Color(surface0)).
 				Foreground(lipgloss.Color(text)).
 				Bold(true)
-	// Playing rows: gradient covers the foreground; background + bold only.
-	styleTrackRowPlaying = lipgloss.NewStyle().
-				Bold(true)
-	// Playing + selected: same as playing but with the selection background.
-	styleTrackRowPlayingSelected = lipgloss.NewStyle().
-					Background(lipgloss.Color(surface0)).
-					Bold(true)
 	// Playing rows use a solid blue accent for the icon and duration columns.
 	styleTrackRowPlayingAccent = lipgloss.NewStyle().
 					Foreground(lipgloss.Color(blue)).
 					Bold(true)
 
 	// ── Mini / fullscreen player ─────────────────────────────────────────────
-
-	styleModeIcon = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(mauve)).
-			Bold(true)
 
 	styleDivider = lipgloss.NewStyle().
 			Foreground(lipgloss.Color(surface1))

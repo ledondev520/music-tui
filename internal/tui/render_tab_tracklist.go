@@ -105,7 +105,7 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 
 	// ── Play mode icon (lowest priority — dropped first) ──────────────────
 	modeRune := iconPlayMode(a.playMode)
-	modeStr := styleModeIcon.Render(modeRune)
+	modeStr := ansiStyled(modeRune, mauve, "", true)
 	modeCols := strWidth(modeRune)
 	const modeGap = 1
 	modeW := modeCols + modeGap

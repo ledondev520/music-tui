@@ -120,7 +120,7 @@ func (a *App) buildControls(w int) string {
 		playIcon = iconPause()
 	}
 
-	modeIcon := styleModeIcon.Render(iconPlayMode(a.playMode))
+	modeIcon := ansiStyled(iconPlayMode(a.playMode), mauve, "", true)
 	volIcon := iconVolumeOn()
 	if a.volume == 0 {
 		volIcon = iconVolumeMute()
@@ -136,7 +136,7 @@ func (a *App) buildControls(w int) string {
 	// Only show when an icon is available (not empty in Plain mode).
 	heartIcon := iconHeartEmpty()
 	if a.isFavorite {
-		heartIcon = styleModeIcon.Render(iconHeartFilled())
+		heartIcon = ansiStyled(iconHeartFilled(), mauve, "", true)
 	}
 	var heartPart string
 	if heartIcon != "" {

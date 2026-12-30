@@ -121,11 +121,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		countStr := fitWidthLeft(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW)
 
 		line := iconCol + mid + countStr
-		style := styleTrackRowDefault
 		if isSelected {
-			style = styleTrackRowSelected
+			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
+		} else {
+			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
 		}
-		sb.WriteString(style.Render(line) + "\n")
 	}
 
 	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
