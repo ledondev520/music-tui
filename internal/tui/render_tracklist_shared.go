@@ -202,6 +202,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 	}
 
+	rowProfile := lipgloss.ColorProfile().Name()
 	for i := start; i < end; i++ {
 		t := ctx.TrackAt(i)
 		isSelected := i == cursor
@@ -224,9 +225,9 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 		if plainMid {
 			if isSelected {
-				writeRowPlain(&sb, icon, t, midAvail, rightColW, text, surface0, true)
+				writeRowPlainProfile(&sb, rowProfile, icon, t, midAvail, rightColW, text, surface0, true)
 			} else {
-				writeRowPlain(&sb, icon, t, midAvail, rightColW, subtext0, "", false)
+				writeRowPlainProfile(&sb, rowProfile, icon, t, midAvail, rightColW, subtext0, "", false)
 			}
 			sb.WriteByte('\n')
 			continue

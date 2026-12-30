@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Shared track list resolves the colour profile once** — the plain row loop calls `writeRowPlainProfile` with a profile resolved before the row loop instead of looking it up per row.
 - **Add-tracks results resolve the colour profile once** — `writeRowPlainProfile` takes a pre-resolved profile name so the add-tracks results loop no longer calls `lipgloss.ColorProfile().Name()` per visible row.
 - **Group-list row loop invariants hoisted** — the group list resolves the active colour profile once per frame and reuses the precomputed count-template widths across visible rows.
 - **Playlist count column width without formatting** — `refreshPlListMaxColW` measures the localized playlist track-count template with `countTextWidth` (template parts + digit count) instead of formatting a string per playlist, keeping the `fmt` fallback for non-simple templates.
