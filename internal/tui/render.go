@@ -2255,6 +2255,20 @@ func formatDuration(d time.Duration) string {
 	return string(buf[:writeDuration(buf[:], 0, d)])
 }
 
+// durationTextWidth returns the display width of writeDuration's mm:ss
+// output for a non-negative duration without formatting a string.  Minutes
+// are written with at least two digits, then a colon and two seconds digits.
+func durationTextWidth(d time.Duration) int {
+	if d < 0 {
+		d = 0
+	}
+	w := digitsWidth(int(d / time.Minute))
+	if w < 2 {
+		w = 2
+	}
+	return w + 3
+}
+
 // writeDuration writes mm:ss for d into buf at off and returns the next
 // write offset. Negative durations are clamped to zero.
 func writeDuration(buf []byte, off int, d time.Duration) int {

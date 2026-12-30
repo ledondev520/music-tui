@@ -160,3 +160,37 @@ func TestQueueOverlayNoDurationKeepsLegacyLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestDurationTextWidthMatchesFormatDuration(t *testing.T) {
+	for _, d := range []time.Duration{
+		-time.Second, 0, time.Second, 59 * time.Second, 60 * time.Second,
+		9*time.Minute + 59*time.Second, 10 * time.Minute, 59*time.Minute + 59*time.Second,
+		100 * time.Minute, 999*time.Minute + 59*time.Second, 1000 * time.Minute,
+		10 * time.Hour,
+	} {
+		want := strWidth(formatDuration(d))
+		if got := durationTextWidth(d); got != want {
+			t.Errorf("durationTextWidth(%v) = %d, want %d (formatDuration=%q)", d, got, want, formatDuration(d))
+		}
+	}
+}
+
+func TestQueueOverlayDurationMatchesFormatDuration(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() { SetLang(oldLang); setIconSet(oldIcons) })
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	lipgloss.SetColorProfile(termenv.Ascii)
+
+	a := durationTestApp()
+	a.tracks[0].Duration = 100*time.Minute + 5*time.Second // 100:05 (3-digit minutes)
+	a.tracks[1].Duration = 59 * time.Second                // 00:59
+	out := a.renderQueueOverlay()
+	for _, want := range []string{formatDuration(a.tracks[0].Duration), formatDuration(a.tracks[1].Duration)} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("queue overlay missing %q:\n%s", want, out)
+		}
+	}
+}

@@ -13,6 +13,7 @@ a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [
 ## [Unreleased]
 
 ### Added
+- **Lazy queue overlay durations** — `renderQueueOverlay` measures the duration column without formatting hidden rows and writes visible-row durations from a stack buffer (`writeDuration`), dropping `BenchmarkRenderQueueOverlay200` from ~245 to 44 allocs/op with identical output.
 - **Faster playlist list rendering** — `renderPlaylistListLevel` writes TrueColor/Ascii rows straight into the panel builder instead of a per-row scratch `strings.Builder`, and `writeFitWidthLeftRow` writes printable-ASCII truncation without an intermediate string; `BenchmarkRenderPlaylistListLevel` drops from ~126 to 6 allocs/op with byte-identical output.
 - **Right panel settings** — the settings overlay gains an Interface section with a right-panel mode toggle (Player / Lyrics) and a collapsed toggle (On / Off); Enter flips each value immediately and persists it under the existing `right_panel_mode` / `right_collapsed` keys used by `l` and `\`.
 - **Sort playlist tracks** — `o` (`playlist.sort`) in the playlist track level cycles the playlist through the library sort orders (artist/album, title, album, year, duration, format), re-sorts the tracks and persists the new order via `Store.ReorderPlaylist` (exact set validation, contiguous positions). Active search filters are cleared, the cursor follows the previously selected track, the status bar shows the sort name, and the local library sort order is unaffected. Help/README key tables regenerated.

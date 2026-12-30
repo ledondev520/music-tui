@@ -936,23 +936,21 @@ func (a *App) renderQueueOverlay() string {
 
 	viewLen := a.queueViewLen()
 	missingText := T("queue_missing_track")
-	// Precompute the right-aligned duration labels and their column width.
+	// Measure the right-aligned duration column across all displayed rows.
+	// Only the visible rows actually format their duration (into a stack
+	// buffer), so large queues do not allocate one label string per entry.
 	// Rows with missing or zero-duration tracks render as empty cells so the
 	// column stays aligned; when no row has a duration the column disappears
 	// and the overlay renders byte-identically to the plain layout.
-	var timeLabels []string
 	timeColW := 0
 	if len(a.ids) > 0 && viewLen > 0 {
-		timeLabels = make([]string, viewLen)
 		for i := 0; i < viewLen; i++ {
 			realIdx := a.queueIndexOf(i)
 			pos := a.trackPos(a.ids[realIdx])
 			if pos < 0 || pos >= len(a.tracks) || a.tracks[pos].Duration <= 0 {
 				continue
 			}
-			label := formatDuration(a.tracks[pos].Duration)
-			timeLabels[i] = label
-			if w := strWidth(label); w > timeColW {
+			if w := durationTextWidth(a.tracks[pos].Duration); w > timeColW {
 				timeColW = w
 			}
 		}
@@ -986,9 +984,15 @@ func (a *App) renderQueueOverlay() string {
 			textW = strWidth(title) + 3 + strWidth(artist)
 		}
 		rowW := numW + 2 + textW
-		timeLabel := ""
-		if i < len(timeLabels) {
-			timeLabel = timeLabels[i]
+		// Duration cell for this row: written from a stack buffer on the
+		// visible-row pass, or empty when the track is missing/unknown.
+		var tbuf [16]byte
+		timeLen := 0
+		if !missing {
+			pos := a.trackPos(id)
+			if pos >= 0 && pos < len(a.tracks) && a.tracks[pos].Duration > 0 {
+				timeLen = writeDuration(tbuf[:], 0, a.tracks[pos].Duration)
+			}
 		}
 		timeW := 0
 		if timeColW > 0 {
@@ -996,7 +1000,7 @@ func (a *App) renderQueueOverlay() string {
 			// Drop the duration cell when the row would no longer fit its
 			// title and the aligned time column: the title must stay intact.
 			if numW+2+textW+timeW > innerW {
-				timeLabel = ""
+				timeLen = 0
 				timeW = 0
 			}
 		}
@@ -1022,10 +1026,10 @@ func (a *App) renderQueueOverlay() string {
 				if pad := innerW - rowW; pad > 0 {
 					writeSpaces(b, pad)
 				}
-				if gap := timeColW - strWidth(timeLabel); gap > 0 {
+				if gap := timeColW - timeLen; gap > 0 {
 					writeSpaces(b, gap)
 				}
-				b.WriteString(timeLabel)
+				b.Write(tbuf[:timeLen])
 			} else if pad := innerW - rowW; pad > 0 {
 				writeSpaces(b, pad)
 			}
