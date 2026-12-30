@@ -64,10 +64,34 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		// registry-generated input footer. Size the input so long queries
 		// scroll horizontally with the cursor visible instead of being
 		// clipped from the right.
-		prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
 		a.syncSearchInputWidth(innerW)
-		sb.WriteString(clipToWidth(prompt+a.searchInput.View(), innerW) + "\n")
-		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputSearch), innerW) + "\n")
+		view := a.searchInput.View()
+		prof := lipgloss.ColorProfile().Name()
+		if prof == "TrueColor" || prof == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if prof == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			sb.WriteString(row)
+		} else {
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			sb.WriteString(clipToWidth(prompt+view, innerW))
+		}
+		sb.WriteByte('\n')
+		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputSearch), innerW))
+		sb.WriteByte('\n')
 	} else {
 		title := ctx.HeaderTitle()
 
