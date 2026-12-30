@@ -69,7 +69,25 @@ func (a *App) renderStatusBar() string {
 		if a.scanTotal > 0 {
 			text = formatScanProgress(T("scanning_progress"), a.scanDone, a.scanTotal)
 		}
-		return ansiStyled("  "+iconSpinner()+"  "+text, overlay0, "", false)
+		var lb strings.Builder
+		lb.Grow(len(text) + len(iconSpinner()) + 64)
+		lb.WriteString("  ")
+		lb.WriteString(iconSpinner())
+		lb.WriteString("  ")
+		lb.WriteString(text)
+		row := lb.String()
+		switch lipgloss.ColorProfile().Name() {
+		case "TrueColor":
+			var sb strings.Builder
+			sb.Grow(len(row) + 40)
+			writeStyledOpen(&sb, overlay0, "", false)
+			sb.WriteString(row)
+			sb.WriteString("\x1b[0m")
+			return sb.String()
+		case "Ascii":
+			return row
+		}
+		return ansiStyled(row, overlay0, "", false)
 	}
 	// During a track change the player briefly passes through Stopped; the
 	// display state hides that flash and is shared with the hint template.

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Direct scanning status row** — the loading status bar writes its styled row directly on TrueColor/Ascii profiles instead of re-walking an `ansiStyled` string.
 - **Row middle text overflow reuse** — `writeRowMid` builds the overflowing row from the already-resolved album/artist/title pieces instead of re-fetching them via `rowMidText`.
 - **Queue row branch order** — check the overlong-row fallback before resolving the colour profile in `renderQueueOverlay` rows.
 - **Direct group-list fallback rows** — overflowing group rows write icon, fitted middle text and count straight into the panel builder per profile instead of joining an intermediate line.
