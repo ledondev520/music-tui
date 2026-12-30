@@ -1,7 +1,7 @@
 package library
 
 import (
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -30,14 +30,29 @@ func SortByArtistAlbum(tracks []Track) {
 	for i := range order {
 		order[i] = i
 	}
-	sort.SliceStable(order, func(i, j int) bool {
-		return sortKeyLess(&keys[order[i]], &keys[order[j]])
+	slices.SortStableFunc(order, func(x, y int) int {
+		return sortKeyCompare(&keys[x], &keys[y])
 	})
-	sorted := make([]Track, len(tracks))
-	for i, src := range order {
-		sorted[i] = tracks[src]
+	// Apply the permutation in place: order[dest] = src.
+	visited := make([]bool, len(tracks))
+	for start := 0; start < len(order); start++ {
+		if visited[start] || order[start] == start {
+			visited[start] = true
+			continue
+		}
+		cur := start
+		held := tracks[cur]
+		for {
+			visited[cur] = true
+			next := order[cur]
+			if next == start {
+				tracks[cur] = held
+				break
+			}
+			tracks[cur] = tracks[next]
+			cur = next
+		}
 	}
-	copy(tracks, sorted)
 }
 
 // sortKey holds the pre-computed comparison keys for one track.  Computing
@@ -61,43 +76,62 @@ func makeSortKey(t *Track) sortKey {
 	}
 }
 
-// sortKeyLess implements the standard music-library ordering on pre-computed
-// keys, matching the SQLite ORDER BY expressions in allTracksQuery.
-func sortKeyLess(a, b *sortKey) bool {
+// sortKeyCompare returns -1, 0 or 1 ordering pre-computed keys according to
+// the standard music-library ordering, matching the SQLite ORDER BY
+// expressions in allTracksQuery.
+func sortKeyCompare(a, b *sortKey) int {
 	// 1. Album artist
 	if a.artist != b.artist {
-		return a.artist < b.artist
+		if a.artist < b.artist {
+			return -1
+		}
+		return 1
 	}
 
 	// 2. Year (ascending; empty year sorts after real years)
 	if a.year != b.year {
 		if a.year == 0 {
-			return false // a has no year → sort later
+			return 1 // a has no year → sort later
 		}
 		if b.year == 0 {
-			return true // b has no year → sort later
+			return -1 // b has no year → sort later
 		}
-		return a.year < b.year
+		if a.year < b.year {
+			return -1
+		}
+		return 1
 	}
 
 	// 3. Album
 	if a.album != b.album {
-		return a.album < b.album
+		if a.album < b.album {
+			return -1
+		}
+		return 1
 	}
 
 	// 4. Track number
 	if a.track != b.track {
 		if a.track == 0 {
-			return false
+			return 1
 		}
 		if b.track == 0 {
-			return true
+			return -1
 		}
-		return a.track < b.track
+		if a.track < b.track {
+			return -1
+		}
+		return 1
 	}
 
 	// 5. Title
-	return a.title < b.title
+	if a.title < b.title {
+		return -1
+	}
+	if a.title > b.title {
+		return 1
+	}
+	return 0
 }
 
 // sortArtistKey mirrors the SQL sort expression
@@ -117,23 +151,25 @@ func sortArtistKey(t *Track) string {
 // function.  Non-ASCII runes are left untouched so in-memory and SQL sorting
 // agree on every input.
 func foldASCII(s string) string {
-	var b strings.Builder
+	upper := -1
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			if b.Len() == 0 {
-				b.Grow(len(s))
-				b.WriteString(s[:i])
-			}
-			b.WriteByte(c + ('a' - 'A'))
-			continue
-		}
-		if b.Len() > 0 {
-			b.WriteByte(c)
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			upper = i
+			break
 		}
 	}
-	if b.Len() == 0 {
+	if upper < 0 {
 		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	b.WriteString(s[:upper])
+	for i := upper; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		b.WriteByte(c)
 	}
 	return b.String()
 }

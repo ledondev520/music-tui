@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Faster library sort** — `SortByArtistAlbum` uses `slices.SortStableFunc`, an in-place permutation instead of a copied slice, and an uppercase-free fast path in `foldASCII` (`BenchmarkSortByArtistAlbum10K`: ~12.1ms -> ~8.5ms, ~6.3MB -> ~3.8MB).
 - **Stack-buffer dedup keys** — `formatDedupKey` builds lowercase artist/album/title keys in a stack buffer before a single string conversion (`BenchmarkApplyFilter10K/LosslessFirst`: ~3.9ms -> ~3.5ms).
 - **Mini player composition trims allocations** — control bar built in one builder, `centeredGradientText` pads in one allocation, cached divider rows and concat-free `lyricsNoneText` (`BenchmarkViewNormal10K`: ~48 -> ~47 allocs/op).
 - **Scratch scope slices, concat-free tab bar, scan-based horizontal join** — `activeScopes` reuses an App buffer, tab labels avoid per-tab concatenation and multi-line `joinHorizontalTop` no longer builds line slices (`BenchmarkViewNormal10K`: ~55 -> ~48 allocs/op, ~117us -> ~115us).
