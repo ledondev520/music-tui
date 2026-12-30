@@ -624,10 +624,6 @@ func (a *App) renderUnclipped() string {
 // and lipgloss.JoinVertical(Left/Center, ...) that measure line widths with
 // strWidth (ASCII fast path) instead of ansi.StringWidth on every line.
 
-func splitLines(s string) []string {
-	return strings.Split(s, "\n")
-}
-
 // joinHorizontalTop joins blocks side by side, top-aligned, padding each
 // block's lines to the block's widest line and shorter blocks with blank
 // lines at the bottom (mirrors lipgloss.JoinHorizontal(lipgloss.Top, ...)).
@@ -664,19 +660,29 @@ func joinHorizontalTop(blocks ...string) string {
 		}
 		return sb.String()
 	}
-	rows := make([][]string, len(blocks))
-	widths := make([]int, len(blocks))
-	offsets := make([]int, len(blocks))
+	// Multi-line blocks: measure once with newline scanning, then walk each
+	// block's r-th line again in the write pass without slicing every line
+	// into a [][]string.
+	var widths [8]int
+	wSlice := widths[:0]
+	lineCount := make([]int, len(blocks))
 	// Reuse the line widths measured for the block width in the write pass.
 	// Widths live in a stack buffer; unusually tall inputs re-measure.
 	var wbuf [256]int
 	nW := 0
+	offsets := make([]int, len(blocks))
 	height := 0
 	for i, b := range blocks {
-		rows[i] = splitLines(b)
 		offsets[i] = nW
 		w := 0
-		for _, ln := range rows[i] {
+		lines := 0
+		for start := 0; ; {
+			end := strings.IndexByte(b[start:], '\n')
+			ln := b[start:]
+			if end >= 0 {
+				ln = b[start : start+end]
+			}
+			lines++
 			v := strWidth(ln)
 			if nW < len(wbuf) {
 				wbuf[nW] = v
@@ -685,37 +691,55 @@ func joinHorizontalTop(blocks ...string) string {
 			if v > w {
 				w = v
 			}
+			if end < 0 {
+				break
+			}
+			start += end + 1
 		}
-		widths[i] = w
-		if len(rows[i]) > height {
-			height = len(rows[i])
+		wSlice = append(wSlice, w)
+		lineCount[i] = lines
+		if lines > height {
+			height = lines
 		}
 	}
 	total := 0
-	for _, w := range widths {
+	for _, w := range wSlice {
 		total += w
 	}
 	var sb strings.Builder
 	sb.Grow(total*height + height)
+	// nextStart[i] tracks the byte offset of the next line to write for
+	// block i, so line r of each block is found with one IndexByte.
+	nextStart := make([]int, len(blocks))
 	for r := 0; r < height; r++ {
 		if r > 0 {
 			sb.WriteByte('\n')
 		}
-		for i, lines := range rows {
-			if r >= len(lines) {
-				sb.WriteString(strings.Repeat(" ", widths[i]))
+		for i, b := range blocks {
+			w := wSlice[i]
+			if r >= lineCount[i] {
+				writeSpaces(&sb, w)
 				continue
 			}
-			line := lines[r]
+			start := nextStart[i]
+			end := strings.IndexByte(b[start:], '\n')
+			var line string
+			if end < 0 {
+				line = b[start:]
+				nextStart[i] = len(b)
+			} else {
+				line = b[start : start+end]
+				nextStart[i] = start + end + 1
+			}
 			sb.WriteString(line)
 			lw := 0
-			if offsets[i]+r < nW && offsets[i]+len(lines) <= nW {
+			if offsets[i]+r < nW && offsets[i]+lineCount[i] <= nW {
 				lw = wbuf[offsets[i]+r]
 			} else {
 				lw = strWidth(line)
 			}
-			if pad := widths[i] - lw; pad > 0 {
-				sb.WriteString(strings.Repeat(" ", pad))
+			if pad := w - lw; pad > 0 {
+				writeSpaces(&sb, pad)
 			}
 		}
 	}

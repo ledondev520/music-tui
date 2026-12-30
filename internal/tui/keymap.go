@@ -513,7 +513,7 @@ func isOverlayScope(s Scope) bool {
 
 // activeScopes returns scopes in fixed priority order.
 func (a *App) activeScopes() []Scope {
-	var scopes []Scope
+	scopes := a.scopesBuf[:0]
 
 	// 1. Text input scopes (modal).
 	switch {

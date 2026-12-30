@@ -125,8 +125,9 @@ type App struct {
 	cachedPlaylistCtx TrackListContext
 	playlistCtxReady  bool
 
-	// ── Scratch slices for key hints ─────────────────────────────────────────
+	// ── Scratch slices for key hints and scopes ──────────────────────────────
 	hintsScratch [8]keyHint
+	scopesBuf    [8]Scope
 }
 
 // Cleanup saves the current session state to the database and removes

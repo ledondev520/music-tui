@@ -57,33 +57,32 @@ func (a *App) renderTabBar() string {
 	}
 	lineW := 0
 	for _, t := range tabs {
-		sep := ""
-		if t.icon != "" {
-			sep = " "
-		}
-		body := t.icon + sep + t.label
 		if t.id == a.activeTab {
 			if tc {
 				// Keep the same segment boundaries as the former per-part
 				// ansiStyled calls so the emitted bytes are identical.
 				writeStyled(&sb, mauve, "", true, activeMark)
-				writeStyled(&sb, mauve, "", true, body)
+				writeStyled(&sb, mauve, "", true, t.icon, tabBodySep(t.icon), t.label)
 				writeStyled(&sb, mauve, "", true, " ")
 			} else {
 				sb.WriteString(activeMark)
-				sb.WriteString(body)
+				sb.WriteString(t.icon)
+				sb.WriteString(tabBodySep(t.icon))
+				sb.WriteString(t.label)
 				sb.WriteByte(' ')
 			}
 		} else {
 			if tc {
-				writeStyled(&sb, overlay0, "", false, inactiveMark, body, " ")
+				writeStyled(&sb, overlay0, "", false, inactiveMark, t.icon, tabBodySep(t.icon), t.label, " ")
 			} else {
 				sb.WriteString(inactiveMark)
-				sb.WriteString(body)
+				sb.WriteString(t.icon)
+				sb.WriteString(tabBodySep(t.icon))
+				sb.WriteString(t.label)
 				sb.WriteByte(' ')
 			}
 		}
-		lineW += strWidth(activeMark) + strWidth(body) + 1
+		lineW += strWidth(activeMark) + strWidth(t.icon) + strWidth(tabBodySep(t.icon)) + strWidth(t.label) + 1
 	}
 	// Pad remaining width so the tab bar spans the full terminal width.
 	if pad := a.W - lineW; pad > 0 {
@@ -210,5 +209,14 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 		return modeStr
 	}
 
+	return ""
+}
+
+// tabBodySep returns the single-column gap between an icon and its label, or
+// empty when there is no icon.
+func tabBodySep(icon string) string {
+	if icon != "" {
+		return " "
+	}
 	return ""
 }
