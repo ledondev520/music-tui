@@ -170,21 +170,77 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 
 	// Header: breadcrumb navigation — Playlists > playlist name + back hint.
 	pl := a.currentPlaylist()
-	title := ansiStyled(
-		iconWithSpace(iconPlaylist())+T("playlist_header")+
-			breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
-	backHint := ansiStyled("  "+T("playlist_back_hint"), overlay0, "", false)
-	sb.WriteString(clipToWidth(title+backHint, innerW) + "\n")
-	sb.WriteString(panelDividerRow(innerW) + "\n")
+	profile := lipgloss.ColorProfile().Name()
+	var header strings.Builder
+	if profile == "TrueColor" || profile == "Ascii" {
+		header.Grow(innerW + 128)
+		if profile == "TrueColor" {
+			writeStyledOpen(&header, lavender, "", true)
+		}
+		header.WriteString(iconWithSpace(iconPlaylist()))
+		header.WriteString(T("playlist_header"))
+		header.WriteString(breadcrumbSep())
+		header.WriteString(a.playlistDisplayName(pl))
+		if profile == "TrueColor" {
+			header.WriteString("\x1b[0m")
+			writeStyledOpen(&header, overlay0, "", false)
+		}
+		header.WriteString("  ")
+		header.WriteString(T("playlist_back_hint"))
+		if profile == "TrueColor" {
+			header.WriteString("\x1b[0m")
+		}
+		if strWidth(header.String()) > innerW {
+			title := ansiStyled(
+				iconWithSpace(iconPlaylist())+T("playlist_header")+
+					breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
+			backHint := ansiStyled("  "+T("playlist_back_hint"), overlay0, "", false)
+			header.Reset()
+			header.WriteString(clipToWidth(title+backHint, innerW))
+		}
+	} else {
+		title := ansiStyled(
+			iconWithSpace(iconPlaylist())+T("playlist_header")+
+				breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
+		backHint := ansiStyled("  "+T("playlist_back_hint"), overlay0, "", false)
+		header.WriteString(clipToWidth(title+backHint, innerW))
+	}
+	sb.WriteString(header.String())
+	sb.WriteByte('\n')
+	sb.WriteString(panelDividerRow(innerW))
+	sb.WriteByte('\n')
 
 	// Search input row, registry footer, then divider. The footer sits
 	// directly below the input, matching the library search panel. Size the
 	// input so long queries scroll horizontally with the cursor visible.
-	prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
 	a.syncAddInputWidth(innerW)
-	sb.WriteString(clipToWidth(prompt+a.addInput.View(), innerW) + "\n")
-	sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputAddTracks), innerW) + "\n")
-	sb.WriteString(panelDividerRow(innerW) + "\n")
+	var inputRow strings.Builder
+	if profile == "TrueColor" || profile == "Ascii" {
+		inputRow.Grow(innerW + 64)
+		if profile == "TrueColor" {
+			writeStyledOpen(&inputRow, yellow, "", true)
+			inputRow.WriteString(iconSearch())
+			inputRow.WriteByte(' ')
+			inputRow.WriteString("\x1b[0m")
+		} else {
+			inputRow.WriteString(iconSearch())
+			inputRow.WriteByte(' ')
+		}
+		inputRow.WriteString(a.addInput.View())
+		row := inputRow.String()
+		if strWidth(row) > innerW {
+			row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+a.addInput.View(), innerW)
+		}
+		sb.WriteString(row)
+	} else {
+		prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+		sb.WriteString(clipToWidth(prompt+a.addInput.View(), innerW))
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputAddTracks), innerW))
+	sb.WriteByte('\n')
+	sb.WriteString(panelDividerRow(innerW))
+	sb.WriteByte('\n')
 
 	const fixedRows = 5
 	maxRows := innerH - fixedRows

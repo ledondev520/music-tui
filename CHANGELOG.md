@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Add-tracks panel header and search rows written directly** — the inline add-tracks panel emits its breadcrumb header and search prompt row into pre-sized builders for TrueColor and Ascii, keeping the clipped legacy path for overflow and quantised profiles (`BenchmarkRenderAddTracksPanel`: 705 → 698 allocs/op for a 10-track playlist, ~97.3KB → ~96.9KB/op; 10000-track playlist ~727 → ~720 allocs/op).
 - **Selected marquee row written directly** — `writeSelectedMarqueeRow` emits the selected non-playing track row (style prefix, icon, fitted marquee text, right format/duration column and reset) into the panel builder without building `trackRightColText`/`fitWidthLeft`/`rowMidText`/`Marquee.Render` strings (`BenchmarkViewNormal10K`: 15 → 11 allocs/op, ~46.6KB → ~46.5KB/op).
 - **No-lyrics placeholder written in place** — `writeNoLyricsPreview` writes the centred lyrics icon and label straight into the mini player builder instead of allocating `lyricsNoneText()` → `truncate` → `centerLines` every frame (`BenchmarkViewNormal10K`: 16 → 15 allocs/op).
 - **Direct-row fullscreen player builder** — `buildFullPlayerContent` writes the cover, title, artist, album, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
