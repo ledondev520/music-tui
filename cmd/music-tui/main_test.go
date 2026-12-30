@@ -529,3 +529,98 @@ func TestRunListPlaylistsEmptyStore(t *testing.T) {
 		t.Fatalf("output = %q, want empty", out.String())
 	}
 }
+
+func TestParseArgsQueue(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--queue", "/m/a.mp3", "--queue", "/m/b.flac"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || len(cli.queuePaths) != 2 || cli.queuePaths[0] != "/m/a.mp3" || cli.queuePaths[1] != "/m/b.flac" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--queue") {
+		t.Fatalf("help missing --queue: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--queue", "/m/a.mp3", "--list-playlists"},
+		{"--queue", "/m/a.mp3", "--export-playlist", "Road"},
+		{"--queue", "/m/a.mp3", "--import-playlist", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+	}
+}
+
+func TestRunQueueTracksAppendsAndSkipsExisting(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "queue.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "A"},
+		{ID: "b", Path: "/m/b.mp3", Title: "B"},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	code := runQueueTracks(st, []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, &out, &errOut)
+	if code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Queued 2 tracks\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	ids := parseQueueIDs(raw)
+	if strings.Join(ids, ",") != "a,b" {
+		t.Fatalf("queue_ids = %v, want a,b", ids)
+	}
+	// Second run skips the already queued track and appends only new ones.
+	out.Reset()
+	code = runQueueTracks(st, []string{"/m/a.mp3"}, &out, &errOut)
+	if code != 0 || out.String() != "Queued 0 tracks\n" {
+		t.Fatalf("second run code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if strings.Join(parseQueueIDs(raw), ",") != "a,b" {
+		t.Fatalf("queue changed after duplicate run: %v", parseQueueIDs(raw))
+	}
+}
+
+func TestRunQueueTracksRejectsUnknownPath(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "queue.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["a"]`); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runQueueTracks(st, []string{"/m/a.mp3", "/m/missing.mp3"}, &out, &errOut); code != 1 {
+		t.Fatalf("missing path code = %d", code)
+	}
+	if !strings.Contains(errOut.String(), "not in library") {
+		t.Fatalf("stderr = %q", errOut.String())
+	}
+	errOut.Reset()
+	if code := runQueueTracks(st, []string{"/m/notes.txt"}, &out, &errOut); code != 1 {
+		t.Fatalf("non-audio code = %d", code)
+	}
+	if !strings.Contains(errOut.String(), "not an audio file") {
+		t.Fatalf("stderr = %q", errOut.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a"]` {
+		t.Fatalf("queue modified by failed run: %q", raw)
+	}
+}

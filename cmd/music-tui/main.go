@@ -91,6 +91,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.queuePaths) > 0 {
+		code := runQueueTracks(st, cli.queuePaths, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -221,11 +226,21 @@ type cliArgs struct {
 	run            bool
 	musicDir       string
 	code           int
-	exportPlaylist string // playlist name for --export-playlist mode
-	exportOut      string // output path for --export-out
-	importPlaylist string // M3U path for --import-playlist mode
-	importName     string // optional playlist name for --import-name
-	listPlaylists  bool   // print playlists and exit
+	exportPlaylist string   // playlist name for --export-playlist mode
+	exportOut      string   // output path for --export-out
+	importPlaylist string   // M3U path for --import-playlist mode
+	importName     string   // optional playlist name for --import-name
+	listPlaylists  bool     // print playlists and exit
+	queuePaths     []string // audio paths to append to the persisted queue
+}
+
+// stringListFlag collects repeated string flag values in order.
+type stringListFlag []string
+
+func (f *stringListFlag) String() string { return strings.Join(*f, ",") }
+func (f *stringListFlag) Set(v string) error {
+	*f = append(*f, v)
+	return nil
 }
 
 func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
@@ -240,6 +255,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
+	var queuePaths stringListFlag
+	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -249,7 +266,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --export-out <path>        output path for --export-playlist\n" +
 			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
 			"  --import-name <name>       playlist name for --import-playlist\n" +
-			"  --list-playlists           print playlists (name and track count) and exit\n"
+			"  --list-playlists           print playlists (name and track count) and exit\n" +
+			"  --queue <path>             append an audio file to the saved queue (repeatable)\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -278,6 +296,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists cannot be combined with other modes\n")
 		return cliArgs{code: 2}
 	}
+	if len(queuePaths) > 0 && (*exportPlaylist != "" || *importPlaylist != "" || *listPlaylists) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
 	rest := fs.Args()
 	if len(rest) > 1 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
@@ -287,7 +309,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths}
 }
 
 func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
@@ -303,6 +325,67 @@ func defaultExportPath(name string) string {
 		dir = os.TempDir()
 	}
 	return filepath.Join(dir, "exports", library.SanitizeFilename(name)+".m3u")
+}
+
+// runQueueTracks appends the library tracks matching paths to the persisted
+// play queue (skipping IDs already queued, keeping parameter order).  Any
+// unknown or unsupported path fails the whole command without writing.
+func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) int {
+	cleanPaths := make([]string, len(paths))
+	for i, p := range paths {
+		cleanPaths[i] = filepath.Clean(strings.TrimSpace(p))
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	ids := make([]string, 0, len(cleanPaths))
+	for i, p := range cleanPaths {
+		if p == "" || !library.IsSupportedAudio(p) {
+			_, _ = fmt.Fprintf(stderr, "music-tui: not an audio file: %s\n", paths[i])
+			return 1
+		}
+		id, ok := byPath[p]
+		if !ok {
+			_, _ = fmt.Fprintf(stderr, "music-tui: track not in library: %s\n", paths[i])
+			return 1
+		}
+		ids = append(ids, id)
+	}
+
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(ids))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	added := 0
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		existing = append(existing, id)
+		added++
+	}
+	if added > 0 {
+		encoded, err := json.Marshal(existing)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: encode queue: %v\n", err)
+			return 1
+		}
+		if err := st.SetSetting(store.KeyQueueIDs, string(encoded)); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
 }
 
 // runListPlaylists prints one tab-separated "name<TAB>track count" line per
