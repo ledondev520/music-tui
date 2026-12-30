@@ -132,13 +132,115 @@ func trackMatchesQueryPre(t library.Track, field searchField, q string, qASCII b
 	}
 }
 
+// searchToken is one whitespace-delimited term of a multi-token search
+// query, with its optional field prefix already parsed.
+type searchToken struct {
+	field searchField
+	term  string
+}
+
+// tokenizeSearch splits raw into AND-ed search tokens.  Whitespace outside
+// double quotes separates tokens; quote characters are dropped and whitespace
+// inside a quoted phrase collapses to a single space so phrases such as
+// "kind of blue" stay one token.  Each token is then parsed with the
+// field-prefix rules of parseSearchQuery.  Empty terms yield no token; a bare
+// prefix followed by another token (e.g. "g: jazz") carries its field onto
+// that token, while a trailing bare prefix is ignored.
+func tokenizeSearch(raw string) []searchToken {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	if raw == "" {
+		return nil
+	}
+	var tokens []searchToken
+	var buf []byte
+	inQuote := false
+	pending := searchFieldAny
+	flush := func() {
+		if len(buf) == 0 {
+			return
+		}
+		text := string(buf)
+		buf = buf[:0]
+		field, term := parseSearchQuery(text)
+		if term == "" {
+			// Bare prefix (e.g. "g:"): carry it to the next token.
+			if field != searchFieldAny {
+				pending = field
+			}
+			return
+		}
+		if field == searchFieldAny && pending != searchFieldAny {
+			field = pending
+		}
+		// A token with its own prefix supersedes any carried prefix.
+		pending = searchFieldAny
+		tokens = append(tokens, searchToken{field: field, term: term})
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		switch {
+		case c == '"':
+			inQuote = !inQuote
+		case (c == ' ' || c == '\t' || c == '\n' || c == '\r') && !inQuote:
+			flush()
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			// Whitespace inside a quoted phrase collapses to one space.
+			if n := len(buf); n > 0 && buf[n-1] != ' ' {
+				buf = append(buf, ' ')
+			}
+		default:
+			buf = append(buf, c)
+		}
+	}
+	flush()
+	// Trim any trailing space left by a quoted phrase ending in whitespace.
+	for i := range tokens {
+		tokens[i].term = strings.TrimSpace(tokens[i].term)
+	}
+	return tokens
+}
+
+// TrackMatchesTokens reports whether t matches every token of a parsed
+// multi-token query.  The ascii slice, when non-nil, must hold the
+// precomputed isASCII flag for each token term.
+func trackMatchesTokens(t library.Track, tokens []searchToken, ascii []bool) bool {
+	for i, tok := range tokens {
+		qASCII := false
+		if i < len(ascii) {
+			qASCII = ascii[i]
+		} else {
+			qASCII = isASCII(tok.term)
+		}
+		if !trackMatchesQueryPre(t, tok.field, tok.term, qASCII) {
+			return false
+		}
+	}
+	return true
+}
+
+// tokenASCIIFlags precomputes isASCII for every token term once per scan.
+func tokenASCIIFlags(tokens []searchToken) []bool {
+	if len(tokens) == 0 {
+		return nil
+	}
+	flags := make([]bool, len(tokens))
+	for i, tok := range tokens {
+		flags[i] = isASCII(tok.term)
+	}
+	return flags
+}
+
 // matchTrackQuery reports whether t matches the raw search query using the
 // shared search semantics (field prefixes plus the default title / artist /
-// album-artist / album match).  It is the entry point used by the queue and
-// recently-played overlay filters so every search surface behaves the same.
+// album-artist / album match, AND-ed across whitespace-separated tokens).  It
+// is the entry point used by the queue, recently-played and top-played
+// overlay filters so every search surface behaves the same.
 func matchTrackQuery(t library.Track, raw string) bool {
-	field, q := parseSearchQuery(raw)
-	return trackMatchesQuery(t, field, q)
+	tokens := tokenizeSearch(raw)
+	if len(tokens) == 0 {
+		return true
+	}
+	return trackMatchesTokens(t, tokens, tokenASCIIFlags(tokens))
 }
 
 // selectTrackIndices filters tracks by the raw query and the active format
@@ -149,12 +251,12 @@ func matchTrackQuery(t library.Track, raw string) bool {
 // preference is applied to the position list rather than to a materialised
 // slice of Track values.
 func selectTrackIndices(tracks []library.Track, raw string, pref formatPreference) []int {
-	field, q := parseSearchQuery(raw)
-	qASCII := isASCII(q)
+	tokens := tokenizeSearch(raw)
+	flags := tokenASCIIFlags(tokens)
 
 	positions := make([]int, 0, len(tracks))
 	for i := range tracks {
-		if trackMatchesQueryPre(tracks[i], field, q, qASCII) {
+		if trackMatchesTokens(tracks[i], tokens, flags) {
 			positions = append(positions, i)
 		}
 	}
@@ -166,15 +268,15 @@ func selectTrackIndices(tracks []library.Track, raw string, pref formatPreferenc
 // directly, avoiding the intermediate copy and ID remapping of the generic
 // path.
 func selectDrilldownIndices(tracks []library.Track, ids map[string]bool, raw string, pref formatPreference) []int {
-	field, q := parseSearchQuery(raw)
-	qASCII := isASCII(q)
+	tokens := tokenizeSearch(raw)
+	flags := tokenASCIIFlags(tokens)
 
 	positions := make([]int, 0, len(ids))
 	for i := range tracks {
 		if !ids[tracks[i].ID] {
 			continue
 		}
-		if trackMatchesQueryPre(tracks[i], field, q, qASCII) {
+		if trackMatchesTokens(tracks[i], tokens, flags) {
 			positions = append(positions, i)
 		}
 	}

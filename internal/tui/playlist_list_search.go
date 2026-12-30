@@ -93,10 +93,9 @@ func (a *App) applyPlaylistListFilter() {
 			a.plListAnchor = 0
 		}
 	}
-	q := strings.ToLower(raw)
 	idxs := make([]int, 0, len(a.playlists))
 	for i := range a.playlists {
-		if strings.Contains(strings.ToLower(a.playlistDisplayName(a.playlists[i])), q) {
+		if playlistNameMatches(a.playlistDisplayName(a.playlists[i]), raw) {
 			idxs = append(idxs, i)
 		}
 	}
@@ -135,6 +134,24 @@ func (a *App) applyPlaylistListFilter() {
 	a.clampPlaylistCursor()
 }
 
+// playlistNameMatches reports whether the playlist display name matches the
+// raw list-level query.  The query uses the same whitespace-separated AND
+// tokenisation and double-quote phrase syntax as track search; field prefixes
+// are parsed out by the tokenizer and the resulting term is matched as a
+// case-insensitive substring of the name.  An empty query matches every name.
+func playlistNameMatches(name, raw string) bool {
+	tokens := tokenizeSearch(raw)
+	if len(tokens) == 0 {
+		return true
+	}
+	for _, tok := range tokens {
+		if !containsFold(name, tok.term) {
+			return false
+		}
+	}
+	return true
+}
+
 // clearPlaylistListSearch resets the playlist list filter and the shared
 // input.  The cursor returns to the real playlist that was selected.
 func (a *App) clearPlaylistListSearch() {
@@ -155,10 +172,9 @@ func (a *App) refreshPlaylistListFilter(prevID string) {
 		a.clampPlaylistCursor()
 		return
 	}
-	q := strings.ToLower(a.plListQuery)
 	idxs := make([]int, 0, len(a.playlists))
 	for i := range a.playlists {
-		if strings.Contains(strings.ToLower(a.playlistDisplayName(a.playlists[i])), q) {
+		if playlistNameMatches(a.playlistDisplayName(a.playlists[i]), a.plListQuery) {
 			idxs = append(idxs, i)
 		}
 	}

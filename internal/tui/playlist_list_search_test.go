@@ -326,3 +326,33 @@ func TestPlaylistListSearchFooterShowsSearchKey(t *testing.T) {
 		t.Fatalf("footer missing search label:\n%s", out)
 	}
 }
+
+func TestPlaylistListSearchMultiTokenAndPhrase(t *testing.T) {
+	a := newPlaylistListSearchApp()
+	a.openPlaylistListSearch(t)
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"night owl", []string{"p3"}},
+		{"owl night", []string{"p3"}},
+		{"night drive", []string{"p1"}},
+		{"night mix", nil},
+		{`"night drive"`, []string{"p1"}},
+		{`"drive night"`, nil},
+		{"  ", []string{store.FavoritesPlaylistID, "p1", "p2", "p3"}},
+	} {
+		a.typePlaylistListQuery(tc.query)
+		var got []string
+		for i := 0; i < a.playlistListViewLen(); i++ {
+			got = append(got, a.playlistListAt(i).ID)
+		}
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("query %q -> %v, want %v", tc.query, got, tc.want)
+		}
+	}
+	// The matched playlist name matches case-insensitively too.
+	if !playlistNameMatches("Night Drive", "NIGHT") || playlistNameMatches("Night Drive", "NIGHT OWL") {
+		t.Error("playlistNameMatches case-insensitive AND semantics broken")
+	}
+}

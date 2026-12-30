@@ -182,3 +182,105 @@ func TestGenreYearPrefixDrilldownAndPlaylistParity(t *testing.T) {
 		t.Errorf("playlist g:jazz = %v, want [1]", pl)
 	}
 }
+
+func TestTokenizeSearchPhrasesAndPrefixes(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want []searchToken
+	}{
+		{"", nil},
+		{"   ", nil},
+		{"blue", []searchToken{{searchFieldAny, "blue"}}},
+		{"miles blue", []searchToken{{searchFieldAny, "miles"}, {searchFieldAny, "blue"}}},
+		{"g:jazz y:1959", []searchToken{{searchFieldGenre, "jazz"}, {searchFieldYear, "1959"}}},
+		{"s:miles g:jazz", []searchToken{{searchFieldArtist, "miles"}, {searchFieldGenre, "jazz"}}},
+		{`"kind of blue"`, []searchToken{{searchFieldAny, "kind of blue"}}},
+		{`a:"kind of blue"`, []searchToken{{searchFieldAlbum, "kind of blue"}}},
+		{`  "blue` + "\t" + `moon"  `, []searchToken{{searchFieldAny, "blue moon"}}},
+		{"g:", nil},
+		{"blue g:  jazz", []searchToken{{searchFieldAny, "blue"}, {searchFieldGenre, "jazz"}}},
+		{"G:JAZZ", []searchToken{{searchFieldGenre, "jazz"}}},
+		{`"kind   of  blue"`, []searchToken{{searchFieldAny, "kind of blue"}}},
+		{`"blue moon" g:jazz`, []searchToken{{searchFieldAny, "blue moon"}, {searchFieldGenre, "jazz"}}},
+		{"g: y:1959", []searchToken{{searchFieldYear, "1959"}}},
+		{"g: jazz y:1959", []searchToken{{searchFieldGenre, "jazz"}, {searchFieldYear, "1959"}}},
+		{"y: y:1959", []searchToken{{searchFieldYear, "1959"}}},
+	}
+	for _, tc := range cases {
+		got := tokenizeSearch(tc.raw)
+		if len(got) != len(tc.want) {
+			t.Errorf("tokenizeSearch(%q) = %v, want %v", tc.raw, got, tc.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("tokenizeSearch(%q)[%d] = %+v, want %+v", tc.raw, i, got[i], tc.want[i])
+			}
+		}
+	}
+}
+
+func TestMultiTokenSearchAND(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "Jazz", Year: "1959", FileFormat: "FLAC"},
+		{ID: "2", Title: "Blue Moon", Artist: "Bill Evans", Album: "Portrait", Genre: "Jazz", Year: "1960", FileFormat: "MP3"},
+		{ID: "3", Title: "Night Train", Artist: "Oscar Peterson", Album: "Night Train", Genre: "Blues", Year: "1963", FileFormat: "MP3"},
+	}
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"miles blue", []string{"1"}},
+		{"blue miles", []string{"1"}},
+		{"g:jazz y:1959", []string{"1"}},
+		{"s:bill g:jazz", []string{"2"}},
+		{"s:miles g:blues", nil},
+		{"blue green", []string{"1"}},
+		{"green blue", []string{"1"}},
+		{`"kind of blue"`, []string{"1"}},
+		{`a:"kind of blue"`, []string{"1"}},
+		{`"blue moon"`, []string{"2"}},
+		{`"moon blue"`, nil},
+		{"blue g:", []string{"1", "2"}},
+	}
+	for _, tc := range cases {
+		got := selectTrackIndices(tracks, tc.query, formatPrefAll)
+		var ids []string
+		for _, idx := range got {
+			ids = append(ids, tracks[idx].ID)
+		}
+		if strings.Join(ids, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("query %q -> %v, want %v", tc.query, ids, tc.want)
+		}
+		// matchTrackQuery must agree with the bulk scan for every track.
+		matched := make(map[string]bool)
+		for _, idx := range got {
+			matched[tracks[idx].ID] = true
+		}
+		for _, tr := range tracks {
+			if matchTrackQuery(tr, tc.query) != matched[tr.ID] {
+				t.Errorf("query %q: matchTrackQuery(%s)=%v want %v", tc.query, tr.ID, matchTrackQuery(tr, tc.query), matched[tr.ID])
+			}
+		}
+	}
+}
+
+func TestMultiTokenSearchMatchesLegacySingleToken(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Blue Sky", Artist: "Adele", Album: "21", FileFormat: "MP3"},
+		{ID: "2", Title: "Canción", Artist: "Édith", Album: "Été", FileFormat: "OGG"},
+	}
+	for _, raw := range []string{"blue", "a:21", "s:adele", "t:sky", "f:flac", "é", ""} {
+		field, term := parseSearchQuery(raw)
+		got := selectTrackIndices(tracks, raw, formatPrefAll)
+		var want []int
+		for i := range tracks {
+			if trackMatchesQuery(tracks[i], field, term) {
+				want = append(want, i)
+			}
+		}
+		if strings.Join(intsToStrings(got), ",") != strings.Join(intsToStrings(want), ",") {
+			t.Errorf("query %q: multi-token=%v legacy=%v", raw, got, want)
+		}
+	}
+}
