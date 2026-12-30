@@ -1789,11 +1789,7 @@ func truncate(s string, maxW int) string {
 		}
 	}
 	if ascii {
-		var b strings.Builder
-		b.Grow(maxW + 3)
-		b.WriteString(s[:maxW-1])
-		b.WriteString("…")
-		return b.String()
+		return s[:maxW-1] + "…"
 	}
 	return ansi.Truncate(s, maxW, "…")
 }
