@@ -713,10 +713,15 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 		all[len(all)-1] += scrollIndicator
 	}
 
-	box := renderOverlayBox(all, innerW)
+	box, boxW := renderOverlayBoxSized(all, innerW)
 
 	// Centre the box vertically when it fits; pin to top (with margin) when
-	// the terminal is too short.
+	// the terminal is too short.  When the box width is known and the box
+	// fits inside a.W, centring is padding each box line with left/right
+	// spaces and surrounding it with blank lines — write that directly.
+	if boxW > 0 && boxW <= a.W {
+		return centerBoxDirect(box, boxW, a.W, a.H-topPad, topPad)
+	}
 	return strings.Repeat("\n", topPad) +
 		centerBlock(box, a.W, a.H-topPad)
 }

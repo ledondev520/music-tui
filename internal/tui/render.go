@@ -452,20 +452,28 @@ func panelDividerRow(w int) string { return dividerRow(w, surface1) }
 // that fit innerW and contain no tabs/CRs; anything else falls back to that
 // style so wrapping stays identical.
 func renderOverlayBox(rows []string, innerW int) string {
+	box, _ := renderOverlayBoxSized(rows, innerW)
+	return box
+}
+
+// renderOverlayBoxSized returns the rendered overlay box and its display
+// width when the box is built on the direct path (width 0 when the lipgloss
+// fallback is used, in which case the width is unknown).
+func renderOverlayBoxSized(rows []string, innerW int) (string, int) {
 	if innerW < 1 || len(rows) == 0 {
-		return styleOverlayBox.Render(joinVerticalLeft(rows...))
+		return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 	}
 	widest := 0
 	for _, r := range rows {
 		if strings.ContainsAny(r, "\n\t\r") {
-			return styleOverlayBox.Render(joinVerticalLeft(rows...))
+			return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 		}
 		if w := strWidth(r); w > widest {
 			widest = w
 		}
 	}
 	if widest > innerW {
-		return styleOverlayBox.Render(joinVerticalLeft(rows...))
+		return styleOverlayBox.Render(joinVerticalLeft(rows...)), 0
 	}
 	// lipgloss sizes the box to the widest row (not the clip budget).
 	w := widest
@@ -495,6 +503,59 @@ func renderOverlayBox(rows []string, innerW int) string {
 	sb.WriteString(edges.side)
 	sb.WriteByte('\n')
 	sb.WriteString(edges.bottom)
+	return sb.String(), w + 6
+}
+
+// centerBoxDirect appends box (whose display width boxW is known and ≤ w)
+// centred inside w columns and h rows (excluding prefixTopPad newlines) by
+// padding every line with left/right spaces and adding blank rows above and
+// below.  It matches centerBlock(box, w, h) exactly when every box line has
+// width boxW.
+func centerBoxDirect(box string, boxW, w, h, prefixTopPad int) string {
+	rows := strings.Count(box, "\n") + 1
+	gap := h - rows
+	top, bottom := 0, 0
+	if gap > 0 {
+		top = gap / 2
+		bottom = gap - top
+	}
+	left := (w - boxW) / 2
+	right := w - boxW - left
+	var sb strings.Builder
+	sb.Grow(len(box) + prefixTopPad + top*(w+1) + rows*left + rows*right + bottom*(w+1) + 16)
+	for range prefixTopPad {
+		sb.WriteByte('\n')
+	}
+	writeBlankRow := func() {
+		writeSpaces(&sb, w)
+		sb.WriteByte('\n')
+	}
+	for range top {
+		writeBlankRow()
+	}
+	for start := 0; ; {
+		end := strings.IndexByte(box[start:], '\n')
+		line := box[start:]
+		if end >= 0 {
+			line = box[start : start+end]
+		}
+		if left > 0 {
+			writeSpaces(&sb, left)
+		}
+		sb.WriteString(line)
+		if right > 0 {
+			writeSpaces(&sb, right)
+		}
+		sb.WriteByte('\n')
+		if end < 0 {
+			break
+		}
+		start += end + 1
+	}
+	for i := 0; i < bottom-1; i++ {
+		writeBlankRow()
+	}
+	writeSpaces(&sb, w)
 	return sb.String()
 }
 
