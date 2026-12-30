@@ -391,6 +391,8 @@ func sortOrderLabel(o library.SortOrder) string {
 		return T("sort_duration")
 	case library.SortFormat:
 		return T("sort_format")
+	case library.SortRecentlyAdded:
+		return T("sort_recently_added")
 	default:
 		return T("sort_artist_album")
 	}

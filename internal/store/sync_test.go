@@ -511,3 +511,35 @@ func BenchmarkPruneMissing(b *testing.B) {
 		}
 	}
 }
+
+func TestAllTracksAndPlaylistTracksExposeAddedAt(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	tr := library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One"}
+	if err := st.UpsertTrack(tr, 1); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.AllTracks()
+	if err != nil || len(all) != 1 {
+		t.Fatalf("AllTracks = %+v, %v", all, err)
+	}
+	var wantAdded int64
+	if err := st.db.QueryRow(`SELECT added_at FROM tracks WHERE id = ?`, "t1").Scan(&wantAdded); err != nil {
+		t.Fatal(err)
+	}
+	if all[0].AddedAt.IsZero() || all[0].AddedAt.Unix() != wantAdded {
+		t.Fatalf("AddedAt = %v, want unix %d", all[0].AddedAt, wantAdded)
+	}
+	if err := st.AddTrackToPlaylist(FavoritesPlaylistID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.GetPlaylistTracks(FavoritesPlaylistID)
+	if err != nil || len(pl) != 1 {
+		t.Fatalf("GetPlaylistTracks = %+v, %v", pl, err)
+	}
+	if pl[0].AddedAt.IsZero() || pl[0].AddedAt.Unix() != wantAdded {
+		t.Fatalf("playlist AddedAt = %v, want unix %d", pl[0].AddedAt, wantAdded)
+	}
+}

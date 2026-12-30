@@ -227,3 +227,30 @@ func TestSortOrderAsciiStatusPlain(t *testing.T) {
 	}
 	_ = tea.KeyMsg{}
 }
+
+func TestCycleSortOrderIncludesRecentlyAdded(t *testing.T) {
+	prev := library.SortRecentlyAdded
+	next := library.NextSortOrder(prev)
+	if next != library.SortArtistAlbum {
+		t.Fatalf("NextSortOrder(SortRecentlyAdded) = %v, want SortArtistAlbum", next)
+	}
+	if got := sortOrderLabel(library.SortRecentlyAdded); got == "" || got == "sort_recently_added" {
+		t.Fatalf("sortOrderLabel(SortRecentlyAdded) = %q", got)
+	}
+	a := testApp(
+		library.Track{ID: "t1", Title: "One", AddedAt: time.Unix(100, 0)},
+		library.Track{ID: "t2", Title: "Two", AddedAt: time.Unix(300, 0)},
+		library.Track{ID: "t3", Title: "Three"},
+	)
+	a.sortOrder = library.SortRecentlyAdded - 1 // SortFormat
+	a.cycleSortOrder()
+	if a.sortOrder != library.SortRecentlyAdded {
+		t.Fatalf("sortOrder = %v, want SortRecentlyAdded", a.sortOrder)
+	}
+	if len(a.filteredIdxs) != 3 || a.tracks[a.filteredIdxs[0]].ID != "t2" || a.tracks[a.filteredIdxs[2]].ID != "t3" {
+		t.Fatalf("recently-added order = %+v", a.tracks)
+	}
+	if !strings.Contains(a.statusMsg, T("sort_recently_added")) {
+		t.Fatalf("status = %q, want recently added label", a.statusMsg)
+	}
+}

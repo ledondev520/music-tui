@@ -39,6 +39,9 @@ type Track struct {
 	// Populated during in-memory scanning; nil when loaded from the database
 	// (use CoverPath to lazy-load the cached file instead).
 	CoverArt []byte
+	// AddedAt is when the track first entered the local library (tracks.added_at).
+	// Zero when unknown (e.g. tests or legacy rows without a timestamp).
+	AddedAt time.Time
 	// CoverPath is the filesystem path to the cached cover-art file written by
 	// the scanner.  Empty when no cover art was found.
 	CoverPath string

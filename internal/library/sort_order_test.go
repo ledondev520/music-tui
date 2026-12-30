@@ -107,3 +107,19 @@ func TestSortTracksDefaultDelegates(t *testing.T) {
 		t.Fatal("fixture mutated")
 	}
 }
+
+func TestSortTracksByRecentlyAdded(t *testing.T) {
+	base := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	tracks := []Track{
+		{ID: "old", Title: "Old", Artist: "A", AddedAt: base},
+		{ID: "none", Title: "None", Artist: "A"},
+		{ID: "new", Title: "New", Artist: "A", AddedAt: base.Add(2 * time.Hour)},
+		{ID: "mid", Title: "Mid", Artist: "A", AddedAt: base.Add(time.Hour)},
+		{ID: "mid2", Title: "Mid2", Artist: "A", AddedAt: base.Add(time.Hour)},
+	}
+	got := sortOrderIDs(tracks, SortRecentlyAdded)
+	// Newest first; equal timestamps keep the default title order (Mid, Mid2);
+	// unknown added time sorts last.
+	want := []string{"new", "mid", "mid2", "old", "none"}
+	assertOrder(t, "recently added", got, want)
+}

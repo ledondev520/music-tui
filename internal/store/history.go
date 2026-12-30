@@ -122,7 +122,7 @@ func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 	rows, err := s.db.Query(`
 		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
 		       t.year, t.track_number, t.genre, t.comment,
-		       t.duration_ms, t.cover_path, t.format, MAX(ph.played_at)
+		       t.duration_ms, t.cover_path, t.format, t.added_at, MAX(ph.played_at)
 		FROM play_history ph
 		INNER JOIN tracks t ON t.id = ph.track_id
 		GROUP BY ph.track_id
@@ -137,15 +137,18 @@ func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 	var entries []RecentEntry
 	for rows.Next() {
 		var t library.Track
-		var durationMs, playedNs int64
+		var durationMs, addedAt, playedNs int64
 		if err := rows.Scan(
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
-			&durationMs, &t.CoverPath, &t.FileFormat, &playedNs,
+			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt, &playedNs,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent track: %w", err)
 		}
 		t.Duration = time.Duration(durationMs) * time.Millisecond
+		if addedAt > 0 {
+			t.AddedAt = time.Unix(addedAt, 0)
+		}
 		var playedAt time.Time
 		if playedNs > 0 {
 			playedAt = time.Unix(0, playedNs)
@@ -251,7 +254,7 @@ func (s *Store) TopPlayedTracks(limit int) ([]PlayStatEntry, error) {
 	rows, err := s.db.Query(`
 		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
 		       t.year, t.track_number, t.genre, t.comment,
-		       t.duration_ms, t.cover_path, t.format,
+		       t.duration_ms, t.cover_path, t.format, t.added_at,
 		       ts.play_count, ts.last_played_at
 		FROM track_stats ts
 		INNER JOIN tracks t ON t.id = ts.track_id
@@ -267,17 +270,20 @@ func (s *Store) TopPlayedTracks(limit int) ([]PlayStatEntry, error) {
 	var entries []PlayStatEntry
 	for rows.Next() {
 		var e PlayStatEntry
-		var durationMs, count, lastNs int64
+		var durationMs, addedAt, count, lastNs int64
 		if err := rows.Scan(
 			&e.Track.ID, &e.Track.Path, &e.Track.Title, &e.Track.Artist,
 			&e.Track.AlbumArtist, &e.Track.Album, &e.Track.Year,
 			&e.Track.TrackNumber, &e.Track.Genre, &e.Track.Comment,
-			&durationMs, &e.Track.CoverPath, &e.Track.FileFormat,
+			&durationMs, &e.Track.CoverPath, &e.Track.FileFormat, &addedAt,
 			&count, &lastNs,
 		); err != nil {
 			return nil, fmt.Errorf("scan top played track: %w", err)
 		}
 		e.Track.Duration = time.Duration(durationMs) * time.Millisecond
+		if addedAt > 0 {
+			e.Track.AddedAt = time.Unix(addedAt, 0)
+		}
 		e.PlayCount = int(count)
 		if lastNs > 0 {
 			e.LastPlayedAt = time.Unix(0, lastNs)

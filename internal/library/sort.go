@@ -26,6 +26,9 @@ const (
 	SortDuration
 	// SortFormat orders by audio quality, lossless before lossy.
 	SortFormat
+	// SortRecentlyAdded orders by library-added time, newest first; tracks
+	// without a known added time sort last.
+	SortRecentlyAdded
 
 	// SortOrderCount is the number of sort orders; it cycles back to
 	// SortArtistAlbum.
@@ -45,6 +48,8 @@ func SortOrderKey(o SortOrder) string {
 		return "duration"
 	case SortFormat:
 		return "format"
+	case SortRecentlyAdded:
+		return "added"
 	default:
 		return "artist_album"
 	}
@@ -64,6 +69,8 @@ func ParseSortOrder(s string) SortOrder {
 		return SortDuration
 	case "format":
 		return SortFormat
+	case "added":
+		return SortRecentlyAdded
 	default:
 		return SortArtistAlbum
 	}
@@ -102,6 +109,10 @@ func SortTracks(tracks []Track, order SortOrder) {
 			k.duration = t.Duration
 		case SortFormat:
 			k.quality = QualityOf(t.Format())
+		case SortRecentlyAdded:
+			if !t.AddedAt.IsZero() {
+				k.added = t.AddedAt.UnixNano()
+			}
 		}
 		keys[i] = k
 	}
@@ -189,6 +200,20 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 			}
 			return 1
 		}
+	case SortRecentlyAdded:
+		if a.added != b.added {
+			if a.added == 0 {
+				return 1
+			}
+			if b.added == 0 {
+				return -1
+			}
+			// Newest first.
+			if a.added > b.added {
+				return -1
+			}
+			return 1
+		}
 	}
 	return 0
 }
@@ -265,6 +290,7 @@ type sortKey struct {
 	track    int
 	duration time.Duration
 	quality  int
+	added    int64 // UnixNano of AddedAt; 0 when unknown
 }
 
 func makeSortKey(t *Track) sortKey {

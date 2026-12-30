@@ -334,7 +334,7 @@ func (s *Store) SetSettings(pairs map[string]string) error {
 const allTracksQuery = `
 		SELECT id, path, title, artist, album_artist, album,
 		       year, track_number, genre, comment,
-		       duration_ms, cover_path, format
+		       duration_ms, cover_path, format, added_at
 		FROM tracks
 		ORDER BY
 			LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
@@ -358,15 +358,18 @@ func (s *Store) AllTracks() ([]library.Track, error) {
 	var tracks []library.Track
 	for rows.Next() {
 		var t library.Track
-		var durationMs int64
+		var durationMs, addedAt int64
 		if err := rows.Scan(
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
-			&durationMs, &t.CoverPath, &t.FileFormat,
+			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt,
 		); err != nil {
 			return nil, err
 		}
 		t.Duration = time.Duration(durationMs) * time.Millisecond
+		if addedAt > 0 {
+			t.AddedAt = time.Unix(addedAt, 0)
+		}
 		tracks = append(tracks, t)
 	}
 	return tracks, rows.Err()
