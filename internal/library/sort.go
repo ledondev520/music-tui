@@ -26,6 +26,18 @@ func SortByArtistAlbum(tracks []Track) {
 	for i := range tracks {
 		keys[i] = makeSortKey(&tracks[i])
 	}
+	// Already-ordered input (e.g. rows loaded from SQLite in this order)
+	// skips the index permutation and visited buffer entirely.
+	ordered := true
+	for i := 1; i < len(keys); i++ {
+		if sortKeyCompare(&keys[i-1], &keys[i]) > 0 {
+			ordered = false
+			break
+		}
+	}
+	if ordered {
+		return
+	}
 	order := make([]int, len(tracks))
 	for i := range order {
 		order[i] = i

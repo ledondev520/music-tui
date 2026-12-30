@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Already-ordered sort fast path** — `SortByArtistAlbum` checks adjacent precomputed keys and returns before allocating the index permutation and visited buffers when the track list is already in library order (the SQLite load path), with a dedicated `BenchmarkSortByArtistAlbum10KSorted`.
 - **Playlist-list header written directly** — `renderPlaylistListLevel` writes its section title and optional collapsed play status straight into the panel builder for TrueColor and Ascii when the row fits, avoiding the styled title concatenation and clip pass.
 - **Group-list header written directly** — `renderGroupList` writes the Albums/Artists header (icon, library title, view label, count annotation and collapsed play status) into the panel builder for TrueColor and Ascii when the row fits instead of concatenating styled title/count strings and clipping (`BenchmarkRenderGroupList10K`: 9 → 4 allocs/op).
 - **Add-tracks panel header and search rows written directly** — the inline add-tracks panel emits its breadcrumb header and search prompt row into pre-sized builders for TrueColor and Ascii, keeping the clipped legacy path for overflow and quantised profiles (`BenchmarkRenderAddTracksPanel`: 705 → 698 allocs/op for a 10-track playlist, ~97.3KB → ~96.9KB/op; 10000-track playlist ~727 → ~720 allocs/op).

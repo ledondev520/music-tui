@@ -566,6 +566,28 @@ func TestSortByArtistAlbumMatchesOldComparator(t *testing.T) {
 	}
 }
 
+func BenchmarkSortByArtistAlbum10KSorted(b *testing.B) {
+	base := make([]Track, 10000)
+	for i := range base {
+		base[i] = Track{
+			ID:          fmt.Sprintf("id-%d", i),
+			Title:       fmt.Sprintf("Track %d", i),
+			Artist:      fmt.Sprintf("Artist %d", i/20),
+			AlbumArtist: fmt.Sprintf("Artist %d", i/20),
+			Album:       fmt.Sprintf("Album %d", i/100),
+			Year:        "2000",
+			TrackNumber: "1",
+			Duration:    3 * time.Minute,
+		}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		tracks := append([]Track(nil), base...)
+		SortByArtistAlbum(tracks)
+	}
+}
+
 func BenchmarkSortByArtistAlbum10K(b *testing.B) {
 	base := make([]Track, 10000)
 	for i := range base {
