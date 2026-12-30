@@ -141,6 +141,8 @@ func (a *App) footerHints(s Scope) []keyHint {
 }
 
 // dropShortHints removes non-pinned chips until the rendered width fits.
+// It compacts the (scratch-backed) input slice in place, so it does not
+// allocate.
 func dropShortHints(hints []keyHint, hintWidth func(keyHint) int, available int) []keyHint {
 	total := 0
 	for _, h := range hints {
@@ -149,23 +151,43 @@ func dropShortHints(hints []keyHint, hintWidth func(keyHint) int, available int)
 	if total <= available {
 		return hints
 	}
-	kept := append([]keyHint(nil), hints...)
-	for total > available {
-		drop := -1
-		// Prefer higher slot numbers (context, playback, navigation).
-		for i := len(kept) - 1; i >= 0; i-- {
-			if !kept[i].pinned {
-				drop = i
-				break
+	// Walk from the end: the original loop drops the rightmost non-pinned
+	// chip until the total fits.  Mark those indices in a stack bitset, then
+	// compact the kept chips forward to preserve their order.
+	var dropMask [64]bool
+	var dropped map[int]bool
+	markDropped := func(i int) {
+		if i < len(dropMask) {
+			dropMask[i] = true
+		} else {
+			if dropped == nil {
+				dropped = make(map[int]bool)
 			}
+			dropped[i] = true
 		}
-		if drop < 0 {
-			break
-		}
-		total -= hintWidth(kept[drop])
-		kept = append(kept[:drop], kept[drop+1:]...)
 	}
-	return kept
+	isDropped := func(i int) bool {
+		if i < len(dropMask) {
+			return dropMask[i]
+		}
+		return dropped[i]
+	}
+	for i := len(hints) - 1; i >= 0 && total > available; i-- {
+		if hints[i].pinned {
+			continue
+		}
+		total -= hintWidth(hints[i])
+		markDropped(i)
+	}
+	n := 0
+	for i := range hints {
+		if isDropped(i) {
+			continue
+		}
+		hints[n] = hints[i]
+		n++
+	}
+	return hints[:n]
 }
 
 func hintWidth(h keyHint) int {
