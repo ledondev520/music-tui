@@ -216,14 +216,13 @@ func (a *App) renderFullLyrics() string {
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
-		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
-		lyricsContent = centerBlock(spinner, innerW, lyricsH)
+		lyricsContent = centerBlock(styledRow(lyricsLoadingText(), overlay1), innerW, lyricsH)
 	case len(a.lines) == 0:
 		placeholder := joinVerticalCenter( // lyricsNoneText() includes the icon prefix; strip it for the fullscreen
 			// placeholder since the panel header already shows the lyrics icon.
-			ansiStyled(T("no_lyrics"), overlay1, "", false),
+			styledRow(T("no_lyrics"), overlay1),
 			"",
-			ansiStyled(T("lyrics_hint_lrc"), overlay0, "", false))
+			styledRow(T("lyrics_hint_lrc"), overlay0))
 		lyricsContent = centerBlock(placeholder, innerW, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(innerW, lyricsH)
