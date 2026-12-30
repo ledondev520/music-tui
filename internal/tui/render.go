@@ -668,7 +668,16 @@ func joinHorizontalTop(blocks ...string) string {
 	// into a [][]string.
 	var widths [8]int
 	wSlice := widths[:0]
-	lineCount := make([]int, len(blocks))
+	var lineCountBuf [8]int
+	var nextStartBuf [8]int
+	var lineCount, nextStart []int
+	if len(blocks) <= len(lineCountBuf) {
+		lineCount = lineCountBuf[:len(blocks)]
+		nextStart = nextStartBuf[:len(blocks)]
+	} else {
+		lineCount = make([]int, len(blocks))
+		nextStart = make([]int, len(blocks))
+	}
 	// Reuse the line widths measured for the block width in the write pass.
 	// Widths live in a stack buffer; unusually tall inputs re-measure.
 	var wbuf [256]int
@@ -713,7 +722,6 @@ func joinHorizontalTop(blocks ...string) string {
 	sb.Grow(total*height + height)
 	// nextStart[i] tracks the byte offset of the next line to write for
 	// block i, so line r of each block is found with one IndexByte.
-	nextStart := make([]int, len(blocks))
 	for r := 0; r < height; r++ {
 		if r > 0 {
 			sb.WriteByte('\n')
@@ -1149,7 +1157,26 @@ func narrowSingleWidthRune(r rune) bool {
 	case r >= 0x2000 && r <= 0x200A, r >= 0x2010 && r <= 0x2017,
 		r >= 0x201A && r <= 0x2027, r >= 0x202F && r <= 0x205F, r == 0x2065:
 		return true
-	case r >= 0x2190 && r <= 0x21FF, r >= 0x2500 && r <= 0x259F,
+	case r >= 0x2190 && r <= 0x21FF,
+		r >= 0x2300 && r <= 0x2319, r >= 0x231C && r <= 0x2328,
+		r >= 0x232B && r <= 0x23E8, r >= 0x23ED && r <= 0x23EF,
+		r >= 0x23F1 && r <= 0x23F2, r >= 0x23F4 && r <= 0x23FF,
+		r >= 0x2500 && r <= 0x25FC, r == 0x25FF,
+		r >= 0x2600 && r <= 0x2613, r >= 0x2616 && r <= 0x262F,
+		r >= 0x2638 && r <= 0x2647, r >= 0x2654 && r <= 0x267E,
+		r >= 0x2680 && r <= 0x2689, r >= 0x2690 && r <= 0x2692,
+		r >= 0x2694 && r <= 0x26A0, r >= 0x26A2 && r <= 0x26A9,
+		r >= 0x26AC && r <= 0x26BC, r >= 0x26BF && r <= 0x26C3,
+		r >= 0x26C6 && r <= 0x26CD, r >= 0x26CF && r <= 0x26D3,
+		r >= 0x26D5 && r <= 0x26E9, r >= 0x26EB && r <= 0x26F1,
+		r == 0x26F4, r >= 0x26F6 && r <= 0x26F9, r >= 0x26FB && r <= 0x26FC,
+		r >= 0x26FE && r <= 0x2704, r >= 0x2706 && r <= 0x2709,
+		r >= 0x270C && r <= 0x2727, r >= 0x2729 && r <= 0x274B,
+		r == 0x274D, r >= 0x274F && r <= 0x2752, r == 0x2756,
+		r >= 0x2758 && r <= 0x2794, r >= 0x2798 && r <= 0x27AF,
+		r >= 0x27B1 && r <= 0x27BE, r >= 0x27C0 && r <= 0x27FF,
+		r >= 0x2B00 && r <= 0x2B1A, r >= 0x2B1D && r <= 0x2B4F,
+		r >= 0x2B51 && r <= 0x2B54, r >= 0x2B56 && r <= 0x2BFF,
 		r >= 0xE000 && r <= 0xF8FF:
 		return true
 	}

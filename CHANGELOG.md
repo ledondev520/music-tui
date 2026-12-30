@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Wider verified glyph fast path** — `strWidth` now counts rows of dingbats, geometric shapes and supplemental arrows (`✓`, `▶`, `★`, `⚠`, arrows) without falling back to grapheme iteration, and `joinHorizontalTop` keeps its per-block scratch arrays on the stack.
 - **Pre-sized track-list builder and cached static header** — the shared track-list panel pre-grows its builder to the panel area and caches the plain Local-tab header title per language/profile/icon set (`BenchmarkViewNormal10K`: 54 → 47 allocs/op).
 - **Direct playback progress bar writer** — TrueColor frames render the gradient progress bar cells directly instead of formatting a termenv style per cell; models with other settings and profiles fall back to `progress.Model.ViewAs` (`ViewNormal10K`: 61 → 58 allocs/op, `ViewFullscreen10K`: 59 → 56 allocs/op).
 - **Playlist move and insert stay in SQL** — contiguous playlists no longer load every track ID: `MoveTrack` swaps the two affected rows via indexed lookups and `InsertTrackAt` shifts positions with one range UPDATE; playlists with legacy position gaps fall back to the normalising rewrite (`BenchmarkMoveTrack1000`: ~5.7k → ~117 allocs/op).
