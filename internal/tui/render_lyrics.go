@@ -88,7 +88,9 @@ func (a *App) renderLyricsScroll(w, h int) string {
 		dist := absInt(row - centerRow)
 
 		if idx < 0 || idx >= total {
-			sb.WriteString(lyricLineCentered("", w, dist, false) + "\n")
+			c, b := lyricColorForDistance(dist, false)
+			writeCenterLines(&sb, "", w, c, b)
+			sb.WriteByte('\n')
 			continue
 		}
 
@@ -110,13 +112,19 @@ func (a *App) renderLyricsScroll(w, h int) string {
 
 		case isBrowsing && active >= 0 && idx == active:
 			// Browse mode, playing line is off-centre: mauve highlight, no deco.
-			rendered = lyricLineCentered(text, w, 0, true)
+			writeCenterLines(&sb, text, w, mauve, true)
+			sb.WriteByte('\n')
+			continue
 
 		default:
-			rendered = lyricLineCentered(text, w, dist, false)
+			c, b := lyricColorForDistance(dist, false)
+			writeCenterLines(&sb, text, w, c, b)
+			sb.WriteByte('\n')
+			continue
 		}
 
-		sb.WriteString(rendered + "\n")
+		sb.WriteString(rendered)
+		sb.WriteByte('\n')
 	}
 
 	return strings.TrimRight(sb.String(), "\n")
@@ -202,6 +210,12 @@ func lyricColourForDistance(dist int, isActive bool) (colour string, bold bool) 
 		return overlay1, false
 	}
 	return overlay0, false
+}
+
+// lyricColorForDistance returns the foreground colour and bold flag for a
+// lyric line at dist rows from the active line.
+func lyricColorForDistance(dist int, isActive bool) (colour string, bold bool) {
+	return lyricColourForDistance(dist, isActive)
 }
 
 // lyricLineCentered centres a single lyric line in w columns at the given

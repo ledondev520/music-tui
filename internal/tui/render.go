@@ -194,6 +194,13 @@ func hexPair(s string) int {
 // non-TrueColor colour profile fall back to lipgloss so wrapping and
 // colour quantisation stay byte-identical.
 func centerLines(s string, w int, fg string, bold bool) string {
+	var sb strings.Builder
+	writeCenterLines(&sb, s, w, fg, bold)
+	return sb.String()
+}
+
+// writeCenterLines appends the centreLines output for s directly to sb.
+func writeCenterLines(sb *strings.Builder, s string, w int, fg string, bold bool) {
 	styled := fg != "" || bold
 	if styled {
 		// In TrueColor ansiStyled emits the style directly; in Ascii lipgloss
@@ -204,11 +211,13 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		case "Ascii":
 			styled = false
 		default:
-			return lipglossCenterFallback(s, w, fg, bold)
+			sb.WriteString(lipglossCenterFallback(s, w, fg, bold))
+			return
 		}
 	}
 	if strings.ContainsAny(s, "\t\r") {
-		return lipglossCenterFallback(s, w, fg, bold)
+		sb.WriteString(lipglossCenterFallback(s, w, fg, bold))
+		return
 	}
 	var wbuf [64]int
 	nW := 0
@@ -235,14 +244,14 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		start += end + 1
 	}
 	if w > 0 && widest > w {
-		return lipglossCenterFallback(s, w, fg, bold)
+		sb.WriteString(lipglossCenterFallback(s, w, fg, bold))
+		return
 	}
 	target := widest
 	if w > target {
 		target = w
 	}
-	var sb strings.Builder
-	sb.Grow(len(s) + target*nLines + 20*nLines)
+	sb.Grow(sb.Len() + len(s) + target*nLines + 20*nLines)
 	idx := 0
 	for start := 0; ; {
 		end := strings.IndexByte(s[start:], '\n')
@@ -278,7 +287,6 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		}
 		start += end + 1
 	}
-	return sb.String()
 }
 
 func lipglossCenterFallback(s string, w int, fg string, bold bool) string {
@@ -902,6 +910,22 @@ var gradientStops = []rgbStop{
 	parseHexStop(pink),
 }
 
+// lyricRuleStopsLeft / lyricRuleStopsRight are the pre-parsed stops of the
+// gradients used by the lyric decoration rules.
+var lyricRuleStopsLeft = [4]rgbStop{
+	parseHexStop(overlay0),
+	parseHexStop(overlay1),
+	parseHexStop(overlay2),
+	parseHexStop(subtext0),
+}
+
+var lyricRuleStopsRight = [4]rgbStop{
+	parseHexStop(subtext0),
+	parseHexStop(overlay2),
+	parseHexStop(overlay1),
+	parseHexStop(overlay0),
+}
+
 // gradientText applies a linear colour gradient across the display columns of s.
 // colors must contain at least two "#RRGGBB" hex strings.
 // Each rune is coloured by interpolating between the adjacent colour stops at
@@ -949,6 +973,12 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 		colors[1] == gradientColors[1] &&
 		colors[2] == gradientColors[2] {
 		stops = gradientStops
+	} else if len(colors) == 4 && colors[0] == overlay0 && colors[1] == overlay1 &&
+		colors[2] == overlay2 && colors[3] == subtext0 {
+		stops = lyricRuleStopsLeft[:]
+	} else if len(colors) == 4 && colors[0] == subtext0 && colors[1] == overlay2 &&
+		colors[2] == overlay1 && colors[3] == overlay0 {
+		stops = lyricRuleStopsRight[:]
 	} else {
 		stops = make([]rgbStop, len(colors))
 		for i, c := range colors {
@@ -990,7 +1020,11 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 		// the rendered bytes stay identical.
 		rw := 1
 		if r < 0x20 || r >= 0x7f {
-			rw = strWidth(string(r))
+			if narrowSingleWidthRune(r) {
+				rw = 1
+			} else {
+				rw = strWidth(string(r))
+			}
 		}
 		var t float64
 		if totalW > 1 {

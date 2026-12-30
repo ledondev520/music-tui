@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Lyrics scroll and gradient allocations cut** — lyric rows append directly via `writeCenterLines`, lyric rule gradients reuse pre-parsed stops and non-ASCII gradient widths skip `string(r)` allocation (`BenchmarkViewFullscreen10K`: ~165 -> ~45 allocs/op, ~123us -> ~114us).
 - **In-place group-list and playlist-picker rows** — plain group rows, cached count templates and add-to-playlist picker rows write straight into builders (`BenchmarkRenderGroupList10K`: ~218 -> ~13 allocs/op, ~40us -> ~21us; `BenchmarkRenderAddToPlaylistOverlay` 10k: ~65 -> ~46 allocs).
 - **Faster library sort** — `SortByArtistAlbum` uses `slices.SortStableFunc`, an in-place permutation instead of a copied slice, and an uppercase-free fast path in `foldASCII` (`BenchmarkSortByArtistAlbum10K`: ~12.1ms -> ~8.5ms, ~6.3MB -> ~3.8MB).
 - **Stack-buffer dedup keys** — `formatDedupKey` builds lowercase artist/album/title keys in a stack buffer before a single string conversion (`BenchmarkApplyFilter10K/LosslessFirst`: ~3.9ms -> ~3.5ms).
