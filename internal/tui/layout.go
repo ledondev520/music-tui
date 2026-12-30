@@ -176,13 +176,13 @@ func (a *App) fullLyricsW() int { return a.fullLyricsOuterW() - borderW }
 // behind the search prompt so long queries scroll horizontally with the cursor
 // visible instead of being clipped from the right.
 func (a *App) syncSearchInputWidth(innerW int) {
-	promptW := strWidth(styleSearchPrompt.Render(iconSearch()+" ")) + strWidth(a.searchInput.Prompt)
+	promptW := strWidth(ansiStyled(iconSearch()+" ", yellow, "", true)) + strWidth(a.searchInput.Prompt)
 	a.searchInput.Width = maxInt(innerW-promptW-1, 1)
 }
 
 // syncAddInputWidth sizes the playlist add-tracks search input.
 func (a *App) syncAddInputWidth(innerW int) {
-	promptW := strWidth(styleSearchPrompt.Render(iconSearch()+" ")) + strWidth(a.addInput.Prompt)
+	promptW := strWidth(ansiStyled(iconSearch()+" ", yellow, "", true)) + strWidth(a.addInput.Prompt)
 	a.addInput.Width = maxInt(innerW-promptW-1, 1)
 }
 
@@ -192,6 +192,6 @@ func (a *App) syncNameInputWidth(innerW int) {
 	if a.inputMode == playlistInputRename {
 		prompt = T("playlist_rename_prompt")
 	}
-	promptW := strWidth(styleSearchPrompt.Render(prompt+": ")) + strWidth(a.nameInput.Prompt)
+	promptW := strWidth(ansiStyled(prompt+": ", yellow, "", true)) + strWidth(a.nameInput.Prompt)
 	a.nameInput.Width = maxInt(innerW-promptW-1, 1)
 }

@@ -131,7 +131,7 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 			// Both title and artist fit — show both, no truncation.
 			if artistNatW > 0 {
 				return styleTrackRowPlayingAccent.Render(a.mqTitle.text) +
-					styleTrackMeta.Render(sep+a.mqArtist.text)
+					ansiStyled(sep+a.mqArtist.text, overlay0, "", false)
 			}
 			return styleTrackRowPlayingAccent.Render(a.mqTitle.text)
 		}
@@ -147,7 +147,7 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 	// Variant 1: mode + title[+artist] + time
 	if availW-modeW-timeW >= textNatW {
 		return modeStr + " " + renderBlock(availW-modeW-timeW) +
-			" " + styleTrackMeta.Render(timeStr)
+			" " + ansiStyled(timeStr, overlay0, "", false)
 	}
 
 	// Variant 2: mode + title[+artist]  (drop time)

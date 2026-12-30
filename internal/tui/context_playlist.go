@@ -39,12 +39,12 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		// ── Rendering ────────────────────────────────────────────────────
 		HeaderTitle: func() string {
 			pl := a.currentPlaylist()
-			return stylePanelTitle.Render(
-				iconWithSpace(iconPlaylist()) + T("playlist_header") +
-					breadcrumbSep() + a.playlistDisplayName(pl))
+			return ansiStyled(
+				iconWithSpace(iconPlaylist())+T("playlist_header")+
+					breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
 		},
 		HeaderRight: func() string {
-			return styleTrackMeta.Render(" " + T("playlist_back_hint"))
+			return ansiStyled(" "+T("playlist_back_hint"), overlay0, "", false)
 		},
 		// Enable marquee so the selected track row scrolls just like Local tab.
 		UseMarquee:    true,

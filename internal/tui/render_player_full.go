@@ -105,7 +105,7 @@ func (a *App) renderFullLyrics() string {
 		lyricsH = 1
 	}
 
-	header := stylePanelTitle.Render(iconWithSpace(iconLyrics())+T("lyrics_panel_title")) + "\n" +
+	header := ansiStyled(iconWithSpace(iconLyrics())+T("lyrics_panel_title"), lavender, "", true) + "\n" +
 		ansiStyled(strings.Repeat("─", innerW), surface1, "", false)
 
 	var lyricsContent string
@@ -118,7 +118,7 @@ func (a *App) renderFullLyrics() string {
 			// placeholder since the panel header already shows the lyrics icon.
 			ansiStyled(T("no_lyrics"), overlay1, "", false),
 			"",
-			styleOverlayMuted.Render(T("lyrics_hint_lrc")))
+			ansiStyled(T("lyrics_hint_lrc"), overlay0, "", false))
 		lyricsContent = centerBlock(placeholder, innerW, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(innerW, lyricsH)

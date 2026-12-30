@@ -42,7 +42,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	var sb strings.Builder
 
 	// Header — show only the section title; no track/count number here.
-	title := stylePanelTitle.Render(iconWithSpace(iconPlaylist()) + T("playlist_header"))
+	title := ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_header"), lavender, "", true)
 	header := title
 	if !a.showMiniPlayer() && a.currentTrack != nil {
 		remainW := innerW - strWidth(title) - 2
@@ -55,7 +55,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		}
 	}
 	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
+	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
 
 	const headerLines = 2
 
@@ -66,7 +66,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		if a.inputMode == playlistInputRename {
 			prompt = T("playlist_rename_prompt")
 		}
-		promptText := styleSearchPrompt.Render(prompt + ": ")
+		promptText := ansiStyled(prompt+": ", yellow, "", true)
 		a.syncNameInputWidth(innerW)
 		sb.WriteString(clipToWidth(promptText+a.nameInput.View(), innerW) + "\n")
 		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputName), innerW) + "\n")
@@ -148,21 +148,21 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 
 	// Header: breadcrumb navigation — Playlists > playlist name + back hint.
 	pl := a.currentPlaylist()
-	title := stylePanelTitle.Render(
-		iconWithSpace(iconPlaylist()) + T("playlist_header") +
-			breadcrumbSep() + a.playlistDisplayName(pl))
-	backHint := styleTrackMeta.Render("  " + T("playlist_back_hint"))
+	title := ansiStyled(
+		iconWithSpace(iconPlaylist())+T("playlist_header")+
+			breadcrumbSep()+a.playlistDisplayName(pl), lavender, "", true)
+	backHint := ansiStyled("  "+T("playlist_back_hint"), overlay0, "", false)
 	sb.WriteString(clipToWidth(title+backHint, innerW) + "\n")
-	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
+	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
 
 	// Search input row, registry footer, then divider. The footer sits
 	// directly below the input, matching the library search panel. Size the
 	// input so long queries scroll horizontally with the cursor visible.
-	prompt := styleSearchPrompt.Render(iconSearch() + " ")
+	prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
 	a.syncAddInputWidth(innerW)
 	sb.WriteString(clipToWidth(prompt+a.addInput.View(), innerW) + "\n")
 	sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputAddTracks), innerW) + "\n")
-	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
+	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
 
 	const fixedRows = 5
 	maxRows := innerH - fixedRows

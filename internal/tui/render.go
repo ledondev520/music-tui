@@ -56,14 +56,7 @@ var (
 				Border(lipgloss.RoundedBorder()).
 				BorderForeground(lipgloss.Color(surface1))
 
-	stylePanelTitle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(lipgloss.Color(lavender))
-
 	// ── Track list ───────────────────────────────────────────────────────────
-	styleTrackMeta = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(overlay0))
-
 	// styleTrackRow* are the four row states in the track list.
 	// Pre-declared here to avoid per-row allocation in the render loop.
 	styleTrackRowDefault = lipgloss.NewStyle().
@@ -78,9 +71,6 @@ var (
 					Bold(true)
 
 	// ── Mini / fullscreen player ─────────────────────────────────────────────
-
-	styleDivider = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(surface1))
 
 	// Lyric decoration styles used by renderActiveLyricLine,
 	// renderBrowseCursorLine, and renderLyricsPlain.
@@ -120,10 +110,6 @@ var (
 			BorderForeground(lipgloss.Color(mauve)).
 			Padding(1, 2)
 
-	styleOverlayTitle = lipgloss.NewStyle().
-				Bold(true).
-				Foreground(lipgloss.Color(mauve))
-
 	// styleOverlayKey renders registry-generated shortcut chips with Unicode
 	// angle quotation marks (U+276E / U+276F).  No background fill is used to
 	// avoid the rectangular colour-block artefacts that appear on some terminals
@@ -136,17 +122,9 @@ var (
 	styleOverlayValue = lipgloss.NewStyle().
 				Foreground(lipgloss.Color(text))
 
-	styleOverlayMuted = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay0))
-
 	// styleSettingsSelected highlights the currently selected settings field row.
 	styleSettingsSelected = lipgloss.NewStyle().
 				Background(lipgloss.Color(surface0))
-
-	// ── Search ───────────────────────────────────────────────────────────────
-	styleSearchPrompt = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(yellow)).
-				Bold(true)
 )
 
 // ansiStyled renders a single-line, known-safe string with a foreground
@@ -1180,7 +1158,7 @@ func clipToWidth(s string, w int) string {
 func centerEmptyLines(lines []string, innerW, maxRows int) string {
 	var rows []string
 	for _, ln := range lines {
-		styled := styleOverlayMuted.Render(ln)
+		styled := ansiStyled(ln, overlay0, "", false)
 		w := strWidth(styled)
 		pad := (innerW - w) / 2
 		if pad < 0 {

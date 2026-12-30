@@ -25,7 +25,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		// registry-generated input footer. Size the input so long queries
 		// scroll horizontally with the cursor visible instead of being
 		// clipped from the right.
-		prompt := styleSearchPrompt.Render(iconSearch() + " ")
+		prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
 		a.syncSearchInputWidth(innerW)
 		sb.WriteString(clipToWidth(prompt+a.searchInput.View(), innerW) + "\n")
 		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputSearch), innerW) + "\n")
@@ -44,14 +44,14 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		} else {
 			countText = fmt.Sprintf("  "+T("library_count"), total)
 		}
-		count := styleTrackMeta.Render(countText)
+		count := ansiStyled(countText, overlay0, "", false)
 
 		// Active search filter: keep it visible after the input closes so the
 		// shortened list is never unexplained.
 		var filterChip string
 		if ctx.ShowSearchBar && a.activeOvl != overlaySearch {
 			if q := strings.TrimSpace(a.searchInput.Value()); q != "" {
-				filterChip = styleSearchPrompt.Render("  "+fmt.Sprintf(T("search_filter_active"), q)) +
+				filterChip = ansiStyled("  "+fmt.Sprintf(T("search_filter_active"), q), yellow, "", true) +
 					" " + a.renderChip(actionClearFilter)
 			}
 		}
@@ -82,7 +82,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation, innerW) + "\n")
 		}
 	}
-	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
+	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
 
 	headerLines := 2
 	if searchActive {

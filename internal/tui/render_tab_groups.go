@@ -15,8 +15,8 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		icon = iconArtist()
 	}
 
-	title := stylePanelTitle.Render(iconWithSpace(icon) + T("library_title") + " · " + viewLabel)
-	count := styleTrackMeta.Render(fmt.Sprintf("  "+T("library_count"), len(groups)))
+	title := ansiStyled(iconWithSpace(icon)+T("library_title")+" · "+viewLabel, lavender, "", true)
+	count := ansiStyled(fmt.Sprintf("  "+T("library_count"), len(groups)), overlay0, "", false)
 	header := title + count
 	if !a.showMiniPlayer() && a.currentTrack != nil {
 		remainW := innerW - strWidth(header) - 2
@@ -31,7 +31,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 	var sb strings.Builder
 	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(styleDivider.Render(strings.Repeat("─", innerW)) + "\n")
+	sb.WriteString(ansiStyled(strings.Repeat("─", innerW), surface1, "", false) + "\n")
 
 	const headerLines = 2
 	maxRows := innerH - headerLines
@@ -40,7 +40,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	}
 
 	if len(groups) == 0 {
-		empty := styleOverlayMuted.Render(T("no_tracks_hint"))
+		empty := ansiStyled(T("no_tracks_hint"), overlay0, "", false)
 		sb.WriteString(centerBlock(empty, innerW, maxRows))
 		return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 	}

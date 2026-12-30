@@ -67,8 +67,8 @@ func (a *App) renderFooterChips(s Scope) string {
 	var sb strings.Builder
 	sb.WriteString("  ")
 	for _, h := range a.footerHints(s) {
-		sb.WriteString(styleOverlayKey.Render("❮" + h.key + "❯"))
-		sb.WriteString(styleOverlayMuted.Render(" " + h.label + "  "))
+		sb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
+		sb.WriteString(ansiStyled(" "+h.label+"  ", overlay0, "", false))
 	}
 	return sb.String()
 }
@@ -79,7 +79,7 @@ func (a *App) renderChip(action ActionID) string {
 	if !ok {
 		return ""
 	}
-	return styleOverlayKey.Render("❮" + bd.ShortKey + "❯")
+	return ansiStyled("❮"+bd.ShortKey+"❯", lavender, "", true)
 }
 
 // ── Help overlay ──────────────────────────────────────────────────────────────
@@ -92,14 +92,14 @@ func (a *App) renderHelpOverlay() string {
 		actionW = 8
 	}
 
-	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
+	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
 	titleRows := []string{
-		styleOverlayTitle.Render(iconWithSpace(iconHelp()) + T("help_title")),
+		ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true),
 		div,
 	}
 
 	renderBinding := func(h keyHint) string {
-		chip := styleOverlayKey.Render("❮" + h.key + "❯")
+		chip := ansiStyled("❮"+h.key+"❯", lavender, "", true)
 		chipW := 2 + strWidth(h.key)
 		if chipW < keyColW {
 			chip += strings.Repeat(" ", keyColW-chipW)
@@ -108,12 +108,12 @@ func (a *App) renderHelpOverlay() string {
 		if strWidth(action) > actionW {
 			action = truncate(action, actionW)
 		}
-		return "  " + chip + "  " + styleOverlayValue.Render(action)
+		return "  " + chip + "  " + ansiStyled(action, text, "", false)
 	}
 
 	var bodyRows []string
 	for _, sec := range a.helpSectionsRendered(a.currentContextScope()) {
-		bodyRows = append(bodyRows, styleOverlayMuted.Render("  "+sec.title))
+		bodyRows = append(bodyRows, ansiStyled("  "+sec.title, overlay0, "", false))
 		for _, row := range sec.rows {
 			bodyRows = append(bodyRows, renderBinding(row))
 		}
@@ -121,7 +121,7 @@ func (a *App) renderHelpOverlay() string {
 	}
 
 	hintRows := []string{"", a.renderFooterChips(scopeOverlayHelp),
-		styleOverlayMuted.Render("  " + T("help_close_key"))}
+		ansiStyled("  "+T("help_close_key"), overlay0, "", false)}
 
 	return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
 }
@@ -142,9 +142,9 @@ func (a *App) renderInfoOverlay() string {
 	// indent aligns continuation lines with the value column.
 	indent := strings.Repeat(" ", 2+labelW+2)
 
-	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
+	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
 	titleRows := []string{
-		styleOverlayTitle.Render(iconWithSpace(iconInfo()) + T("info_title")),
+		ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true),
 		div,
 	}
 
@@ -152,7 +152,7 @@ func (a *App) renderInfoOverlay() string {
 		if value == "" {
 			return nil
 		}
-		labelText := styleOverlayKey.Render(label)
+		labelText := ansiStyled(label, lavender, "", true)
 		lw := strWidth(label)
 		if lw < labelW {
 			labelText += strings.Repeat(" ", labelW-lw)
@@ -160,7 +160,7 @@ func (a *App) renderInfoOverlay() string {
 		segments := wrapText(value, valueW)
 		var result []string
 		for i, seg := range segments {
-			v := styleOverlayValue.Render(seg)
+			v := ansiStyled(seg, text, "", false)
 			if i == 0 {
 				result = append(result, "  "+labelText+"  "+v)
 			} else {
@@ -189,11 +189,11 @@ func (a *App) renderInfoOverlay() string {
 			bodyRows = append(bodyRows, lines...)
 		}
 	} else {
-		bodyRows = append(bodyRows, styleOverlayMuted.Render("  "+T("info_no_track")))
+		bodyRows = append(bodyRows, ansiStyled("  "+T("info_no_track"), overlay0, "", false))
 	}
 
 	hintRows := []string{"", a.renderFooterChips(scopeOverlayInfo),
-		styleOverlayMuted.Render("  " + T("help_close_key"))}
+		ansiStyled("  "+T("help_close_key"), overlay0, "", false)}
 
 	return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
 }
@@ -210,15 +210,15 @@ func (a *App) renderSettingsOverlay() string {
 		inputW = 8
 	}
 
-	title := styleOverlayTitle.Render("  " + T("settings_title"))
-	topDiv := styleOverlayMuted.Render(strings.Repeat("─", lineW))
+	title := ansiStyled("  "+T("settings_title"), mauve, "", true)
+	topDiv := ansiStyled(strings.Repeat("─", lineW), overlay0, "", false)
 
 	sectionLabel := func(label string) string {
 		fill := lineW - strWidth(label) - 4
 		if fill < 0 {
 			fill = 0
 		}
-		return styleOverlayMuted.Render("── " + label + " " + strings.Repeat("─", fill))
+		return ansiStyled("── "+label+" "+strings.Repeat("─", fill), overlay0, "", false)
 	}
 
 	// Styles are pre-declared: lipgloss.Style is a value, so selecting one does
@@ -271,7 +271,7 @@ func (a *App) renderSettingsOverlay() string {
 		dirView = valueStyle(dirActive).Render(val)
 	}
 	dirLine := buildFieldLine(dirLabel, dirView, dirActive)
-	reloadHint := "  " + a.renderChip(actionReload) + styleOverlayMuted.Render(" "+T("settings_reload_hint"))
+	reloadHint := "  " + a.renderChip(actionReload) + ansiStyled(" "+T("settings_reload_hint"), overlay0, "", false)
 
 	// ── 8-bit Conversion section ──────────────────────────────────────────
 	optsActive := a.settingsActive == settingsFieldChipOpts
@@ -292,8 +292,8 @@ func (a *App) renderSettingsOverlay() string {
 		optsView = valueStyle(optsActive).Render(val)
 	}
 	optsLine := buildFieldLine(optsLabel, optsView, optsActive)
-	optsHint := styleOverlayMuted.Render("  " + T("settings_opts_hint"))
-	optsEx := styleOverlayMuted.Render("  " + T("settings_opts_example"))
+	optsHint := ansiStyled("  "+T("settings_opts_hint"), overlay0, "", false)
+	optsEx := ansiStyled("  "+T("settings_opts_example"), overlay0, "", false)
 
 	// ── Language section ──────────────────────────────────────────────────
 	langActive := a.settingsActive == settingsFieldLanguage
@@ -507,7 +507,7 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 		if offset < maxOffset {
 			down = "↓"
 		}
-		scrollIndicator = styleOverlayMuted.Render(" " + up + down)
+		scrollIndicator = ansiStyled(" "+up+down, overlay0, "", false)
 	}
 
 	// Embed scroll indicator at the right end of the last hint row so it
@@ -537,10 +537,10 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 
 func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
-	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
+	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
 
 	titleRows := []string{
-		styleOverlayTitle.Render(iconWithSpace(iconQueue()) + T("queue_title")),
+		ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true),
 		div,
 	}
 
@@ -576,7 +576,7 @@ func (a *App) renderDeletePlaylistOverlay() string {
 	const idealW = 44
 	const minW = 28
 	innerW := a.overlayInnerW(idealW, minW)
-	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
+	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
 
 	pl := a.currentPlaylist()
 	if a.deletePlaylistID != "" {
@@ -589,15 +589,15 @@ func (a *App) renderDeletePlaylistOverlay() string {
 	plName := a.playlistDisplayName(pl)
 
 	titleRows := []string{
-		styleOverlayTitle.Render(iconWithSpace(iconPlaylist()) + T("playlist_delete_title")),
+		ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_delete_title"), mauve, "", true),
 		div,
 	}
 
 	bodyRows := []string{
 		"",
-		"  " + styleOverlayValue.Render(truncate(plName, innerW-2)),
+		"  " + ansiStyled(truncate(plName, innerW-2), text, "", false),
 		"",
-		"  " + styleOverlayMuted.Render(T("playlist_delete_confirm")),
+		"  " + ansiStyled(T("playlist_delete_confirm"), overlay0, "", false),
 		"",
 	}
 
@@ -612,16 +612,16 @@ func (a *App) renderDeletePlaylistOverlay() string {
 // the user presses 'a' in the Library tab.
 func (a *App) renderAddToPlaylistOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
-	div := styleOverlayMuted.Render(strings.Repeat("─", innerW))
+	div := ansiStyled(strings.Repeat("─", innerW), overlay0, "", false)
 
 	if a.overlayCreating {
 		titleRows := []string{
-			styleOverlayTitle.Render(iconWithSpace(iconPlaylist()) + T("playlist_create_add_title")),
+			ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_create_add_title"), mauve, "", true),
 			div,
 		}
 		bodyRows := []string{
 			"",
-			"  " + styleSearchPrompt.Render(T("playlist_new_prompt")+": ") + a.nameInput.View(),
+			"  " + ansiStyled(T("playlist_new_prompt")+": ", yellow, "", true) + a.nameInput.View(),
 			"",
 		}
 		hintRows := []string{div, a.renderFooterChips(scopeOverlayAddCreate)}
@@ -629,14 +629,14 @@ func (a *App) renderAddToPlaylistOverlay() string {
 	}
 
 	titleRows := []string{
-		styleOverlayTitle.Render(iconWithSpace(iconPlaylist()) + T("playlist_add_title")),
+		ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_add_title"), mauve, "", true),
 		div,
 	}
 
 	total := len(a.ovlPlaylists)
 	rowAt := func(i int) string {
 		if total == 0 {
-			return "  " + styleOverlayMuted.Render(T("playlist_empty"))
+			return "  " + ansiStyled(T("playlist_empty"), overlay0, "", false)
 		}
 		pl := a.ovlPlaylists[i]
 		name := a.playlistDisplayName(pl)

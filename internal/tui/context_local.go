@@ -43,7 +43,7 @@ func (a *App) localTrackListCtx() TrackListContext {
 				}
 				label += " · ← " + T("hint_back")
 			}
-			return stylePanelTitle.Render(iconWithSpace(iconLibrary()) + label)
+			return ansiStyled(iconWithSpace(iconLibrary())+label, lavender, "", true)
 		},
 		HeaderRight:   func() string { return "" },
 		UseMarquee:    true,
