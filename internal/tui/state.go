@@ -326,14 +326,26 @@ type RecentState struct {
 	rQuery    string
 }
 
+// undoTopPlayed is the snapshot restored by top_played.undo_clear: the full
+// stats list and cursor before a clear.  expected holds the track IDs right
+// after the clear (always empty) so the undo only applies while the stats are
+// still empty.
+type undoTopPlayed struct {
+	entries   []store.PlayStatEntry
+	cursor    int
+	expected  []string
+	expiresAt time.Time
+}
+
 // TopPlayedState holds the most-played overlay loaded from cumulative play
 // statistics.
 type TopPlayedState struct {
-	tpEntries  []store.PlayStatEntry
-	tpCursor   int
-	tpLoaded   bool
-	tpFiltered []int // positions into tpEntries passing tpQuery; nil = unfiltered
-	tpQuery    string
+	tpEntries   []store.PlayStatEntry
+	tpCursor    int
+	tpLoaded    bool
+	tpFiltered  []int // positions into tpEntries passing tpQuery; nil = unfiltered
+	tpQuery     string
+	undoTopPlay *undoTopPlayed
 }
 
 // LyricsState holds the lyrics for the currently playing track.

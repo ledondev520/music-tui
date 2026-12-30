@@ -144,6 +144,7 @@ const (
 	actionTopPlayedClose         ActionID = "top_played.close"
 	actionTopPlayedPlaySel       ActionID = "top_played.play_selected"
 	actionTopPlayedClear         ActionID = "top_played.clear"
+	actionTopPlayedUndoClear     ActionID = "top_played.undo_clear"
 	actionTopPlayed              ActionID = "library.top_played"
 	actionPlaylistNew            ActionID = "playlist.new"
 	actionPlaylistRename         ActionID = "playlist.rename"
@@ -429,6 +430,8 @@ var keyBindings = []Binding{
 	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedClear, []string{"C"}, "C", "C", "action_top_played_clear", "action_top_played_clear", groupObject, 47,
+		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_top_played_undo_clear", groupObject, 46,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),

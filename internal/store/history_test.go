@@ -500,3 +500,38 @@ func TestRestorePlayHistoryPreservesOrderAndTimestamps(t *testing.T) {
 		t.Fatalf("history count after second restore = %d, %v", n, err)
 	}
 }
+
+func TestRestorePlayStatsPreservesCountsAndHistory(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t1", time.Unix(1000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t1", time.Unix(2000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.TopPlayedTracks(0)
+	if err != nil || len(before) != 1 || before[0].PlayCount != 2 {
+		t.Fatalf("before = %+v, %v", before, err)
+	}
+	if err := st.ClearPlayStats(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RestorePlayStats(before); err != nil {
+		t.Fatal(err)
+	}
+	after, err := st.TopPlayedTracks(0)
+	if err != nil || len(after) != 1 {
+		t.Fatalf("after = %+v, %v", after, err)
+	}
+	if after[0].PlayCount != 2 || !after[0].LastPlayedAt.Equal(before[0].LastPlayedAt) {
+		t.Fatalf("restored stat = %+v, want %+v", after[0], before[0])
+	}
+	// History untouched by restore.
+	n, err := st.HistoryCount()
+	if err != nil || n != 1 {
+		t.Fatalf("history count = %d, %v", n, err)
+	}
+}

@@ -343,6 +343,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		a.tpEntries = msg.entries
 		a.tpLoaded = true
+		// Refreshed statistics reflect new plays, so they void a pending
+		// clear-undo snapshot.
+		if len(msg.entries) > 0 {
+			a.undoTopPlay = nil
+		}
 		a.refreshTopPlayedFilter()
 		a.clampTopPlayedCursor()
 		if a.activeOvl == overlayTopPlayed {

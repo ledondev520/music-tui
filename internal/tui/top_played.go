@@ -45,6 +45,54 @@ func (a *App) cmdClearPlayStats() tea.Cmd {
 	}
 }
 
+// cmdRestorePlayStats writes entries back into track_stats with their
+// original counts and timestamps.  The overlay state is restored immediately
+// by the caller; this command only persists.
+func (a *App) cmdRestorePlayStats(entries []store.PlayStatEntry) tea.Cmd {
+	copied := append([]store.PlayStatEntry(nil), entries...)
+	return func() tea.Msg {
+		if a.st == nil || len(copied) == 0 {
+			return noopMsg{}
+		}
+		_ = a.st.RestorePlayStats(copied)
+		return noopMsg{}
+	}
+}
+
+// topPlayedUndoWindow is how long cleared play statistics can be restored.
+const topPlayedUndoWindow = 5 * time.Second
+
+// topPlayedIDs returns the track IDs currently loaded in the stats overlay.
+func (a *App) topPlayedIDs() []string {
+	ids := make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		ids[i] = a.tpEntries[i].Track.ID
+	}
+	return ids
+}
+
+// undoTopPlayedRestore applies the pending clear snapshot if it is still
+// valid (within the 5-second window and the stats are still empty).
+func (a *App) undoTopPlayedRestore() tea.Cmd {
+	undo := a.undoTopPlay
+	if undo == nil || time.Now().After(undo.expiresAt) || !equalRecentIDs(a.topPlayedIDs(), undo.expected) {
+		a.undoTopPlay = nil
+		a.statusMsg = T("undo_expired")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	a.undoTopPlay = nil
+	a.tpEntries = append([]store.PlayStatEntry(nil), undo.entries...)
+	a.tpLoaded = true
+	a.refreshTopPlayedFilter()
+	a.tpCursor = undo.cursor
+	a.clampTopPlayedCursor()
+	a.keepTopPlayedCursorVisible()
+	a.statusMsg = fmt.Sprintf(T("stats_restored"), len(a.tpEntries))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return a.cmdRestorePlayStats(undo.entries)
+}
+
 // ── Filter ───────────────────────────────────────────────────────────────────
 
 // topPlayedViewLen returns the number of rows shown in the top-played overlay
@@ -274,6 +322,8 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		if len(a.tpEntries) == 0 {
 			return nil
 		}
+		entries := append([]store.PlayStatEntry(nil), a.tpEntries...)
+		savedCursor := a.tpCursor
 		a.tpEntries = nil
 		a.tpFiltered = nil
 		a.tpQuery = ""
@@ -281,9 +331,17 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.searchInput.Blur()
 		a.tpCursor = 0
 		a.ovlScrollRow = 0
+		a.undoTopPlay = &undoTopPlayed{
+			entries:   entries,
+			cursor:    savedCursor,
+			expected:  nil,
+			expiresAt: time.Now().Add(topPlayedUndoWindow),
+		}
 		a.statusMsg = T("stats_cleared")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a.cmdClearPlayStats()
+	case actionTopPlayedUndoClear:
+		return a.undoTopPlayedRestore()
 	}
 	return nil
 }

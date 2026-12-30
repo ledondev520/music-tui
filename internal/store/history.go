@@ -295,3 +295,39 @@ func (s *Store) ClearPlayStats() error {
 	}
 	return nil
 }
+
+// RestorePlayStats reinserts cumulative play-statistics rows with their
+// original counts and last-played timestamps in one transaction.  Existing
+// rows for the same track IDs are replaced; play_history is untouched.
+func (s *Store) RestorePlayStats(entries []PlayStatEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("restore stats begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, e := range entries {
+		if e.Track.ID == "" || e.PlayCount <= 0 {
+			continue
+		}
+		var lastNs int64
+		if !e.LastPlayedAt.IsZero() {
+			lastNs = e.LastPlayedAt.UnixNano()
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO track_stats(track_id, play_count, last_played_at) VALUES (?, ?, ?)
+			 ON CONFLICT(track_id) DO UPDATE SET
+			     play_count = excluded.play_count,
+			     last_played_at = excluded.last_played_at`,
+			e.Track.ID, e.PlayCount, lastNs,
+		); err != nil {
+			return fmt.Errorf("restore stats insert: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
