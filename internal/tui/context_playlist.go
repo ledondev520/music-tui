@@ -103,6 +103,18 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					a.syncPlaylistTrackMarquee()
 				}
 				return true, a.cmdMoveTrack(pl.ID, t.ID, delta)
+			case actionPlaylistShuffle:
+				pl := a.currentPlaylist()
+				if pl.ID == "" || len(a.plTracks) <= 1 {
+					return true, nil
+				}
+				if a.plFiltered != nil {
+					a.clearPlaylistSearch(false)
+				}
+				a.trackCursor = 0
+				a.statusMsg = fmt.Sprintf(T("playlist_shuffled"), len(a.plTracks))
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return true, a.cmdShufflePlaylist(pl.ID)
 			case actionPlaylistAddTrack:
 				// Open inline add-tracks search panel.
 				a.addingTracks = true

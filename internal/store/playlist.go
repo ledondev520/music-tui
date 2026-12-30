@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"math/rand"
 	"strings"
 	"time"
 
@@ -667,6 +668,82 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 		return fmt.Errorf("move track update: %w", err)
 	}
 	return tx.Commit()
+}
+
+// ShufflePlaylist shuffles the playlist's valid tracks into a random order and
+// rewrites their positions contiguously.
+func (s *Store) ShufflePlaylist(playlistID string) error {
+	return s.ShufflePlaylistWithRand(playlistID, rand.Intn)
+}
+
+// ShufflePlaylistWithRand is ShufflePlaylist with an injectable random source
+// intn(n) returning a value in [0, n).  A nil intn uses math/rand.Intn.
+// Playlists with fewer than two valid tracks or unknown IDs are no-ops.
+func (s *Store) ShufflePlaylistWithRand(playlistID string, intn func(int) int) error {
+	if intn == nil {
+		intn = rand.Intn
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("shuffle playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	ids, err := orderedValidTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	n := len(ids)
+	if n < 2 {
+		return nil
+	}
+	for i := n - 1; i > 0; i-- {
+		j := intn(i + 1)
+		if j < 0 || j > i {
+			j = i
+		}
+		ids[i], ids[j] = ids[j], ids[i]
+	}
+	stmt, err := tx.Prepare(
+		`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+	)
+	if err != nil {
+		return fmt.Errorf("shuffle playlist prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, playlistID, id); err != nil {
+			return fmt.Errorf("shuffle playlist update: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("shuffle playlist commit: %w", err)
+	}
+	return nil
+}
+
+// orderedValidTrackIDs returns the playlist's track IDs that still exist in
+// the library in position order.
+func orderedValidTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {
+	rows, err := tx.Query(`
+		SELECT pt.track_id FROM playlist_tracks pt
+		INNER JOIN tracks t ON t.id = pt.track_id
+		WHERE pt.playlist_id = ?
+		ORDER BY pt.position ASC, pt.rowid ASC
+	`, playlistID)
+	if err != nil {
+		return nil, fmt.Errorf("ordered valid track ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan ordered valid track id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // InsertTrackAt inserts trackID at display index position (0-based), shifting

@@ -1198,3 +1198,99 @@ func TestCreatePlaylistFromTrackIDsSkipsMissingAndDedups(t *testing.T) {
 		t.Fatalf("empty = %+v count=%d err=%v", empty, count, err)
 	}
 }
+
+func TestShufflePlaylistPermutationAndContiguous(t *testing.T) {
+	st := openTestStore(t)
+	var want []string
+	for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
+		want = append(want, id)
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Shuffle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range want {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Deterministic "random" source: reverse the order via Fisher-Yates.
+	calls := 0
+	seq := []int{0, 1, 2, 3, 4}
+	err = st.ShufflePlaylistWithRand(pl.ID, func(n int) int {
+		if calls >= len(seq) {
+			return 0
+		}
+		v := seq[calls]
+		calls++
+		if v >= n {
+			v = n - 1
+		}
+		return v
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != len(want) {
+		t.Fatalf("shuffled count = %d, want %d", len(tracks), len(want))
+	}
+	gotSet := map[string]bool{}
+	for _, tr := range tracks {
+		gotSet[tr.ID] = true
+	}
+	for _, id := range want {
+		if !gotSet[id] {
+			t.Fatalf("shuffle lost track %q", id)
+		}
+	}
+	// Positions are contiguous 0..n-1.
+	rows, err := st.db.Query(`SELECT position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var pos []int
+	for rows.Next() {
+		var p int
+		_ = rows.Scan(&p)
+		pos = append(pos, p)
+	}
+	if fmt.Sprint(pos) != "[0 1 2 3 4 5]" {
+		t.Fatalf("positions = %v, want 0..5", pos)
+	}
+	// Survives reload.
+	pls, _ := st.GetPlaylists()
+	_ = pls
+	tracks2, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks2) != len(want) {
+		t.Fatalf("reloaded count = %d", len(tracks2))
+	}
+}
+
+func TestShufflePlaylistNoops(t *testing.T) {
+	st := openTestStore(t)
+	// Unknown playlist.
+	if err := st.ShufflePlaylist("nope"); err != nil {
+		t.Fatalf("unknown shuffle err = %v", err)
+	}
+	empty, _ := st.CreatePlaylist("Empty")
+	if err := st.ShufflePlaylist(empty.ID); err != nil {
+		t.Fatalf("empty shuffle err = %v", err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/music/a.mp3", Title: "a"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	one, _ := st.CreatePlaylist("One")
+	_ = st.AddTrackToPlaylist(one.ID, "a", 0)
+	if err := st.ShufflePlaylist(one.ID); err != nil {
+		t.Fatalf("single shuffle err = %v", err)
+	}
+	tr, _ := st.GetPlaylistTracks(one.ID)
+	if len(tr) != 1 || tr[0].ID != "a" {
+		t.Fatalf("single shuffle changed playlist: %+v", tr)
+	}
+}

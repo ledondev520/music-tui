@@ -87,6 +87,7 @@
            │    ❮u❯             Undo remove  (5 seconds)                                │           
            │    ❮J❯             Move track down                                         │           
            │    ❮K❯             Move track up                                           │           
+           │    ❮S❯             Shuffle playlist order                                  │           
            │    ❮Enter❯         Confirm                                                 │           
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           
@@ -103,7 +104,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

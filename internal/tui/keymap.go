@@ -146,6 +146,7 @@ const (
 	actionPlaylistUndo         ActionID = "playlist.undo"
 	actionPlaylistMoveDown     ActionID = "playlist.move_down"
 	actionPlaylistMoveUp       ActionID = "playlist.move_up"
+	actionPlaylistShuffle      ActionID = "playlist.shuffle"
 	actionPlaylistListMoveDown ActionID = "playlist.list_move_down"
 	actionPlaylistListMoveUp   ActionID = "playlist.list_move_up"
 	actionPlaylistDuplicate    ActionID = "playlist.duplicate"
@@ -420,6 +421,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 40,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 39,
+		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistShuffle, []string{"S"}, "S", "S", "hint_shuffle", "action_playlist_shuffle", groupObject, 38,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
 		allScopes(scopePlaylistList)),

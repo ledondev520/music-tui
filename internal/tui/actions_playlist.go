@@ -228,6 +228,21 @@ func (a *App) cmdMoveTrack(playlistID, trackID string, delta int) tea.Cmd {
 	}
 }
 
+// cmdShufflePlaylist shuffles playlistID's track order and reloads its tracks.
+func (a *App) cmdShufflePlaylist(playlistID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if err := a.st.ShufflePlaylist(playlistID); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdInsertTrackAt restores a removed track at its original position.
 func (a *App) cmdInsertTrackAt(playlistID, trackID string, position int) tea.Cmd {
 	return func() tea.Msg {
