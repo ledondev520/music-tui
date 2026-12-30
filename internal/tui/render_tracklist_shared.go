@@ -76,10 +76,37 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			if gap < 1 {
 				gap = 1
 			}
-			sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation+
-				strings.Repeat(" ", gap)+playStatus, innerW) + "\n")
+			lineW := usedW + gap + strWidth(playStatus)
+			if lineW <= innerW && !strings.ContainsAny(title, "\n\t\r") &&
+				!strings.ContainsAny(countText, "\n\t\r") &&
+				!strings.ContainsAny(filterChip, "\n\t\r") &&
+				!strings.ContainsAny(rightAnnotation, "\n\t\r") &&
+				!strings.ContainsAny(playStatus, "\n\t\r") {
+				sb.WriteString(title)
+				sb.WriteString(count)
+				sb.WriteString(filterChip)
+				sb.WriteString(rightAnnotation)
+				writeSpaces(&sb, gap)
+				sb.WriteString(playStatus)
+			} else {
+				sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation+
+					strings.Repeat(" ", gap)+playStatus, innerW))
+			}
+			sb.WriteByte('\n')
 		} else {
-			sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation, innerW) + "\n")
+			if innerW > 0 && strWidth(title)+strWidth(countText)+strWidth(filterChip)+strWidth(rightAnnotation) <= innerW &&
+				!strings.ContainsAny(title, "\n\t\r") &&
+				!strings.ContainsAny(countText, "\n\t\r") &&
+				!strings.ContainsAny(filterChip, "\n\t\r") &&
+				!strings.ContainsAny(rightAnnotation, "\n\t\r") {
+				sb.WriteString(title)
+				sb.WriteString(count)
+				sb.WriteString(filterChip)
+				sb.WriteString(rightAnnotation)
+			} else {
+				sb.WriteString(clipToWidth(title+count+filterChip+rightAnnotation, innerW))
+			}
+			sb.WriteByte('\n')
 		}
 	}
 	sb.WriteString(panelDividerRow(innerW))

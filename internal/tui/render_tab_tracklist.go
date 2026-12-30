@@ -52,7 +52,9 @@ func (a *App) renderTabBar() string {
 	}
 
 	var sb strings.Builder
-	sb.Grow(a.W + 64)
+	if a.W > 0 {
+		sb.Grow(a.W + 64)
+	}
 	lineW := 0
 	for _, t := range tabs {
 		sep := ""
@@ -85,7 +87,7 @@ func (a *App) renderTabBar() string {
 	}
 	// Pad remaining width so the tab bar spans the full terminal width.
 	if pad := a.W - lineW; pad > 0 {
-		sb.WriteString(strings.Repeat(" ", pad))
+		writeSpaces(&sb, pad)
 	}
 	return sb.String()
 }

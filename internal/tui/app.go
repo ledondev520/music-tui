@@ -115,6 +115,18 @@ type App struct {
 	// isFavorite caches whether the currently playing track is in the
 	// Favorites playlist.  Updated on track change and after Like/Unlike.
 	isFavorite bool
+
+	// ── Cached track-list contexts ───────────────────────────────────────────
+	// The contexts' closures dereference App state at call time, so a single
+	// value per tab is valid for the App's lifetime; caching avoids
+	// rebuilding the closures on every frame.
+	cachedLocalCtx    TrackListContext
+	localCtxReady     bool
+	cachedPlaylistCtx TrackListContext
+	playlistCtxReady  bool
+
+	// ── Scratch slices for key hints ─────────────────────────────────────────
+	hintsScratch [8]keyHint
 }
 
 // Cleanup saves the current session state to the database and removes

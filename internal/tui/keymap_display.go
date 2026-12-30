@@ -94,7 +94,7 @@ func (a *App) shortHints(s Scope) []keyHint {
 	if !ok {
 		return nil
 	}
-	var out []keyHint
+	out := a.hintsScratch[:0]
 	for i, action := range slots {
 		if action == "" {
 			continue
@@ -142,6 +142,9 @@ func dropShortHints(hints []keyHint, hintWidth func(keyHint) int, available int)
 	total := 0
 	for _, h := range hints {
 		total += hintWidth(h)
+	}
+	if total <= available {
+		return hints
 	}
 	kept := append([]keyHint(nil), hints...)
 	for total > available {

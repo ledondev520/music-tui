@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Cached track-list contexts and hint scratch, header fast path** — local/playlist contexts and short-hint slices are reused across frames and fitting track-list headers write straight into the panel builder (`BenchmarkViewNormal10K`: ~66 -> ~55 allocs/op).
 - **Typed render caches, stack border measuring and split-free height clipping** — border/divider caches use int-keyed maps, `renderPanelBorder` measures lines into a stack buffer and `clipToTerminalHeight` scans newlines (`BenchmarkViewNormal10K`: ~71 -> ~66 allocs/op, ~120us -> ~117us; `BenchmarkViewFullscreen10K`: ~201 -> ~175 allocs).
 - **Track rows fitted in place** — plain track rows and add-tracks results now write format, duration, album, artist and title directly into the panel builder, avoiding per-row cell strings (`BenchmarkViewNormal10K`: ~191 -> ~71 allocs/op in the test profile).
 - **Allocation-free time and volume formatting** — `formatTimePair`, `writeDuration` and `formatVolumePercent` replace `fmt.Sprintf` and intermediate duration strings in the player panels and track rows (`BenchmarkViewNormal10K`: ~229 -> ~191 allocs/op).

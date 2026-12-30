@@ -11,7 +11,11 @@ import (
 // renderSharedTrackList / handleSharedTrackListKey produce behaviour
 // identical to the original renderTrackList / handleNormalKey.
 func (a *App) localTrackListCtx() TrackListContext {
-	return TrackListContext{
+	if a.localCtxReady {
+		return a.cachedLocalCtx
+	}
+	a.localCtxReady = true
+	a.cachedLocalCtx = TrackListContext{
 		// ── Data ─────────────────────────────────────────────────────────
 		Count: a.filteredLen,
 		TrackAt: func(pos int) library.Track {
@@ -79,4 +83,5 @@ func (a *App) localTrackListCtx() TrackListContext {
 
 		EmptyHints: []ActionID{actionSettingsOpen},
 	}
+	return a.cachedLocalCtx
 }

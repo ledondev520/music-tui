@@ -14,7 +14,11 @@ import (
 // engine so that every shared registry action works identically inside
 // a playlist without any extra code.
 func (a *App) playlistTrackCtx() TrackListContext {
-	return TrackListContext{
+	if a.playlistCtxReady {
+		return a.cachedPlaylistCtx
+	}
+	a.playlistCtxReady = true
+	a.cachedPlaylistCtx = TrackListContext{
 		// ── Data ─────────────────────────────────────────────────────────
 		Count: func() int {
 			return len(a.plTracks)
@@ -143,4 +147,5 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		EmptyMsg:   "playlist_tracks_empty",
 		EmptyHints: []ActionID{actionPlaylistAddTrack},
 	}
+	return a.cachedPlaylistCtx
 }
