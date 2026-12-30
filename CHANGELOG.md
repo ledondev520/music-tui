@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Help overlay rows written directly** — `renderHelpOverlay` writes the title, binding chips, section headings and close hint straight into small builders for TrueColor and Ascii instead of `ansiStyled` concatenations, keeping the quantised-profile fallback.
 - **Status-bar queue chip without `fmt`** — the queue-count chip uses the split count template and `writeIntBytes` for the common single-`%d` localized template instead of `fmt.Sprintf` per frame (verified against the format output for both languages and queue sizes 0–1000).
 - **Settings section headers written directly** — `renderSettingsOverlay` builds each `── label ──` section header in one pre-sized builder for TrueColor and Ascii instead of `ansiStyled` concatenation with a repeated `─` string (`BenchmarkRenderSettingsOverlay`: 48 → 43 allocs/op).
 - **Settings active row painted directly** — `settingsRowLine` writes the TrueColor surface0 segments (line and trailing padding) into one builder instead of two `ansiStyled` allocations and a `strings.Repeat` padding string.

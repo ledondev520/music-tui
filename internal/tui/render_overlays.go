@@ -131,12 +131,42 @@ func (a *App) renderHelpOverlay() string {
 	}
 
 	div := dividerRow(innerW, overlay0)
+	profile := lipgloss.ColorProfile().Name()
+	fast := profile == "TrueColor" || profile == "Ascii"
+	tc := profile == "TrueColor"
+
+	styledRow := func(b *strings.Builder, s, fg string) {
+		if tc {
+			writeStyled(b, fg, "", false, s)
+			return
+		}
+		if fast {
+			b.WriteString(s)
+			return
+		}
+		b.WriteString(ansiStyled(s, fg, "", false))
+	}
+
 	titleRows := []string{
-		ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true),
+		func() string {
+			if fast {
+				var b strings.Builder
+				b.Grow(len(T("help_title")) + 48)
+				if tc {
+					writeStyledOpen(&b, mauve, "", true)
+				}
+				b.WriteString(iconWithSpace(iconHelp()))
+				b.WriteString(T("help_title"))
+				if tc {
+					b.WriteString("\x1b[0m")
+				}
+				return b.String()
+			}
+			return ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true)
+		}(),
 		div,
 	}
 
-	tc := lipgloss.ColorProfile().Name() == "TrueColor"
 	renderBinding := func(h keyHint) string {
 		action := h.label
 		if strWidth(action) > actionW {
@@ -151,7 +181,15 @@ func (a *App) renderHelpOverlay() string {
 		rb.Grow(2 + chipW + pad + 2 + len(action) + 32)
 		rb.WriteString("  ")
 		if tc {
-			writeStyled(&rb, lavender, "", true, "❮", h.key, "❯")
+			writeStyledOpen(&rb, lavender, "", true)
+			rb.WriteString("❮")
+			rb.WriteString(h.key)
+			rb.WriteString("❯")
+			rb.WriteString("\x1b[0m")
+		} else if fast {
+			rb.WriteString("❮")
+			rb.WriteString(h.key)
+			rb.WriteString("❯")
 		} else {
 			rb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
 		}
@@ -160,7 +198,11 @@ func (a *App) renderHelpOverlay() string {
 		}
 		rb.WriteString("  ")
 		if tc {
-			writeStyled(&rb, text, "", false, action)
+			writeStyledOpen(&rb, text, "", false)
+			rb.WriteString(action)
+			rb.WriteString("\x1b[0m")
+		} else if fast {
+			rb.WriteString(action)
 		} else {
 			rb.WriteString(ansiStyled(action, text, "", false))
 		}
@@ -169,15 +211,30 @@ func (a *App) renderHelpOverlay() string {
 
 	var bodyRows []string
 	for _, sec := range a.helpSectionsRendered(a.currentContextScope()) {
-		bodyRows = append(bodyRows, ansiStyled("  "+sec.title, overlay0, "", false))
+		if fast {
+			var b strings.Builder
+			b.Grow(len(sec.title) + 64)
+			styledRow(&b, "  "+sec.title, overlay0)
+			bodyRows = append(bodyRows, b.String())
+		} else {
+			bodyRows = append(bodyRows, ansiStyled("  "+sec.title, overlay0, "", false))
+		}
 		for _, row := range sec.rows {
 			bodyRows = append(bodyRows, renderBinding(row))
 		}
 		bodyRows = append(bodyRows, "")
 	}
 
-	hintRows := []string{"", a.renderFooterChips(scopeOverlayHelp),
-		ansiStyled("  "+T("help_close_key"), overlay0, "", false)}
+	var closeHint string
+	if fast {
+		var b strings.Builder
+		b.Grow(len(T("help_close_key")) + 64)
+		styledRow(&b, "  "+T("help_close_key"), overlay0)
+		closeHint = b.String()
+	} else {
+		closeHint = ansiStyled("  "+T("help_close_key"), overlay0, "", false)
+	}
+	hintRows := []string{"", a.renderFooterChips(scopeOverlayHelp), closeHint}
 
 	return a.renderScrollableOverlay(titleRows, bodyRows, hintRows, innerW)
 }
