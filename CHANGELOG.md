@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Collapsed play status written in one builder** — `buildCollapsedPlayStatus` writes the mode icon, title, separator+artist and time segments straight into one pre-sized builder for TrueColor and Ascii when the title fits, falling back to the legacy path for marquee-overflow and quantised profiles (verified equal across profiles by `TestCollapsedPlayStatusDirectMatchesLegacy`).
 - **Search input read once per track-list frame** — `renderSharedTrackList` snapshots `TrimSpace(searchInput.Value())` once and reuses it for the filter chip and empty-search state instead of copying the textinput rune buffer twice.
 - **Normal frame joined directly when blocks span the full width** — when the tab bar, body and status bar each already occupy `a.W` columns and `topPad` is zero, `renderUnclipped` concatenates them with newlines instead of running the `joinVerticalLeft` measurement and padding copy.
 - **Panel border builder sized from measured rows** — `renderPanelBorder` estimates its output bytes from the measured line widths, padding, side-edge bytes and border lines instead of the coarse `(innerW+2)*rows*2` guess (`BenchmarkViewNormal10K`: ~46.5KB → ~38.1KB/op; `BenchmarkViewFullscreen10K`: ~61.5KB → ~53.8KB/op; `BenchmarkRenderAddTracksPanel`: ~16.8KB → ~12.7KB/op).

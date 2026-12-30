@@ -188,6 +188,71 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 		return ansiStyled(strings.TrimRight(tStr, " "), blue, "", true)
 	}
 
+	// Pick the variant first so the common TrueColor/Ascii cases can write the
+	// whole status line straight into one pre-sized builder.
+	textAvail := 0
+	showTime := false
+	modeOnly := false
+	switch {
+	case availW-modeW-timeW >= textNatW:
+		textAvail = availW - modeW - timeW
+		showTime = true
+	case availW-modeW >= textNatW:
+		textAvail = availW - modeW
+	case availW-modeW >= 1:
+		textAvail = availW - modeW
+	case availW >= modeCols:
+		modeOnly = true
+	default:
+		return ""
+	}
+	profile := lipgloss.ColorProfile().Name()
+	if (profile == "TrueColor" || profile == "Ascii") &&
+		(modeOnly || titleNatW <= textAvail) {
+		tc := profile == "TrueColor"
+		showArtist := !modeOnly && artistNatW > 0 && titleNatW+sepW+artistNatW <= textAvail
+		var sb strings.Builder
+		sb.Grow(len(modeRune) + len(a.mqTitle.text) + len(a.mqArtist.text) + len(timeStr) + 96)
+		if tc {
+			writeStyledOpen(&sb, mauve, "", true)
+		}
+		sb.WriteString(modeRune)
+		if tc {
+			sb.WriteString("\x1b[0m")
+		}
+		if !modeOnly {
+			sb.WriteByte(' ')
+			if tc {
+				writeStyledOpen(&sb, blue, "", true)
+			}
+			sb.WriteString(a.mqTitle.text)
+			if tc {
+				sb.WriteString("\x1b[0m")
+			}
+			if showArtist {
+				if tc {
+					writeStyledOpen(&sb, overlay0, "", false)
+				}
+				sb.WriteString(sep)
+				sb.WriteString(a.mqArtist.text)
+				if tc {
+					sb.WriteString("\x1b[0m")
+				}
+			}
+			if showTime {
+				sb.WriteByte(' ')
+				if tc {
+					writeStyledOpen(&sb, overlay0, "", false)
+				}
+				sb.WriteString(timeStr)
+				if tc {
+					sb.WriteString("\x1b[0m")
+				}
+			}
+		}
+		return sb.String()
+	}
+
 	// Variant 1: mode + title[+artist] + time
 	if availW-modeW-timeW >= textNatW {
 		return modeStr + " " + renderBlock(availW-modeW-timeW) +
