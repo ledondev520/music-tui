@@ -71,6 +71,7 @@
            │                                                                            │           
            │    ── Playlists ─────────────────────────────                              │           
            │    ❮Enter❯         Open playlist                                           │           
+           │    ❮P❯             Play playlist from top                                  │           
            │    ❮N❯             New playlist                                            │           
            │    ❮F2❯            Rename playlist                                         │           
            │    ❮d❯             Delete playlist                                         │           
@@ -105,7 +106,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

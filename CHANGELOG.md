@@ -13,6 +13,7 @@ a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [
 ## [Unreleased]
 
 ### Added
+- **Play a whole playlist from the playlist list** — `P` (`playlist.play`) loads the selected playlist as the playback list and starts from its first valid track without leaving the list level; an active list filter is cleared first, and empty playlists report an error without changing playback.
 - **Queue a whole playlist from the playlist list** — `I` (`queue.playlist_append`) appends the selected playlist's valid tracks to the queue tail and `H` (`queue.playlist_play_next`) prepends them in playlist order; tracks already queued or missing from the library are skipped, filtered lists act on the real playlist, and status messages report the count, an all-queued state, or an empty playlist.
 - **Lazy queue overlay durations** — `renderQueueOverlay` measures the duration column without formatting hidden rows and writes visible-row durations from a stack buffer (`writeDuration`), dropping `BenchmarkRenderQueueOverlay200` from ~245 to 44 allocs/op with identical output.
 - **Faster playlist list rendering** — `renderPlaylistListLevel` writes TrueColor/Ascii rows straight into the panel builder instead of a per-row scratch `strings.Builder`, and `writeFitWidthLeftRow` writes printable-ASCII truncation without an intermediate string; `BenchmarkRenderPlaylistListLevel` drops from ~126 to 6 allocs/op with byte-identical output.

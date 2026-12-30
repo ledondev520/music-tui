@@ -117,6 +117,19 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			return nil
 		}
 		return a.cmdExportPlaylist(pl.ID, a.playlistDisplayName(pl))
+	case actionPlaylistPlay:
+		pl := a.currentPlaylist()
+		if pl.ID == "" {
+			return nil
+		}
+		// Clear any active list filter and pin the cursor, then play the
+		// whole playlist from its first valid track without leaving the list.
+		a.plListFiltered = nil
+		a.plListQuery = ""
+		a.plListAnchor = 0
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
+		return a.cmdPlayPlaylist(pl.ID, 0)
 	case actionPlaylistDuplicate:
 		pl := a.currentPlaylist()
 		if pl.ID == "" {
