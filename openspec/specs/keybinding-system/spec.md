@@ -95,13 +95,19 @@
 
 ### Requirement: 四层键位提示
 
-状态栏 SHALL 最多显示 6 个 chip，按 `?`、主操作、导航、播放、上下文动作、退出六槽固定排列；窄终端 SHALL 按上下文动作、播放、导航的顺序丢弃，`?`、主操作与退出 SHALL 始终保留。浮层 footer SHALL 显示 2-4 个 chip 且 `Esc` 永远最后。帮助浮层 SHALL 分五区，当前上下文区置首。README SHALL 由注册表生成。
+状态栏 SHALL 最多显示 6 个 chip，按 `?`、主操作、导航、播放、上下文动作、退出六槽固定排列；窄终端 SHALL 按上下文动作、播放、导航的顺序丢弃，`?`、主操作与退出 SHALL 始终保留。浮层 footer SHALL 显示 2-4 个 chip 且 `Esc` 永远最后；队列浮层非空时 footer SHALL 依次为播放选中、移动、移除与关闭（单项队列省略移动，空队列仅关闭）。帮助浮层 SHALL 分五区，当前上下文区置首。README SHALL 由注册表生成。
 
 #### Scenario: 窄终端丢弃顺序
 
 - **WHEN** 终端宽度不足以显示全部 6 个 chip
 - **THEN** 先丢弃上下文动作 chip，再丢弃播放 chip，最后丢弃导航 chip
 - **AND** `?`、主操作与退出 chip 保持可见
+
+#### Scenario: 队列浮层 footer 槽位
+
+- **WHEN** 队列浮层打开且队列至少有 2 项
+- **THEN** footer 最多显示 4 个 chip：播放选中、移动、移除与关闭
+- **AND** 关闭（Esc）位于最后
 
 #### Scenario: 页面不显示未绑定键
 

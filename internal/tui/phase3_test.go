@@ -304,3 +304,19 @@ func TestQueueFooterOffersPlayWhenNonEmpty(t *testing.T) {
 		t.Fatal("non-empty queue footer missing play hint")
 	}
 }
+
+func TestQueueFooterChipCountWithinBounds(t *testing.T) {
+	for _, n := range []int{0, 1, 2, 5} {
+		a := testApp()
+		for i := 0; i < n; i++ {
+			a.ids = append(a.ids, fmt.Sprintf("q%d", i))
+		}
+		hints := a.footerHints(scopeOverlayQueue)
+		if len(hints) > 4 {
+			t.Errorf("queue with %d items footer has %d chips, want <= 4", n, len(hints))
+		}
+		if len(hints) > 0 && hints[len(hints)-1].action != actionQueueClose {
+			t.Errorf("queue with %d items last chip = %s, want close", n, hints[len(hints)-1].action)
+		}
+	}
+}

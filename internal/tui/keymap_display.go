@@ -36,7 +36,7 @@ var shortSlots = map[Scope][]ActionID{
 
 // footerSlots is the T2 template. The cancel action is always last.
 var footerSlots = map[Scope][]ActionID{
-	scopeOverlayQueue:          {actionQueuePlaySel, actionQueueMoveDown, actionQueueRemove, actionQueueClear, actionQueueClose},
+	scopeOverlayQueue:          {actionQueuePlaySel, actionQueueMoveDown, actionQueueRemove, actionQueueClose},
 	scopeOverlayAddList:        {actionConfirm, actionPlaylistNew, actionCancel},
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},
 	scopeConfirm:               {actionDeleteConfirm, actionCancel},
@@ -124,7 +124,7 @@ func (a *App) footerHints(s Scope) []keyHint {
 		case 0:
 			actions = []ActionID{actionQueueClose}
 		case 1:
-			actions = []ActionID{actionQueuePlaySel, actionQueueRemove, actionQueueClear, actionQueueClose}
+			actions = []ActionID{actionQueuePlaySel, actionQueueRemove, actionQueueClose}
 		}
 	}
 	var out []keyHint
