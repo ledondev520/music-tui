@@ -648,7 +648,11 @@ needClip:
 }
 
 func (a *App) render() string {
-	return a.clipToTerminalHeight(a.clipToTerminal(a.renderUnclipped()))
+	frame, widthSafe := a.renderUnclippedWidthSafe()
+	if widthSafe {
+		return a.clipToTerminalHeight(frame)
+	}
+	return a.clipToTerminalHeight(a.clipToTerminal(frame))
 }
 
 // clipToTerminalHeight truncates a rendered frame to at most a.H lines.  It is
@@ -679,7 +683,10 @@ func (a *App) clipToTerminalHeight(s string) string {
 	return s[:cut]
 }
 
-func (a *App) renderUnclipped() string {
+// renderUnclippedWidthSafe renders the frame and reports whether every line
+// is already known to fit within a.W columns (so the terminal-width clip pass
+// can be skipped).
+func (a *App) renderUnclippedWidthSafe() (string, bool) {
 	a.framePlayback = a.snapshotPlayback()
 
 	// Overlays are rendered above every view, including fullscreen. The key
@@ -687,22 +694,22 @@ func (a *App) renderUnclipped() string {
 	// always be closed with the cancel action.
 	switch a.activeOvl {
 	case overlayHelp:
-		return a.renderHelpOverlay()
+		return a.renderHelpOverlay(), false
 	case overlayInfo:
-		return a.renderInfoOverlay()
+		return a.renderInfoOverlay(), false
 	case overlaySettings:
-		return a.renderSettingsOverlay()
+		return a.renderSettingsOverlay(), false
 	case overlayAddToPlaylist:
-		return a.renderAddToPlaylistOverlay()
+		return a.renderAddToPlaylistOverlay(), false
 	case overlayDeletePlaylist:
-		return a.renderDeletePlaylistOverlay()
+		return a.renderDeletePlaylistOverlay(), false
 	case overlayQueue:
-		return a.renderQueueOverlay()
+		return a.renderQueueOverlay(), false
 	}
 
 	// Fullscreen player replaces everything except status bar.
 	if a.currentView == viewFullscreen {
-		return a.renderFullscreen()
+		return a.renderFullscreen(), false
 	}
 
 	tab := a.renderTabBar()
@@ -720,10 +727,17 @@ func (a *App) renderUnclipped() string {
 		sb.WriteString(body)
 		sb.WriteByte('\n')
 		sb.WriteString(status)
-		return sb.String()
+		return sb.String(), true
 	}
 	return strings.Repeat("\n", topPad) +
-		joinVerticalLeft(tab, body, status)
+		joinVerticalLeft(tab, body, status), false
+}
+
+// renderUnclipped renders the full frame without terminal clipping.  Used by
+// tests and callers that need the raw frame.
+func (a *App) renderUnclipped() string {
+	frame, _ := a.renderUnclippedWidthSafe()
+	return frame
 }
 
 // blockLinesWidth reports whether every line in s has display width w.
