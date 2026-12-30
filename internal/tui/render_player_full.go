@@ -51,7 +51,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 				textW += strWidth(p)
 			}
 			if artistOK && albumOK && textW <= w {
-				return a.buildFullPlayerContentDirect(w, h, parts[:nParts], textW)
+				return a.buildFullPlayerContentDirect(w, h, parts[:nParts], textW, profile)
 			}
 		}
 	}
@@ -61,7 +61,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 // buildFullPlayerContentDirect writes every fullscreen player row straight
 // into one pre-sized builder, padded to w columns and vertically centred in
 // one pass.  Callers have already verified the marquees and controls fit.
-func (a *App) buildFullPlayerContentDirect(w, h int, parts []string, textW int) string {
+func (a *App) buildFullPlayerContentDirect(w, h int, parts []string, textW int, profile string) string {
 	const belowRows = 9
 	const coverPad = 2
 	coverAvailRows := h - belowRows - coverPad
@@ -90,9 +90,9 @@ func (a *App) buildFullPlayerContentDirect(w, h int, parts []string, textW int) 
 	writeCenteredGradientText(&content, a.mqTitle.FittedWindow(avail), avail)
 	content.WriteByte(' ')
 	content.WriteByte('\n')
-	writeMarqueeCentered(&content, a.mqArtist, avail, w, subtext0)
+	writeMarqueeCenteredProfile(&content, a.mqArtist, avail, w, subtext0, profile)
 	content.WriteByte('\n')
-	writeMarqueeCentered(&content, a.mqAlbum, avail, w, overlay1)
+	writeMarqueeCenteredProfile(&content, a.mqAlbum, avail, w, overlay1, profile)
 
 	// Blank row + progress bar + time.
 	content.WriteByte('\n')

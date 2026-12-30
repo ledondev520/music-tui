@@ -250,13 +250,18 @@ func colSlice(s string, start, width int) string {
 // overflowing or empty marquees, tabs/CRs, or target width narrower than
 // the text).
 func writeMarqueeCentered(sb *strings.Builder, m *Marquee, innerW, outerW int, fg string) bool {
+	return writeMarqueeCenteredProfile(sb, m, innerW, outerW, fg, lipgloss.ColorProfile().Name())
+}
+
+// writeMarqueeCenteredProfile is writeMarqueeCentered with the active
+// lipgloss colour profile name resolved once by the caller.
+func writeMarqueeCenteredProfile(sb *strings.Builder, m *Marquee, innerW, outerW int, fg, profile string) bool {
 	if innerW < 0 {
 		innerW = 0
 	}
 	if m.text == "" || strings.ContainsAny(m.text, "\t\r") {
 		return false
 	}
-	profile := lipgloss.ColorProfile().Name()
 	if profile != "TrueColor" && profile != "Ascii" {
 		return false
 	}

@@ -57,7 +57,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 				textW += strWidth(p)
 			}
 			if metaOK && textW <= w {
-				return a.buildMiniLyricsContentDirect(w, h, parts[:nParts], textW)
+				return a.buildMiniLyricsContentDirect(w, h, parts[:nParts], textW, profile)
 			}
 		}
 	}
@@ -67,7 +67,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 // buildMiniLyricsContentDirect writes every mini lyrics row straight into a
 // single pre-sized builder, matching joinVerticalCenter over width-padded
 // rows.  Callers have already verified the meta marquee and controls fit.
-func (a *App) buildMiniLyricsContentDirect(w, h int, parts []string, textW int) string {
+func (a *App) buildMiniLyricsContentDirect(w, h int, parts []string, textW int, profile string) string {
 	const belowRows = 9
 	const topPadRows = 1
 	lyricsH := h - belowRows - topPadRows
@@ -124,7 +124,7 @@ func (a *App) buildMiniLyricsContentDirect(w, h int, parts []string, textW int) 
 	content.WriteByte(' ')
 	content.WriteByte('\n')
 	content.WriteByte(' ')
-	writeMarqueeCentered(&content, a.mqMeta, metaAvail, 0, subtext0)
+	writeMarqueeCenteredProfile(&content, a.mqMeta, metaAvail, 0, subtext0, profile)
 	content.WriteByte(' ')
 
 	// Blank row + progress bar + time.

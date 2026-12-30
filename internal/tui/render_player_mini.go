@@ -35,7 +35,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 				textW += strWidth(p)
 			}
 			if metaOK && textW <= w {
-				return a.buildMiniPlayerContentDirect(w, h, parts[:nParts], textW)
+				return a.buildMiniPlayerContentDirect(w, h, parts[:nParts], textW, profile)
 			}
 		}
 	}
@@ -47,7 +47,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 // instead of assembling per-row builders and joining them vertically.
 // Callers must have verified that the meta marquee fits and the controls
 // fit within w for the TrueColor or Ascii profile.
-func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int) string {
+func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int, profile string) string {
 	const belowRows = 12
 	const coverPad = 2
 	coverAvailRows := h - belowRows - coverPad
@@ -83,7 +83,7 @@ func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int) 
 	// Meta marquee centred in the w-2 meta column.
 	content.WriteByte('\n')
 	content.WriteByte(' ')
-	writeMarqueeCentered(&content, a.mqMeta, metaAvail, 0, subtext0)
+	writeMarqueeCenteredProfile(&content, a.mqMeta, metaAvail, 0, subtext0, profile)
 	content.WriteByte(' ')
 
 	// Blank row + divider.
