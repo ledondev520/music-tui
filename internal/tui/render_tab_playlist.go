@@ -330,6 +330,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		sb.Grow((end - start) * (innerW + 64))
 	}
 	checkIcon := ""
+	profile := lipgloss.ColorProfile().Name()
 	for i := start; i < end; i++ {
 		idx := results[i]
 		if idx < 0 || idx >= len(a.tracks) {
@@ -352,9 +353,9 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			}
 		}
 		if isSelected {
-			writeRowPlain(sb, leftIcon, t, midAvail, rightColW, text, surface0, true)
+			writeRowPlainProfile(sb, profile, leftIcon, t, midAvail, rightColW, text, surface0, true)
 		} else {
-			writeRowPlain(sb, leftIcon, t, midAvail, rightColW, subtext0, "", false)
+			writeRowPlainProfile(sb, profile, leftIcon, t, midAvail, rightColW, subtext0, "", false)
 		}
 		sb.WriteByte('\n')
 	}

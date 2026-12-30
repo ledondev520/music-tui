@@ -2224,7 +2224,13 @@ func writeSelectedMarqueeRow(b *strings.Builder, icon string, m *Marquee, t libr
 }
 
 func writeRowPlain(b *strings.Builder, prefix string, t library.Track, midW, rightW int, fg, bg string, bold bool) {
-	switch lipgloss.ColorProfile().Name() {
+	writeRowPlainProfile(b, lipgloss.ColorProfile().Name(), prefix, t, midW, rightW, fg, bg, bold)
+}
+
+// writeRowPlainProfile is writeRowPlain with a pre-resolved color profile
+// name, so row loops can avoid a profile lookup per row.
+func writeRowPlainProfile(b *strings.Builder, profile, prefix string, t library.Track, midW, rightW int, fg, bg string, bold bool) {
+	switch profile {
 	case "TrueColor":
 		if fg != "" || bg != "" || bold {
 			writeStyledOpen(b, fg, bg, bold)
