@@ -99,7 +99,8 @@ func (a *App) getCoverArt(maxOuterCols, maxOuterRows int) string {
 	if len(coverData) == 0 {
 		return a.cachedPlaceholder(outerCols, outerRows)
 	}
-	if a.coverRendered != "" && a.coverW == outerCols && !a.coverPlaceholder {
+	prof := profileID()
+	if a.coverRendered != "" && a.coverW == outerCols && a.coverProfile == prof && !a.coverPlaceholder {
 		return a.coverRendered
 	}
 
@@ -109,6 +110,7 @@ func (a *App) getCoverArt(maxOuterCols, maxOuterRows int) string {
 	}
 	a.coverRendered = rendered
 	a.coverW = outerCols
+	a.coverProfile = prof
 	a.coverPlaceholder = false
 	return a.coverRendered
 }
@@ -116,12 +118,14 @@ func (a *App) getCoverArt(maxOuterCols, maxOuterRows int) string {
 // cachedPlaceholder returns the no-art placeholder, reusing the previous
 // string when the box size has not changed.
 func (a *App) cachedPlaceholder(outerCols, outerRows int) string {
-	if a.coverRendered != "" && a.coverW == outerCols && a.coverPlaceholder {
+	prof := profileID()
+	if a.coverRendered != "" && a.coverW == outerCols && a.coverProfile == prof && a.coverPlaceholder {
 		return a.coverRendered
 	}
 	placeholder := buildCoverPlaceholderSized(outerCols, outerRows)
 	a.coverRendered = placeholder
 	a.coverW = outerCols
+	a.coverProfile = prof
 	a.coverPlaceholder = true
 	return placeholder
 }

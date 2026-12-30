@@ -118,6 +118,7 @@ type App struct {
 	// Invalidated whenever the track changes or the box size changes.
 	coverRendered    string
 	coverW           int  // outerCols value used to produce coverRendered
+	coverProfile     int  // profileID() used to produce coverRendered
 	coverPlaceholder bool // true when coverRendered is the no-art placeholder
 
 	// restoreLocalCursor is the persisted Local tab cursor read at startup;

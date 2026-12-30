@@ -363,22 +363,13 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 		leftIcon := "  "
 		if inPlaylist(t.ID) {
 			if isSelected {
-				// Use fgColorBold (no trailing reset) so the selection background
-				// fills the entire row, including the checkmark icon column.
-				// In Ascii no SGR is emitted (matching ansiStyled's colourless
-				// output, so the panel border direct path stays eligible).
-				if profile == "Ascii" {
-					leftIcon = iconCheck() + " "
-				} else {
-					leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
-				}
+				// fgColorBoldBg has no trailing reset so the selection background
+				// fills the entire row; it returns plain text in Ascii, keeping
+				// the direct border path eligible.
+				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
 			} else {
 				if checkIcon == "" {
-					if profile == "Ascii" {
-						checkIcon = iconCheck() + " "
-					} else {
-						checkIcon = fgColorBold(iconCheck(), mauve) + " "
-					}
+					checkIcon = fgColorBold(iconCheck(), mauve) + " "
 				}
 				leftIcon = checkIcon
 			}

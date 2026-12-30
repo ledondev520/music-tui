@@ -9,6 +9,8 @@ import (
 	_ "image/jpeg" // register JPEG decoder for image.Decode
 	_ "image/png"  // register PNG decoder for image.Decode
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // renderCoverArt converts raw image bytes (JPEG, PNG or GIF) into a coloured
@@ -112,8 +114,14 @@ func renderCoverArt(data []byte, maxW, maxH int) string {
 	leftPad := strings.Repeat(" ", padLeft)
 	rightPad := strings.Repeat(" ", padRight)
 
+	plain := lipgloss.ColorProfile().Name() == "Ascii"
+
 	var sb strings.Builder
-	sb.Grow((padTop+rows)*(cols*20+1) + padTop)
+	if plain {
+		sb.Grow((padTop+rows)*maxW + padTop)
+	} else {
+		sb.Grow((padTop+rows)*(cols*20+1) + padTop)
+	}
 
 	blankLine := strings.Repeat(" ", maxW)
 	for i := 0; i < padTop; i++ {
@@ -127,6 +135,16 @@ func renderCoverArt(data []byte, maxW, maxH int) string {
 
 		sb.WriteString(leftPad)
 		for col := 0; col < cols; col++ {
+			if plain {
+				// No-colour profile: same half-block layout without SGR;
+				// transparent cells become a blank space.
+				if scaled.NRGBAAt(col, topY).A > 0 || scaled.NRGBAAt(col, botY).A > 0 {
+					sb.WriteString("▀")
+				} else {
+					sb.WriteByte(' ')
+				}
+				continue
+			}
 			top := scaled.NRGBAAt(col, topY)
 			bot := scaled.NRGBAAt(col, botY)
 
@@ -139,7 +157,9 @@ func renderCoverArt(data []byte, maxW, maxH int) string {
 			)
 		}
 		// Reset colour, then pad to full width so the border sees a uniform line length.
-		sb.WriteString("\033[0m")
+		if !plain {
+			sb.WriteString("\033[0m")
+		}
 		sb.WriteString(rightPad)
 		if row < rows-1 {
 			sb.WriteByte('\n')

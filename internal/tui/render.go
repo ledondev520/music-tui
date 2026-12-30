@@ -1100,7 +1100,7 @@ func gradientText(s string, bold bool, colors ...string) string {
 // bgHex may be "" (no background), in which case behaviour is identical to
 // gradientText.
 func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string {
-	if len(s) == 0 || len(colors) < 2 {
+	if len(s) == 0 || len(colors) < 2 || lipgloss.ColorProfile().Name() == "Ascii" {
 		return s
 	}
 	totalW := strWidth(s)
@@ -1220,6 +1220,13 @@ func writeGradientRule(out *strings.Builder, n int, stops []rgbStop) {
 	if n <= 0 || len(stops) < 2 {
 		return
 	}
+	if lipgloss.ColorProfile().Name() == "Ascii" {
+		out.Grow(out.Len() + n*len("─"))
+		for range n {
+			out.WriteString("─")
+		}
+		return
+	}
 	out.Grow(out.Len() + n*32)
 	col := 0
 	for range n {
@@ -1271,7 +1278,7 @@ func writeCenteredGradientText(sb *strings.Builder, text string, avail int) {
 		sb.Grow(sb.Len() + left + right)
 	}
 	writeSpaces(sb, left)
-	if len(core) > 0 && coreW > 0 {
+	if len(core) > 0 && coreW > 0 && lipgloss.ColorProfile().Name() != "Ascii" {
 		writeGradientRunes(sb, core, coreW, true, "", gradientColors)
 	} else {
 		sb.WriteString(core)
@@ -1770,6 +1777,9 @@ func centerEmptyLines(lines []string, innerW, maxRows int) string {
 // apply its own background and reset correctly.
 // fgHex must be a "#RRGGBB" string.
 func fgColor(s, fgHex string) string {
+	if lipgloss.ColorProfile().Name() == "Ascii" {
+		return s
+	}
 	c := parseHexStop(fgHex)
 	var b strings.Builder
 	b.WriteString("\x1b[38;2;")
@@ -1785,6 +1795,9 @@ func fgColor(s, fgHex string) string {
 
 // fgColorBold is like fgColor but also enables bold.
 func fgColorBold(s, fgHex string) string {
+	if lipgloss.ColorProfile().Name() == "Ascii" {
+		return s
+	}
 	c := parseHexStop(fgHex)
 	var b strings.Builder
 	b.WriteString("\x1b[1;38;2;")
@@ -1803,6 +1816,9 @@ func fgColorBold(s, fgHex string) string {
 // the sequence can be placed inside an outer lipgloss.Style.Render without
 // disrupting that style's background.
 func fgColorBoldBg(s, fgHex, bgHex string) string {
+	if lipgloss.ColorProfile().Name() == "Ascii" {
+		return s
+	}
 	fg := parseHexStop(fgHex)
 	bg := parseHexStop(bgHex)
 	var b strings.Builder
