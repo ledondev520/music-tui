@@ -68,6 +68,11 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"lyrics_offset_synced_only": "Timing offset only applies to synced lyrics",
 	"volume_status":             "Volume %s",
 	"volume_muted_status":       "Muted",
+	"mode_sequential":           "Sequential",
+	"mode_loop":                 "Loop",
+	"mode_single":               "Repeat one",
+	"mode_random":               "Shuffle",
+	"retro_status":              "Lo-Fi %s",
 
 	// ── Status bar ───────────────────────────────────────────────────────
 	"state_stopped":         "  Stopped ",
@@ -347,6 +352,11 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"lyrics_offset_synced_only": "仅同步歌词支持时间偏移",
 		"volume_status":             "音量 %s",
 		"volume_muted_status":       "静音",
+		"mode_sequential":           "顺序播放",
+		"mode_loop":                 "列表循环",
+		"mode_single":               "单曲循环",
+		"mode_random":               "随机播放",
+		"retro_status":              "Lo-Fi %s",
 
 		// ── Status bar ───────────────────────────────────────────────────────
 		"state_stopped":         "  已停止 ",

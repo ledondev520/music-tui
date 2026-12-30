@@ -349,6 +349,17 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.playMode == playModeRandom {
 			a.rebuildShuffleIDs()
 		}
+		switch a.playMode {
+		case playModeSequential:
+			a.statusMsg = T("mode_sequential")
+		case playModeLoop:
+			a.statusMsg = T("mode_loop")
+		case playModeSingle:
+			a.statusMsg = T("mode_single")
+		case playModeRandom:
+			a.statusMsg = T("mode_random")
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a, nil
 
 	case retroChangedMsg:
@@ -356,6 +367,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.player != nil {
 			a.player.SetRetroPreset(msg.idx)
 		}
+		a.statusMsg = fmt.Sprintf(T("retro_status"), retroLabel(a.retroIdx))
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a, nil
 
 	case chip8DoneMsg:
