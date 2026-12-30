@@ -38,7 +38,7 @@ var shortSlots = map[Scope][]ActionID{
 // footerSlots is the T2 template. The cancel action is always last.
 var footerSlots = map[Scope][]ActionID{
 	scopeOverlayQueue:          {actionQueuePlaySel, actionQueueMoveDown, actionQueueRemove, actionQueueClose},
-	scopeOverlayRecent:         {actionReplayPlaySel, actionQueueAppend, actionLike, actionReplayClear, actionReplayClose},
+	scopeOverlayRecent:         {actionReplayPlaySel, actionQueueAppend, actionReplayRemove, actionReplayClear, actionReplayClose},
 	scopeOverlayTopPlayed:      {actionTopPlayedPlaySel, actionQueueAppend, actionLike, actionTopPlayedClear, actionTopPlayedClose},
 	scopeOverlayAddList:        {actionConfirm, actionPlaylistNew, actionCancel},
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},

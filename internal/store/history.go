@@ -155,6 +155,19 @@ func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 	return entries, rows.Err()
 }
 
+// RemovePlayHistory removes the play-history row for trackID.  Cumulative
+// play statistics in track_stats are left untouched.  An empty trackID is a
+// no-op.
+func (s *Store) RemovePlayHistory(trackID string) error {
+	if trackID == "" {
+		return nil
+	}
+	if _, err := s.db.Exec(`DELETE FROM play_history WHERE track_id = ?`, trackID); err != nil {
+		return fmt.Errorf("remove play history: %w", err)
+	}
+	return nil
+}
+
 // ClearHistory removes every play-history row.  Tracks, playlists and
 // settings are unaffected.
 func (s *Store) ClearHistory() error {

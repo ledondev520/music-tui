@@ -408,3 +408,43 @@ func TestTopPlayedTracksOrderAndMissing(t *testing.T) {
 		t.Fatal("ClearPlayStats cleared play history")
 	}
 }
+
+func TestRemovePlayHistoryKeepsStats(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordPlayAt("a", time.Unix(100, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", time.Unix(200, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", time.Unix(300, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemovePlayHistory("a"); err != nil {
+		t.Fatal(err)
+	}
+	recent, _ := st.RecentTracks(0)
+	if len(recent) != 1 || recent[0].ID != "b" {
+		t.Fatalf("recent after remove = %+v, want only b", recent)
+	}
+	// Stats survive.
+	stat, _ := st.TrackPlayStats("a")
+	if stat.PlayCount != 2 {
+		t.Fatalf("stats after remove = %+v, want count 2", stat)
+	}
+	// Empty and unknown IDs are no-ops.
+	if err := st.RemovePlayHistory(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemovePlayHistory("missing"); err != nil {
+		t.Fatal(err)
+	}
+	if recent, _ := st.RecentTracks(0); len(recent) != 1 {
+		t.Fatalf("recent changed by no-op removes: %+v", recent)
+	}
+}

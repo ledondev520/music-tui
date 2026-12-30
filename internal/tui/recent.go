@@ -52,6 +52,17 @@ func (a *App) cmdRecordPlay(trackID string) tea.Cmd {
 	}
 }
 
+// cmdRemovePlayHistory removes one track from the persisted play history.
+func (a *App) cmdRemovePlayHistory(trackID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil || trackID == "" {
+			return noopMsg{}
+		}
+		_ = a.st.RemovePlayHistory(trackID)
+		return noopMsg{}
+	}
+}
+
 // historyClearedMsg reports a completed ClearHistory write.
 type historyClearedMsg struct{}
 
@@ -296,6 +307,22 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		a.enqueueTrackFeedback(t, action == actionQueueInsert)
+	case actionReplayRemove:
+		idx := a.recentIndexOf(a.recentCursor)
+		if idx < 0 {
+			return nil
+		}
+		t := a.recentTracks[idx]
+		a.recentTracks = append(a.recentTracks[:idx], a.recentTracks[idx+1:]...)
+		if idx < len(a.recentTimes) {
+			a.recentTimes = append(a.recentTimes[:idx], a.recentTimes[idx+1:]...)
+		}
+		a.refreshRecentFilter()
+		a.clampRecentCursor()
+		a.keepRecentCursorVisible()
+		a.statusMsg = fmt.Sprintf(T("recent_removed"), t.DisplayTitle())
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdRemovePlayHistory(t.ID)
 	case actionReplayClear:
 		if len(a.recentTracks) == 0 {
 			return nil

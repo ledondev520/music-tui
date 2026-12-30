@@ -413,7 +413,7 @@ func TestRecentFooterHasQueueAndLikeWhenNonEmpty(t *testing.T) {
 	for _, h := range hints {
 		seen[h.action] = true
 	}
-	for _, want := range []ActionID{actionReplayPlaySel, actionQueueAppend, actionLike, actionReplayClear, actionReplayClose} {
+	for _, want := range []ActionID{actionReplayPlaySel, actionQueueAppend, actionReplayRemove, actionReplayClear, actionReplayClose} {
 		if !seen[want] {
 			t.Errorf("recent footer missing %s (got %+v)", want, hints)
 		}

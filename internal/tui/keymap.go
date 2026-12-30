@@ -133,6 +133,7 @@ const (
 	actionReplayClose          ActionID = "replay.close"
 	actionReplayPlaySel        ActionID = "replay.play_selected"
 	actionReplayClear          ActionID = "replay.clear"
+	actionReplayRemove         ActionID = "replay.remove"
 	actionTopPlayedClose       ActionID = "top_played.close"
 	actionTopPlayedPlaySel     ActionID = "top_played.play_selected"
 	actionTopPlayedClear       ActionID = "top_played.clear"
@@ -397,6 +398,8 @@ var keyBindings = []Binding{
 	b(actionReplayPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_replay_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayClear, []string{"C"}, "C", "C", "action_replay_clear", "action_replay_clear", groupObject, 47,
+		allScopes(scopeOverlayRecent)),
+	b(actionReplayRemove, []string{"x"}, "x", "x", "queue_remove", "action_replay_remove", groupObject, 46,
 		allScopes(scopeOverlayRecent)),
 	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayTopPlayed)),
