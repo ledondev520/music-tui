@@ -248,7 +248,7 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.clearLyricsState()
 		a.resetChipState()
 		a.syncMarquees()
-		return nil, true
+		return a.windowTitleCmd(), true
 	case actionMediaNext:
 		return a.cmdAdvance(), true
 	case actionMediaPrev:

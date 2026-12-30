@@ -73,6 +73,7 @@ type App struct {
 	// ── Status / feedback ────────────────────────────────────────────────────
 	statusMsg         string
 	statusMsgExpiry   time.Time // when non-zero, statusMsg is cleared after this time
+	windowTitle       string    // last window title sent to the terminal (OSC 2)
 	libScanFromReload bool      // true when the current scan was triggered by Ctrl+R (not startup)
 	quitArmedAt       time.Time // first q press; a second q within the window quits
 
@@ -253,9 +254,54 @@ func (a *App) WithProgram(p *tea.Program) {
 	})
 }
 
+// appWindowTitle is the terminal window title suffix shown after the track
+// information (or alone when nothing is playing).
+const appWindowTitle = "music-tui"
+
+// desiredWindowTitle computes the terminal window title for the current track
+// and playback state: "▶ Title · Artist — music-tui" while playing,
+// "⏸ Title · Artist — music-tui" when paused or stopped with a track, and
+// "music-tui" when no track is loaded.
+func (a *App) desiredWindowTitle() string {
+	if a.currentTrack == nil {
+		return appWindowTitle
+	}
+	marker := "⏸"
+	if a.playingState() == audio.StatePlaying {
+		marker = "▶"
+	}
+	title := a.currentTrack.DisplayTitle()
+	artist := displayArtist(*a.currentTrack)
+	if artist != "" {
+		title += " · " + artist
+	}
+	return marker + " " + title + " — " + appWindowTitle
+}
+
+// playingState reports the current audio state, treating a nil player as
+// stopped so tests and headless runs stay deterministic.
+func (a *App) playingState() audio.State {
+	if a.player == nil {
+		return audio.StateStopped
+	}
+	return a.player.State()
+}
+
+// windowTitleCmd returns a command that sets the terminal window title when it
+// differs from the title last sent; otherwise nil.  Deduplication keeps ticks
+// from re-emitting the OSC 2 sequence.
+func (a *App) windowTitleCmd() tea.Cmd {
+	title := a.desiredWindowTitle()
+	if title == a.windowTitle {
+		return nil
+	}
+	a.windowTitle = title
+	return tea.SetWindowTitle(title)
+}
+
 // Init implements tea.Model.
 func (a *App) Init() tea.Cmd {
-	cmds := []tea.Cmd{tick()}
+	cmds := []tea.Cmd{tick(), a.windowTitleCmd()}
 	if a.session != nil && a.session.LastTrackID != "" {
 		cmds = append(cmds, a.cmdRestoreSession())
 	}

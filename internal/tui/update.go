@@ -35,6 +35,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Update tracks regardless of error: cmdSyncLibrary always returns
 		// whatever is in the DB even when syncErr is non-nil, so we show
 		// the existing library and surface the error in the status bar.
+		titleChanged := false
 		if msg.tracks != nil {
 			a.tracks = msg.tracks
 			a.rebuildTrackPos()
@@ -68,6 +69,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.cursorPos = 0
 					a.statusMsg = T("track_removed")
 					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+					titleChanged = true
 				}
 			}
 			// Always clamp cursor and sync the row marquee after a
@@ -113,6 +115,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if pl := a.currentPlaylist(); pl.ID != "" {
 					cmds = append(cmds, a.cmdLoadPlaylistTracks(pl.ID))
 				}
+			}
+		}
+		if titleChanged {
+			if wt := a.windowTitleCmd(); wt != nil {
+				cmds = append(cmds, wt)
 			}
 		}
 		if len(cmds) > 0 {
@@ -170,6 +177,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, a.cmdLoadLyrics(*msg.track))
 			cmds = append(cmds, a.cmdCheckFavorite(msg.track.ID))
 		}
+		cmds = append(cmds, a.windowTitleCmd())
 		return a, tea.Batch(cmds...)
 
 	case playlistsLoadedMsg:
@@ -449,7 +457,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			a.syncRowMarquee()
 		}
-		return a, nil
+		return a, a.windowTitleCmd()
 
 	case tickMsg:
 		a.tickMarquees()
@@ -468,7 +476,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.browseExpired = true
 			}
 		}
-		return a, tick()
+		return a, tea.Batch(tick(), a.windowTitleCmd())
 
 	case trackDoneMsg:
 		return a, a.cmdAdvance()
