@@ -525,12 +525,12 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	all = append(all, visibleBody...)
 	all = append(all, hintRowsRendered...)
 
-	box := styleOverlayBox.Render(joinVerticalLeft(all...))
+	box := renderOverlayBox(all, innerW)
 
 	// Centre the box vertically when it fits; pin to top (with margin) when
 	// the terminal is too short.
 	return strings.Repeat("\n", topPad) +
-		lipgloss.Place(a.W, a.H-topPad, lipgloss.Center, lipgloss.Center, box)
+		centerBlock(box, a.W, a.H-topPad)
 }
 
 // ── Queue overlay ─────────────────────────────────────────────────────────────

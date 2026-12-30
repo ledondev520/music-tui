@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Overlay box fast path** — scrollable overlays draw their rounded box and padding directly with cached mauve border edges and centre via `centerBlock` (`BenchmarkRenderQueueOverlay200`: ~0.47ms/2646 allocs -> ~0.09ms/212 allocs; add-to-playlist picker ~0.27-0.33ms -> ~0.05-0.06ms).
 - **Panel border edge cache** — styled top/bottom/side border strings are cached per inner width and colour profile, rows are sliced without `strings.Split` and padding uses a reusable space block (`BenchmarkViewNormal10K`: ~496 -> ~450 allocs/op).
 - **Fewer per-row allocations** — `fitWidth`/`fitWidthLeft`, `rowMidText` and `trackRightColText` build padded strings with one pre-sized buffer, and `clipToTerminal` skips splitting frames that already fit (`BenchmarkViewNormal10K`: ~531 -> ~496 allocs/op).
 - **Row style fast path** — track, playlist, group and overlay rows plus mode icons render with `ansiStyled` directly instead of `lipgloss.Style.Render` (`BenchmarkViewNormal10K`: ~0.33ms/712 allocs -> ~0.26ms/531 allocs).

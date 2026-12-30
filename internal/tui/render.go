@@ -311,6 +311,87 @@ func lipglossCenterFallback(s string, w int, fg string, bold bool) string {
 	return st.Render(s)
 }
 
+// mauveBorderEdges caches the styled top edge, side glyph and bottom edge of
+// the overlay box (rounded border, mauve foreground, 2-column side padding).
+type mauveBorderEdges struct {
+	top    string // ╭─…─╮ for content width w
+	side   string // │
+	bottom string // ╰─…─╯ for content width w
+}
+
+var mauveBorderCache sync.Map // [2]any{profile string, w int} -> mauveBorderEdges
+
+func mauveBorderEdgesFor(w int) mauveBorderEdges {
+	width := w + 4 // border + padding(1,2) on each side
+	key := [2]any{lipgloss.ColorProfile().Name(), width}
+	if v, ok := mauveBorderCache.Load(key); ok {
+		return v.(mauveBorderEdges)
+	}
+	edge := overlayBorderGlyph.Render
+	e := mauveBorderEdges{
+		top:    edge("╭" + strings.Repeat("─", width) + "╮"),
+		side:   edge("│"),
+		bottom: edge("╰" + strings.Repeat("─", width) + "╯"),
+	}
+	mauveBorderCache.Store(key, e)
+	return e
+}
+
+var overlayBorderGlyph = lipgloss.NewStyle().Foreground(lipgloss.Color(mauve))
+
+// renderOverlayBox draws rows inside the overlay box: rounded mauve border,
+// one blank row of vertical padding and two columns of side padding, every
+// row padded to innerW.  It matches
+// styleOverlayBox.Render(joinVerticalLeft(rows...)) byte-for-byte for rows
+// that fit innerW and contain no tabs/CRs; anything else falls back to that
+// style so wrapping stays identical.
+func renderOverlayBox(rows []string, innerW int) string {
+	if innerW < 1 || len(rows) == 0 {
+		return styleOverlayBox.Render(joinVerticalLeft(rows...))
+	}
+	widest := 0
+	for _, r := range rows {
+		if strings.ContainsAny(r, "\n\t\r") {
+			return styleOverlayBox.Render(joinVerticalLeft(rows...))
+		}
+		if w := strWidth(r); w > widest {
+			widest = w
+		}
+	}
+	if widest > innerW {
+		return styleOverlayBox.Render(joinVerticalLeft(rows...))
+	}
+	// lipgloss sizes the box to the widest row (not the clip budget).
+	w := widest
+	edges := mauveBorderEdgesFor(w)
+	var sb strings.Builder
+	sb.Grow((w + 8) * (len(rows) + 4))
+	sb.WriteString(edges.top)
+	blank := "  " + strings.Repeat(" ", w) + "  "
+	sb.WriteByte('\n')
+	sb.WriteString(edges.side)
+	sb.WriteString(blank)
+	sb.WriteString(edges.side)
+	for _, r := range rows {
+		sb.WriteByte('\n')
+		sb.WriteString(edges.side)
+		sb.WriteString("  ")
+		sb.WriteString(r)
+		if rw := strWidth(r); rw < w {
+			writeSpaces(&sb, w-rw)
+		}
+		sb.WriteString("  ")
+		sb.WriteString(edges.side)
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(edges.side)
+	sb.WriteString(blank)
+	sb.WriteString(edges.side)
+	sb.WriteByte('\n')
+	sb.WriteString(edges.bottom)
+	return sb.String()
+}
+
 // ── Top-level render ──────────────────────────────────────────────────────────
 
 // playbackFrame is a read-only snapshot of player timing and state, taken once
