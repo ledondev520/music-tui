@@ -710,7 +710,7 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 
 	// Fullscreen player replaces everything except status bar.
 	if a.currentView == viewFullscreen {
-		return a.renderFullscreen(), false
+		return a.renderFullscreen(), a.frameWidthSafe
 	}
 
 	tab := a.renderTabBar()

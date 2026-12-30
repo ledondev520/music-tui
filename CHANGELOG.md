@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Fullscreen frame direct join** — when the fullscreen body already spans `a.W` columns, `renderFullscreen` pads the single status row with trailing spaces and concatenates directly instead of running `joinVerticalLeft`, and marks the frame width-safe for `render` (`BenchmarkViewFullscreen10K`: ~53.8KB → ~49.7KB/op, faster).
 - **Skip width clip for centred overlays** — `renderScrollableOverlayLazy` marks `centerBoxDirect` frames as width-safe, letting `render` skip the per-line `clipToTerminal` scan for help/info/settings/queue/picker overlays.
 - **Removed unused `renderUnclipped` wrapper** — delete the dead helper left after `render` switched to `renderUnclippedWidthSafe`; lint back to 0 issues.
 - **Skip terminal-width clip for verified full-width frames** — `renderUnclippedWidthSafe` reports when the tab/body/status blocks all span exactly `a.W`, letting `render` skip the per-line `clipToTerminal` scan on the common main-view path.

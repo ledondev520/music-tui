@@ -16,6 +16,23 @@ func (a *App) renderFullscreen() string {
 		body = joinHorizontalTop(left, right)
 	}
 	status := a.renderStatusBar()
+	if topPad == 0 && blockLinesWidth(body, a.W) {
+		// The body already spans exactly a.W columns; pad the single status
+		// row to the same width and concatenate directly, skipping the
+		// joinVerticalLeft scan of every body line.
+		if sw := strWidth(status); sw <= a.W {
+			a.frameWidthSafe = true
+			var sb strings.Builder
+			sb.Grow(len(body) + len(status) + (a.W - sw) + 1)
+			sb.WriteString(body)
+			sb.WriteByte('\n')
+			sb.WriteString(status)
+			if sw < a.W {
+				writeSpaces(&sb, a.W-sw)
+			}
+			return sb.String()
+		}
+	}
 	return strings.Repeat("\n", topPad) +
 		joinVerticalLeft(body, status)
 }
