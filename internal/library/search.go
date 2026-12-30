@@ -139,7 +139,8 @@ func TrackMatchesQueryPre(t Track, field SearchField, q string, qASCII bool) boo
 	case SearchFieldYear:
 		return ContainsFoldPre(t.Year, q, qASCII)
 	default:
-		return ContainsFoldPre(t.DisplayTitle(), q, qASCII) ||
+		title := t.DisplayTitle()
+		return ContainsFoldPre(title, q, qASCII) ||
 			ContainsFoldPre(t.Artist, q, qASCII) ||
 			ContainsFoldPre(t.AlbumArtist, q, qASCII) ||
 			ContainsFoldPre(t.Album, q, qASCII)
@@ -223,14 +224,16 @@ func TokenizeSearch(raw string) []SearchToken {
 // multi-token query.  The ascii slice, when non-nil, must hold the
 // precomputed IsASCII flag for each token term.
 func TrackMatchesTokens(t Track, tokens []SearchToken, ascii []bool) bool {
-	for i, tok := range tokens {
-		qASCII := false
-		if i < len(ascii) {
-			qASCII = ascii[i]
-		} else {
-			qASCII = IsASCII(tok.Term)
+	if len(ascii) == len(tokens) {
+		for i := range tokens {
+			if !TrackMatchesQueryPre(t, tokens[i].Field, tokens[i].Term, ascii[i]) {
+				return false
+			}
 		}
-		if !TrackMatchesQueryPre(t, tok.Field, tok.Term, qASCII) {
+		return true
+	}
+	for _, tok := range tokens {
+		if !TrackMatchesQueryPre(t, tok.Field, tok.Term, IsASCII(tok.Term)) {
 			return false
 		}
 	}
