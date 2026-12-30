@@ -157,7 +157,12 @@ func (m *Marquee) RenderCentered(width int) string {
 		pad := width - tw
 		left := pad / 2
 		right := pad - left
-		return strings.Repeat(" ", left) + m.text + strings.Repeat(" ", right)
+		var sb strings.Builder
+		sb.Grow(width + len(m.text))
+		writeSpaces(&sb, left)
+		sb.WriteString(m.text)
+		writeSpaces(&sb, right)
+		return sb.String()
 	}
 
 	buf := m.loopBuf // pre-computed in SetText; no allocation here

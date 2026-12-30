@@ -284,17 +284,17 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 	var sb strings.Builder
 	sb.Grow(w)
 	if outerPad > 0 {
-		sb.WriteString(strings.Repeat(" ", outerPad/2))
+		writeSpaces(&sb, outerPad/2)
 	}
-	sb.WriteString(strings.Repeat(" ", lyricRuleMargin))
+	writeSpaces(&sb, lyricRuleMargin)
 	sb.WriteString(leftRule)
-	sb.WriteString(strings.Repeat(" ", lyricRuleGap+padL))
+	writeSpaces(&sb, lyricRuleGap+padL)
 	sb.WriteString(mid)
-	sb.WriteString(strings.Repeat(" ", padR+lyricRuleGap))
+	writeSpaces(&sb, padR+lyricRuleGap)
 	sb.WriteString(rightRule)
-	sb.WriteString(strings.Repeat(" ", lyricRuleMargin))
+	writeSpaces(&sb, lyricRuleMargin)
 	if outerPad > 0 {
-		sb.WriteString(strings.Repeat(" ", outerPad-outerPad/2))
+		writeSpaces(&sb, outerPad-outerPad/2)
 	}
 	// contentW > w cannot occur here: ruleLen = (w - overhead - maxTextW)/2 uses
 	// integer floor division, so 2*ruleLen ≤ w - overhead - maxTextW, giving
@@ -347,36 +347,37 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	leftRule := gradientText(rule, false, overlay0, overlay1, overlay2, subtext0)
 	rightRule := gradientText(rule, false, subtext0, overlay2, overlay1, overlay0)
 
-	sp := strings.Repeat(" ", lyricRuleGap)
 	midText := ansiStyled(lyric, text, "", true)
 
 	padTotal := maxTextW - lyricW
 	padL := padTotal / 2
 	padR := padTotal - padL
 
-	// Build the rule+text block (same structure as renderActiveLyricLine
-	// but without the outer margin — left decoration takes that space).
-	block := leftRule +
-		sp + strings.Repeat(" ", padL) + midText + strings.Repeat(" ", padR) + sp +
-		rightRule
-
-	// Left decoration replaces the left margin.
-	leftDec := ansiStyled(" "+ic, overlay1, "", false) + "  "
-
-	// Right margin.
-	rightMargin := strings.Repeat(" ", lyricRuleMargin)
-
-	line := leftDec + block + rightMargin
-
 	// lineW = leftDec(lyricBrowseDecW) + leftRule(ruleLen) + gap(lyricRuleGap)
 	//       + maxTextW(text+padding) + gap(lyricRuleGap) + rightRule(ruleLen)
 	//       + rightMargin(lyricRuleMargin).
 	// padL+padR = maxTextW - lyricW is already folded into maxTextW.
 	lineW := decW + 2*ruleLen + 2*lyricRuleGap + maxTextW + lyricRuleMargin
+	outerPad := 0
 	if lineW < w {
-		pad := w - lineW
-		line = strings.Repeat(" ", pad/2) + line + strings.Repeat(" ", pad-pad/2)
+		outerPad = w - lineW
+	}
+	var sb strings.Builder
+	sb.Grow(w + len(leftRule) + len(rightRule) + 32)
+	if outerPad > 0 {
+		writeSpaces(&sb, outerPad/2)
+	}
+	sb.WriteString(ansiStyled(" "+ic, overlay1, "", false))
+	sb.WriteString("  ")
+	sb.WriteString(leftRule)
+	writeSpaces(&sb, lyricRuleGap+padL)
+	sb.WriteString(midText)
+	writeSpaces(&sb, padR+lyricRuleGap)
+	sb.WriteString(rightRule)
+	writeSpaces(&sb, lyricRuleMargin)
+	if outerPad > 0 {
+		writeSpaces(&sb, outerPad-outerPad/2)
 	}
 	// lineW > w is unreachable for the same reason as renderActiveLyricLine.
-	return line
+	return sb.String()
 }

@@ -267,7 +267,7 @@ func writeCenterLines(sb *strings.Builder, s string, w int, fg string, bold bool
 		left := (target - lw) / 2
 		right := target - lw - left
 		if left > 0 {
-			sb.WriteString(strings.Repeat(" ", left))
+			writeSpaces(sb, left)
 		}
 		if styled {
 			sb.WriteString(ansiStyled(ln, fg, "", bold))
@@ -275,7 +275,7 @@ func writeCenterLines(sb *strings.Builder, s string, w int, fg string, bold bool
 			sb.WriteString(ln)
 		}
 		if right > 0 {
-			sb.WriteString(strings.Repeat(" ", right))
+			writeSpaces(sb, right)
 		}
 		if end < 0 {
 			break
@@ -815,12 +815,12 @@ func joinVertical(center bool, blocks ...string) string {
 			} else if center {
 				// lipgloss: split = round(w/2) on the left, the rest right.
 				left := (w + 1) / 2
-				sb.WriteString(strings.Repeat(" ", left))
+				writeSpaces(&sb, left)
 				sb.WriteString(line)
-				sb.WriteString(strings.Repeat(" ", w-left))
+				writeSpaces(&sb, w-left)
 			} else {
 				sb.WriteString(line)
-				sb.WriteString(strings.Repeat(" ", w))
+				writeSpaces(&sb, w)
 			}
 			if end < 0 {
 				break
@@ -1432,11 +1432,11 @@ func centerBlock(content string, w, h int) string {
 			right := (total + 1) / 2
 			left := total - right
 			if left > 0 {
-				b.WriteString(strings.Repeat(" ", left))
+				writeSpaces(&b, left)
 			}
 			b.WriteString(ln)
 			if right > 0 {
-				b.WriteString(strings.Repeat(" ", right))
+				writeSpaces(&b, right)
 			}
 			if end < 0 {
 				break
@@ -1482,8 +1482,12 @@ func clipToWidth(s string, w int) string {
 // the block. lipgloss.Place centres a multi-line block by its widest line,
 // which would left-align shorter lines.
 func centerEmptyLines(lines []string, innerW, maxRows int) string {
-	var rows []string
-	for _, ln := range lines {
+	var sb strings.Builder
+	sb.Grow(len(lines) * (innerW + 16))
+	for i, ln := range lines {
+		if i > 0 {
+			sb.WriteByte('\n')
+		}
 		styled := ansiStyled(ln, overlay0, "", false)
 		w := strWidth(styled)
 		pad := (innerW - w) / 2
@@ -1494,9 +1498,11 @@ func centerEmptyLines(lines []string, innerW, maxRows int) string {
 		if right < 0 {
 			right = 0
 		}
-		rows = append(rows, strings.Repeat(" ", pad)+styled+strings.Repeat(" ", right))
+		writeSpaces(&sb, pad)
+		sb.WriteString(styled)
+		writeSpaces(&sb, right)
 	}
-	return centerBlock(strings.Join(rows, "\n"), innerW, maxRows)
+	return centerBlock(sb.String(), innerW, maxRows)
 }
 
 // fgColor returns s wrapped in a 24-bit ANSI foreground colour sequence
