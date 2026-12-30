@@ -1962,3 +1962,44 @@ func writeRowPlain(b *strings.Builder, prefix string, t library.Track, midW, rig
 		b.WriteString(ansiStyled(lb.String(), fg, bg, bold))
 	}
 }
+
+// writeIntBytes writes the decimal representation of n into b without the
+// allocations of strconv or fmt formatting.
+func writeIntBytes(b *strings.Builder, n int) {
+	if n == 0 {
+		b.WriteByte('0')
+		return
+	}
+	if n < 0 {
+		b.WriteByte('-')
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	b.Write(buf[i:])
+}
+
+// writeFitWidthLeftRow writes pre + decimal(n) + suf right-aligned to exactly
+// w columns (fitWidthLeft semantics), without building the formatted string
+// when the text fits.
+func writeFitWidthLeftRow(b *strings.Builder, pre string, n int, suf string, w int) {
+	if w <= 0 {
+		return
+	}
+	rw := strWidth(pre) + digitsWidth(n) + strWidth(suf)
+	if rw > w {
+		b.WriteString(fitWidthLeft(fmt.Sprintf("%s%d%s", pre, n, suf), w))
+		return
+	}
+	if rw < w {
+		writeSpaces(b, w-rw)
+	}
+	b.WriteString(pre)
+	writeIntBytes(b, n)
+	b.WriteString(suf)
+}

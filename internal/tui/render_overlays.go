@@ -647,10 +647,52 @@ func (a *App) renderAddToPlaylistOverlay() string {
 		}
 		pl := a.ovlPlaylists[i]
 		name := a.playlistDisplayName(pl)
+		var prefix string
 		if i == a.ovlPlCursor {
-			return ansiStyled(padRight("  "+iconCursor()+" "+name, innerW), text, surface0, true)
+			prefix = "  " + iconCursor() + " "
+		} else {
+			prefix = "    "
 		}
-		return ansiStyled(padRight("    "+name, innerW), subtext0, "", false)
+		nameW := strWidth(name)
+		prefixW := strWidth(prefix)
+		rowW := prefixW + nameW
+		if rowW > innerW || innerW <= 0 {
+			// Overlong rows keep the clipping path so truncation is exact.
+			if i == a.ovlPlCursor {
+				return ansiStyled(padRight(prefix+name, innerW), text, surface0, true)
+			}
+			return ansiStyled(padRight(prefix+name, innerW), subtext0, "", false)
+		}
+		var rb strings.Builder
+		rb.Grow(max(innerW, 0) + 64)
+		pad := innerW - rowW
+		switch lipgloss.ColorProfile().Name() {
+		case "TrueColor":
+			if i == a.ovlPlCursor {
+				writeStyled(&rb, text, surface0, true, prefix, name)
+				if pad > 0 {
+					rb.WriteString("\x1b[48;2;")
+					writeHexColor(&rb, "", surface0)
+					rb.WriteByte('m')
+					writeSpaces(&rb, pad)
+					rb.WriteString("\x1b[0m")
+				}
+			} else {
+				writeStyled(&rb, subtext0, "", false, prefix, name)
+				writeSpaces(&rb, pad)
+			}
+		case "Ascii":
+			rb.WriteString(prefix)
+			rb.WriteString(name)
+			writeSpaces(&rb, pad)
+		default:
+			if i == a.ovlPlCursor {
+				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), text, surface0, true))
+			} else {
+				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), subtext0, "", false))
+			}
+		}
+		return rb.String()
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayAddList)}

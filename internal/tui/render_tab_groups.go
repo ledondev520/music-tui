@@ -3,6 +3,8 @@ package tui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // renderGroupList renders the Albums or Artists view for the Library tab.
@@ -16,7 +18,19 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	}
 
 	title := ansiStyled(iconWithSpace(icon)+T("library_title")+" · "+viewLabel, lavender, "", true)
-	count := ansiStyled(fmt.Sprintf("  "+T("library_count"), len(groups)), overlay0, "", false)
+	countTmpl := T("library_count")
+	var count string
+	if prefix, suffix, ok := splitCountTemplate(countTmpl); ok {
+		var cb strings.Builder
+		cb.Grow(len(prefix) + 12 + len(suffix) + 8)
+		cb.WriteString("  ")
+		cb.WriteString(prefix)
+		writeIntBytes(&cb, len(groups))
+		cb.WriteString(suffix)
+		count = ansiStyled(cb.String(), overlay0, "", false)
+	} else {
+		count = ansiStyled(fmt.Sprintf("  "+countTmpl, len(groups)), overlay0, "", false)
+	}
 	header := title + count
 	if !a.showMiniPlayer() && a.currentTrack != nil {
 		remainW := innerW - strWidth(header) - 2
@@ -98,27 +112,102 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 	}
 
+	ic := iconAlbum()
+	if a.view == libraryViewArtists {
+		ic = iconArtist()
+	}
+	iconCol := strings.Repeat(" ", leftFixW)
+	if ic != "" {
+		iconCol = ic + " "
+	}
+	countPre, countSuf, countSimple := "", "", false
+	if strings.Count(countTmpl, "%d") == 1 && strings.Count(countTmpl, "%") == 1 {
+		idx := strings.Index(countTmpl, "%d")
+		countPre = countTmpl[:idx]
+		countSuf = countTmpl[idx+2:]
+		countSimple = true
+	}
+
 	start, end := visibleWindow(a.groupCursor, len(groups), maxRows)
 	for i := start; i < end; i++ {
 		g := groups[i]
 		isSelected := i == a.groupCursor
 
-		ic := iconAlbum()
-		if a.view == libraryViewArtists {
-			ic = iconArtist()
-		}
-		iconCol := strings.Repeat(" ", leftFixW)
-		if ic != "" {
-			iconCol = ic + " "
+		title := a.groupTitle(g)
+		var sub string
+		if a.view == libraryViewAlbums {
+			sub = a.groupSubtitle(g)
 		}
 
-		mid := a.groupTitle(g)
-		if sub := a.groupSubtitle(g); sub != "" && a.view == libraryViewAlbums {
+		if countSimple {
+			n := len(g.IDs)
+			preW, sufW := strWidth(countPre), strWidth(countSuf)
+			dw := digitsWidth(n)
+			rw := preW + dw + sufW
+			fits := rw <= rightColW
+			titleW := strWidth(title)
+			subW := 0
+			if sub != "" {
+				subW = strWidth(sub) + 3
+			}
+			midW := titleW + subW
+			if midW <= midAvail {
+				// Plain fitting row: write straight into the panel builder.
+				row := func(s *strings.Builder) {
+					s.WriteString(iconCol)
+					s.WriteString(title)
+					if sub != "" {
+						s.WriteString(" · ")
+						s.WriteString(sub)
+					}
+					if pad := midAvail - midW; pad > 0 {
+						writeSpaces(s, pad)
+					}
+					if fits {
+						if pad := rightColW - rw; pad > 0 {
+							writeSpaces(s, pad)
+						}
+						s.WriteString(countPre)
+						writeIntBytes(s, n)
+						s.WriteString(countSuf)
+					} else {
+						writeFitWidthLeftRow(s, countPre, n, countSuf, rightColW)
+					}
+				}
+				switch lipgloss.ColorProfile().Name() {
+				case "TrueColor":
+					if isSelected {
+						writeStyledOpen(&sb, text, surface0, true)
+						row(&sb)
+						sb.WriteString("\x1b[0m\n")
+					} else {
+						writeStyledOpen(&sb, subtext0, "", false)
+						row(&sb)
+						sb.WriteString("\x1b[0m\n")
+					}
+				case "Ascii":
+					row(&sb)
+					sb.WriteByte('\n')
+				default:
+					var lb strings.Builder
+					row(&lb)
+					if isSelected {
+						sb.WriteString(ansiStyled(lb.String(), text, surface0, true) + "\n")
+					} else {
+						sb.WriteString(ansiStyled(lb.String(), subtext0, "", false) + "\n")
+					}
+				}
+				continue
+			}
+		}
+
+		mid := title
+		if sub != "" {
 			mid += " · " + sub
 		}
 		mid = fitWidth(mid, midAvail)
 
-		countStr := fitWidthLeft(fmt.Sprintf(T("library_count"), len(g.IDs)), rightColW)
+		countStr := fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW)
 
 		line := iconCol + mid + countStr
 		if isSelected {
@@ -129,4 +218,15 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	}
 
 	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
+}
+
+// splitCountTemplate splits a single-%d count template into its prefix,
+// rendered number and suffix; ok is false when the template is not a simple
+// single-%d format.
+func splitCountTemplate(tmpl string) (pre, suf string, ok bool) {
+	if strings.Count(tmpl, "%d") != 1 || strings.Count(tmpl, "%d") != strings.Count(tmpl, "%") {
+		return "", "", false
+	}
+	idx := strings.Index(tmpl, "%d")
+	return tmpl[:idx], tmpl[idx+2:], true
 }
