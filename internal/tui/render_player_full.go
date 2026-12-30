@@ -123,13 +123,6 @@ func (a *App) renderFullLyrics() string {
 		lyricsH = 1
 	}
 
-	var hb strings.Builder
-	hb.Grow(innerW + 64)
-	writeStyled(&hb, lavender, "", true, iconWithSpace(iconLyrics()), T("lyrics_panel_title"))
-	hb.WriteByte('\n')
-	hb.WriteString(panelDividerRow(innerW))
-	header := hb.String()
-
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
@@ -147,8 +140,10 @@ func (a *App) renderFullLyrics() string {
 	}
 
 	var content strings.Builder
-	content.Grow(len(header) + 1 + len(lyricsContent))
-	content.WriteString(header)
+	content.Grow(len(lyricsContent) + innerW + 128)
+	writeStyled(&content, lavender, "", true, iconWithSpace(iconLyrics()), T("lyrics_panel_title"))
+	content.WriteByte('\n')
+	content.WriteString(panelDividerRow(innerW))
 	content.WriteByte('\n')
 	content.WriteString(lyricsContent)
 	return renderPanelBorder(content.String(), innerW, innerH)
