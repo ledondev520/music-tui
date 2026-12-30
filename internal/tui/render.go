@@ -2412,6 +2412,25 @@ func writeRowPlainProfile(b *strings.Builder, profile, prefix string, t library.
 	}
 }
 
+// appendIntBytes appends the decimal representation of n to dst.
+func appendIntBytes(dst []byte, n int) []byte {
+	if n == 0 {
+		return append(dst, '0')
+	}
+	if n < 0 {
+		dst = append(dst, '-')
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return append(dst, buf[i:]...)
+}
+
 // writeIntBytes writes the decimal representation of n into b without the
 // allocations of strconv or fmt formatting.
 func writeIntBytes(b *strings.Builder, n int) {
@@ -2442,7 +2461,15 @@ func writeFitWidthLeftRow(b *strings.Builder, pre string, n int, suf string, w i
 	}
 	rw := strWidth(pre) + digitsWidth(n) + strWidth(suf)
 	if rw > w {
-		b.WriteString(fitWidthLeft(fmt.Sprintf("%s%d%s", pre, n, suf), w))
+		if len(pre)+digitsWidth(n)+len(suf) <= 64 {
+			var buf [64]byte
+			p := append(buf[:0], pre...)
+			p = appendIntBytes(p, n)
+			p = append(p, suf...)
+			b.WriteString(fitWidthLeft(string(p), w))
+		} else {
+			b.WriteString(fitWidthLeft(fmt.Sprintf("%s%d%s", pre, n, suf), w))
+		}
 		return
 	}
 	if rw < w {

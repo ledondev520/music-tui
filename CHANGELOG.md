@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Overflow count formatting without fmt** — `writeFitWidthLeftRow` builds overflowing `pre+n+suf` strings in a 64-byte stack buffer via new `appendIntBytes` helper, falling back to `fmt.Sprintf` only for long templates.
 - **ASCII fast truncation in `fitWidth`/`fitWidthLeft`** — overflowing printable-ASCII text is cut to `s[:w-1] + "…"` directly instead of walking grapheme clusters; shared `isPrintableASCII` helper replaces duplicated inline checks.
 - **Direct scanning status row** — the loading status bar writes its styled row directly on TrueColor/Ascii profiles instead of re-walking an `ansiStyled` string.
 - **Row middle text overflow reuse** — `writeRowMid` builds the overflowing row from the already-resolved album/artist/title pieces instead of re-fetching them via `rowMidText`.
