@@ -72,7 +72,10 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	// -4 = charmbracelet/progress adds 1-col padding each side (-2)
 	//      + lipgloss.Center wrapper adds 1 col each side (-2).
 	a.progressBar.Width = w - 4
-	bar := centerLines(a.progressBarLine(w-4, pct), w, "", false)
+	var barBuilder strings.Builder
+	barBuilder.Grow(w + 64)
+	a.writeCenteredProgressBar(&barBuilder, w-4, w, pct)
+	bar := barBuilder.String()
 	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls

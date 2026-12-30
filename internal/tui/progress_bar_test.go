@@ -119,3 +119,30 @@ func TestProgressBarLineMatchesViewAsTrueColor(t *testing.T) {
 		t.Fatalf("solid fill fallback mismatch: got %q want %q", got, want)
 	}
 }
+
+func TestWriteCenteredProgressBarMatchesCenterLines(t *testing.T) {
+	old := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(old) })
+	for _, prof := range []termenv.Profile{termenv.TrueColor, termenv.Ascii, termenv.ANSI256} {
+		lipgloss.SetColorProfile(prof)
+		for _, outerW := range []int{1, 10, 34, 60} {
+			for _, barW := range []int{0, 4, outerW - 2, outerW, outerW + 3} {
+				for _, pct := range []float64{0, 0.2, 0.5, 1} {
+					a := &App{progressBar: progress.New(
+						progress.WithGradient("#89B4FA", "#CBA6F7"),
+						progress.WithoutPercentage(),
+						progress.WithColorProfile(prof),
+					)}
+					a.progressBar.Width = barW
+					var sb strings.Builder
+					a.writeCenteredProgressBar(&sb, barW, outerW, pct)
+					a.progressBar.Width = barW
+					want := centerLines(a.progressBarLine(barW, pct), outerW, "", false)
+					if got := sb.String(); got != want {
+						t.Fatalf("%s outerW=%d barW=%d pct=%v: got %q want %q", prof.Name(), outerW, barW, pct, got, want)
+					}
+				}
+			}
+		}
+	}
+}

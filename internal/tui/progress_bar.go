@@ -149,3 +149,38 @@ func (a *App) progressBarLine(width int, pct float64) string {
 	a.writePlaybackProgressBar(&sb, width, pct)
 	return sb.String()
 }
+
+// writeCenteredProgressBar writes the playback progress bar of width barW
+// centred inside outerW columns, matching
+// writeCenterLines(sb, progressBarLine(barW, pct), outerW, "", false)
+// byte-for-byte without an intermediate bar string in the common case.
+func (a *App) writeCenteredProgressBar(sb *strings.Builder, barW, outerW int, pct float64) {
+	if barW <= 0 || outerW <= 0 || barW > outerW {
+		writeCenterLines(sb, a.progressBarLine(barW, pct), outerW, "", false)
+		return
+	}
+	profile := lipgloss.ColorProfile().Name()
+	if profile == "Ascii" || (profile == "TrueColor" && a.progressFast == 1) {
+		left := (outerW - barW) / 2
+		right := outerW - barW - left
+		writeSpaces(sb, left)
+		a.writePlaybackProgressBar(sb, barW, pct)
+		writeSpaces(sb, right)
+		return
+	}
+	var tmp strings.Builder
+	tmp.Grow(barW*24 + 24)
+	a.writePlaybackProgressBar(&tmp, barW, pct)
+	bar := tmp.String()
+	left := (outerW - strWidth(bar)) / 2
+	if left < 0 {
+		left = 0
+	}
+	right := outerW - strWidth(bar) - left
+	if right < 0 {
+		right = 0
+	}
+	writeSpaces(sb, left)
+	sb.WriteString(bar)
+	writeSpaces(sb, right)
+}

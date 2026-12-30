@@ -77,7 +77,10 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	if a.progressBar.Width < 0 {
 		a.progressBar.Width = 0
 	}
-	barLine := centerLines(a.progressBarLine(a.progressBar.Width, pct), w, "", false)
+	var barBuilder strings.Builder
+	barBuilder.Grow(w + 64)
+	a.writeCenteredProgressBar(&barBuilder, a.progressBar.Width, w, pct)
+	barLine := barBuilder.String()
 	timeLine := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls

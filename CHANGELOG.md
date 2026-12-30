@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Inline centred progress bars** — mini player, mini lyrics and fullscreen player write the progress bar centred in one builder instead of materialising a bar string and re-centring it (`BenchmarkViewNormal10K`: ~50.8KB → ~49.7KB/op; `BenchmarkViewFullscreen10K`: ~72.0KB → ~71.1KB/op).
 - **Cached search prompt width** — the Local-tab header title reuses the search prompt width per icon set instead of styling and measuring it every frame (`BenchmarkViewNormal10K`: 33 → 32 allocs/op).
 - **Pre-sized lyrics scroll builders** — `renderLyricsScroll` reserves the row area before appending (eliminating per-row builder growth) and `renderLyricsPlain` writes rows through `writeCenterLines` without per-row string concatenation (`BenchmarkViewFullscreen10K`: 36 → 33 allocs/op, ~73.5KB → ~72.0KB/op).
 - **Leaner sync path sets and prune batches** — `SyncDir` pre-sizes its candidate and existing-path collections and `PruneMissing` reuses a single argument slice with a cached 500-placeholder delete statement per batch (`BenchmarkPruneMissing`: 3050 → 3049 allocs/op, ~1.46ms → ~1.26ms).

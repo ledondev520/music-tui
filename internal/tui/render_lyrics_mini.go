@@ -1,5 +1,7 @@
 package tui
 
+import "strings"
+
 // ── Mini lyrics panel ─────────────────────────────────────────────────────────
 
 // renderMiniLyrics renders the right panel in lyrics mode.
@@ -73,7 +75,10 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	dur := a.framePlayback.duration
 	pct := progressPct(pos, dur)
 	a.progressBar.Width = w - 4
-	bar := centerLines(a.progressBarLine(w-4, pct), w, "", false)
+	var barBuilder strings.Builder
+	barBuilder.Grow(w + 64)
+	a.writeCenteredProgressBar(&barBuilder, w-4, w, pct)
+	bar := barBuilder.String()
 	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls
