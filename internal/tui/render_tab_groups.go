@@ -178,6 +178,8 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		visible = 0
 	}
 	sb.Grow(innerW*(visible+2) + 256)
+	rowProfile := lipgloss.ColorProfile().Name()
+	preW, sufW := strWidth(prefix), strWidth(suffix)
 	for i := start; i < end; i++ {
 		g := groups[i]
 		isSelected := i == a.groupCursor
@@ -190,7 +192,6 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 		if countSimple {
 			n := len(g.IDs)
-			preW, sufW := strWidth(prefix), strWidth(suffix)
 			dw := digitsWidth(n)
 			rw := preW + dw + sufW
 			fits := rw <= rightColW
@@ -223,7 +224,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 						writeFitWidthLeftRow(s, prefix, n, suffix, rightColW)
 					}
 				}
-				switch lipgloss.ColorProfile().Name() {
+				switch rowProfile {
 				case "TrueColor":
 					if isSelected {
 						writeStyledOpen(&sb, text, surface0, true)

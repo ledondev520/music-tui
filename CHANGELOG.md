@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Group-list row loop invariants hoisted** — the group list resolves the active colour profile once per frame and reuses the precomputed count-template widths across visible rows.
 - **Playlist count column width without formatting** — `refreshPlListMaxColW` measures the localized playlist track-count template with `countTextWidth` (template parts + digit count) instead of formatting a string per playlist, keeping the `fmt` fallback for non-simple templates.
 - **Scan progress formatted without `fmt`** — `formatScanProgress` writes the two-digit localized scanning-progress label via `writeIntBytes` when the template holds two `%d` placeholders, falling back to `fmt.Sprintf` otherwise.
 - **Active search-filter chip written directly** — `renderSharedTrackList` builds the "Search: query" annotation plus clear-filter chip in one builder for TrueColor and Ascii when the localized template has a single `%s` placeholder, avoiding `fmt.Sprintf` and `ansiStyled` concatenation per frame.
