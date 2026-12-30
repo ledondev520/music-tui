@@ -1371,3 +1371,115 @@ func TestReorderPlaylistPersistsAndValidates(t *testing.T) {
 		t.Fatal("empty playlist accepted a track")
 	}
 }
+
+func TestDeletePlaylistSnapshotAndRestoreRoundTrip(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "b", Path: "/m/b.mp3", Title: "B"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "c", Path: "/m/c.mp3", Title: "C"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	first, err := st.CreatePlaylist("First")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := st.CreatePlaylist("Last")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"c", "a", "b"} {
+		if err := st.AddTrackToPlaylist(target.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	snap, err := st.DeletePlaylistSnapshot(target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.ID != target.ID || snap.Name != "Road" || snap.Position != 1 {
+		t.Fatalf("snapshot = %+v", snap)
+	}
+	if got := strings.Join(snap.TrackIDs, ","); got != "c,a,b" {
+		t.Fatalf("snapshot tracks = %s, want c,a,b", got)
+	}
+	if _, err := st.RestorePlaylist(snap); err != nil {
+		t.Fatalf("restore failed: %v", err)
+	}
+	if _, err := st.RestorePlaylist(snap); err == nil {
+		t.Fatal("restoring an existing ID should fail")
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOrder := []string{FavoritesPlaylistID, first.ID, target.ID, last.ID}
+	if len(pls) != len(wantOrder) {
+		t.Fatalf("playlists = %+v", pls)
+	}
+	for i, id := range wantOrder {
+		if pls[i].ID != id {
+			t.Fatalf("order[%d] = %s, want %s (%+v)", i, pls[i].ID, id, pls)
+		}
+	}
+	tracks, err := st.GetPlaylistTracks(target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 3 || tracks[0].ID != "c" || tracks[1].ID != "a" || tracks[2].ID != "b" {
+		t.Fatalf("restored tracks = %+v", tracks)
+	}
+	if pls[2].TrackCount != 3 {
+		t.Fatalf("restored count = %d, want 3", pls[2].TrackCount)
+	}
+}
+
+func TestRestorePlaylistEdgeCases(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if snap, err := st.DeletePlaylistSnapshot(FavoritesPlaylistID); err != nil || snap.ID != "" {
+		t.Fatalf("favorites snapshot = %+v, %v", snap, err)
+	}
+	if snap, err := st.DeletePlaylistSnapshot("nope"); err != nil || snap.ID != "" {
+		t.Fatalf("unknown snapshot = %+v, %v", snap, err)
+	}
+	if _, err := st.RestorePlaylist(PlaylistSnapshot{}); err == nil {
+		t.Fatal("empty snapshot should fail")
+	}
+	pl, err := st.CreatePlaylist("Tail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := st.DeletePlaylistSnapshot(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap.Position = 99
+	restored, err := st.RestorePlaylist(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.TrackCount != 0 {
+		t.Fatalf("track count = %d, want 0", restored.TrackCount)
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pls) != 2 || pls[1].ID != pl.ID {
+		t.Fatalf("clamped restore order = %+v", pls)
+	}
+}

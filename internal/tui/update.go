@@ -222,6 +222,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				a.keepOvlCursorVisible()
 			}
+			if msg.deletedSnapshot != nil && msg.deletedSnapshot.ID != "" {
+				snap := *msg.deletedSnapshot
+				a.undoDelete = &undoPlaylistDelete{
+					snapshot:  snap,
+					expiresAt: time.Now().Add(playlistUndoWindow),
+				}
+			}
 			if msg.successMsg != "" {
 				a.statusMsg = msg.successMsg
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

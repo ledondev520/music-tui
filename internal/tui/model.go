@@ -443,6 +443,9 @@ type playlistsLoadedMsg struct {
 	// focusPlaylistID, when non-empty, makes the handler keep the cursor on
 	// this playlist after the list is replaced (used after reordering).
 	focusPlaylistID string
+	// deletedSnapshot, when non-nil, arms the playlist-delete undo snapshot
+	// after a successful deletion.
+	deletedSnapshot *store.PlaylistSnapshot
 }
 
 // playlistTracksLoadedMsg carries the tracks for one playlist.

@@ -129,6 +129,13 @@ type undoRemove struct {
 	expiresAt  time.Time
 }
 
+// undoPlaylistDelete records the most recently deleted playlist so it can be
+// restored within the undo window.
+type undoPlaylistDelete struct {
+	snapshot  store.PlaylistSnapshot
+	expiresAt time.Time
+}
+
 // PlaylistState holds playlist management state.
 // It is embedded in App and accessed via a.playlists, a.listCursor, etc.
 type PlaylistState struct {
@@ -148,6 +155,10 @@ type PlaylistState struct {
 	// undoRemove is the most recent track removal, kept for the 5-second
 	// undo window.
 	undoRemove *undoRemove
+
+	// undoDelete is the most recently deleted playlist, kept for the
+	// 5-second undo window.  A newer deletion replaces it.
+	undoDelete *undoPlaylistDelete
 
 	// plListMaxColW caches the max display width of the right-column
 	// track count across all playlists.  Recomputed in playlistsLoadedMsg

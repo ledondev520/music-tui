@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -52,17 +53,48 @@ func (a *App) cmdCreatePlaylist(name string) tea.Cmd {
 	}
 }
 
-// cmdDeletePlaylist deletes the playlist with id and reloads the list.
+// cmdDeletePlaylist deletes the playlist with id, captures a snapshot for
+// undo and reloads the list.
 func (a *App) cmdDeletePlaylist(id string) tea.Cmd {
 	return func() tea.Msg {
 		if a.st == nil {
 			return playlistsLoadedMsg{}
 		}
-		if err := a.st.DeletePlaylist(id); err != nil {
+		snap, err := a.st.DeletePlaylistSnapshot(id)
+		if err != nil {
 			return playlistsLoadedMsg{err: err}
 		}
 		pls, err := a.st.GetPlaylists()
-		return playlistsLoadedMsg{playlists: pls, err: err}
+		msg := playlistsLoadedMsg{playlists: pls, err: err}
+		if err == nil && snap.ID != "" {
+			msg.deletedSnapshot = &snap
+		}
+		return msg
+	}
+}
+
+// cmdRestorePlaylist restores a deleted playlist from snap, reloads the list
+// and focuses the restored playlist.  When the playlist ID already exists
+// again, the playlist is left untouched and the status reports undo expired.
+func (a *App) cmdRestorePlaylist(snap store.PlaylistSnapshot) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{}
+		}
+		if _, err := a.st.RestorePlaylist(snap); err != nil {
+			pls, loadErr := a.st.GetPlaylists()
+			if errors.Is(err, store.ErrPlaylistExists) {
+				return playlistsLoadedMsg{playlists: pls, err: loadErr, successMsg: T("undo_expired")}
+			}
+			return playlistsLoadedMsg{playlists: pls, err: errors.Join(err, loadErr)}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistsLoadedMsg{
+			playlists:       pls,
+			err:             err,
+			focusPlaylistID: snap.ID,
+			successMsg:      fmt.Sprintf(T("playlist_undo_restored"), snap.Name),
+		}
 	}
 }
 

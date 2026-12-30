@@ -76,6 +76,7 @@
            [95m│[0m    [1;94m❮d❯[0m             [95mDelete playlist[0m                                         [95m│[0m           
            [95m│[0m    [1;94m❮I❯[0m             [95mAppend playlist to queue[0m                                [95m│[0m           
            [95m│[0m    [1;94m❮H❯[0m             [95mPlay playlist next[0m                                      [95m│[0m           
+           [95m│[0m    [1;94m❮u❯[0m             [95mUndo delete playlist  (5 seconds)[0m                       [95m│[0m           
            [95m│[0m    [1;94m❮J❯[0m             [95mMove playlist down[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮K❯[0m             [95mMove playlist up[0m                                        [95m│[0m           
            [95m│[0m    [1;94m❮y❯[0m             [95mDuplicate playlist[0m                                      [95m│[0m           
@@ -106,7 +107,6 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

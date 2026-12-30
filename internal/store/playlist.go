@@ -3,6 +3,7 @@ package store
 import (
 	"crypto/sha256"
 	"database/sql"
+	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -398,21 +399,156 @@ func (s *Store) ImportPlaylist(name string, paths []string) (Playlist, int, erro
 	return pl, len(ids), nil
 }
 
+// ErrPlaylistExists is returned by RestorePlaylist when the snapshot's ID is
+// already present in the playlists table.
+var ErrPlaylistExists = errors.New("playlist already exists")
+
+// PlaylistSnapshot captures a deleted playlist so it can be restored within
+// the undo window.  TrackIDs lists only tracks that still existed in the
+// library at deletion time, in playlist order.
+type PlaylistSnapshot struct {
+	ID        string
+	Name      string
+	Position  int
+	CreatedAt time.Time
+	Favorites bool
+	TrackIDs  []string
+}
+
 // DeletePlaylist removes a playlist and all of its track associations.
 func (s *Store) DeletePlaylist(id string) error {
+	_, err := s.DeletePlaylistSnapshot(id)
+	return err
+}
+
+// DeletePlaylistSnapshot removes a playlist and returns the snapshot needed
+// to restore it with RestorePlaylist.  Unknown IDs and the built-in Favorites
+// playlist yield an empty snapshot and no error.
+func (s *Store) DeletePlaylistSnapshot(id string) (PlaylistSnapshot, error) {
+	var snap PlaylistSnapshot
+	if id == "" || id == FavoritesPlaylistID {
+		return snap, nil
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
-		return fmt.Errorf("delete playlist begin: %w", err)
+		return snap, fmt.Errorf("delete playlist begin: %w", err)
 	}
+	defer func() { _ = tx.Rollback() }()
+
+	var created int64
+	err = tx.QueryRow(
+		`SELECT id, name, created_at, position FROM playlists WHERE id = ?`, id,
+	).Scan(&snap.ID, &snap.Name, &created, &snap.Position)
+	if err == sql.ErrNoRows {
+		return PlaylistSnapshot{}, nil
+	}
+	if err != nil {
+		return snap, fmt.Errorf("delete playlist snapshot: %w", err)
+	}
+	snap.CreatedAt = time.Unix(created, 0)
+
+	rows, err := tx.Query(`
+		SELECT pt.track_id FROM playlist_tracks pt
+		INNER JOIN tracks t ON t.id = pt.track_id
+		WHERE pt.playlist_id = ?
+		ORDER BY pt.position ASC, pt.rowid ASC
+	`, id)
+	if err != nil {
+		return snap, fmt.Errorf("delete playlist snapshot tracks: %w", err)
+	}
+	for rows.Next() {
+		var tid string
+		if err := rows.Scan(&tid); err != nil {
+			_ = rows.Close()
+			return snap, fmt.Errorf("delete playlist snapshot scan: %w", err)
+		}
+		snap.TrackIDs = append(snap.TrackIDs, tid)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return snap, fmt.Errorf("delete playlist snapshot rows: %w", err)
+	}
+	_ = rows.Close()
+
 	if _, err := tx.Exec(`DELETE FROM playlist_tracks WHERE playlist_id = ?`, id); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("delete playlist tracks: %w", err)
+		return snap, fmt.Errorf("delete playlist tracks: %w", err)
 	}
 	if _, err := tx.Exec(`DELETE FROM playlists WHERE id = ?`, id); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("delete playlist: %w", err)
+		return snap, fmt.Errorf("delete playlist: %w", err)
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return snap, err
+	}
+	return snap, nil
+}
+
+// RestorePlaylist recreates a playlist from a snapshot produced by
+// DeletePlaylistSnapshot, preserving its ID, name, creation time, manual
+// position (clamped to the current playlist count) and track order.  It fails
+// when the ID already exists or the snapshot is empty or belongs to
+// Favorites.
+func (s *Store) RestorePlaylist(snap PlaylistSnapshot) (Playlist, error) {
+	if snap.ID == "" || snap.Name == "" || snap.ID == FavoritesPlaylistID || snap.Favorites {
+		return Playlist{}, fmt.Errorf("restore playlist: invalid snapshot")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return Playlist{}, fmt.Errorf("restore playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var existing int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM playlists WHERE id = ?`, snap.ID).Scan(&existing); err != nil {
+		return Playlist{}, fmt.Errorf("restore playlist check: %w", err)
+	}
+	if existing > 0 {
+		return Playlist{}, fmt.Errorf("restore playlist: %w: %s", ErrPlaylistExists, snap.Name)
+	}
+
+	var count int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM playlists WHERE id != ?`, FavoritesPlaylistID).Scan(&count); err != nil {
+		return Playlist{}, fmt.Errorf("restore playlist count: %w", err)
+	}
+	pos := snap.Position
+	if pos < 0 {
+		pos = 0
+	}
+	if pos > count {
+		pos = count
+	}
+	created := snap.CreatedAt.Unix()
+	if snap.CreatedAt.IsZero() {
+		created = time.Now().Unix()
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO playlists(id, name, created_at, position) VALUES (?, ?, ?, ?)`,
+		snap.ID, snap.Name, created, pos,
+	); err != nil {
+		return Playlist{}, fmt.Errorf("restore playlist insert: %w", err)
+	}
+	restored := 0
+	for _, tid := range snap.TrackIDs {
+		res, err := tx.Exec(
+			`INSERT OR IGNORE INTO playlist_tracks(playlist_id, track_id, position)
+			 SELECT ?, id, ? FROM tracks WHERE id = ?`,
+			snap.ID, restored, tid,
+		)
+		if err != nil {
+			return Playlist{}, fmt.Errorf("restore playlist track: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			restored++
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Playlist{}, err
+	}
+	return Playlist{
+		ID:         snap.ID,
+		Name:       snap.Name,
+		CreatedAt:  time.Unix(created, 0),
+		TrackCount: restored,
+	}, nil
 }
 
 // MovePlaylist moves playlistID one position down (delta > 0) or up

@@ -143,6 +143,16 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		a.searchInput.SetValue("")
 		a.searchInput.Blur()
 		return a.cmdPlayPlaylist(pl.ID, 0)
+	case actionPlaylistUndoDelete:
+		undo := a.undoDelete
+		if undo == nil || time.Now().After(undo.expiresAt) {
+			a.undoDelete = nil
+			a.statusMsg = T("undo_expired")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return nil
+		}
+		a.undoDelete = nil
+		return a.cmdRestorePlaylist(undo.snapshot)
 	case actionPlaylistDuplicate:
 		pl := a.currentPlaylist()
 		if pl.ID == "" {
