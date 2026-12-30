@@ -214,7 +214,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"action_playlist_export_filtered": "Export filtered playlists to M3U",
 	"action_playlist_import":          "Import playlist from M3U",
 	"action_remove_track":             "Remove track",
-	"action_undo":                     "Undo remove  (5 seconds)",
+	"action_undo":                     "Undo remove or reorder  (5 seconds)",
 	"action_playlist_undo_delete":     "Undo delete playlist  (5 seconds)",
 
 	"action_cancel":                   "Cancel / close",
@@ -383,6 +383,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"playlist_created_added":      "Created %s and added the track",
 	"playlist_duplicate":          "Already in the playlist",
 	"undo_restored":               "Restored %s",
+	"playlist_order_restored":     "Restored track order",
 	"playlist_undo_restored":      "Restored playlist %s",
 	"undo_expired":                "Undo expired",
 	// ── Queue ────────────────────────────────────────────────────────────
@@ -600,7 +601,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"action_playlist_export_filtered": "导出过滤后的歌单为 M3U",
 		"action_playlist_import":          "从 M3U 导入歌单",
 		"action_remove_track":             "移除曲目",
-		"action_undo":                     "撤销移除（5 秒内）",
+		"action_undo":                     "撤销移除或重排（5 秒内）",
 		"action_playlist_undo_delete":     "撤销删除歌单（5 秒内）",
 
 		"action_cancel":                   "取消 / 关闭",
@@ -763,6 +764,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"playlist_created_added":      "已创建 %s 并添加曲目",
 		"playlist_duplicate":          "已在歌单中",
 		"undo_restored":               "已恢复 %s",
+		"playlist_order_restored":     "已恢复曲目顺序",
 		"playlist_undo_restored":      "已恢复歌单 %s",
 		"undo_expired":                "撤销已过期",
 		// ── Queue ────────────────────────────────────────────────────────────

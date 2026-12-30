@@ -120,14 +120,32 @@ type ChipState struct {
 	chipGen uint64
 }
 
-// undoRemove records a removed playlist track so it can be restored within
-// the undo window.
+// undoKind selects what a playlist undo snapshot restores.
+type undoKind int
+
+const (
+	// undoKindRemove restores a removed track at its original position.
+	undoKindRemove undoKind = iota
+	// undoKindOrder restores the full track order before a shuffle or sort.
+	undoKindOrder
+)
+
+// undoRemove records a removed playlist track or a pre-reorder track order
+// so it can be restored within the undo window.
 type undoRemove struct {
 	playlistID string
 	trackID    string
 	position   int
 	title      string
 	expiresAt  time.Time
+
+	// Order snapshots (undoKindOrder) keep the full ID sequence before the
+	// operation (order), the sequence after it (target, used to detect that
+	// the playlist changed since) and the track selected before it.
+	kind     undoKind
+	order    []string
+	target   []string
+	cursorID string
 }
 
 // undoPlaylistDelete records the most recently deleted playlist so it can be

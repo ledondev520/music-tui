@@ -22,7 +22,7 @@
 
 ### Requirement: 撤销移除
 
-触发 `playlist.remove_track` 移除曲目后，5 秒内触发 `playlist.undo` SHALL 将最近移除的曲目恢复到原显示位置；即使歌单此前多次移除留下位置空洞，恢复后的顺序 SHALL 与原顺序一致，且歌单位置序列连续。撤销记录 SHALL 按来源歌单隔离：当前打开的歌单不是移除发生时的歌单时，`playlist.undo` SHALL NOT 修改任何歌单，并提示撤销已过期。
+触发 `playlist.remove_track` 移除曲目后，5 秒内触发 `playlist.undo` SHALL 将最近移除的曲目恢复到原显示位置；即使歌单此前多次移除留下位置空洞，恢复后的顺序 SHALL 与原顺序一致，且歌单位置序列连续。触发 `playlist.shuffle` 或 `playlist.sort` 重排后 5 秒内触发 `playlist.undo` SHALL 恢复操作前的完整曲目顺序并持久化，光标回到操作前选中的曲目，状态栏显示本地化顺序恢复提示。撤销记录 SHALL 按来源歌单隔离且只保留最近一次移除、重排或排序；当前打开的歌单不是操作发生时的歌单、已超过 5 秒或歌单曲目顺序在操作后已被改变时，`playlist.undo` SHALL NOT 修改任何歌单，并提示撤销已过期。
 
 #### Scenario: 撤销
 
@@ -45,6 +45,28 @@
 - **WHEN** 用户在歌单 1 移除曲目后 5 秒内打开歌单 2 并按 `playlist.undo`
 - **THEN** 歌单 1 与歌单 2 内容均不变
 - **AND** 不发出恢复命令并提示撤销已过期
+
+#### Scenario: 撤销歌单排序
+
+- **WHEN** 歌单顺序为 A、B、C，用户触发 `playlist.sort` 后 5 秒内触发 `playlist.undo`
+- **THEN** 歌单顺序恢复为 A、B、C 并持久化
+- **AND** 光标回到排序前选中的曲目并显示顺序恢复提示
+
+#### Scenario: 撤销歌单随机重排
+
+- **WHEN** 用户触发 `playlist.shuffle` 后 5 秒内触发 `playlist.undo`
+- **THEN** 歌单顺序恢复为重排前的完整顺序并持久化
+- **AND** 显示顺序恢复提示
+
+#### Scenario: 连续排序仅撤销最近一次
+
+- **WHEN** 用户连续触发两次 `playlist.sort` 后在 5 秒内触发 `playlist.undo`
+- **THEN** 歌单恢复到第二次排序之前的顺序
+
+#### Scenario: 排序后歌单变更则撤销过期
+
+- **WHEN** 用户触发 `playlist.sort` 后又移动或移除了歌单曲目，再触发 `playlist.undo`
+- **THEN** 歌单保持当前顺序并提示撤销已过期
 
 ### Requirement: 从选择浮层新建歌单
 

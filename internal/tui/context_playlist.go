@@ -72,7 +72,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				return true, nil
 			case actionPlaylistUndo:
 				undo := a.undoRemove
-				// Undo is scoped to the playlist where the removal happened:
+				// Undo is scoped to the playlist where the operation happened:
 				// restoring into another playlist would silently edit a
 				// playlist the user is no longer looking at.
 				cur := a.currentPlaylist().ID
@@ -84,6 +84,45 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					return true, nil
 				}
 				a.undoRemove = nil
+				if undo.kind == undoKindOrder {
+					if !a.playlistOrderMatches(undo) {
+						a.statusMsg = T("undo_expired")
+						a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+						return true, nil
+					}
+					restored := make([]library.Track, 0, len(a.plTracks))
+					byID := make(map[string]library.Track, len(a.plTracks))
+					for _, tr := range a.plTracks {
+						byID[tr.ID] = tr
+					}
+					for _, id := range undo.order {
+						restored = append(restored, byID[id])
+					}
+					a.plTracks = restored
+					if a.plFiltered != nil {
+						// A search filter applied after the reorder indexes
+						// plTracks positions; rebuild it for the restored order.
+						a.applyPlaylistFilter()
+					}
+					if undo.cursorID != "" {
+						if pos := a.playlistRealPos(undo.cursorID); pos >= 0 {
+							if a.plFiltered != nil {
+								for i, idx := range a.plFiltered {
+									if idx == pos {
+										pos = i
+										break
+									}
+								}
+							}
+							a.trackCursor = pos
+						}
+					}
+					a.clampPlaylistTrackCursor()
+					a.syncPlaylistTrackMarquee()
+					a.statusMsg = T("playlist_order_restored")
+					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+					return true, a.cmdReorderPlaylist(undo.playlistID, undo.order)
+				}
 				a.statusMsg = fmt.Sprintf(T("undo_restored"), undo.title)
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return true, a.cmdInsertTrackAt(undo.playlistID, undo.trackID, undo.position)
@@ -108,13 +147,37 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				if pl.ID == "" || len(a.plTracks) <= 1 {
 					return true, nil
 				}
+				cursorID := ""
+				if t, ok := a.playlistCursorTrack(); ok {
+					cursorID = t.ID
+				}
+				order := playlistIDSequence(a.plTracks)
+				shuffled := append([]library.Track(nil), a.plTracks...)
+				for i := len(shuffled) - 1; i > 0; i-- {
+					j := playlistShuffleRand(i + 1)
+					if j < 0 || j > i {
+						j = i
+					}
+					shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+				}
+				target := playlistIDSequence(shuffled)
+				a.undoRemove = &undoRemove{
+					kind:       undoKindOrder,
+					playlistID: pl.ID,
+					order:      order,
+					target:     target,
+					cursorID:   cursorID,
+					expiresAt:  time.Now().Add(playlistUndoWindow),
+				}
 				if a.plFiltered != nil {
 					a.clearPlaylistSearch(false)
 				}
+				a.plTracks = shuffled
 				a.trackCursor = 0
+				a.syncPlaylistTrackMarquee()
 				a.statusMsg = fmt.Sprintf(T("playlist_shuffled"), len(a.plTracks))
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-				return true, a.cmdShufflePlaylist(pl.ID)
+				return true, a.cmdReorderPlaylist(pl.ID, target)
 			case actionPlaylistSort:
 				pl := a.currentPlaylist()
 				if pl.ID == "" || len(a.plTracks) == 0 {
@@ -126,11 +189,21 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				}
 				next := library.NextSortOrder(a.plSortOrder)
 				a.plSortOrder = next
+				order := playlistIDSequence(a.plTracks)
 				if a.plFiltered != nil {
 					a.clearPlaylistSearch(false)
 				}
 				sorted := append([]library.Track(nil), a.plTracks...)
 				library.SortTracks(sorted, next)
+				target := playlistIDSequence(sorted)
+				a.undoRemove = &undoRemove{
+					kind:       undoKindOrder,
+					playlistID: pl.ID,
+					order:      order,
+					target:     target,
+					cursorID:   prevID,
+					expiresAt:  time.Now().Add(playlistUndoWindow),
+				}
 				a.plTracks = sorted
 				if prevID != "" {
 					if pos := a.playlistRealPos(prevID); pos >= 0 {
@@ -139,13 +212,9 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				}
 				a.clampPlaylistTrackCursor()
 				a.syncPlaylistTrackMarquee()
-				ids := make([]string, len(sorted))
-				for i := range sorted {
-					ids[i] = sorted[i].ID
-				}
 				a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-				return true, a.cmdSortPlaylist(pl.ID, ids)
+				return true, a.cmdReorderPlaylist(pl.ID, target)
 			case actionPlaylistAddTrack:
 				// Open inline add-tracks search panel.
 				a.addingTracks = true

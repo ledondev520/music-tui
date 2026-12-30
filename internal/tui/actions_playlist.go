@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -324,19 +325,44 @@ func (a *App) cmdMoveTrack(playlistID, trackID string, delta int) tea.Cmd {
 	}
 }
 
-// cmdShufflePlaylist shuffles playlistID's track order and reloads its tracks.
-func (a *App) cmdShufflePlaylist(playlistID string) tea.Cmd {
-	return func() tea.Msg {
-		if a.st == nil {
-			return playlistTracksLoadedMsg{playlistID: playlistID}
-		}
-		if err := a.st.ShufflePlaylist(playlistID); err != nil {
-			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
-		}
-		tracks, err := a.st.GetPlaylistTracks(playlistID)
-		count, _ := a.st.PlaylistTrackCount(playlistID)
-		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+// playlistShuffleRand returns a uniformly distributed index in [0, n).  It is
+// a variable so tests can substitute a deterministic sequence.
+var playlistShuffleRand = rand.Intn
+
+// playlistIDSequence collects the track IDs of tracks in order.
+func playlistIDSequence(tracks []library.Track) []string {
+	ids := make([]string, len(tracks))
+	for i := range tracks {
+		ids[i] = tracks[i].ID
 	}
+	return ids
+}
+
+// playlistOrderMatches reports whether the open playlist still has the track
+// sequence recorded as target and still contains every track of order, i.e.
+// the playlist has not been changed since the shuffle/sort snapshot.
+func (a *App) playlistOrderMatches(undo *undoRemove) bool {
+	if len(a.plTracks) != len(undo.target) {
+		return false
+	}
+	for i := range undo.target {
+		if a.plTracks[i].ID != undo.target[i] {
+			return false
+		}
+	}
+	if len(undo.order) != len(undo.target) {
+		return false
+	}
+	present := make(map[string]bool, len(a.plTracks))
+	for _, tr := range a.plTracks {
+		present[tr.ID] = true
+	}
+	for _, id := range undo.order {
+		if !present[id] {
+			return false
+		}
+	}
+	return true
 }
 
 // playlistQueuedMsg carries the valid track IDs of a playlist queued from
@@ -367,9 +393,9 @@ func (a *App) cmdQueuePlaylist(playlistID, name string, front bool) tea.Cmd {
 	}
 }
 
-// cmdSortPlaylist persists a new playlist track order and reloads the
+// cmdReorderPlaylist persists a new playlist track order and reloads the
 // playlist's tracks so counts and cached state stay in sync.
-func (a *App) cmdSortPlaylist(playlistID string, ids []string) tea.Cmd {
+func (a *App) cmdReorderPlaylist(playlistID string, ids []string) tea.Cmd {
 	return func() tea.Msg {
 		if a.st == nil {
 			return playlistTracksLoadedMsg{playlistID: playlistID}

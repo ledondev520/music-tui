@@ -87,7 +87,7 @@
            [95m│[0m    [1;94m❮Esc❯[0m           [95mBack to playlist list[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮a❯[0m             [95mAdd or remove track[0m                                     [95m│[0m           
            [95m│[0m    [1;94m❮x❯[0m             [95mRemove track[0m                                            [95m│[0m           
-           [95m│[0m    [1;94m❮u❯[0m             [95mUndo remove  (5 seconds)[0m                                [95m│[0m           
+           [95m│[0m    [1;94m❮u❯[0m             [95mUndo remove or reorder  (5 seconds)[0m                     [95m│[0m           
            [95m│[0m    [1;94m❮J❯[0m             [95mMove track down[0m                                         [95m│[0m           
            [95m│[0m    [1;94m❮K❯[0m             [95mMove track up[0m                                           [95m│[0m           
            [95m│[0m    [1;94m❮S❯[0m             [95mShuffle playlist order[0m                                  [95m│[0m           

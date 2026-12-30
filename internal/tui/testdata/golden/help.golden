@@ -87,7 +87,7 @@
            │    ❮Esc❯           Back to playlist list                                   │           
            │    ❮a❯             Add or remove track                                     │           
            │    ❮x❯             Remove track                                            │           
-           │    ❮u❯             Undo remove  (5 seconds)                                │           
+           │    ❮u❯             Undo remove or reorder  (5 seconds)                     │           
            │    ❮J❯             Move track down                                         │           
            │    ❮K❯             Move track up                                           │           
            │    ❮S❯             Shuffle playlist order                                  │           
