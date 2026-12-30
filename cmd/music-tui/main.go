@@ -9,8 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -103,6 +105,16 @@ func main() {
 	}
 	if cli.searchQueue != "" {
 		code := runSearchTracks(st, cli.searchQueue, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.stats {
+		code := runStats(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.exportQueue != "" {
+		code := runExportQueue(st, cli.exportQueue, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -244,6 +256,8 @@ type cliArgs struct {
 	queuePaths     []string // audio paths to append to the persisted queue
 	searchQuery    string   // print matching tracks and exit
 	searchQueue    string   // append matching tracks to the queue and exit
+	stats          bool     // print library statistics and exit
+	exportQueue    string   // write the saved queue as M3U and exit
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -271,6 +285,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
 	search := fs.String("search", "", "print tracks matching a query and exit")
 	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
+	stats := fs.Bool("stats", false, "print library statistics and exit")
+	exportQueue := fs.String("export-queue", "", "export the saved play queue to M3U and exit")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -283,7 +299,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --list-playlists           print playlists (name and track count) and exit\n" +
 			"  --queue <path>             append an audio file to the saved queue (repeatable)\n" +
 			"  --search <query>           print tracks matching the TUI search query and exit\n" +
-			"  --search-queue <query>     append matching tracks to the saved queue and exit\n"
+			"  --search-queue <query>     append matching tracks to the saved queue and exit\n" +
+			"  --stats                    print library statistics and exit\n" +
+			"  --export-queue <path>      export the saved play queue to M3U and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -318,6 +336,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	searchSet := flagProvided(fs, "search")
 	searchQueueSet := flagProvided(fs, "search-queue")
+	statsSet := flagProvided(fs, "stats")
+	exportQueueSet := flagProvided(fs, "export-queue")
 	if searchSet && strings.TrimSpace(*search) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --search requires a non-empty query\n")
 		return cliArgs{code: 2}
@@ -326,10 +346,41 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --search-queue requires a non-empty query\n")
 		return cliArgs{code: 2}
 	}
-	if (searchSet || searchQueueSet) && (searchSet && searchQueueSet ||
-		*exportPlaylist != "" || *exportOut != "" || *importPlaylist != "" || *importName != "" ||
-		*listPlaylists || len(queuePaths) > 0) {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --search cannot be combined with other modes\n")
+	if exportQueueSet && strings.TrimSpace(*exportQueue) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue requires a path\n")
+		return cliArgs{code: 2}
+	}
+	modeCount := 0
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet} {
+		if set {
+			modeCount++
+		}
+	}
+	// Count the legacy modes once so any pairing of two one-shot modes fails.
+	legacyCount := 0
+	if *exportPlaylist != "" || *exportOut != "" {
+		legacyCount++
+	}
+	if *importPlaylist != "" || *importName != "" {
+		legacyCount++
+	}
+	if *listPlaylists {
+		legacyCount++
+	}
+	if len(queuePaths) > 0 {
+		legacyCount++
+	}
+	if modeCount+legacyCount > 1 {
+		switch {
+		case searchSet || searchQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --search cannot be combined with other modes\n")
+		case statsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --stats cannot be combined with other modes\n")
+		case exportQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue cannot be combined with other modes\n")
+		default:
+			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
+		}
 		return cliArgs{code: 2}
 	}
 	rest := fs.Args()
@@ -341,7 +392,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -492,6 +543,101 @@ func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr i
 		}
 	}
 	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
+// formatTotalDuration renders a duration as H:MM:SS with the hours
+// unpadded and minutes/seconds two digits.
+func formatTotalDuration(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	total := int64(d / time.Second)
+	h := total / 3600
+	m := (total % 3600) / 60
+	s := total % 60
+	return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+}
+
+// runStats prints library statistics and returns the exit code.
+func runStats(st *store.Store, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	var total time.Duration
+	formats := map[string]int{}
+	for i := range tracks {
+		total += tracks[i].Duration
+		f := tracks[i].Format()
+		if f == "" {
+			f = "Unknown"
+		}
+		formats[f]++
+	}
+	names := make([]string, 0, len(formats))
+	for name := range formats {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	formatLine := "-"
+	if len(names) > 0 {
+		parts := make([]string, len(names))
+		for i, name := range names {
+			parts[i] = fmt.Sprintf("%s %d", name, formats[name])
+		}
+		formatLine = strings.Join(parts, ", ")
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	playlists := 0
+	for i := range pls {
+		if pls[i].ID != store.FavoritesPlaylistID {
+			playlists++
+		}
+	}
+	history, err := st.HistoryCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Tracks: %d\n", len(tracks))
+	_, _ = fmt.Fprintf(stdout, "Total duration: %s\n", formatTotalDuration(total))
+	_, _ = fmt.Fprintf(stdout, "Formats: %s\n", formatLine)
+	_, _ = fmt.Fprintf(stdout, "Playlists: %d\n", playlists)
+	_, _ = fmt.Fprintf(stdout, "Play history entries: %d\n", history)
+	return 0
+}
+
+// runExportQueue writes the persisted play queue as an extended M3U file in
+// queue order (missing tracks skipped) and prints a one-line summary.
+func runExportQueue(st *store.Store, path string, stdout, stderr io.Writer) int {
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	ids := parseQueueIDs(raw)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
+		return 1
+	}
+	byID := make(map[string]library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = tracks[i]
+	}
+	queue := make([]library.Track, 0, len(ids))
+	for _, id := range ids {
+		if tr, ok := byID[id]; ok {
+			queue = append(queue, tr)
+		}
+	}
+	if err := library.WriteM3U(path, queue); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(queue), path)
 	return 0
 }
 

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
@@ -716,5 +717,151 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	out.Reset()
 	if code := runSearchTracks(st, "s:cole", true, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
 		t.Fatalf("all-queued code=%d out=%q", code, out.String())
+	}
+}
+
+func TestParseArgsStatsAndExportQueue(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--stats"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.stats {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"-export-queue", "/tmp/q.m3u"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.exportQueue != "/tmp/q.m3u" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	help := out.String()
+	if !strings.Contains(help, "--stats") || !strings.Contains(help, "--export-queue <path>") {
+		t.Fatalf("help missing new options: %q", help)
+	}
+	for _, args := range [][]string{
+		{"--stats", "--list-playlists"},
+		{"--stats", "--search", "x"},
+		{"--stats", "--export-queue", "/tmp/q.m3u"},
+		{"--export-queue", "  "},
+		{"--export-queue", "/tmp/q.m3u", "--list-playlists"},
+		{"--export-queue", "/tmp/q.m3u", "--search-queue", "x"},
+		{"--export-queue", "/tmp/q.m3u", "--queue", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunStatsPrintsSummary(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "stats.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "A", Duration: 3600 * time.Second, FileFormat: "MP3"},
+		{ID: "b", Path: "/m/b.flac", Title: "B", Duration: 3600 * time.Second, FileFormat: "FLAC"},
+		{ID: "c", Path: "/m/c.mp3", Title: "C", Duration: 2*time.Minute + 3*time.Second, FileFormat: "MP3"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.CreatePlaylist("Mix"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("b"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runStats(st, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	want := "Tracks: 3\nTotal duration: 2:02:03\nFormats: FLAC 1, MP3 2\nPlaylists: 1\nPlay history entries: 2\n"
+	if out.String() != want {
+		t.Fatalf("stats = %q, want %q", out.String(), want)
+	}
+	// Empty library prints zero values and "-" for formats.
+	st2, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st2.Close() }()
+	out.Reset()
+	if code := runStats(st2, &out, &errOut); code != 0 {
+		t.Fatalf("empty code = %d", code)
+	}
+	if !strings.Contains(out.String(), "Tracks: 0\nTotal duration: 0:00:00\nFormats: -\n") {
+		t.Fatalf("empty stats = %q", out.String())
+	}
+}
+
+func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "q.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Y"},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["b","gone","a"]`); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "queue.m3u")
+	var out, errOut bytes.Buffer
+	if code := runExportQueue(st, path, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Exported 2 tracks to "+path+"\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.HasPrefix(text, "#EXTM3U\n") {
+		t.Fatalf("m3u missing header: %q", text)
+	}
+	if strings.Index(text, "/m/b.mp3") > strings.Index(text, "/m/a.mp3") {
+		t.Fatalf("m3u order wrong: %q", text)
+	}
+	if strings.Contains(text, "gone") {
+		t.Fatalf("missing track listed: %q", text)
+	}
+	// Empty queue writes a header-only file and succeeds.
+	empty := filepath.Join(t.TempDir(), "empty.m3u")
+	if err := st.SetSetting(store.KeyQueueIDs, ""); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runExportQueue(st, empty, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+		t.Fatalf("empty queue code=%d out=%q", code, out.String())
+	}
+	data, err = os.ReadFile(empty)
+	if err != nil || strings.TrimSpace(string(data)) != "#EXTM3U" {
+		t.Fatalf("empty m3u = %q err=%v", data, err)
+	}
+	// Unwritable path fails with a readable error (parent is a regular file).
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("unwritable path code=%d stderr=%q", code, errOut.String())
 	}
 }
