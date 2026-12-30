@@ -210,6 +210,23 @@ func (m *Marquee) WriteCentered(b *strings.Builder, width int) {
 // pairs whose display width is determined by the cluster as a whole, not
 // by the sum of individual rune widths.
 func colSlice(s string, start, width int) string {
+	// Printable-ASCII fast path: one byte is one column and one grapheme
+	// cluster, so an in-bounds window is a direct byte slice.  Anything with
+	// control/non-ASCII bytes or an out-of-bounds range keeps the generic path
+	// (which also handles padding).
+	if start >= 0 && width >= 0 && start+width <= len(s) {
+		ascii := true
+		for i := 0; i < len(s); i++ {
+			if b := s[i]; b < 0x20 || b >= 0x7f {
+				ascii = false
+				break
+			}
+		}
+		if ascii {
+			return s[start : start+width]
+		}
+	}
+
 	// Phase 1: skip `start` display columns.
 	col := 0
 	rest := s
