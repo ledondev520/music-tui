@@ -65,6 +65,9 @@ const (
 	actionPause              ActionID = "playback.pause"
 	actionOpenPlaylist       ActionID = "playlist.open"
 	actionPlaylistPlay       ActionID = "playlist.play"
+	actionQueueGroupAppend   ActionID = "library.queue_group_append"
+	actionQueueGroupNext     ActionID = "library.queue_group_play_next"
+	actionPlayGroup          ActionID = "library.play_group"
 	actionSeekLine           ActionID = "lyrics.seek_line"
 	actionConfirm            ActionID = "overlay.confirm"
 	actionDeleteConfirm      ActionID = "playlist.delete_confirm"
@@ -267,6 +270,12 @@ var keyBindings = []Binding{
 	b(actionPlaylistPlay, []string{"P"}, "P", "P", "hint_play", "action_play_playlist", groupPrimary, 89,
 		allScopes(scopePlaylistList)),
 	b(actionDrillDown, []string{"enter"}, "Enter", "Enter", "hint_open_group", "action_open_group", groupPrimary, 90,
+		allScopes(scopeGroup)),
+	b(actionPlayGroup, []string{"P"}, "P", "P", "hint_play", "action_play_group", groupPrimary, 89,
+		allScopes(scopeGroup)),
+	b(actionQueueGroupAppend, []string{"I"}, "I", "I", "hint_queue", "action_queue_group_append", groupObject, 43,
+		allScopes(scopeGroup)),
+	b(actionQueueGroupNext, []string{"H"}, "H", "H", "hint_queue", "action_queue_group_play_next", groupObject, 42,
 		allScopes(scopeGroup)),
 	b(actionSeekLine, []string{"enter"}, "Enter", "Enter", "hint_seek_line", "action_seek_line", groupPrimary, 90,
 		allScopes(scopeFullscreen)),

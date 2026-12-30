@@ -7,8 +7,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -67,6 +65,9 @@
            │    ❮E❯             Play next                                               │           
            │    ❮Esc❯           Back                                                    │           
            │    ❮Enter❯         Open group                                              │           
+           │    ❮P❯             Play whole group                                        │           
+           │    ❮I❯             Append group to queue                                   │           
+           │    ❮H❯             Play group next                                         │           
            │                                                                            │           
            │    ── Playlists ─────────────────────────────                              │           
            │    ❮Enter❯         Open playlist                                           │           
@@ -107,7 +108,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

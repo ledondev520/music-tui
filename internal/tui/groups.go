@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -284,6 +285,57 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionDrillDown:
 		return a.enterGroup()
+	case actionPlayGroup:
+		if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
+			return nil
+		}
+		cmd := a.enterGroup()
+		if cmd != nil {
+			return cmd
+		}
+		if a.filteredLen() == 0 {
+			return nil
+		}
+		a.cursorPos = 0
+		return a.cmdPlayTrack(0)
+	case actionQueueGroupAppend, actionQueueGroupNext:
+		if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
+			return nil
+		}
+		g := groups[a.groupCursor]
+		front := action == actionQueueGroupNext
+		ids := make([]string, 0, len(g.IDs))
+		for _, id := range g.IDs {
+			if a.findTrackByID(id) != nil {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) == 0 {
+			a.statusMsg = T("group_queue_empty")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return nil
+		}
+		added := 0
+		if front {
+			for i := len(ids) - 1; i >= 0; i-- {
+				if a.enqueue(ids[i], true) {
+					added++
+				}
+			}
+		} else {
+			for _, id := range ids {
+				if a.enqueue(id, false) {
+					added++
+				}
+			}
+		}
+		if added == 0 {
+			a.statusMsg = fmt.Sprintf(T("queue_all_in_queue"), len(ids))
+		} else {
+			a.statusMsg = fmt.Sprintf(T("group_queued"), added, a.groupTitle(g))
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
 	case actionJumpPlaying:
 		a.jumpToPlayingGroup()
 		return nil
