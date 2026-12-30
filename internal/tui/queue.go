@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math/rand"
 	"strings"
 	"time"
 
@@ -345,6 +346,37 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.moveQueueCursor(1)
 	case actionQueueMoveUp:
 		a.moveQueueCursor(-1)
+	case actionQueueShuffle:
+		if len(a.ids) <= 1 {
+			return nil
+		}
+		realCursor := a.queueIndexOf(a.cursor)
+		if realCursor < 0 {
+			realCursor = 0
+		}
+		snap := &undoQueueClear{
+			kind:      undoQueueShuffleOp,
+			ids:       append([]string(nil), a.ids...),
+			cursor:    realCursor,
+			expiresAt: time.Now().Add(queueUndoWindow),
+		}
+		// Fisher-Yates in place; queueShuffleRand is injectable for tests.
+		for i := len(a.ids) - 1; i > 0; i-- {
+			j := queueShuffleRand(i + 1)
+			a.ids[i], a.ids[j] = a.ids[j], a.ids[i]
+		}
+		snap.expected = append([]string(nil), a.ids...)
+		a.undoClear = snap
+		if a.qQuery != "" {
+			a.qFiltered = nil
+			a.qQuery = ""
+			a.searchInput.SetValue("")
+			a.searchInput.Blur()
+		}
+		a.cursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = fmt.Sprintf(T("queue_shuffled"), len(a.ids))
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionQueueClear:
 		if len(a.ids) > 0 {
 			realCursor := a.queueIndexOf(a.cursor)
@@ -406,6 +438,10 @@ func (a *App) cmdSaveQueuePlaylist() tea.Cmd {
 // queueUndoWindow is how long a cleared queue can be restored.
 const queueUndoWindow = 5 * time.Second
 
+// queueShuffleRand returns a uniformly distributed index in [0, n).  It is a
+// variable so tests can substitute a deterministic sequence.
+var queueShuffleRand = rand.Intn
+
 // undoQueueClear restores the queue snapshot taken by queue.clear while the
 // undo window is open and the queue is still empty.  An expired snapshot, a
 // queue that was refilled or an absent snapshot never changes the queue.
@@ -420,7 +456,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
