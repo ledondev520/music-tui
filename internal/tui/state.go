@@ -193,6 +193,11 @@ type PlaylistState struct {
 // OverlayState holds transient UI state for panels layered over the playlist
 // view: the add-to-playlist picker and the inline add-tracks search panel.
 type OverlayState struct {
+	// infoStats holds the play statistics of the track the track-info overlay
+	// is currently showing; infoStatsTrackID guards against stale async loads.
+	infoStats        store.PlayStat
+	infoStatsTrackID string
+
 	// addingTracks is true while the inline "add tracks" search panel is open.
 	addingTracks bool
 	addInput     textinput.Model // search box inside the add-tracks panel

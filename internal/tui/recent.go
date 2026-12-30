@@ -170,6 +170,20 @@ func (a *App) recentCursorTrack() *library.Track {
 	return &t
 }
 
+// cmdLoadTrackStats fetches cumulative play statistics for trackID.
+func (a *App) cmdLoadTrackStats(trackID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil || trackID == "" {
+			return trackStatsLoadedMsg{trackID: trackID}
+		}
+		stats, err := a.st.TrackPlayStats(trackID)
+		if err != nil {
+			return trackStatsLoadedMsg{trackID: trackID}
+		}
+		return trackStatsLoadedMsg{trackID: trackID, stats: stats}
+	}
+}
+
 // recordPlayCmd returns the command that records a successful play.  It is
 // called from Update on playResultMsg; the track is ignored when the store is
 // unavailable.

@@ -181,6 +181,19 @@ func migrate(db *sql.DB) error {
 			CREATE INDEX IF NOT EXISTS idx_play_history_track
 				ON play_history(track_id);
 		`},
+		{6, `
+			-- Cumulative play statistics per track: total successful plays
+			-- and the time of the latest play.  Kept separate from
+			-- play_history so clearing the recent list preserves totals.
+			CREATE TABLE IF NOT EXISTS track_stats (
+				track_id       TEXT    PRIMARY KEY,
+				play_count     INTEGER NOT NULL DEFAULT 0,
+				last_played_at INTEGER NOT NULL DEFAULT 0
+			);
+
+			CREATE INDEX IF NOT EXISTS idx_track_stats_last
+				ON track_stats(last_played_at DESC);
+		`},
 	}
 
 	for _, m := range migrations {
@@ -485,6 +498,13 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 	// points at tracks that no longer exist.
 	if _, err := s.db.Exec(
 		`DELETE FROM play_history WHERE track_id NOT IN (SELECT id FROM tracks)`,
+	); err != nil {
+		return deleted, err
+	}
+
+	// Drop cumulative play stats for removed tracks as well.
+	if _, err := s.db.Exec(
+		`DELETE FROM track_stats WHERE track_id NOT IN (SELECT id FROM tracks)`,
 	); err != nil {
 		return deleted, err
 	}

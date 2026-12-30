@@ -308,6 +308,12 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionTrackInfo:
 		a.activeOvl = overlayInfo
 		a.ovlScrollRow = 0
+		a.infoStats = store.PlayStat{}
+		a.infoStatsTrackID = ""
+		if t := a.infoTarget(); t != nil {
+			a.infoStatsTrackID = t.ID
+			return a.cmdLoadTrackStats(t.ID), true
+		}
 		return nil, true
 	case actionSearch:
 		if a.activeOvl == overlayQueue {

@@ -257,3 +257,94 @@ func TestRecentTrackEntriesZeroTimestamp(t *testing.T) {
 		t.Fatalf("entries = %+v, want one zero-time entry", entries)
 	}
 }
+
+func TestTrackPlayStatsAccumulate(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	stat, err := st.TrackPlayStats("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stat.PlayCount != 0 || !stat.LastPlayedAt.IsZero() {
+		t.Fatalf("fresh stats = %+v, want zero", stat)
+	}
+	base := time.Unix(7000, 0)
+	if err := st.RecordPlayAt("a", base); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", base.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	stat, err = st.TrackPlayStats("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stat.PlayCount != 2 {
+		t.Fatalf("PlayCount = %d, want 2", stat.PlayCount)
+	}
+	if !stat.LastPlayedAt.Equal(base.Add(time.Second)) {
+		t.Fatalf("LastPlayedAt = %v, want %v", stat.LastPlayedAt, base.Add(time.Second))
+	}
+	// History still dedups to one row.
+	if n, _ := st.HistoryCount(); n != 1 {
+		t.Fatalf("history count = %d, want 1", n)
+	}
+}
+
+func TestTrackPlayStatsClearHistoryKeepsTotals(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	base := time.Unix(7100, 0)
+	_ = st.RecordPlayAt("a", base)
+	_ = st.RecordPlayAt("a", base.Add(time.Minute))
+	if err := st.ClearHistory(); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := st.HistoryCount(); n != 0 {
+		t.Fatalf("history count after clear = %d", n)
+	}
+	stat, err := st.TrackPlayStats("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stat.PlayCount != 2 || !stat.LastPlayedAt.Equal(base.Add(time.Minute)) {
+		t.Fatalf("stats after clear = %+v, want preserved", stat)
+	}
+}
+
+func TestTrackPlayStatsZeroTimestampKeepsLast(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	base := time.Unix(7200, 0)
+	_ = st.RecordPlayAt("a", base)
+	_ = st.RecordPlayAt("a", time.Unix(0, 0))
+	stat, _ := st.TrackPlayStats("a")
+	if stat.PlayCount != 2 || !stat.LastPlayedAt.Equal(base) {
+		t.Fatalf("stats = %+v, want count 2 with preserved last time", stat)
+	}
+}
+
+func TestTrackPlayStatsPrunedWithMissingTrack(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	seedTrack(t, st, "b", "Track b")
+	_ = st.RecordPlayAt("a", time.Unix(7300, 0))
+	_ = st.RecordPlayAt("b", time.Unix(7301, 0))
+	if _, err := st.PruneMissing(map[string]struct{}{"/music/b.mp3": {}}); err != nil {
+		t.Fatal(err)
+	}
+	if stat, _ := st.TrackPlayStats("a"); stat.PlayCount != 0 {
+		t.Fatalf("pruned track stats = %+v, want zero", stat)
+	}
+	if stat, _ := st.TrackPlayStats("b"); stat.PlayCount != 1 {
+		t.Fatalf("kept track stats = %+v, want count 1", stat)
+	}
+}
+
+func TestTrackPlayStatsEmptyID(t *testing.T) {
+	st := openHistoryStore(t)
+	stat, err := st.TrackPlayStats("")
+	if err != nil || stat.PlayCount != 0 {
+		t.Fatalf("empty id stats = %+v err %v", stat, err)
+	}
+}

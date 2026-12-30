@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -45,7 +46,49 @@ func (s *Store) RecordPlayAt(trackID string, at time.Time) error {
 	); err != nil {
 		return fmt.Errorf("record play trim: %w", err)
 	}
+	// Cumulative statistics: bump the play count and record the latest play
+	// time.  A non-positive timestamp keeps any previously stored time.
+	if _, err := tx.Exec(
+		`INSERT INTO track_stats(track_id, play_count, last_played_at)
+		 VALUES (?, 1, ?)
+		 ON CONFLICT(track_id) DO UPDATE SET
+		     play_count = play_count + 1,
+		     last_played_at = CASE WHEN excluded.last_played_at > 0 THEN excluded.last_played_at ELSE last_played_at END`,
+		trackID, at.UnixNano(),
+	); err != nil {
+		return fmt.Errorf("record play stats: %w", err)
+	}
 	return tx.Commit()
+}
+
+// PlayStat holds the cumulative play statistics for one track.
+type PlayStat struct {
+	PlayCount    int
+	LastPlayedAt time.Time
+}
+
+// TrackPlayStats returns the cumulative statistics for trackID.  Tracks with
+// no recorded play return the zero PlayStat.
+func (s *Store) TrackPlayStats(trackID string) (PlayStat, error) {
+	var stat PlayStat
+	if trackID == "" {
+		return stat, nil
+	}
+	var count, lastNs int64
+	err := s.db.QueryRow(
+		`SELECT play_count, last_played_at FROM track_stats WHERE track_id = ?`, trackID,
+	).Scan(&count, &lastNs)
+	if err == sql.ErrNoRows {
+		return stat, nil
+	}
+	if err != nil {
+		return stat, fmt.Errorf("track play stats: %w", err)
+	}
+	stat.PlayCount = int(count)
+	if lastNs > 0 {
+		stat.LastPlayedAt = time.Unix(0, lastNs)
+	}
+	return stat, nil
 }
 
 // RecentEntry pairs a recently played track with the time of its latest play.

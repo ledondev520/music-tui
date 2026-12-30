@@ -241,6 +241,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"label_duration":     "Duration",
 	"label_format":       "Format",
 	"label_path":         "Path",
+	"label_play_count":   "Plays",
+	"label_last_played":  "Last played",
 
 	"settings_title":        "Settings",
 	"settings_section_lib":  "Music Library",
@@ -546,6 +548,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"label_duration":     "时长",
 		"label_format":       "格式",
 		"label_path":         "路径",
+		"label_play_count":   "播放次数",
+		"label_last_played":  "最近播放",
 
 		"settings_title":        "设置",
 		"settings_section_lib":  "音乐库",

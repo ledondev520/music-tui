@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -383,10 +384,18 @@ func (a *App) renderInfoOverlay() string {
 		return result
 	}
 
+	var statRows [][]string
+	if t != nil && a.infoStatsTrackID == t.ID && a.infoStats.PlayCount > 0 {
+		statRows = append(statRows, row(T("label_play_count"), strconv.Itoa(a.infoStats.PlayCount)))
+		if !a.infoStats.LastPlayedAt.IsZero() {
+			statRows = append(statRows, row(T("label_last_played"), formatRelativePlayedAt(a.infoStats.LastPlayedAt, time.Now(), ActiveLang())))
+		}
+	}
+
 	var bodyRows []string
 	bodyRows = append(bodyRows, "")
 	if t != nil {
-		for _, lines := range [][]string{
+		fields := [][]string{
 			row(T("label_title"), t.DisplayTitle()),
 			row(T("label_artist"), displayArtist(*t)),
 			row(T("label_album_artist"), library.SanitizeDisplayText(t.AlbumArtist)),
@@ -398,7 +407,9 @@ func (a *App) renderInfoOverlay() string {
 			row(T("label_duration"), formatDuration(t.Duration)),
 			row(T("label_format"), t.Format()),
 			row(T("label_path"), library.SanitizeDisplayText(t.Path)),
-		} {
+		}
+		fields = append(fields, statRows...)
+		for _, lines := range fields {
 			bodyRows = append(bodyRows, lines...)
 		}
 	} else {

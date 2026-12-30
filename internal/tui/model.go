@@ -402,6 +402,13 @@ type playResultMsg struct {
 	err   error
 }
 
+// trackStatsLoadedMsg carries the cumulative play statistics for a track,
+// fetched when the track-info overlay opens.
+type trackStatsLoadedMsg struct {
+	trackID string
+	stats   store.PlayStat
+}
+
 // noopMsg is returned by Cmds that have no state to communicate.
 // Never return nil from a tea.Cmd — it causes a panic.
 type noopMsg struct{}

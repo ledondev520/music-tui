@@ -311,6 +311,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case historyClearedMsg:
 		return a, nil
 
+	case trackStatsLoadedMsg:
+		if msg.trackID != "" && msg.trackID == a.infoStatsTrackID {
+			a.infoStats = msg.stats
+		}
+		return a, nil
+
 	case recentLoadedMsg:
 		if msg.err != nil {
 			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
