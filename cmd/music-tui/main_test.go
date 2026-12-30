@@ -450,3 +450,82 @@ func TestRunImportPlaylistCreatesPlaylist(t *testing.T) {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
+
+func TestParseArgsListPlaylists(t *testing.T) {
+	for _, arg := range []string{"-list-playlists", "--list-playlists"} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{arg}, &out, &errOut)
+		if !cli.run || cli.code != 0 || !cli.listPlaylists {
+			t.Fatalf("%s: cli = %+v", arg, cli)
+		}
+	}
+	var out, errOut bytes.Buffer
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--list-playlists") {
+		t.Fatalf("help missing --list-playlists: %q", out.String())
+	}
+}
+
+func TestParseArgsListPlaylistsConflict(t *testing.T) {
+	for _, args := range [][]string{
+		{"--list-playlists", "--export-playlist", "Road"},
+		{"--list-playlists", "--import-playlist", "/tmp/mix.m3u"},
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull(args, &out, &errOut)
+		if cli.run || cli.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, cli)
+		}
+		if !strings.Contains(errOut.String(), "--list-playlists") {
+			t.Fatalf("%v: stderr = %q", args, errOut.String())
+		}
+	}
+}
+
+func TestRunListPlaylists(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "list.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	road, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist("Empty"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := runListPlaylists(st, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, errOut.String())
+	}
+	want := "Favorites\t0\nRoad\t1\nEmpty\t0\n"
+	if out.String() != want {
+		t.Fatalf("output = %q, want %q", out.String(), want)
+	}
+}
+
+func TestRunListPlaylistsEmptyStore(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	var out, errOut bytes.Buffer
+	if code := runListPlaylists(st, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("output = %q, want empty", out.String())
+	}
+}

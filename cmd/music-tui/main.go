@@ -86,6 +86,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listPlaylists {
+		code := runListPlaylists(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -220,6 +225,7 @@ type cliArgs struct {
 	exportOut      string // output path for --export-out
 	importPlaylist string // M3U path for --import-playlist mode
 	importName     string // optional playlist name for --import-name
+	listPlaylists  bool   // print playlists and exit
 }
 
 func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
@@ -233,6 +239,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
+	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -241,7 +248,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --export-playlist <name>   export the named playlist to M3U and exit\n" +
 			"  --export-out <path>        output path for --export-playlist\n" +
 			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
-			"  --import-name <name>       playlist name for --import-playlist\n"
+			"  --import-name <name>       playlist name for --import-playlist\n" +
+			"  --list-playlists           print playlists (name and track count) and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -266,6 +274,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
 		return cliArgs{code: 2}
 	}
+	if *listPlaylists && (*exportPlaylist != "" || *importPlaylist != "") {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
 	rest := fs.Args()
 	if len(rest) > 1 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
@@ -275,7 +287,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists}
 }
 
 func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
@@ -291,6 +303,20 @@ func defaultExportPath(name string) string {
 		dir = os.TempDir()
 	}
 	return filepath.Join(dir, "exports", library.SanitizeFilename(name)+".m3u")
+}
+
+// runListPlaylists prints one tab-separated "name<TAB>track count" line per
+// playlist in display order (Favorites first) and returns the exit code.
+func runListPlaylists(st *store.Store, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
+		return 1
+	}
+	for _, pl := range pls {
+		_, _ = fmt.Fprintf(stdout, "%s\t%d\n", pl.Name, pl.TrackCount)
+	}
+	return 0
 }
 
 // runImportPlaylist parses the M3U file at path and creates a new playlist
