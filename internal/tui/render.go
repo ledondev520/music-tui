@@ -1279,6 +1279,26 @@ func strWidth(s string) int {
 			}
 			i = j + 1
 		case b >= 0x80:
+			if b >= 0xC2 && b <= 0xDF && i+1 < len(s) && s[i+1]&0xC0 == 0x80 {
+				r := rune(b&0x1F)<<6 | rune(s[i+1]&0x3F)
+				if !narrowSingleWidthRune(r) {
+					return ansi.StringWidth(s)
+				}
+				w++
+				i += 2
+				continue
+			}
+			if b >= 0xE0 && b <= 0xEF && i+2 < len(s) &&
+				s[i+1]&0xC0 == 0x80 && s[i+2]&0xC0 == 0x80 &&
+				!(b == 0xE0 && s[i+1] < 0xA0) && !(b == 0xED && s[i+1] >= 0xA0) {
+				r := rune(b&0x0F)<<12 | rune(s[i+1]&0x3F)<<6 | rune(s[i+2]&0x3F)
+				if !narrowSingleWidthRune(r) {
+					return ansi.StringWidth(s)
+				}
+				w++
+				i += 3
+				continue
+			}
 			r, size := utf8.DecodeRuneInString(s[i:])
 			if size == 1 || !narrowSingleWidthRune(r) {
 				return ansi.StringWidth(s)

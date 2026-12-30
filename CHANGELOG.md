@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Inline UTF-8 decode in `strWidth`** — decode common 2-byte and 3-byte runes directly in `strWidth`'s non-ASCII branch, reducing frame time on Latin/CJK-mixed content.
 - **Cheaper terminal width guard** — skip `strWidth` in `clipToTerminal` when a line's byte length already fits, and drop the redundant re-measure/pad branch in `joinHorizontalTop`'s single-line path.
 - **Truncate ASCII fast path** — drop the `strings.Builder` in `truncate`'s printable-ASCII path and return a single concatenation (same bytes, one allocation).
 - **Plain lyric lines measured once per row** — the fast path in `renderLyricsPlain` measures each line once and truncates only when it overflows `w`, instead of measuring inside `truncate` and again for centring.
