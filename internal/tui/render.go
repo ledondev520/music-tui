@@ -550,7 +550,13 @@ func strWidth(s string) int {
 
 // clipToWidth truncates a styled row to w visible columns without
 // breaking ANSI sequences, so headers never wrap the panel divider.
+// A single-line row that already fits is returned unchanged without going
+// through lipgloss; everything else uses the MaxWidth style so the output is
+// identical (ANSI-aware truncation, tab expansion, control-character handling).
 func clipToWidth(s string, w int) string {
+	if w > 0 && !strings.ContainsAny(s, "\n\t\r") && strWidth(s) <= w {
+		return s
+	}
 	return lipgloss.NewStyle().MaxWidth(w).Render(s)
 }
 

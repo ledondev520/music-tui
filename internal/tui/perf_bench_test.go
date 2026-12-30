@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -269,4 +270,23 @@ func BenchmarkApplyFilterDrilldown10K(b *testing.B) {
 			}
 		})
 	}
+}
+
+// BenchmarkClipToWidth measures the header row clip path for rows that fit
+// (the common case) and rows that overflow.
+func BenchmarkClipToWidth(b *testing.B) {
+	fit := "\x1b[1;38;2;205;214;244mLibrary\x1b[0m\x1b[38;2;108;112;134m  1/10000 tracks\x1b[0m"
+	over := strings.Repeat("x", 200)
+	b.Run("fit", func(b *testing.B) {
+		b.ReportAllocs()
+		for range b.N {
+			_ = clipToWidth(fit, 70)
+		}
+	})
+	b.Run("overflow", func(b *testing.B) {
+		b.ReportAllocs()
+		for range b.N {
+			_ = clipToWidth(over, 70)
+		}
+	})
 }
