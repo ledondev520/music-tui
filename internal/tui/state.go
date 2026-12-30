@@ -302,6 +302,7 @@ const (
 	undoQueueClearOp undoQueueKind = iota
 	undoQueueRemoveOp
 	undoQueueShuffleOp
+	undoQueueMoveOp
 )
 
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full

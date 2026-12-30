@@ -343,9 +343,9 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	case actionQueuePlaySel:
 		return a.playSelectedQueueItem()
 	case actionQueueMoveDown:
-		a.moveQueueCursor(1)
+		a.moveQueueCursorUndoable(1)
 	case actionQueueMoveUp:
-		a.moveQueueCursor(-1)
+		a.moveQueueCursorUndoable(-1)
 	case actionQueueShuffle:
 		if len(a.ids) <= 1 {
 			return nil
@@ -456,7 +456,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
@@ -516,6 +516,32 @@ func (a *App) keepQueueCursorVisible() {
 
 // moveQueueCursor swaps the selected queue entry with its neighbour delta
 // positions away and moves the cursor with it.  Boundary moves are no-ops.
+// moveQueueCursorUndoable moves the selected queue entry by delta and records
+// a 5-second undo snapshot when the queue order actually changed.  An
+// out-of-bounds move leaves the queue untouched and keeps any earlier
+// snapshot.
+func (a *App) moveQueueCursorUndoable(delta int) {
+	cur := a.queueIndexOf(a.cursor)
+	if cur < 0 || a.cursor < 0 || a.cursor >= a.queueViewLen() {
+		a.moveQueueCursor(delta)
+		return
+	}
+	next := cur + delta
+	if next < 0 || next >= len(a.ids) {
+		a.moveQueueCursor(delta)
+		return
+	}
+	snap := &undoQueueClear{
+		kind:      undoQueueMoveOp,
+		ids:       append([]string(nil), a.ids...),
+		cursor:    cur,
+		expiresAt: time.Now().Add(queueUndoWindow),
+	}
+	a.moveQueueCursor(delta)
+	snap.expected = append([]string(nil), a.ids...)
+	a.undoClear = snap
+}
+
 func (a *App) moveQueueCursor(delta int) {
 	cur := a.queueIndexOf(a.cursor)
 	if cur < 0 {
