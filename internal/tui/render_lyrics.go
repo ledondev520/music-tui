@@ -99,19 +99,18 @@ func (a *App) renderLyricsScroll(w, h int) string {
 
 		text := truncate(lines[idx].Text, w)
 
-		var rendered string
 		switch {
 		case idx == centerIdx && !isBrowsing && active >= 0:
 			// Follow mode, centre == playing line: full decoration.
-			rendered = renderActiveLyricLine(text, w, maxTextW)
+			writeActiveLyricLine(&sb, text, w, maxTextW)
 
 		case idx == centerIdx && isBrowsing && idx == active:
 			// Browse mode, cursor happens to be on the playing line: same deco.
-			rendered = renderActiveLyricLine(text, w, maxTextW)
+			writeActiveLyricLine(&sb, text, w, maxTextW)
 
 		case idx == centerIdx && isBrowsing:
 			// Browse mode, cursor on a non-playing line: neutral style + deco.
-			rendered = renderBrowseCursorLine(text, w, maxTextW)
+			writeBrowseCursorLine(&sb, text, w, maxTextW)
 
 		case isBrowsing && active >= 0 && idx == active:
 			// Browse mode, playing line is off-centre: mauve highlight, no deco.
@@ -126,7 +125,6 @@ func (a *App) renderLyricsScroll(w, h int) string {
 			continue
 		}
 
-		sb.WriteString(rendered)
 		sb.WriteByte('\n')
 	}
 
@@ -248,6 +246,13 @@ func lyricLineCentered(text string, w, dist int, isActive bool) string {
 //   - gap: lyricRuleGap (1) space between innermost ─ and text on each side.
 //   - short text is centred within the maxTextW slot via equal padding.
 func renderActiveLyricLine(text string, w, maxTextW int) string {
+	var sb strings.Builder
+	writeActiveLyricLine(&sb, text, w, maxTextW)
+	return sb.String()
+}
+
+// writeActiveLyricLine appends renderActiveLyricLine's output to sb.
+func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
 	textW := strWidth(text)
 
 	// Clamp the slot width to the panel's available width so an overlong
@@ -264,7 +269,8 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 	ruleLen := (w - 2*lyricRuleMargin - 2*lyricRuleGap - maxTextW) / 2
 	if ruleLen < 2 {
 		// Not enough room for the decorative rules — centre the text only.
-		return centerLines(text, w, mauve, true)
+		writeCenterLines(sb, text, w, mauve, true)
+		return
 	}
 
 	rule := strings.Repeat("─", ruleLen)
@@ -287,25 +293,23 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 	if contentW < w {
 		outerPad = w - contentW
 	}
-	var sb strings.Builder
-	sb.Grow(w + len(leftRule) + len(rightRule) + 64)
+	sb.Grow(sb.Len() + w + len(leftRule) + len(rightRule) + 64)
 	if outerPad > 0 {
-		writeSpaces(&sb, outerPad/2)
+		writeSpaces(sb, outerPad/2)
 	}
-	writeSpaces(&sb, lyricRuleMargin)
+	writeSpaces(sb, lyricRuleMargin)
 	sb.WriteString(leftRule)
-	writeSpaces(&sb, lyricRuleGap+padL)
+	writeSpaces(sb, lyricRuleGap+padL)
 	sb.WriteString(mid)
-	writeSpaces(&sb, padR+lyricRuleGap)
+	writeSpaces(sb, padR+lyricRuleGap)
 	sb.WriteString(rightRule)
-	writeSpaces(&sb, lyricRuleMargin)
+	writeSpaces(sb, lyricRuleMargin)
 	if outerPad > 0 {
-		writeSpaces(&sb, outerPad-outerPad/2)
+		writeSpaces(sb, outerPad-outerPad/2)
 	}
 	// contentW > w cannot occur here: ruleLen = (w - overhead - maxTextW)/2 uses
 	// integer floor division, so 2*ruleLen ≤ w - overhead - maxTextW, giving
 	// contentW ≤ w.  The case is therefore unreachable and needs no fallback.
-	return sb.String()
 }
 
 // renderBrowseCursorLine renders the lyric line at the browse cursor position
@@ -324,6 +328,13 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 //
 // maxTextW fixes the rule width to the widest lyric line.
 func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
+	var sb strings.Builder
+	writeBrowseCursorLine(&sb, lyric, w, maxTextW)
+	return sb.String()
+}
+
+// writeBrowseCursorLine appends renderBrowseCursorLine's output to sb.
+func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
 	lyricW := strWidth(lyric)
 
 	// Left decoration replaces the left margin: space + icon + space + space.
@@ -344,7 +355,8 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 
 	if ruleLen < 2 || w-decW < 4 {
 		// Not enough room for the decorative rules — centre the text only.
-		return centerLines(lyric, w, text, true)
+		writeCenterLines(sb, lyric, w, text, true)
+		return
 	}
 
 	rule := strings.Repeat("─", ruleLen)
@@ -368,22 +380,20 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	if lineW < w {
 		outerPad = w - lineW
 	}
-	var sb strings.Builder
-	sb.Grow(w + len(leftRule) + len(rightRule) + 64)
+	sb.Grow(sb.Len() + w + len(leftRule) + len(rightRule) + 64)
 	if outerPad > 0 {
-		writeSpaces(&sb, outerPad/2)
+		writeSpaces(sb, outerPad/2)
 	}
 	sb.WriteString(ansiStyled(" "+ic, overlay1, "", false))
 	sb.WriteString("  ")
 	sb.WriteString(leftRule)
-	writeSpaces(&sb, lyricRuleGap+padL)
+	writeSpaces(sb, lyricRuleGap+padL)
 	sb.WriteString(midText)
-	writeSpaces(&sb, padR+lyricRuleGap)
+	writeSpaces(sb, padR+lyricRuleGap)
 	sb.WriteString(rightRule)
-	writeSpaces(&sb, lyricRuleMargin)
+	writeSpaces(sb, lyricRuleMargin)
 	if outerPad > 0 {
-		writeSpaces(&sb, outerPad-outerPad/2)
+		writeSpaces(sb, outerPad-outerPad/2)
 	}
 	// lineW > w is unreachable for the same reason as renderActiveLyricLine.
-	return sb.String()
 }
