@@ -130,7 +130,9 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 
 		start, end := visibleWindow(a.listCursor, len(a.playlists), maxRows)
 		sb.Grow(innerW*(end-start+2) + 256)
-		useFg := lipgloss.ColorProfile().Name() == "TrueColor"
+		profile := lipgloss.ColorProfile().Name()
+		useFg := profile == "TrueColor"
+		plain := profile == "Ascii"
 		countPre, countSuf, countSimple := splitCountTemplate(T("playlist_track_count"))
 		var rb strings.Builder
 		rb.Grow(innerW + 64)
@@ -149,7 +151,9 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			}
 			// Left icon column (2 cols).
 			if isFav {
-				writeOpenFgBoldHex(&rb, mauve)
+				if !plain {
+					writeOpenFgBoldHex(&rb, mauve)
+				}
 				rb.WriteString(iconHeartFilled())
 				rb.WriteByte(' ')
 			} else {
@@ -173,7 +177,9 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 
 			// Right: track count.  Truncate to the column so narrow panels
 			// never wrap the count onto a second line.
-			writeOpenFgHex(&rb, overlay0)
+			if !plain {
+				writeOpenFgHex(&rb, overlay0)
+			}
 			if countSimple {
 				writeFitWidthLeftRow(&rb, countPre, pl.TrackCount, countSuf, rightColW)
 			} else {
@@ -185,6 +191,13 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 				continue
 			}
 			line := rb.String()
+			if plain {
+				// No-colour terminals emit plain text: no SGR means the rows
+				// stay colourless and the panel keeps the direct border path.
+				sb.WriteString(line)
+				sb.WriteByte('\n')
+				continue
+			}
 			if isSelected {
 				sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 			} else {

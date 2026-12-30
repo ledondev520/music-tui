@@ -10,6 +10,10 @@ import (
 	"github.com/muesli/termenv"
 )
 
+// plainProfile reports whether the active colour profile is the colourless
+// Ascii profile, in which direct-row writers emit plain text without SGR.
+func plainProfile() bool { return lipgloss.ColorProfile().Name() == "Ascii" }
+
 // legacyRenderPlaylistListLevel is the pre-optimisation reference rendering
 // of the playlist list level used to verify byte-identical output.
 func legacyRenderPlaylistListLevel(a *App, innerW, innerH int) string {
@@ -62,10 +66,17 @@ func legacyRenderPlaylistListLevel(a *App, innerW, innerH int) string {
 			isFav := pl.ID == store.FavoritesPlaylistID
 			leftIcon := "  "
 			if isFav {
-				leftIcon = fgColorBold(iconHeartFilled(), mauve) + " "
+				if plainProfile() {
+					leftIcon = iconHeartFilled() + " "
+				} else {
+					leftIcon = fgColorBold(iconHeartFilled(), mauve) + " "
+				}
 			}
 			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)
-			rightStr := fgColor(fitWidthLeft(countStr, rightColW), overlay0)
+			rightStr := fitWidthLeft(countStr, rightColW)
+			if !plainProfile() {
+				rightStr = fgColor(rightStr, overlay0)
+			}
 			var namePadded string
 			if isSelected {
 				namePadded = a.mqPlRow.Render(midAvail)
@@ -73,7 +84,9 @@ func legacyRenderPlaylistListLevel(a *App, innerW, innerH int) string {
 				namePadded = fitWidth(a.playlistDisplayName(pl), midAvail)
 			}
 			line := leftIcon + namePadded + rightStr
-			if isSelected {
+			if plainProfile() {
+				sb.WriteString(line + "\n")
+			} else if isSelected {
 				sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 			} else {
 				sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
@@ -134,5 +147,36 @@ func TestPlaylistListRowsMatchLegacyAcrossProfiles(t *testing.T) {
 				t.Errorf("case %s profile %s:\n got %q\nwant %q", tc.name, prof.Name(), got, want)
 			}
 		}
+	}
+}
+
+// TestPlaylistListAsciiEmitsPlainRows verifies that in the colourless Ascii
+// profile the playlist list panel contains no SGR escape sequences.
+func TestPlaylistListAsciiEmitsPlainRows(t *testing.T) {
+	oldProf := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(oldProf) })
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() {
+		SetLang(oldLang)
+		setIconSet(oldIcons)
+	})
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	lipgloss.SetColorProfile(termenv.Ascii)
+
+	a := newGoldenApp(t)
+	a.activeTab = tabPlaylist
+	a.depth = playlistDepthList
+	a.playlists = []store.Playlist{
+		{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 3},
+		{ID: "p2", Name: "Late Night", TrackCount: 1234},
+	}
+	a.listCursor = 1
+	a.plListMaxColW = 2
+	a.currentTrack = nil
+
+	got := a.renderPlaylistListLevel(60, 12)
+	if strings.Contains(got, "\x1b[") {
+		t.Errorf("Ascii playlist list contains escape sequences: %q", got)
 	}
 }

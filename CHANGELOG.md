@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Colourless playlist list rows** — in the Ascii (no-colour) profile the playlist list level now emits plain text instead of stray 24-bit SGR prefixes for the favourites heart and track-count column, so no-colour terminals stay colourless and the panel keeps `renderPanelBorder`'s direct path instead of falling back to lipgloss (`BenchmarkRenderPlaylistListLevel`: ~200µs/658 allocs → ~13µs/126 allocs in the test Ascii profile); TrueColor/ANSI256/ANSI output is unchanged.
 - Playlist track search: press `/` inside a playlist to filter its tracks with the shared search syntax (`s:`, `a:`, `t:`, `f:`); `Enter` plays the selected match, `Esc` or `clear_filter` restores the full playlist and anchors to the playing track, the header shows the active filter chip, and the filter refreshes on playlist edits and clears when leaving the playlist or switching tabs.
 - **Fullscreen frame direct join** — when the fullscreen body already spans `a.W` columns, `renderFullscreen` pads the single status row with trailing spaces and concatenates directly instead of running `joinVerticalLeft`, and marks the frame width-safe for `render` (`BenchmarkViewFullscreen10K`: ~53.8KB → ~49.7KB/op, faster).
 - **Skip width clip for centred overlays** — `renderScrollableOverlayLazy` marks `centerBoxDirect` frames as width-safe, letting `render` skip the per-line `clipToTerminal` scan for help/info/settings/queue/picker overlays.
