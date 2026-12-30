@@ -257,14 +257,20 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 		mid = fitWidth(mid, midAvail)
 
-		countStr := fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW)
-
-		line := iconCol + mid + countStr
-		if isSelected {
-			sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
+		var countBuf strings.Builder
+		if countSimple {
+			countBuf.Grow(rightColW + 8)
+			writeFitWidthLeftRow(&countBuf, prefix, len(g.IDs), suffix, rightColW)
 		} else {
-			sb.WriteString(ansiStyled(line, subtext0, "", false) + "\n")
+			countBuf.WriteString(fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW))
 		}
+		line := iconCol + mid + countBuf.String()
+		if isSelected {
+			writeStyledText(&sb, text, true, line)
+		} else {
+			writeStyledText(&sb, subtext0, false, line)
+		}
+		sb.WriteByte('\n')
 	}
 
 	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
