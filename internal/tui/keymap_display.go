@@ -17,6 +17,7 @@ type keyHint struct {
 	action ActionID
 	slot   int
 	pinned bool
+	w      int // cached rendered width (0 = compute on demand)
 }
 
 type helpSection struct {
@@ -80,12 +81,14 @@ func hintFor(a *App, action ActionID, slot int, pinned bool) (keyHint, bool) {
 	case action == actionCollapse && a.rightCollapsed:
 		labelKey = "hint_expand"
 	}
+	label := T(labelKey)
 	return keyHint{
 		key:    bd.ShortKey,
-		label:  T(labelKey),
+		label:  label,
 		action: action,
 		slot:   slot,
 		pinned: pinned,
+		w:      1 + strWidth(bd.ShortKey) + 1 + 1 + strWidth(label) + 1,
 	}, true
 }
 
@@ -166,6 +169,9 @@ func dropShortHints(hints []keyHint, hintWidth func(keyHint) int, available int)
 }
 
 func hintWidth(h keyHint) int {
+	if h.w > 0 {
+		return h.w
+	}
 	return 1 + strWidth(h.key) + 1 + 1 + strWidth(h.label) + 1
 }
 
