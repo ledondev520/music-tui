@@ -833,6 +833,18 @@ func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
+	// Total queue duration counts only tracks still present in the library.
+	var totalDur time.Duration
+	anyDur := false
+	for _, id := range a.ids {
+		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
+			if d := a.tracks[pos].Duration; d > 0 {
+				totalDur += d
+				anyDur = true
+			}
+		}
+	}
+
 	searchActive := a.activeOvl == overlayQueueSearch
 	var titleRows []string
 	if searchActive {
@@ -874,6 +886,16 @@ func (a *App) renderQueueOverlay() string {
 			} else {
 				queueTitle = ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true)
 			}
+			if totalLabel := formatQueueTotalDuration(totalDur); anyDur && totalLabel != "" {
+				label := fmt.Sprintf(T("queue_total_duration"), totalLabel)
+				prefixW := strWidth(queueTitle)
+				if a.qQuery != "" {
+					prefixW += strWidth(a.searchFilterChip(a.qQuery))
+				}
+				if prefixW+2+strWidth(label) <= innerW {
+					queueTitle += a.renderQueueTotalLabel(label)
+				}
+			}
 		}
 		if a.qQuery != "" {
 			queueTitle += a.searchFilterChip(a.qQuery)
@@ -883,6 +905,27 @@ func (a *App) renderQueueOverlay() string {
 
 	viewLen := a.queueViewLen()
 	missingText := T("queue_missing_track")
+	// Precompute the right-aligned duration labels and their column width.
+	// Rows with missing or zero-duration tracks render as empty cells so the
+	// column stays aligned; when no row has a duration the column disappears
+	// and the overlay renders byte-identically to the plain layout.
+	var timeLabels []string
+	timeColW := 0
+	if len(a.ids) > 0 && viewLen > 0 {
+		timeLabels = make([]string, viewLen)
+		for i := 0; i < viewLen; i++ {
+			realIdx := a.queueIndexOf(i)
+			pos := a.trackPos(a.ids[realIdx])
+			if pos < 0 || pos >= len(a.tracks) || a.tracks[pos].Duration <= 0 {
+				continue
+			}
+			label := formatDuration(a.tracks[pos].Duration)
+			timeLabels[i] = label
+			if w := strWidth(label); w > timeColW {
+				timeColW = w
+			}
+		}
+	}
 	rowAt := func(i int) string {
 		if len(a.ids) == 0 {
 			return centerEmptyLines([]string{T("queue_empty")}, innerW, 1)
@@ -912,6 +955,23 @@ func (a *App) renderQueueOverlay() string {
 			textW = strWidth(title) + 3 + strWidth(artist)
 		}
 		rowW := numW + 2 + textW
+		timeLabel := ""
+		if i < len(timeLabels) {
+			timeLabel = timeLabels[i]
+		}
+		timeW := 0
+		if timeColW > 0 {
+			timeW = timeColW + 2
+			// Drop the duration cell when the row would no longer fit its
+			// title and the aligned time column: the title must stay intact.
+			if numW+2+textW+timeW > innerW {
+				timeLabel = ""
+				timeW = 0
+			}
+		}
+		if timeW > 0 {
+			rowW += timeW
+		}
 		selected := i == a.cursor
 		fg, bg := subtext0, ""
 		if selected {
@@ -927,7 +987,15 @@ func (a *App) renderQueueOverlay() string {
 				b.WriteString(" · ")
 				b.WriteString(artist)
 			}
-			if pad := innerW - rowW; pad > 0 {
+			if timeW > 0 {
+				if pad := innerW - rowW; pad > 0 {
+					writeSpaces(b, pad)
+				}
+				if gap := timeColW - strWidth(timeLabel); gap > 0 {
+					writeSpaces(b, gap)
+				}
+				b.WriteString(timeLabel)
+			} else if pad := innerW - rowW; pad > 0 {
 				writeSpaces(b, pad)
 			}
 		}
@@ -958,6 +1026,56 @@ func (a *App) renderQueueOverlay() string {
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayQueue)}
 
 	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
+}
+
+// formatQueueTotalDuration renders a queue total duration. Totals below one
+// minute use "mm:ss", one hour or more adds an hour component ("h:mm:ss").
+// Zero or negative durations return "".
+func formatQueueTotalDuration(d time.Duration) string {
+	if d <= 0 {
+		return ""
+	}
+	if d < time.Hour {
+		return formatDuration(d)
+	}
+	hours := int(d / time.Hour)
+	rem := d % time.Hour
+	mins := int(rem / time.Minute)
+	secs := int((rem % time.Minute) / time.Second)
+	var b strings.Builder
+	writeIntBytes(&b, hours)
+	b.WriteByte(':')
+	if mins < 10 {
+		b.WriteByte('0')
+	}
+	writeIntBytes(&b, mins)
+	b.WriteByte(':')
+	if secs < 10 {
+		b.WriteByte('0')
+	}
+	writeIntBytes(&b, secs)
+	return b.String()
+}
+
+// renderQueueTotalLabel writes the "  Total h:mm:ss" suffix of the queue
+// overlay title row.  On TrueColor the label is dimmed with overlay0; the
+// title row's bold style was already reset by writeOverlayTitleRow, so the
+// label opens and closes its own style and any filter chip that follows
+// opens its own style again.
+func (a *App) renderQueueTotalLabel(label string) string {
+	profile := lipgloss.ColorProfile().Name()
+	switch profile {
+	case "TrueColor":
+		var b strings.Builder
+		b.WriteString("  ")
+		writeStyledOpen(&b, overlay0, "", false)
+		b.WriteString(label)
+		b.WriteString("\x1b[0m")
+		return b.String()
+	case "Ascii":
+		return "  " + label
+	}
+	return "  " + ansiStyled(label, overlay0, "", false)
 }
 
 // renderRecentOverlay renders the recently-played history overlay (5 key).

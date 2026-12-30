@@ -13,6 +13,7 @@ a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [
 ## [Unreleased]
 
 ### Added
+- **Queue duration column** — the queue overlay shows each track's duration right-aligned (`mm:ss`, missing/unknown tracks keep the column blank) and the total duration of library-present queue tracks in the title row (`Total h:mm:ss`), both dropped when the terminal is too narrow so titles stay intact. Filter chip still renders after the total; zero-duration queues render byte-identically to the previous layout.
 - **Multi-token search** — search queries in the local library, add-tracks panel, playlist tracks, queue, recently-played and top-played overlays now split on whitespace into AND-ed tokens, each with optional `s:`/`a:`/`t:`/`f:`/`g:`/`y:` prefixes (so `s:miles g:jazz` works); double quotes keep phrases together with the quotes stripped (e.g. `a:"kind of blue"`); the playlist list search shares the same AND / quoted-phrase matching on playlist names. Single-token behavior is unchanged.
 
 - **Seek status feedback** — `<` / `>` relative seeks (`playback.seek_back` / `playback.seek_forward`) now report the resulting position with a localised 2-second status-bar message (`Seeked to 00:15 / 03:20`), including when the seek is clamped at the start or end; the message reuses the control bar time format, respects the status-bar width budget on narrow terminals and stays a no-op when no player is attached.

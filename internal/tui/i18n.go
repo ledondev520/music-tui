@@ -365,6 +365,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"undo_expired":                "Undo expired",
 	// ── Queue ────────────────────────────────────────────────────────────
 	"queue_title":                     "Play Queue",
+	"queue_total_duration":            "Total %s",
 	"queue_empty":                     "Queue is empty",
 	"queue_duplicate":                 "Already in the queue",
 	"queue_cleared":                   "Queue cleared",
@@ -711,6 +712,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"undo_expired":                "撤销已过期",
 		// ── Queue ────────────────────────────────────────────────────────────
 		"queue_title":                     "播放队列",
+		"queue_total_duration":            "共 %s",
 		"queue_empty":                     "队列为空",
 		"queue_duplicate":                 "已在队列中",
 		"queue_cleared":                   "队列已清空",
