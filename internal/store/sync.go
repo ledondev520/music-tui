@@ -91,7 +91,7 @@ func SyncDir(
 		isNew bool
 	}
 	existingPaths := make(map[string]struct{}, total)
-	var candidates []candidate
+	candidates := make([]candidate, 0, total)
 
 	for _, path := range paths {
 		existingPaths[path] = struct{}{}

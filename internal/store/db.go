@@ -394,28 +394,22 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 		// Batch DELETE in groups of batchSize to avoid hitting SQLite's
 		// variable-binding limit (SQLITE_LIMIT_VARIABLE_NUMBER = 999 by default).
 		const batchSize = 500
+		args := make([]any, batchSize)
 		for i := 0; i < len(toDelete); i += batchSize {
 			end := i + batchSize
 			if end > len(toDelete) {
 				end = len(toDelete)
 			}
-			batch := toDelete[i:end]
-
-			placeholders := strings.Repeat("?,", len(batch))
-			placeholders = placeholders[:len(placeholders)-1] // trim trailing comma
-			args := make([]any, len(batch))
-			for j, p := range batch {
-				args[j] = p
+			n := end - i
+			for j := 0; j < n; j++ {
+				args[j] = toDelete[i+j]
 			}
-			res, err := s.db.Exec(
-				"DELETE FROM tracks WHERE path IN ("+placeholders+")",
-				args...,
-			)
+			res, err := s.db.Exec(deleteTracksInSQL(n), args[:n]...)
 			if err != nil {
 				return deleted, err
 			}
-			n, _ := res.RowsAffected()
-			deleted += int(n)
+			affected, _ := res.RowsAffected()
+			deleted += int(affected)
 		}
 	}
 
@@ -442,7 +436,20 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 	return deleted, nil
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// deleteTracksInSQL returns a DELETE statement with n bound path parameters,
+// reusing precomputed placeholder strings for common batch sizes.
+func deleteTracksInSQL(n int) string {
+	if n <= 0 {
+		return "DELETE FROM tracks WHERE 0"
+	}
+	if n == 500 {
+		return deleteTracksIn500
+	}
+	placeholders := strings.Repeat("?,", n)
+	return "DELETE FROM tracks WHERE path IN (" + placeholders[:len(placeholders)-1] + ")"
+}
+
+var deleteTracksIn500 = "DELETE FROM tracks WHERE path IN (" + strings.TrimSuffix(strings.Repeat("?,", 500), ",") + ")"
 
 // TrackID derives a stable 16-hex-char ID from a file path.
 func TrackID(path string) string {

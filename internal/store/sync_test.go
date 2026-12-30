@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -455,5 +456,58 @@ func TestAllTracksOrderMatchesInMemorySort(t *testing.T) {
 	plan := queryPlan(t, st, allTracksQuery)
 	if !strings.Contains(plan, "idx_tracks_order") || strings.Contains(plan, "TEMP B-TREE") {
 		t.Fatalf("query plan not on order index:\n%s", plan)
+	}
+}
+
+// BenchmarkPruneMissing measures pruning a 1000-track library after deleting
+// ten paths.
+func BenchmarkPruneMissing(b *testing.B) {
+	st, err := Open(filepath.Join(b.TempDir(), "music.db"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = st.Close() })
+	paths := make([]string, 1000)
+	for i := range paths {
+		paths[i] = filepath.Join("/music", fmt.Sprintf("track-%d.mp3", i))
+	}
+	tx, err := st.db.Begin()
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, p := range paths {
+		if _, err := tx.Exec(upsertTrackSQL, upsertTrackArgs(library.Track{ID: p, Path: p, Title: "t"}, 1)...); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		b.Fatal(err)
+	}
+	existing := make(map[string]struct{}, len(paths))
+	for _, p := range paths[10:] {
+		existing[p] = struct{}{}
+	}
+	reinsert := func() {
+		tx, err := st.db.Begin()
+		if err != nil {
+			b.Fatal(err)
+		}
+		for _, p := range paths[:10] {
+			if _, err := tx.Exec(upsertTrackSQL, upsertTrackArgs(library.Track{ID: p, Path: p, Title: "t"}, 1)...); err != nil {
+				b.Fatal(err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ResetTimer()
+	for range b.N {
+		b.StopTimer()
+		reinsert()
+		b.StartTimer()
+		if _, err := st.PruneMissing(existing); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
