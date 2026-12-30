@@ -37,8 +37,12 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		// Track count annotation.
 		total := ctx.Count()
 		var countText string
-		if a.currentTrack != nil && ctx.PlayingPos(a.currentTrack.ID) >= 0 {
-			countText = fmt.Sprintf("  "+T("library_count_playing"), ctx.PlayingPos(a.currentTrack.ID)+1, total)
+		playPos := -1
+		if a.currentTrack != nil {
+			playPos = ctx.PlayingPos(a.currentTrack.ID)
+		}
+		if playPos >= 0 {
+			countText = fmt.Sprintf("  "+T("library_count_playing"), playPos+1, total)
 		} else {
 			countText = fmt.Sprintf("  "+T("library_count"), total)
 		}
