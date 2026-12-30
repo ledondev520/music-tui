@@ -256,29 +256,84 @@ func (a *App) renderInfoOverlay() string {
 	indent := strings.Repeat(" ", 2+labelW+2)
 
 	div := dividerRow(innerW, overlay0)
-	titleRows := []string{
-		ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true),
-		div,
+	profile := lipgloss.ColorProfile().Name()
+	fast := profile == "TrueColor" || profile == "Ascii"
+	tc := profile == "TrueColor"
+	var infoTitle string
+	if fast {
+		var b strings.Builder
+		b.Grow(len(T("info_title")) + 48)
+		if tc {
+			writeStyledOpen(&b, mauve, "", true)
+		}
+		b.WriteString(iconWithSpace(iconInfo()))
+		b.WriteString(T("info_title"))
+		if tc {
+			b.WriteString("\x1b[0m")
+		}
+		infoTitle = b.String()
+	} else {
+		infoTitle = ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true)
 	}
+	titleRows := []string{infoTitle, div}
 
 	row := func(label, value string) []string {
 		if value == "" {
 			return nil
 		}
-		labelText := ansiStyled(label, lavender, "", true)
-		lw := strWidth(label)
-		if lw < labelW {
-			labelText += strings.Repeat(" ", labelW-lw)
-		}
 		segments := wrapText(value, valueW)
-		var result []string
-		for i, seg := range segments {
-			v := ansiStyled(seg, text, "", false)
-			if i == 0 {
-				result = append(result, "  "+labelText+"  "+v)
-			} else {
-				result = append(result, indent+v)
+		if !fast {
+			labelText := ansiStyled(label, lavender, "", true)
+			lw := strWidth(label)
+			if lw < labelW {
+				labelText += strings.Repeat(" ", labelW-lw)
 			}
+			var result []string
+			for i, seg := range segments {
+				v := ansiStyled(seg, text, "", false)
+				if i == 0 {
+					result = append(result, "  "+labelText+"  "+v)
+				} else {
+					result = append(result, indent+v)
+				}
+			}
+			return result
+		}
+		lw := strWidth(label)
+		var labelText string
+		var b strings.Builder
+		b.Grow(len(label) + labelW + 64)
+		if tc {
+			writeStyledOpen(&b, lavender, "", true)
+		}
+		b.WriteString(label)
+		if lw < labelW {
+			writeSpaces(&b, labelW-lw)
+		}
+		if tc {
+			b.WriteString("\x1b[0m")
+		}
+		labelText = b.String()
+		result := make([]string, 0, len(segments))
+		for i, seg := range segments {
+			var rb strings.Builder
+			if i == 0 {
+				rb.Grow(len(labelText) + len(seg) + 64)
+				rb.WriteString("  ")
+				rb.WriteString(labelText)
+				rb.WriteString("  ")
+			} else {
+				rb.Grow(len(indent) + len(seg) + 32)
+				rb.WriteString(indent)
+			}
+			if tc {
+				writeStyledOpen(&rb, text, "", false)
+				rb.WriteString(seg)
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(seg)
+			}
+			result = append(result, rb.String())
 		}
 		return result
 	}
