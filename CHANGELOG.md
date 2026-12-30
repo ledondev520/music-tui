@@ -6,6 +6,7 @@
 
 ### Added
 
+- **No-lyrics placeholder written in place** — `writeNoLyricsPreview` writes the centred lyrics icon and label straight into the mini player builder instead of allocating `lyricsNoneText()` → `truncate` → `centerLines` every frame (`BenchmarkViewNormal10K`: 16 → 15 allocs/op).
 - **Direct-row fullscreen player builder** — `buildFullPlayerContent` writes the cover, title, artist, album, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini lyrics builder** — `buildMiniLyricsContent` writes the top blank row, centred lyrics rows, title, meta, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise.
 - **Direct-row mini player builder** — `buildMiniPlayerContent` writes the cover, title, meta, divider, lyric, progress bar, time pair and controls straight into one pre-sized builder for TrueColor and Ascii when rows fit, falling back to the legacy vertical join otherwise (`BenchmarkViewNormal10K`: 25 → 16 allocs/op, ~49.3KB → ~46.6KB/op).

@@ -96,9 +96,13 @@ func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int) 
 	content.WriteByte(' ')
 
 	// Lyric line.
-	lyricText := truncate(a.currentLyricPreview(), w)
 	content.WriteByte('\n')
-	writeCenterLines(&content, lyricText, w, overlay1, false)
+	if !a.lyricsLoading && len(a.lines) == 0 && writeNoLyricsPreview(&content, w, overlay1) {
+		// Placeholder written directly.
+	} else {
+		lyricText := truncate(a.currentLyricPreview(), w)
+		writeCenterLines(&content, lyricText, w, overlay1, false)
+	}
 
 	// Divider + blank row.
 	content.WriteByte('\n')

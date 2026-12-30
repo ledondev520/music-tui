@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/lonsty/music-tui/internal/lyrics"
 )
 
@@ -25,6 +27,53 @@ func lyricsNoneText() string {
 	sb.WriteString(ic)
 	sb.WriteString(label)
 	return sb.String()
+}
+
+// writeNoLyricsPreview appends the centred "no lyrics" placeholder row to sb,
+// matching writeCenterLines(sb, truncate(lyricsNoneText(), w), w, fg, false)
+// for TrueColor and Ascii profiles when the text fits within w.  It returns
+// false when the caller must use the generic path.
+func writeNoLyricsPreview(sb *strings.Builder, w int, fg string) bool {
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		return false
+	}
+	icon := iconLyrics()
+	label := T("no_lyrics")
+	iconW := 0
+	if icon != "" {
+		iconW = strWidth(icon) + 1
+	}
+	labelW := strWidth(label)
+	textW := iconW + labelW
+	if w > 0 && textW > w {
+		return false
+	}
+	target := w
+	if target < textW {
+		target = textW
+	}
+	left := (target - textW) / 2
+	right := target - textW - left
+	if left > 0 {
+		writeSpaces(sb, left)
+	}
+	styled := profile == "TrueColor" && fg != ""
+	if styled {
+		writeStyledOpen(sb, fg, "", false)
+	}
+	if icon != "" {
+		sb.WriteString(icon)
+		sb.WriteByte(' ')
+	}
+	sb.WriteString(label)
+	if styled {
+		sb.WriteString("\x1b[0m")
+	}
+	if right > 0 {
+		writeSpaces(sb, right)
+	}
+	return true
 }
 
 // lyricRuleMargin is the number of blank columns between the panel edge and
