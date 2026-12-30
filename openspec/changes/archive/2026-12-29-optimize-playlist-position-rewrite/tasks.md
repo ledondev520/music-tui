@@ -1,12 +1,14 @@
-## 1. 实现
+# Tasks: optimize-playlist-position-rewrite
 
-- [x] `internal/store/playlist.go`：新增 `rewritePositions(tx, playlistID, ids)`，内部预编译 `UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`，逐行执行。
-- [x] `MoveTrack` 与 `InsertTrackAt` 复用该辅助函数，删除重复的逐行 `tx.Exec` 循环。
-- [x] `internal/store/playlist_test.go`：新增带间隙位置下 MoveTrack/InsertTrackAt 结果仍规整为 0..n-1 的测试；新增 1000 首曲目基准 `BenchmarkMoveTrack1000` 与 `BenchmarkInsertTrackAt1000`。
+## 1. Implementation
 
-## 2. 验证
+- [x] 1.1 Replace per-row rewrite in `MoveTrack` with swap updates (contiguous fast path) and full rewrite only when gaps exist.
+- [x] 1.2 Replace per-row rewrite in `InsertTrackAt` with `position = position + 1` range shift (contiguous fast path) and gap-normalising rewrite fallback.
+- [x] 1.3 Close position gaps in `RemoveTrackFromPlaylist` with a range decrement (`position - 1` for rows after the removed one).
+- [x] 1.4 Remove the unused `rewritePositions` wrapper; keep `rewritePositionsFrom` for the legacy-gap fallback.
 
-- [x] `gofmt -l cmd internal` 无输出
-- [x] `go vet ./...`、`go test ./...`、`go test -race $(go list ./... | grep -v internal/audio)`
-- [x] `go test ./internal/store -run '^$' -bench 'MoveTrack|InsertTrackAt' -benchmem` 记录前后数据
-- [x] `openspec validate optimize-playlist-position-rewrite --strict`
+## 2. Verification
+
+- [x] 2.1 Added `TestMoveTrackNormalizesPrefixGap` and `TestInsertTrackAtKeepsPrefixPositions`.
+- [x] 2.2 Full gate suite: gofmt, go generate, build, vet, tests, race, golangci-lint (0 issues), `openspec validate --strict`.
+- [x] 2.3 Benchmarks: `BenchmarkMoveTrack1000` ~4.2ms/14.2k allocs -> ~1.0ms/5.7k allocs; `BenchmarkInsertTrackAt1000` ~4.5ms/14.2k allocs -> ~3.7ms/5.8k allocs.

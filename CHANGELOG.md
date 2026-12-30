@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Playlist position updates without full rewrites** — moving, inserting, and removing playlist tracks now updates only affected rows (two swap updates, a range shift, or a range decrement); legacy playlists with position gaps are normalised on the next move/insert. `BenchmarkMoveTrack1000` ~4.2ms → ~1.0ms and ~14.2k → ~5.7k allocs.
 - **Key resolution without per-candidate bindings** — `Resolve` compares the canonical key string once and checks each binding's declared keys directly (`BenchmarkUpdateKey10K`: ~21 -> ~4 allocs/op, ~2.8us -> ~0.85us).
 - **Removed unused `overlay.save` action ID** — dead constant with no binding or handler.
 - **Collapsed play status trims allocations** — compact collapsed status uses `ansiStyled` title accent and a stack-formatted `mm:ss/mm:ss` string, removing the last lipgloss style render from the header path.

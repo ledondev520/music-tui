@@ -651,6 +651,81 @@ func (s *Store) orderedTrackIDsInTxForTest(playlistID string) ([]string, error) 
 	return ids, nil
 }
 
+func TestMoveTrackNormalizesPrefixGap(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Gaps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Positions 0, 2, 5 with the gapped prefix before the moved pair.
+	for _, pair := range []struct {
+		id  string
+		pos int
+	}{{"a", 0}, {"b", 2}, {"c", 5}} {
+		if _, err := st.db.Exec(
+			`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+			pl.ID, pair.id, pair.pos,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.MoveTrack(pl.ID, "c", -1); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.db.Query(
+		`SELECT track_id, position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var got []string
+	for rows.Next() {
+		var id string
+		var pos int
+		if err := rows.Scan(&id, &pos); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s:%d", id, pos))
+	}
+	if fmt.Sprint(got) != "[a:0 c:1 b:2]" {
+		t.Fatalf("rows = %v, want [a:0 c:1 b:2]", got)
+	}
+}
+
+func TestInsertTrackAtKeepsPrefixPositions(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Appending must not touch rows before the end.
+	if err := st.InsertTrackAt(pl.ID, "d", 3); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 4 || tracks[0].ID != "a" || tracks[1].ID != "b" || tracks[2].ID != "c" || tracks[3].ID != "d" {
+		t.Fatalf("tracks = %+v, want [a b c d]", tracks)
+	}
+}
+
 func BenchmarkMoveTrack1000(b *testing.B) {
 	st, pl := benchPlaylist1000(b)
 	b.ReportAllocs()
