@@ -5,7 +5,6 @@ import (
 	"math"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/lonsty/music-tui/internal/audio"
 )
 
@@ -25,8 +24,8 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	// Just show the text prompt so the UI is clean and consistent.
 	if a.currentTrack == nil {
 		idle := joinVerticalCenter("",
-			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
-			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")))
+			centerLines(T("no_track_selected"), w, subtext0, false),
+			centerLines(T("press_enter_to_play"), w, overlay0, false))
 		return centerBlock(idle, w, h)
 	}
 
@@ -49,9 +48,9 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	coverOuterCols := coverOuterRows * 2
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
-	coverLine := styleCentered.Width(w).Render(cover)
+	coverLine := centerLines(cover, w, "", false)
 
-	div := styleDivider.Render(strings.Repeat("─", w-2))
+	div := ansiStyled(strings.Repeat("─", w-2), surface1, "", false)
 
 	// Track info — use Marquee for scrolling when text overflows.
 	titleAvail := w - 2
@@ -60,12 +59,12 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 
 	metaAvail := w - 2
 	metaText := a.mqMeta.RenderCentered(metaAvail)
-	meta := stylePlayerArtist.Render(metaText)
+	meta := centerLines(metaText, 0, subtext0, false)
 
 	// Current lyric line — truncated to the panel width so a long line can
 	// never stretch or misalign the mini player layout.
 	lyricText := truncate(a.currentLyricPreview(), w)
-	lyric := styleLyricNormal.Align(lipgloss.Center).Width(w).Render(lyricText)
+	lyric := centerLines(lyricText, w, overlay1, false)
 
 	// Progress
 	pos := a.framePlayback.position
@@ -74,9 +73,8 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	// -4 = charmbracelet/progress adds 1-col padding each side (-2)
 	//      + lipgloss.Center wrapper adds 1 col each side (-2).
 	a.progressBar.Width = w - 4
-	bar := styleCentered.Width(w).Render(a.progressBar.ViewAs(pct))
-	timeStr := styleTime.Width(w).Align(lipgloss.Center).
-		Render(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)))
+	bar := centerLines(a.progressBar.ViewAs(pct), w, "", false)
+	timeStr := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)
@@ -146,7 +144,7 @@ func (a *App) buildControls(w int) string {
 	}
 
 	ctrl := iconPrev() + "  " + playIcon + "  " + iconNext() + "    " + modeIcon + "  " + volIcon + " " + volText + heartPart
-	return styleControls.Width(w).Render(ctrl)
+	return centerLines(ctrl, w, subtext1, false)
 }
 
 // volumePercent maps the volume knob to the displayed 0-100 scale.

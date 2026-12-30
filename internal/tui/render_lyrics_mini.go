@@ -2,8 +2,6 @@ package tui
 
 import (
 	"fmt"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // ── Mini lyrics panel ─────────────────────────────────────────────────────────
@@ -38,8 +36,8 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	if a.currentTrack == nil {
 		// Stopped state: no cover placeholder box — just text prompt.
 		idle := joinVerticalCenter("",
-			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
-			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")))
+			centerLines(T("no_track_selected"), w, subtext0, false),
+			centerLines(T("press_enter_to_play"), w, overlay0, false))
 		return centerBlock(idle, w, h)
 	}
 
@@ -57,10 +55,10 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
-		spinner := styleLyricNormal.Render(lyricsLoadingText())
+		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
 		lyricsContent = centerBlock(spinner, w, lyricsH)
 	case len(a.lines) == 0:
-		placeholder := styleLyricNormal.Render(T("no_lyrics"))
+		placeholder := ansiStyled(T("no_lyrics"), overlay1, "", false)
 		lyricsContent = centerBlock(placeholder, w, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(w, lyricsH)
@@ -73,16 +71,15 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 
 	metaAvail := w - 2
 	metaText := a.mqMeta.RenderCentered(metaAvail)
-	meta := stylePlayerArtist.Render(metaText)
+	meta := centerLines(metaText, 0, subtext0, false)
 
 	// Progress
 	pos := a.framePlayback.position
 	dur := a.framePlayback.duration
 	pct := progressPct(pos, dur)
 	a.progressBar.Width = w - 4
-	bar := styleCentered.Width(w).Render(a.progressBar.ViewAs(pct))
-	timeStr := styleTime.Width(w).Align(lipgloss.Center).
-		Render(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)))
+	bar := centerLines(a.progressBar.ViewAs(pct), w, "", false)
+	timeStr := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)

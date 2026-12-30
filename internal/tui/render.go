@@ -85,35 +85,12 @@ var (
 
 	// ── Mini / fullscreen player ─────────────────────────────────────────────
 
-	// styleCentered is a base style for centred player elements; call
-	// .Width(w).Render(s) on it instead of creating a new style each frame.
-	styleCentered = lipgloss.NewStyle().Align(lipgloss.Center)
-
-	stylePlayerArtist = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(subtext0)).
-				Align(lipgloss.Center)
-
-	stylePlayerAlbum = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay1)).
-				Align(lipgloss.Center)
-
-	styleTime = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(overlay0))
-
-	styleControls = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(subtext1)).
-			Align(lipgloss.Center)
-
 	styleModeIcon = lipgloss.NewStyle().
 			Foreground(lipgloss.Color(mauve)).
 			Bold(true)
 
 	styleDivider = lipgloss.NewStyle().
 			Foreground(lipgloss.Color(surface1))
-
-	styleLyricNormal = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay1)).
-				Align(lipgloss.Center)
 
 	// Lyric decoration styles used by renderActiveLyricLine,
 	// renderBrowseCursorLine, and renderLyricsPlain.
@@ -274,6 +251,74 @@ func hexPair(s string) int {
 		}
 	}
 	return v
+}
+
+// centerLines centres every line of s inside w display columns, matching
+// lipgloss.NewStyle().Align(lipgloss.Center).Width(w).Render(s) (with an
+// optional Foreground/Bold style wrapping the line content, not padding).
+// Odd surplus goes on the right.  Lines wider than w, tabs/CRs, or a
+// non-TrueColor colour profile fall back to lipgloss so wrapping and
+// colour quantisation stay byte-identical.
+func centerLines(s string, w int, fg string, bold bool) string {
+	styled := fg != "" || bold
+	if styled && lipgloss.ColorProfile().Name() != "TrueColor" {
+		return lipglossCenterFallback(s, w, fg, bold)
+	}
+	if strings.ContainsAny(s, "\t\r") {
+		return lipglossCenterFallback(s, w, fg, bold)
+	}
+	lines := strings.Split(s, "\n")
+	widest := 0
+	widths := make([]int, len(lines))
+	for i, ln := range lines {
+		lw := strWidth(ln)
+		widths[i] = lw
+		if lw > widest {
+			widest = lw
+		}
+	}
+	if w > 0 && widest > w {
+		return lipglossCenterFallback(s, w, fg, bold)
+	}
+	target := widest
+	if w > target {
+		target = w
+	}
+	var sb strings.Builder
+	sb.Grow(len(s) + target*len(lines) + 20*len(lines))
+	for i, ln := range lines {
+		if i > 0 {
+			sb.WriteByte('\n')
+		}
+		left := (target - widths[i]) / 2
+		right := target - widths[i] - left
+		if left > 0 {
+			sb.WriteString(strings.Repeat(" ", left))
+		}
+		if styled {
+			sb.WriteString(ansiStyled(ln, fg, "", bold))
+		} else {
+			sb.WriteString(ln)
+		}
+		if right > 0 {
+			sb.WriteString(strings.Repeat(" ", right))
+		}
+	}
+	return sb.String()
+}
+
+func lipglossCenterFallback(s string, w int, fg string, bold bool) string {
+	st := lipgloss.NewStyle().Align(lipgloss.Center)
+	if fg != "" {
+		st = st.Foreground(lipgloss.Color(fg))
+	}
+	if bold {
+		st = st.Bold(true)
+	}
+	if w > 0 {
+		st = st.Width(w)
+	}
+	return st.Render(s)
 }
 
 // ── Top-level render ──────────────────────────────────────────────────────────
@@ -1323,11 +1368,6 @@ func buildCoverPlaceholderSized(outerCols, outerRows int) string {
 		Foreground(lipgloss.Color(blue)).Bold(true).Render(iconCoverPlaceholder())
 	inner := centerBlock(icon, innerCols, innerRows)
 	return styleCoverBorder.Width(innerCols).Height(innerRows).Render(inner)
-}
-
-// stylePlayerMuted returns a centred, muted style (used for idle hint text).
-func stylePlayerMuted() lipgloss.Style {
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(overlay0)).Align(lipgloss.Center)
 }
 
 // retroLabel returns a short display label for a retro preset index.

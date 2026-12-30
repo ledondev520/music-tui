@@ -3,8 +3,6 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // ── Fullscreen player ─────────────────────────────────────────────────────────
@@ -27,7 +25,7 @@ func (a *App) renderFullPlayer() string {
 
 	var content string
 	if a.currentTrack == nil {
-		content = centerBlock(stylePlayerArtist.Align(lipgloss.Center).Width(innerW).Render(T("no_track_selected")), innerW, innerH)
+		content = centerBlock(centerLines(T("no_track_selected"), innerW, subtext0, false), innerW, innerH)
 	} else {
 		content = a.buildFullPlayerContent(innerW, innerH)
 	}
@@ -54,7 +52,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	coverOuterCols := coverOuterRows * 2
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
-	coverLine := styleCentered.Width(w).Render(cover)
+	coverLine := centerLines(cover, w, "", false)
 
 	// Track info lines — Marquee scrolling for overflow.
 	avail := w - 2
@@ -63,10 +61,8 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	}
 	// Title with gradient.
 	title := centeredGradientText(a.mqTitle.RenderCentered(avail), avail)
-	artist := stylePlayerArtist.Width(w).Align(lipgloss.Center).
-		Render(a.mqArtist.RenderCentered(avail))
-	album := stylePlayerAlbum.Width(w).Align(lipgloss.Center).
-		Render(a.mqAlbum.RenderCentered(avail))
+	artist := centerLines(a.mqArtist.RenderCentered(avail), w, subtext0, false)
+	album := centerLines(a.mqAlbum.RenderCentered(avail), w, overlay1, false)
 
 	// Progress bar + time (single line each)
 	pos := a.framePlayback.position
@@ -78,9 +74,8 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	if a.progressBar.Width < 0 {
 		a.progressBar.Width = 0
 	}
-	barLine := styleCentered.Width(w).Render(a.progressBar.ViewAs(pct))
-	timeLine := styleTime.Width(w).Align(lipgloss.Center).
-		Render(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)))
+	barLine := centerLines(a.progressBar.ViewAs(pct), w, "", false)
+	timeLine := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)
@@ -111,17 +106,17 @@ func (a *App) renderFullLyrics() string {
 	}
 
 	header := stylePanelTitle.Render(iconWithSpace(iconLyrics())+T("lyrics_panel_title")) + "\n" +
-		styleDivider.Render(strings.Repeat("─", innerW))
+		ansiStyled(strings.Repeat("─", innerW), surface1, "", false)
 
 	var lyricsContent string
 	switch {
 	case a.lyricsLoading:
-		spinner := styleLyricNormal.Render(lyricsLoadingText())
+		spinner := ansiStyled(lyricsLoadingText(), overlay1, "", false)
 		lyricsContent = centerBlock(spinner, innerW, lyricsH)
 	case len(a.lines) == 0:
 		placeholder := joinVerticalCenter( // lyricsNoneText() includes the icon prefix; strip it for the fullscreen
 			// placeholder since the panel header already shows the lyrics icon.
-			styleLyricNormal.Render(T("no_lyrics")),
+			ansiStyled(T("no_lyrics"), overlay1, "", false),
 			"",
 			styleOverlayMuted.Render(T("lyrics_hint_lrc")))
 		lyricsContent = centerBlock(placeholder, innerW, lyricsH)
