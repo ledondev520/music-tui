@@ -92,6 +92,20 @@ func TestNarrowSingleWidthRuneMatchesANSI(t *testing.T) {
 			t.Errorf("strWidth(%U) = %d, want %d", r, got, want)
 		}
 	}
+	// Supplementary private-use planes (Nerd Font glyphs): checking every
+	// rune would be slow, so verify a dense stride plus boundaries.
+	for _, r := range []rune{0xF0000, 0xF0001, 0xF0386, 0xF8FFF, 0xFFFFD, 0x100000, 0x100001, 0x10FFFD} {
+		if !narrowSingleWidthRune(r) {
+			continue
+		}
+		rs := string(r)
+		if got, want := strWidth(rs), ansi.StringWidth(rs); got != want {
+			t.Errorf("strWidth(%U) = %d, want %d", r, got, want)
+		}
+		if got, want := strWidth("a"+rs+"b"), ansi.StringWidth("a"+rs+"b"); got != want {
+			t.Errorf("strWidth(%q) = %d, want %d", "a"+rs+"b", got, want)
+		}
+	}
 }
 
 func TestStrWidthUnicodeFastPathAllocFree(t *testing.T) {

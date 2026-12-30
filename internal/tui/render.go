@@ -1192,7 +1192,8 @@ func narrowSingleWidthRune(r rune) bool {
 		r >= 0x27B1 && r <= 0x27BE, r >= 0x27C0 && r <= 0x27FF,
 		r >= 0x2B00 && r <= 0x2B1A, r >= 0x2B1D && r <= 0x2B4F,
 		r >= 0x2B51 && r <= 0x2B54, r >= 0x2B56 && r <= 0x2BFF,
-		r >= 0xE000 && r <= 0xF8FF:
+		r >= 0xE000 && r <= 0xF8FF,
+		r >= 0xF0000 && r <= 0xFFFFD, r >= 0x100000 && r <= 0x10FFFD:
 		return true
 	}
 	return false

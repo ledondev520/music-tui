@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Nerd Font icon width fast path** — supplementary private-use planes (U+F0000–U+FFFFD and U+100000–U+10FFFD) are measured without grapheme iteration, so header, tab, control and status rows containing icons no longer fall back to `ansi.StringWidth`.
 - **Pre-sized lyric decoration rows** — active and browse-cursor lyric rows reserve the gradient rules' byte size up front so the row is emitted in one buffer (`BenchmarkViewFullscreen10K`: 48 → 46 allocs/op).
 - **Exact horizontal join sizing** — `joinHorizontalTop` grows its builder from the actual line bytes plus padding budget instead of the widest-line product, and pads single-line blocks with `writeSpaces` (`BenchmarkViewNormal10K`: ~55.7KB → ~50.9KB/op).
 - **Wider verified glyph fast path** — `strWidth` now counts rows of dingbats, geometric shapes and supplemental arrows (`✓`, `▶`, `★`, `⚠`, arrows) without falling back to grapheme iteration, and `joinHorizontalTop` keeps its per-block scratch arrays on the stack.
