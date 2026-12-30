@@ -88,7 +88,10 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	barBuilder.Grow(w + 64)
 	a.writeCenteredProgressBar(&barBuilder, w-4, w, pct)
 	bar := barBuilder.String()
-	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
+	var timeBuilder strings.Builder
+	timeBuilder.Grow(w + 64)
+	writeCenteredTimePair(&timeBuilder, pos, dur, w, overlay0)
+	timeStr := timeBuilder.String()
 
 	// Controls
 	controls := a.buildControls(w)

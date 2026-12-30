@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Time rows formatted into stack buffers** — `writeCenteredTimePair` formats and centres the "mm:ss / mm:ss" row straight into a small builder for the mini player, mini lyrics and fullscreen player (`BenchmarkViewNormal10K`: 26 → 25 allocs/op; `BenchmarkViewFullscreen10K`: 24 → 23 allocs/op).
 - **Lyric decoration rules written as gradient runs** — `writeGradientRule` emits the repeated `─` gradient rules directly from the pre-parsed stop tables instead of `strings.Repeat` + `gradientText` per side (`BenchmarkViewFullscreen10K`: 27 → 24 allocs/op, ~68.8KB → ~62.6KB/op).
 - **Plain-ASCII truncation fast path** — `truncate` byte-slices printable ASCII text to `maxW-1` columns plus the ellipsis instead of running the grapheme/ANSI-aware `ansi.Truncate` scanner (verified equal for all widths; non-ASCII and escape sequences keep the generic path).
 - **Cover art rows centred in place** — `writeCenteredBlock` skips the intermediate `centerLines` string for the mini and fullscreen cover blocks (`BenchmarkViewNormal10K`: ~49.6KB → ~49.2KB/op; `BenchmarkViewFullscreen10K`: ~69.2KB → ~68.8KB/op).

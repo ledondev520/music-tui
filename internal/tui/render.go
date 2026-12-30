@@ -1958,6 +1958,49 @@ func displayArtist(t library.Track) string {
 	return T("unknown_artist")
 }
 
+// writeCenteredTimePair appends the "mm:ss / mm:ss" time row centred in w
+// columns and styled with fg, matching
+// writeCenterLines(sb, formatTimePair(pos, dur), w, fg, false). The time
+// text is formatted into a stack buffer; quantised profiles fall back.
+func writeCenteredTimePair(sb *strings.Builder, pos, dur time.Duration, w int, fg string) {
+	var buf [40]byte
+	n := writeDuration(buf[:], 0, pos)
+	buf[n] = ' '
+	buf[n+1] = '/'
+	buf[n+2] = ' '
+	n += 3
+	n = writeDuration(buf[:], n, dur)
+	tw := n
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		writeCenterLines(sb, string(buf[:n]), w, fg, false)
+		return
+	}
+	if w > 0 && tw > w {
+		writeCenterLines(sb, string(buf[:n]), w, fg, false)
+		return
+	}
+	target := tw
+	if w > target {
+		target = w
+	}
+	left := (target - tw) / 2
+	right := target - tw - left
+	if left > 0 {
+		writeSpaces(sb, left)
+	}
+	if profile == "TrueColor" && fg != "" {
+		writeStyledOpen(sb, fg, "", false)
+		sb.Write(buf[:n])
+		sb.WriteString("\x1b[0m")
+	} else {
+		sb.Write(buf[:n])
+	}
+	if right > 0 {
+		writeSpaces(sb, right)
+	}
+}
+
 // formatDuration converts a duration to mm:ss without fmt allocations.
 func formatDuration(d time.Duration) string {
 	var buf [32]byte
