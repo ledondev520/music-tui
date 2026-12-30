@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Skip width clip for centred overlays** — `renderScrollableOverlayLazy` marks `centerBoxDirect` frames as width-safe, letting `render` skip the per-line `clipToTerminal` scan for help/info/settings/queue/picker overlays.
 - **Removed unused `renderUnclipped` wrapper** — delete the dead helper left after `render` switched to `renderUnclippedWidthSafe`; lint back to 0 issues.
 - **Skip terminal-width clip for verified full-width frames** — `renderUnclippedWidthSafe` reports when the tab/body/status blocks all span exactly `a.W`, letting `render` skip the per-line `clipToTerminal` scan on the common main-view path.
 - **Play-mode and Lo-Fi switch feedback** — switching playback mode or Lo-Fi preset now shows a 2-second localised status-bar message (`Sequential` / `Loop` / `Repeat one` / `Shuffle`, `Lo-Fi 344 Hz` / `Lo-Fi off`), complementing the control-bar icons.

@@ -688,23 +688,24 @@ func (a *App) clipToTerminalHeight(s string) string {
 // can be skipped).
 func (a *App) renderUnclippedWidthSafe() (string, bool) {
 	a.framePlayback = a.snapshotPlayback()
+	a.frameWidthSafe = false
 
 	// Overlays are rendered above every view, including fullscreen. The key
 	// dispatcher uses the same order, so an overlay opened in fullscreen can
 	// always be closed with the cancel action.
 	switch a.activeOvl {
 	case overlayHelp:
-		return a.renderHelpOverlay(), false
+		return a.renderHelpOverlay(), a.frameWidthSafe
 	case overlayInfo:
-		return a.renderInfoOverlay(), false
+		return a.renderInfoOverlay(), a.frameWidthSafe
 	case overlaySettings:
-		return a.renderSettingsOverlay(), false
+		return a.renderSettingsOverlay(), a.frameWidthSafe
 	case overlayAddToPlaylist:
-		return a.renderAddToPlaylistOverlay(), false
+		return a.renderAddToPlaylistOverlay(), a.frameWidthSafe
 	case overlayDeletePlaylist:
-		return a.renderDeletePlaylistOverlay(), false
+		return a.renderDeletePlaylistOverlay(), a.frameWidthSafe
 	case overlayQueue:
-		return a.renderQueueOverlay(), false
+		return a.renderQueueOverlay(), a.frameWidthSafe
 	}
 
 	// Fullscreen player replaces everything except status bar.

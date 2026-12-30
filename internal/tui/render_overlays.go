@@ -805,6 +805,9 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	// fits inside a.W, centring is padding each box line with left/right
 	// spaces and surrounding it with blank lines — write that directly.
 	if boxW > 0 && boxW <= a.W {
+		// centerBoxDirect pads every line to exactly a.W columns, so the
+		// caller can skip the terminal-width clip pass.
+		a.frameWidthSafe = true
 		return centerBoxDirect(box, boxW, a.W, a.H-topPad, topPad)
 	}
 	return strings.Repeat("\n", topPad) +

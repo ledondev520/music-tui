@@ -57,6 +57,11 @@ type App struct {
 	// of one per call site.
 	framePlayback playbackFrame
 
+	// frameWidthSafe is set by render helpers when every produced line is
+	// known to have display width ≤ a.W (e.g. centreBoxDirect output), letting
+	// render skip the terminal-width clip pass for that frame.
+	frameWidthSafe bool
+
 	// ── UI state ─────────────────────────────────────────────────────────────
 	W, H        int
 	currentView view
