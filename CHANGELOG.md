@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Pre-sized player row builders** — the mini player, mini lyrics and fullscreen player reserve their title/meta/artist row builders before the direct writers fill them (`BenchmarkViewNormal10K`: 28 → 27 allocs/op; `BenchmarkViewFullscreen10K`: 30 → 29 allocs/op).
 - **Marquee meta rows written in place** — `writeMarqueeCentered` emits the inner-centred style segment and outer-centring padding directly into the row builder instead of round-tripping through `WriteCentered` → `centerLines` (`BenchmarkViewNormal10K`: 29 → 28 allocs/op; `BenchmarkViewFullscreen10K`: 31 → 30 allocs/op).
 - **Centred gradient titles written in place** — `writeCenteredGradientText` (backed by the extracted `writeGradientRunes`) appends the smooth title gradient and its centring padding straight into the caller's builder (`BenchmarkViewNormal10K`: 30 → 29 allocs/op; `BenchmarkViewFullscreen10K`: 31 → 30 allocs/op).
 - **Template-driven track-count header** — `renderSharedTrackList` formats the "N tracks" / "N/M tracks" annotation by splitting the localized template and writing integers directly instead of `fmt.Sprintf` per frame (`BenchmarkViewNormal10K`: 31 → 30 allocs/op).
