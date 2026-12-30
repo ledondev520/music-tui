@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Ascii progress bar fast path** — `writeProgressBar` renders colourless profiles as plain full/empty glyph runs instead of going through `bubbles/progress.Model.ViewAs` per cell (`BenchmarkViewNormal10K`: 41 → 33 allocs/op, `BenchmarkViewFullscreen10K`: 44 → 36 allocs/op).
 - **Playlist list rows built in one buffer** — `renderPlaylistListLevel` pre-sizes the panel builder and writes each row (favourites icon, count template and TrueColor styling) directly, with a legacy-equivalence test across all colour profiles (`BenchmarkRenderPlaylistListLevel`: 703 → 699 allocs/op).
 - **Pre-sized group-list builder** — `renderGroupList` reserves the panel area before writing header and visible rows (`BenchmarkRenderGroupList10K`: 13 → 9 allocs/op).
 - **Allocation-free lossless-first dedup hashing** — `applyFormatPreferenceIndices` keys an open-addressed table by a folded hash and compares full dedup keys only on collisions; `BenchmarkApplyFilter10K/LosslessFirst` drops from ~10k to 40 allocs/op.

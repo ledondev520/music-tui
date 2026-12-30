@@ -16,7 +16,8 @@ import (
 // caller falls back to the model renderer and colour quantisation stays
 // identical.
 func writeProgressBar(b *strings.Builder, width int, pct float64) bool {
-	if width <= 0 || lipgloss.ColorProfile().Name() != "TrueColor" {
+	profile := lipgloss.ColorProfile().Name()
+	if width <= 0 || (profile != "TrueColor" && profile != "Ascii") {
 		return false
 	}
 	if pct < 0 {
@@ -29,6 +30,17 @@ func writeProgressBar(b *strings.Builder, width int, pct float64) bool {
 		fw = 0
 	} else if fw > width {
 		fw = width
+	}
+	if profile == "Ascii" {
+		// No SGR sequences are emitted in Ascii; the bar is plain runs of
+		// the full and empty glyphs.
+		for i := 0; i < fw; i++ {
+			b.WriteString(progressFullGlyph)
+		}
+		for i := fw; i < width; i++ {
+			b.WriteString(progressEmptyGlyph)
+		}
+		return true
 	}
 	for i := 0; i < fw; i++ {
 		var t float64
@@ -103,7 +115,7 @@ func (a *App) writePlaybackProgressBar(b *strings.Builder, width int, pct float6
 	if width <= 0 {
 		return
 	}
-	if lipgloss.ColorProfile().Name() != "TrueColor" {
+	if profile := lipgloss.ColorProfile().Name(); profile != "TrueColor" && profile != "Ascii" {
 		b.WriteString(a.progressBar.ViewAs(pct))
 		return
 	}
