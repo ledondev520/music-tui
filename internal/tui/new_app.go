@@ -167,13 +167,14 @@ type restoredPrefs struct {
 // applyGlobalPrefs restores process-global preferences (UI language and icon
 // set) from st. It is a no-op when st is nil.
 func applyGlobalPrefs(st *store.Store) {
-	if st == nil {
-		return
-	}
-	if lang, _ := st.GetSetting(store.KeyLanguage); lang == store.ValLanguageZH {
+	applyGlobalPrefsMap(loadSettingMap(st, store.KeyLanguage, store.KeyIconSet))
+}
+
+func applyGlobalPrefsMap(settings map[string]string) {
+	if settings[store.KeyLanguage] == store.ValLanguageZH {
 		SetLang(LangZH)
 	}
-	if v, _ := st.GetSetting(store.KeyIconSet); v != "" {
+	if v := settings[store.KeyIconSet]; v != "" {
 		setIconSet(parseIconSet(v))
 	}
 }
@@ -182,26 +183,47 @@ func applyGlobalPrefs(st *store.Store) {
 // back to defaults on missing or malformed values. It has no global side
 // effects and returns zero-value defaults when st is nil.
 func restorePreferences(st *store.Store) restoredPrefs {
-	prefs := restoredPrefs{tab: tabLocal, depth: playlistDepthList}
 	if st == nil {
-		return prefs
+		return restoredPrefs{tab: tabLocal, depth: playlistDepthList}
 	}
+	return restorePreferencesMap(loadSettingMap(st, store.KeyFormatPreference,
+		store.KeyRightCollapsed, store.KeyLocalCursor, store.KeyRightPanelMode,
+		store.KeyLastActiveTab, store.KeyPlaylistDepth, store.KeyPlaylistCursor,
+		store.KeyPlaylistTrackCursor, store.KeyPlaylistID))
+}
 
-	if raw, _ := st.GetSetting(store.KeyFormatPreference); raw != "" {
+// loadSettingMap reads the given keys in one batched query (nil store yields
+// an empty map).  Read errors fall back to the empty map so every preference
+// keeps its default, matching the previous per-key behaviour.
+func loadSettingMap(st *store.Store, keys ...string) map[string]string {
+	if st == nil {
+		return nil
+	}
+	m, err := st.GetSettings(keys...)
+	if err != nil {
+		return nil
+	}
+	return m
+}
+
+func restorePreferencesMap(settings map[string]string) restoredPrefs {
+	prefs := restoredPrefs{tab: tabLocal, depth: playlistDepthList}
+
+	if raw := settings[store.KeyFormatPreference]; raw != "" {
 		prefs.formatPref = parseFormatPref(raw)
 	}
-	if v, _ := st.GetSetting(store.KeyRightCollapsed); v == store.ValRightCollapsed {
+	if v := settings[store.KeyRightCollapsed]; v == store.ValRightCollapsed {
 		prefs.rightCollapsed = true
 	}
-	if n, ok := settingNonNegativeInt(st, store.KeyLocalCursor); ok {
+	if n, ok := settingNonNegativeIntMap(settings, store.KeyLocalCursor); ok {
 		prefs.localCursor = n
 	}
-	if v, _ := st.GetSetting(store.KeyRightPanelMode); v != "" {
+	if v := settings[store.KeyRightPanelMode]; v != "" {
 		prefs.rightMode = parseRightPanelMode(v)
 	}
 
 	// Restore last active tab. Default to tabLocal on first run.
-	if v, _ := st.GetSetting(store.KeyLastActiveTab); v != "" {
+	if v := settings[store.KeyLastActiveTab]; v != "" {
 		if id, err := strconv.Atoi(v); err == nil && id >= 0 && id < int(tabCount) {
 			prefs.tab = tabID(id)
 		}
@@ -209,18 +231,18 @@ func restorePreferences(st *store.Store) restoredPrefs {
 
 	// Restore playlist view depth if the last active tab was Playlists.
 	if prefs.tab == tabPlaylist {
-		if v, _ := st.GetSetting(store.KeyPlaylistDepth); v == "tracks" {
+		if v := settings[store.KeyPlaylistDepth]; v == "tracks" {
 			prefs.depth = playlistDepthTracks
-			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistCursor); ok {
+			if n, ok := settingNonNegativeIntMap(settings, store.KeyPlaylistCursor); ok {
 				prefs.listCursor = n
 			}
-			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistTrackCursor); ok {
+			if n, ok := settingNonNegativeIntMap(settings, store.KeyPlaylistTrackCursor); ok {
 				prefs.trackCursor = n
 			}
-			prefs.playlistID, _ = st.GetSetting(store.KeyPlaylistID)
+			prefs.playlistID = settings[store.KeyPlaylistID]
 		} else {
 			prefs.depth = playlistDepthList
-			if n, ok := settingNonNegativeInt(st, store.KeyPlaylistCursor); ok {
+			if n, ok := settingNonNegativeIntMap(settings, store.KeyPlaylistCursor); ok {
 				prefs.listCursor = n
 			}
 		}
@@ -228,10 +250,10 @@ func restorePreferences(st *store.Store) restoredPrefs {
 	return prefs
 }
 
-// settingNonNegativeInt reads an integer setting, reporting false when the key
-// is missing, malformed, or negative.
-func settingNonNegativeInt(st *store.Store, key string) (int, bool) {
-	v, _ := st.GetSetting(key)
+// settingNonNegativeIntMap reads an integer setting, reporting false when the
+// key is missing, malformed, or negative.
+func settingNonNegativeIntMap(settings map[string]string, key string) (int, bool) {
+	v := settings[key]
 	if v == "" {
 		return 0, false
 	}

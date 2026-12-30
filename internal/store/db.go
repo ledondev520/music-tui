@@ -215,6 +215,50 @@ func (s *Store) GetSetting(key string) (string, error) {
 	return value, err
 }
 
+// GetSettings returns the values of all present keys in one query.  Missing
+// keys are omitted from the result; an empty key list returns an empty map
+// without touching the database.
+func (s *Store) GetSettings(keys ...string) (map[string]string, error) {
+	out := make(map[string]string, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	seen := make(map[string]struct{}, len(keys))
+	args := make([]any, 0, len(keys))
+	for _, k := range keys {
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		args = append(args, k)
+	}
+	var q strings.Builder
+	q.WriteString(`SELECT key, value FROM settings WHERE key IN (`)
+	for i := range args {
+		if i > 0 {
+			q.WriteByte(',')
+		}
+		q.WriteByte('?')
+	}
+	q.WriteByte(')')
+	rows, err := s.db.Query(q.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SetSetting inserts or replaces a setting value.
 func (s *Store) SetSetting(key, value string) error {
 	_, err := s.db.Exec(
