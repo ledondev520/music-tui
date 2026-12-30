@@ -1,6 +1,7 @@
 # Changelog
 
-本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
+本文件遵循 [Keep - **Unified search prefixes in queue and recent overlays** — queue overlay and recently-played overlay filters now share the library search semantics (`parseSearchQuery`/`trackMatchesQuery`): default queries match title, artist, album artist and album, and the `s:` artist, `a:` album, `t:` title, `f:` format, `g:` genre and `y:` year prefixes work identically everywhere. Missing queue entries never match a non-empty query.
+a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
 

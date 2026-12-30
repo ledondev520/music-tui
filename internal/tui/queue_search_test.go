@@ -226,3 +226,47 @@ func TestQueueSearchPersistedQueueStillFilters(t *testing.T) {
 		t.Fatalf("queue_ids = %q, want full queue even while filtered", raw)
 	}
 }
+
+func TestQueueSearchPrefixSemantics(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "t1", Path: "/m/1.mp3", Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "Jazz", Year: "1959", FileFormat: "FLAC"},
+		{ID: "t2", Path: "/m/2.mp3", Title: "Blue Moon", Artist: "Bill Evans", Album: "Portrait", Genre: "Jazz", Year: "1960", FileFormat: "MP3"},
+		{ID: "t3", Path: "/m/3.mp3", Title: "Autumn Leaves", Artist: "Cannonball", Album: "Somethin' Else", Genre: "Jazz", Year: "1958", FileFormat: "MP3"},
+		{ID: "t4", Path: "/m/4.mp3", Title: "Night Train", Artist: "Oscar Peterson", Album: "Night Train", Genre: "Blues", Year: "1963", FileFormat: "MP3"},
+	}
+	a := testApp(tracks...)
+	a.W, a.H = 100, 30
+	a.activeTab = tabLocal
+	a.searchInput = textinput.New()
+	a.ids = []string{"t1", "t2", "t3", "t4", "missing"}
+	a.activeOvl = overlayQueue
+	a.cursor = 0
+	cases := []struct {
+		q    string
+		want []string
+	}{
+		{"blue", []string{"t1", "t2"}},         // default: title/artist/album match
+		{"a:kind", []string{"t1"}},             // album prefix
+		{"s:bill", []string{"t2"}},             // artist prefix (excludes title match)
+		{"t:blue", []string{"t1", "t2"}},       // title prefix
+		{"g:jazz", []string{"t1", "t2", "t3"}}, // genre prefix
+		{"y:1959", []string{"t1"}},             // year prefix
+		{"f:flac", []string{"t1"}},             // format prefix
+		{"a:9", nil},                           // no album match, missing track ignored
+	}
+	for _, tc := range cases {
+		a.typeQueueQuery(tc.q)
+		var got []string
+		for i := 0; i < a.queueViewLen(); i++ {
+			got = append(got, a.queueIDAt(i))
+		}
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("queue query %q => %v, want %v", tc.q, got, tc.want)
+		}
+		// The filter clears back to the full queue on an empty query.
+		a.typeQueueQuery("")
+		if a.queueViewLen() != len(a.ids) {
+			t.Errorf("queue query %q clear => view %d, want %d", tc.q, a.queueViewLen(), len(a.ids))
+		}
+	}
+}

@@ -113,14 +113,13 @@ func (a *App) recentSearchScope() bool {
 }
 
 // recentMatches reports whether the history track at real index idx matches
-// the lower-case query q (title or artist substring).
-func (a *App) recentMatches(idx int, q string) bool {
+// the raw search query using the shared library search semantics (field
+// prefixes and the default title / artist / album-artist / album match).
+func (a *App) recentMatches(idx int, raw string) bool {
 	if idx < 0 || idx >= len(a.recentTracks) {
 		return false
 	}
-	t := a.recentTracks[idx]
-	hay := strings.ToLower(t.DisplayTitle() + " " + displayArtist(t))
-	return strings.Contains(hay, q)
+	return matchTrackQuery(a.recentTracks[idx], raw)
 }
 
 // applyRecentFilter rebuilds rFiltered from the shared search input.  When the
@@ -144,14 +143,13 @@ func (a *App) applyRecentFilter() {
 		a.clampRecentCursor()
 		return
 	}
-	q := strings.ToLower(raw)
 	prevReal := -1
 	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
 		prevReal = a.rFiltered[a.recentCursor]
 	}
 	idxs := make([]int, 0, len(a.recentTracks))
 	for i := range a.recentTracks {
-		if a.recentMatches(i, q) {
+		if a.recentMatches(i, raw) {
 			idxs = append(idxs, i)
 		}
 	}
@@ -179,10 +177,9 @@ func (a *App) refreshRecentFilter() {
 	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
 		prevReal = a.rFiltered[a.recentCursor]
 	}
-	q := strings.ToLower(a.rQuery)
 	idxs := make([]int, 0, len(a.recentTracks))
 	for i := range a.recentTracks {
-		if a.recentMatches(i, q) {
+		if a.recentMatches(i, a.rQuery) {
 			idxs = append(idxs, i)
 		}
 	}

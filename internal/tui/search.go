@@ -132,6 +132,15 @@ func trackMatchesQueryPre(t library.Track, field searchField, q string, qASCII b
 	}
 }
 
+// matchTrackQuery reports whether t matches the raw search query using the
+// shared search semantics (field prefixes plus the default title / artist /
+// album-artist / album match).  It is the entry point used by the queue and
+// recently-played overlay filters so every search surface behaves the same.
+func matchTrackQuery(t library.Track, raw string) bool {
+	field, q := parseSearchQuery(raw)
+	return trackMatchesQuery(t, field, q)
+}
+
 // selectTrackIndices filters tracks by the raw query and the active format
 // preference, returning positions into tracks.  It is shared by the Local tab
 // search and the add-to-playlist panel so both use identical semantics.

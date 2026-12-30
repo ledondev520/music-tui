@@ -145,16 +145,16 @@ func (a *App) queueFilterVisible() bool {
 	return a.qQuery != ""
 }
 
-// queueMatches reports whether the queue entry id matches q (lower-case).
-// Missing tracks never match a non-empty query.
-func (a *App) queueMatches(id, q string) bool {
+// queueMatches reports whether the queue entry id matches the raw search
+// query using the shared library search semantics (field prefixes and the
+// default title / artist / album-artist / album match).  Missing tracks never
+// match a non-empty query.
+func (a *App) queueMatches(id, raw string) bool {
 	pos := a.trackPos(id)
 	if pos < 0 || pos >= len(a.tracks) {
 		return false
 	}
-	t := &a.tracks[pos]
-	hay := strings.ToLower(t.DisplayTitle() + " " + displayArtist(*t))
-	return strings.Contains(hay, q)
+	return matchTrackQuery(a.tracks[pos], raw)
 }
 
 // applyQueueFilter rebuilds qFiltered from the shared search input.  When the
@@ -178,14 +178,13 @@ func (a *App) applyQueueFilter() {
 		a.clampQueueCursor()
 		return
 	}
-	q := strings.ToLower(raw)
 	prevReal := -1
 	if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
 		prevReal = a.qFiltered[a.cursor]
 	}
 	idxs := make([]int, 0, len(a.ids))
 	for i, id := range a.ids {
-		if a.queueMatches(id, q) {
+		if a.queueMatches(id, raw) {
 			idxs = append(idxs, i)
 		}
 	}
@@ -215,10 +214,9 @@ func (a *App) refreshQueueFilter() {
 	if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
 		prevReal = a.qFiltered[a.cursor]
 	}
-	q := strings.ToLower(a.qQuery)
 	idxs := make([]int, 0, len(a.ids))
 	for i, id := range a.ids {
-		if a.queueMatches(id, q) {
+		if a.queueMatches(id, a.qQuery) {
 			idxs = append(idxs, i)
 		}
 	}

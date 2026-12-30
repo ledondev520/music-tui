@@ -230,3 +230,34 @@ func TestRecentSearchOnPlaylistTabNotHijacked(t *testing.T) {
 	}
 	_ = st
 }
+
+func TestRecentSearchPrefixSemantics(t *testing.T) {
+	a, _ := newRecentSearchApp(t)
+	a.recentTracks = []library.Track{
+		{ID: "r1", Path: "/m/1.mp3", Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "Jazz", Year: "1959", FileFormat: "FLAC"},
+		{ID: "r2", Path: "/m/2.mp3", Title: "Blue Moon", Artist: "Bill Evans", Album: "Portrait", Genre: "Jazz", Year: "1960", FileFormat: "MP3"},
+		{ID: "r3", Path: "/m/3.mp3", Title: "Night Train", Artist: "Oscar Peterson", Album: "Night Train", Genre: "Blues", Year: "1963", FileFormat: "MP3"},
+	}
+	cases := []struct {
+		q    string
+		want []string
+	}{
+		{"blue", []string{"r1", "r2"}},
+		{"a:kind", []string{"r1"}},
+		{"s:bill", []string{"r2"}},
+		{"g:blues", []string{"r3"}},
+		{"y:1960", []string{"r2"}},
+		{"f:flac", []string{"r1"}},
+	}
+	for _, tc := range cases {
+		a.searchInput.SetValue(tc.q)
+		a.applyRecentFilter()
+		var got []string
+		for i := 0; i < a.recentViewLen(); i++ {
+			got = append(got, a.recentTrackAt(i).ID)
+		}
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("recent query %q => %v, want %v", tc.q, got, tc.want)
+		}
+	}
+}
