@@ -1638,15 +1638,34 @@ func displayArtist(t library.Track) string {
 
 // formatDuration converts a duration to mm:ss without fmt allocations.
 func formatDuration(d time.Duration) string {
+	var buf [32]byte
+	return string(buf[:writeDuration(buf[:], 0, d)])
+}
+
+// writeDuration writes mm:ss for d into buf at off and returns the next
+// write offset. Negative durations are clamped to zero.
+func writeDuration(buf []byte, off int, d time.Duration) int {
 	if d < 0 {
 		d = 0
 	}
 	t := int(d.Seconds())
-	var buf [32]byte
-	n := writeTwoDigits(buf[:], 0, t/60)
+	n := writeTwoDigits(buf, off, t/60)
 	buf[n] = ':'
 	n++
-	n = writeTwoDigits(buf[:], n, t%60)
+	return writeTwoDigits(buf, n, t%60)
+}
+
+// formatTimePair returns "mm:ss / mm:ss" for position and duration, matching
+// fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)) without
+// the intermediate strings.
+func formatTimePair(pos, dur time.Duration) string {
+	var buf [40]byte
+	n := writeDuration(buf[:], 0, pos)
+	buf[n] = ' '
+	buf[n+1] = '/'
+	buf[n+2] = ' '
+	n += 3
+	n = writeDuration(buf[:], n, dur)
 	return string(buf[:n])
 }
 

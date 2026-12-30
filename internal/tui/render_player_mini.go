@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"math"
 	"strings"
 
@@ -74,7 +73,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	//      + lipgloss.Center wrapper adds 1 col each side (-2).
 	a.progressBar.Width = w - 4
 	bar := centerLines(a.progressBar.ViewAs(pct), w, "", false)
-	timeStr := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
+	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)
@@ -125,12 +124,7 @@ func (a *App) buildControls(w int) string {
 	if a.volume == 0 {
 		volIcon = iconVolumeMute()
 	}
-	volPct := volumePercent(a.volume)
-	volText := fmt.Sprintf("%d%%", volPct)
-	if a.volume > 1.0 {
-		// Above unity gain the slider stays at 100%; the plus marks boost.
-		volText = "100%+"
-	}
+	volText := formatVolumePercent(a.volume)
 
 	// Heart icon: filled when the current track is in Favorites, empty otherwise.
 	// Only show when an icon is available (not empty in Plain mode).
@@ -158,4 +152,28 @@ func volumePercent(v float64) int {
 		return 100
 	}
 	return int(math.Round(v * 100))
+}
+
+// formatVolumePercent formats the volume knob for the control bar: 0-100
+// percent, or "100%+" when the boost range above unity gain is engaged.
+func formatVolumePercent(v float64) string {
+	if v > 1.0 {
+		return "100%+"
+	}
+	pct := volumePercent(v)
+	var buf [8]byte
+	var n int
+	switch {
+	case pct >= 100:
+		buf[0], buf[1], buf[2] = '1', '0', '0'
+		n = 3
+	case pct >= 10:
+		buf[0], buf[1] = byte('0'+pct/10), byte('0'+pct%10)
+		n = 2
+	default:
+		buf[0] = byte('0' + pct)
+		n = 1
+	}
+	buf[n] = '%'
+	return string(buf[:n+1])
 }

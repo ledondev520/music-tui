@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -75,7 +74,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 		a.progressBar.Width = 0
 	}
 	barLine := centerLines(a.progressBar.ViewAs(pct), w, "", false)
-	timeLine := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
+	timeLine := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)

@@ -1,8 +1,6 @@
 package tui
 
-import (
-	"fmt"
-)
+import ()
 
 // ── Mini lyrics panel ─────────────────────────────────────────────────────────
 
@@ -79,7 +77,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	pct := progressPct(pos, dur)
 	a.progressBar.Width = w - 4
 	bar := centerLines(a.progressBar.ViewAs(pct), w, "", false)
-	timeStr := centerLines(fmt.Sprintf("%s / %s", formatDuration(pos), formatDuration(dur)), w, overlay0, false)
+	timeStr := centerLines(formatTimePair(pos, dur), w, overlay0, false)
 
 	// Controls
 	controls := a.buildControls(w)
