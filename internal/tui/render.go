@@ -678,8 +678,43 @@ func (a *App) renderUnclipped() string {
 	body := a.renderNormalBody()
 	status := a.renderStatusBar()
 
+	if topPad == 0 && blockLinesWidth(tab, a.W) && blockLinesWidth(body, a.W) && blockLinesWidth(status, a.W) {
+		// Every block line already spans exactly a.W columns: the left-aligned
+		// vertical join is a plain concatenation, skipping the join scan and
+		// per-line padding copy.
+		var sb strings.Builder
+		sb.Grow(len(tab) + len(body) + len(status) + 2)
+		sb.WriteString(tab)
+		sb.WriteByte('\n')
+		sb.WriteString(body)
+		sb.WriteByte('\n')
+		sb.WriteString(status)
+		return sb.String()
+	}
 	return strings.Repeat("\n", topPad) +
 		joinVerticalLeft(tab, body, status)
+}
+
+// blockLinesWidth reports whether every line in s has display width w.
+// Empty strings are rejected so an absent block still takes the generic join.
+func blockLinesWidth(s string, w int) bool {
+	if s == "" || w <= 0 {
+		return false
+	}
+	for start := 0; ; {
+		end := strings.IndexByte(s[start:], '\n')
+		line := s[start:]
+		if end >= 0 {
+			line = s[start : start+end]
+		}
+		if strWidth(line) != w {
+			return false
+		}
+		if end < 0 {
+			return true
+		}
+		start += end + 1
+	}
 }
 
 // ── Join helpers ──────────────────────────────────────────────────────────────
