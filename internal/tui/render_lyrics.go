@@ -3,7 +3,6 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/lonsty/music-tui/internal/lyrics"
 )
 
@@ -78,7 +77,7 @@ func (a *App) renderLyricsScroll(w, h int) string {
 		dist := absInt(row - centerRow)
 
 		if idx < 0 || idx >= total {
-			sb.WriteString(lyricStyleForDistance(dist, false).Width(w).Render("") + "\n")
+			sb.WriteString(lyricLineCentered("", w, dist, false) + "\n")
 			continue
 		}
 
@@ -100,10 +99,10 @@ func (a *App) renderLyricsScroll(w, h int) string {
 
 		case isBrowsing && active >= 0 && idx == active:
 			// Browse mode, playing line is off-centre: mauve highlight, no deco.
-			rendered = lyricStyleForDistance(0, true).Width(w).Render(text)
+			rendered = lyricLineCentered(text, w, 0, true)
 
 		default:
-			rendered = lyricStyleForDistance(dist, false).Width(w).Render(text)
+			rendered = lyricLineCentered(text, w, dist, false)
 		}
 
 		sb.WriteString(rendered + "\n")
@@ -161,71 +160,45 @@ func (a *App) renderLyricsPlain(w, h int) string {
 		idx := offset + row
 		if idx < total {
 			text := truncate(lines[idx].Text, w)
-			sb.WriteString(styleLyricPlain.Width(w).Render(text) + "\n")
+			sb.WriteString(centerLines(text, w, subtext0, false) + "\n")
 		} else {
-			sb.WriteString(styleLyricPlain.Width(w).Render("") + "\n")
+			sb.WriteString(centerLines("", w, subtext0, false) + "\n")
 		}
 	}
 
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-// lyricDistanceStyles holds pre-computed lipgloss styles for lyric lines at
-// each distance from the active line, avoiding per-frame allocations.
-//
-//	[0]  dist==0, not active — mauve, centred (used for blank/empty rows)
-//	[1]  dist==0, active     — mauve + Bold, centred
-//	[2]  dist==1             — subtext1
-//	[3]  dist==2             — subtext1
-//	[4]  dist==3             — subtext0
-//	[5]  dist==4             — subtext0
-//	[6]  dist==5             — overlay2
-//	[7]  dist==6             — overlay2
-//	[8]  dist==7             — overlay1
-//	[9]  dist==8             — overlay1
-//	[10] dist>=9             — overlay0 (clamped)
-//
-// Gradient: subtext1(1-2) → subtext0(3-4) → overlay2(5-6) → overlay1(7-8) → overlay0(9+).
-var lyricDistanceStyles [11]lipgloss.Style
-
-func init() {
-	mkStyle := func(colour string, bold bool) lipgloss.Style {
-		s := lipgloss.NewStyle().Foreground(lipgloss.Color(colour)).Align(lipgloss.Center)
-		if bold {
-			s = s.Bold(true)
-		}
-		return s
-	}
-	lyricDistanceStyles[0] = mkStyle(mauve, false)
-	lyricDistanceStyles[1] = mkStyle(mauve, true)
-	lyricDistanceStyles[2] = mkStyle(subtext1, false)
-	lyricDistanceStyles[3] = mkStyle(subtext1, false)
-	lyricDistanceStyles[4] = mkStyle(subtext0, false)
-	lyricDistanceStyles[5] = mkStyle(subtext0, false)
-	lyricDistanceStyles[6] = mkStyle(overlay2, false)
-	lyricDistanceStyles[7] = mkStyle(overlay2, false)
-	lyricDistanceStyles[8] = mkStyle(overlay1, false)
-	lyricDistanceStyles[9] = mkStyle(overlay1, false)
-	lyricDistanceStyles[10] = mkStyle(overlay0, false)
-}
-
-// lyricStyleForDistance returns a pre-computed lipgloss.Style for a lyric line
-// that is dist rows away from the active line.
+// lyricColourForDistance returns the foreground colour and bold flag for a
+// lyric line that is dist rows away from the active line:
 //   - dist == 0, isActive == true:  mauve + Bold (playing line)
 //   - dist == 0, isActive == false: mauve (blank/padding row at centre)
 //   - dist >= 1: fading gradient, clamped at dist==9
-func lyricStyleForDistance(dist int, isActive bool) lipgloss.Style {
+//
+// Gradient: subtext1(1-2) → subtext0(3-4) → overlay2(5-6) → overlay1(7-8) → overlay0(9+).
+func lyricColourForDistance(dist int, isActive bool) (colour string, bold bool) {
 	if dist == 0 {
-		if isActive {
-			return lyricDistanceStyles[1]
-		}
-		return lyricDistanceStyles[0]
+		return mauve, isActive
 	}
-	idx := dist + 1 // dist=1 → index 2, dist=2 → index 3, …
-	if idx >= len(lyricDistanceStyles) {
-		idx = len(lyricDistanceStyles) - 1
+	switch {
+	case dist <= 2:
+		return subtext1, false
+	case dist <= 4:
+		return subtext0, false
+	case dist <= 6:
+		return overlay2, false
+	case dist <= 8:
+		return overlay1, false
 	}
-	return lyricDistanceStyles[idx]
+	return overlay0, false
+}
+
+// lyricLineCentered centres a single lyric line in w columns at the given
+// distance from the active line, matching the former
+// lipgloss Style.Foreground(colour).Align(Center).Width(w).Render(text).
+func lyricLineCentered(text string, w, dist int, isActive bool) string {
+	colour, bold := lyricColourForDistance(dist, isActive)
+	return centerLines(text, w, colour, bold)
 }
 
 // renderActiveLyricLine renders the currently playing lyric line framed by a
@@ -260,7 +233,7 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 	ruleLen := (w - 2*lyricRuleMargin - 2*lyricRuleGap - maxTextW) / 2
 	if ruleLen < 2 {
 		// Not enough room for the decorative rules — centre the text only.
-		return styleLyricActiveText.Width(w).Align(lipgloss.Center).Render(text)
+		return centerLines(text, w, mauve, true)
 	}
 
 	rule := strings.Repeat("─", ruleLen)
@@ -270,7 +243,7 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 	// Right rule: inner (bright) → outer (dim), leaving the text.
 	rightRule := gradientText(rule, false, subtext0, overlay2, overlay1, overlay0)
 
-	mid := styleLyricActiveText.Render(text)
+	mid := ansiStyled(text, mauve, "", true)
 
 	// Centre short text within maxTextW.
 	padTotal := maxTextW - textW
@@ -340,7 +313,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 
 	if ruleLen < 2 || w-decW < 4 {
 		// Not enough room for the decorative rules — centre the text only.
-		return styleLyricBrowseText.Width(w).Align(lipgloss.Center).Render(lyric)
+		return centerLines(lyric, w, text, true)
 	}
 
 	rule := strings.Repeat("─", ruleLen)
@@ -350,7 +323,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 	rightRule := gradientText(rule, false, subtext0, overlay2, overlay1, overlay0)
 
 	sp := strings.Repeat(" ", lyricRuleGap)
-	midText := styleLyricBrowseText.Render(lyric)
+	midText := ansiStyled(lyric, text, "", true)
 
 	padTotal := maxTextW - lyricW
 	padL := padTotal / 2
@@ -363,7 +336,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 		rightRule
 
 	// Left decoration replaces the left margin.
-	leftDec := styleLyricBrowseBorder.Render(" "+ic) + " " + styleLyricBrowseIcon.Render("") + " "
+	leftDec := ansiStyled(" "+ic, overlay1, "", false) + "  "
 
 	// Right margin.
 	rightMargin := strings.Repeat(" ", lyricRuleMargin)

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Lyrics panel direct rendering** — lyric rows, active/browse decorations and plain lyrics now use `centerLines`/`ansiStyled` instead of lipgloss styles (`BenchmarkViewFullscreen10K`: ~785 -> ~390 allocs/op, ~319us -> ~196us; `BenchmarkViewNormal10K`: ~434 -> ~393 allocs thanks to an Ascii-profile fast path in `centerLines`).
 - **Settings overlay direct styling** — settings labels, values and selected-row highlight now emit SGR directly (`BenchmarkRenderSettingsOverlay`: 140 -> 64 allocs/op, ~80us -> ~57us), with a new benchmark and a cross-profile equivalence test against lipgloss.
 - **Single-line styles via ansiStyled** — headers, dividers, search prompts, footer chips and overlay titles/text now emit SGR directly instead of `lipgloss.Style.Render` (`BenchmarkViewNormal10K`: ~450 -> ~434 allocs/op; `BenchmarkViewFullscreen10K` and `BenchmarkRenderGroupList10K` also improved).
 - **Overlay box fast path** — scrollable overlays draw their rounded box and padding directly with cached mauve border edges and centre via `centerBlock` (`BenchmarkRenderQueueOverlay200`: ~0.47ms/2646 allocs -> ~0.09ms/212 allocs; add-to-playlist picker ~0.27-0.33ms -> ~0.05-0.06ms).

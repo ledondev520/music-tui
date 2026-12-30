@@ -186,35 +186,35 @@ func BenchmarkWrapText_Long(b *testing.B) {
 	}
 }
 
-// ── lyricStyleForDistance ─────────────────────────────────────────────────────
+// ── lyricLineCentered ─────────────────────────────────────────────────────────
 
-// BenchmarkLyricStyleForDistance_Active measures the hot active-line path.
-func BenchmarkLyricStyleForDistance_Active(b *testing.B) {
+// BenchmarkLyricColourForDistance_Active measures the hot active-line lookup.
+func BenchmarkLyricColourForDistance_Active(b *testing.B) {
 	for range b.N {
-		_ = lyricStyleForDistance(0, true)
+		_, _ = lyricColourForDistance(0, true)
 	}
 }
 
-// BenchmarkLyricStyleForDistance_Distant measures a far-away dimmed line.
-func BenchmarkLyricStyleForDistance_Distant(b *testing.B) {
+// BenchmarkLyricColourForDistance_Distant measures a far-away dimmed line lookup.
+func BenchmarkLyricColourForDistance_Distant(b *testing.B) {
 	for range b.N {
-		_ = lyricStyleForDistance(8, false)
+		_, _ = lyricColourForDistance(8, false)
 	}
 }
 
-// BenchmarkLyricStyleForDistance_Render measures the full render call on the
-// hot path: style lookup + Width + Render.
-func BenchmarkLyricStyleForDistance_Render(b *testing.B) {
+// BenchmarkLyricLineCentered_Render measures the full render call on the
+// hot path: colour lookup + centring.
+func BenchmarkLyricLineCentered_Render(b *testing.B) {
 	text := "一生所爱 · 卢冠廷"
 	b.ResetTimer()
 	for range b.N {
-		_ = lyricStyleForDistance(0, true).Width(panelWidth).Render(text)
+		_ = lyricLineCentered(text, panelWidth, 0, true)
 	}
 }
 
-// BenchmarkLyricStyleForDistance_Frame simulates rendering a full 20-row lyric
+// BenchmarkLyricLineCentered_Frame simulates rendering a full 20-row lyric
 // panel (the innermost loop of renderLyricsScroll).
-func BenchmarkLyricStyleForDistance_Frame(b *testing.B) {
+func BenchmarkLyricLineCentered_Frame(b *testing.B) {
 	lines := []string{
 		"Intro", "Verse 1", "一生所爱", "Beautiful day", "Bridge",
 		"Chorus", "一生所爱", "Oh yeah", "Pre-chorus", "Verse 2",
@@ -231,7 +231,7 @@ func BenchmarkLyricStyleForDistance_Frame(b *testing.B) {
 				dist = -dist
 			}
 			isActive := row == centerRow
-			_ = lyricStyleForDistance(dist, isActive).Width(panelWidth).Render(lines[row])
+			_ = lyricLineCentered(lines[row], panelWidth, dist, isActive)
 		}
 	}
 }

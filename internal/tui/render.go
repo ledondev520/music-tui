@@ -72,24 +72,6 @@ var (
 
 	// ── Mini / fullscreen player ─────────────────────────────────────────────
 
-	// Lyric decoration styles used by renderActiveLyricLine,
-	// renderBrowseCursorLine, and renderLyricsPlain.
-	// Pre-declared to avoid per-call allocation on the 500ms render path.
-	styleLyricActiveText = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(mauve)).
-				Bold(true)
-	styleLyricBrowseText = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(text)).
-				Bold(true).
-				Align(lipgloss.Center)
-	styleLyricBrowseBorder = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay1))
-	styleLyricBrowseIcon = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(subtext0))
-	styleLyricPlain = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(subtext0)).
-			Align(lipgloss.Center)
-
 	// ── Cover art placeholder ─────────────────────────────────────────────────
 	styleCoverBorder = lipgloss.NewStyle().
 				Border(lipgloss.RoundedBorder()).
@@ -213,8 +195,17 @@ func hexPair(s string) int {
 // colour quantisation stay byte-identical.
 func centerLines(s string, w int, fg string, bold bool) string {
 	styled := fg != "" || bold
-	if styled && lipgloss.ColorProfile().Name() != "TrueColor" {
-		return lipglossCenterFallback(s, w, fg, bold)
+	if styled {
+		// In TrueColor ansiStyled emits the style directly; in Ascii lipgloss
+		// drops colour entirely, leaving plain centred text; other profiles
+		// need lipgloss' colour quantisation.
+		switch lipgloss.ColorProfile().Name() {
+		case "TrueColor":
+		case "Ascii":
+			styled = false
+		default:
+			return lipglossCenterFallback(s, w, fg, bold)
+		}
 	}
 	if strings.ContainsAny(s, "\t\r") {
 		return lipglossCenterFallback(s, w, fg, bold)
