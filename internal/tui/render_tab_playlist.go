@@ -185,70 +185,79 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 		useFg := profile == "TrueColor"
 		plain := profile == "Ascii"
 		countPre, countSuf, countSimple := splitCountTemplate(T("playlist_track_count"))
+		// TrueColor and Ascii rows are written straight into the panel
+		// builder (the pre-rendered row is byte-identical to writing into a
+		// temporary builder and appending its string), so no per-row scratch
+		// buffer is allocated or copied.  ANSI256/ANSI still build a plain
+		// line first and wrap it with ansiStyled.
+		direct := useFg || plain
 		var rb strings.Builder
-		rb.Grow(innerW + 64)
+		if !direct {
+			rb.Grow(innerW + 64)
+		}
 		for i := start; i < end; i++ {
 			pl := a.playlistListAt(i)
 			isSelected := i == a.listCursor
 			isFav := pl.ID == store.FavoritesPlaylistID
 
-			rb.Reset()
+			dst := &sb
+			if !direct {
+				rb.Reset()
+				dst = &rb
+			}
 			if useFg {
 				if isSelected {
-					writeStyledOpen(&rb, text, surface0, true)
+					writeStyledOpen(dst, text, surface0, true)
 				} else {
-					writeStyledOpen(&rb, subtext0, "", false)
+					writeStyledOpen(dst, subtext0, "", false)
 				}
 			}
 			// Left icon column (2 cols).
 			if isFav {
 				if !plain {
-					writeOpenFgBoldHex(&rb, mauve)
+					writeOpenFgBoldHex(dst, mauve)
 				}
-				rb.WriteString(iconHeartFilled())
-				rb.WriteByte(' ')
+				dst.WriteString(iconHeartFilled())
+				dst.WriteByte(' ')
 			} else {
-				rb.WriteString("  ")
+				dst.WriteString("  ")
 			}
 
 			// Middle: playlist name (elastic, marquee on selected row).
 			if isSelected {
-				rb.WriteString(a.mqPlRow.Render(midAvail))
+				dst.WriteString(a.mqPlRow.Render(midAvail))
 			} else {
 				name := a.playlistDisplayName(pl)
 				if nw := strWidth(name); nw <= midAvail {
-					rb.WriteString(name)
+					dst.WriteString(name)
 					if nw < midAvail {
-						writeSpaces(&rb, midAvail-nw)
+						writeSpaces(dst, midAvail-nw)
 					}
 				} else {
-					rb.WriteString(fitWidth(name, midAvail))
+					dst.WriteString(fitWidth(name, midAvail))
 				}
 			}
 
 			// Right: track count.  Truncate to the column so narrow panels
 			// never wrap the count onto a second line.
 			if !plain {
-				writeOpenFgHex(&rb, overlay0)
+				writeOpenFgHex(dst, overlay0)
 			}
 			if countSimple {
-				writeFitWidthLeftRow(&rb, countPre, pl.TrackCount, countSuf, rightColW)
+				writeFitWidthLeftRow(dst, countPre, pl.TrackCount, countSuf, rightColW)
 			} else {
-				rb.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount), rightColW))
+				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount), rightColW))
 			}
-			if useFg {
-				rb.WriteString("\x1b[0m\n")
-				sb.WriteString(rb.String())
+			if direct {
+				if useFg {
+					dst.WriteString("\x1b[0m")
+				}
+				// No-colour terminals emit plain text: no SGR means the rows
+				// stay colourless and the panel keeps the direct border path.
+				dst.WriteByte('\n')
 				continue
 			}
 			line := rb.String()
-			if plain {
-				// No-colour terminals emit plain text: no SGR means the rows
-				// stay colourless and the panel keeps the direct border path.
-				sb.WriteString(line)
-				sb.WriteByte('\n')
-				continue
-			}
 			if isSelected {
 				sb.WriteString(ansiStyled(line, text, surface0, true) + "\n")
 			} else {

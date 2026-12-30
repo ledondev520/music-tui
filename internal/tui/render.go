@@ -1847,6 +1847,17 @@ func fgColorBoldBg(s, fgHex, bgHex string) string {
 
 // isPrintableASCII reports whether every byte of s is printable ASCII
 // (0x20..0x7e), so each byte is one display column and one grapheme cluster.
+// isPrintableASCIIBytes reports whether every byte of p is printable ASCII
+// (0x20..0x7e), matching isPrintableASCII on the equivalent string.
+func isPrintableASCIIBytes(p []byte) bool {
+	for _, c := range p {
+		if c < 0x20 || c > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
 func isPrintableASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if b := s[i]; b < 0x20 || b >= 0x7f {
@@ -2486,6 +2497,18 @@ func writeFitWidthLeftRow(b *strings.Builder, pre string, n int, suf string, w i
 			p := append(buf[:0], pre...)
 			p = appendIntBytes(p, n)
 			p = append(p, suf...)
+			// Fast path for printable-ASCII text: write the truncated prefix
+			// and the ellipsis straight into the builder without allocating
+			// the intermediate string or running fitWidthLeft.
+			if isPrintableASCIIBytes(p) {
+				if w == 1 {
+					b.WriteString("…")
+				} else {
+					b.Write(p[:w-1])
+					b.WriteString("…")
+				}
+				return
+			}
 			b.WriteString(fitWidthLeft(string(p), w))
 		} else {
 			b.WriteString(fitWidthLeft(fmt.Sprintf("%s%d%s", pre, n, suf), w))
