@@ -184,14 +184,29 @@ func losslessFirstIndices(tracks []library.Track, idxs []int) []int {
 			idx = (idx + 1) & mask
 		}
 	}
-	orders := make([]int32, len(slots))
-	for k, si := range slots {
-		orders[k] = table[si].order
+	// Sort the live slot indices by their winning order without allocating an
+	// intermediate orders slice.  Small live sets use insertion sort (the usual
+	// case once format preferences shrink a list); larger ones use
+	// slices.SortFunc on the same slot slice.
+	if len(slots) <= 32 {
+		for a := 1; a < len(slots); a++ {
+			si := slots[a]
+			ord := table[si].order
+			b := a - 1
+			for b >= 0 && table[slots[b]].order > ord {
+				slots[b+1] = slots[b]
+				b--
+			}
+			slots[b+1] = si
+		}
+	} else {
+		slices.SortFunc(slots, func(x, y int) int {
+			return int(table[x].order) - int(table[y].order)
+		})
 	}
-	slices.Sort(orders)
-	out := make([]int, len(orders))
-	for k, ord := range orders {
-		out[k] = idxs[ord]
+	out := make([]int, len(slots))
+	for k, si := range slots {
+		out[k] = idxs[table[si].order]
 	}
 	return out
 }

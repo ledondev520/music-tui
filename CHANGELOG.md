@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Lossless-first dedup sort in place** — `losslessFirstIndices` sorts the live hash slots directly (insertion sort for ≤32 entries, `slices.SortFunc` otherwise) instead of allocating an intermediate order slice (`BenchmarkApplyFilter10K/LosslessFirst`: one fewer allocation).
 - **Volume change status feedback** — raising/lowering the volume or toggling mute now shows a transient (`Volume 80%` / `Volume 100%+` / `Muted`, localised) status-bar message for 2 seconds, so feedback is visible even with the right panel collapsed or in fullscreen.
 - **Batched session restore reads** — `loadSession` fetches all persisted session keys in a single `GetSettings` query instead of one `GetSetting` per key.
 - **Batched startup settings read** — new `Store.GetSettings(keys ...string)` fetches several settings in one `IN (...)` query; `applyGlobalPrefs` and `restorePreferences` each batch their keys, cutting startup SQLite round-trips from ~12 single-key queries to 2.
