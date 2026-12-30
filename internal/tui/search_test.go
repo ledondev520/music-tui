@@ -127,3 +127,58 @@ func TestSelectDrilldownIndicesMatchesLegacyRemap(t *testing.T) {
 		}
 	}
 }
+
+func TestGenreAndYearPrefixSearch(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "Jazz", Year: "1959", FileFormat: "FLAC"},
+		{ID: "2", Title: "Freddie Freeloader", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "jazz", Year: "1959-08-17", FileFormat: "MP3"},
+		{ID: "3", Title: "So What", Artist: "Miles Davis", Album: "Kind of Blue", Genre: "Hard Bop", Year: "1960", FileFormat: "MP3"},
+		{ID: "4", Title: "Giant Steps", Artist: "John Coltrane", Album: "Giant Steps", Genre: "", Year: "", FileFormat: "FLAC"},
+	}
+	cases := []struct {
+		query string
+		want  []string
+	}{
+		{"g:jazz", []string{"1", "2"}},
+		{"G:JAZZ", []string{"1", "2"}},
+		{"g:bop", []string{"3"}},
+		{"g:", []string{"1", "2", "3", "4"}},
+		{"y:1959", []string{"1", "2"}},
+		{"Y:1960", []string{"3"}},
+		{"y:", []string{"1", "2", "3", "4"}},
+		{"y:196", []string{"3"}},
+		{"x:jazz", nil}, // unknown prefix falls back to plain full-text (no field contains "x:jazz")
+	}
+	for _, tc := range cases {
+		got := selectTrackIndices(tracks, tc.query, formatPrefAll)
+		var ids []string
+		for _, idx := range got {
+			ids = append(ids, tracks[idx].ID)
+		}
+		if strings.Join(ids, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("query %q -> %v, want %v", tc.query, ids, tc.want)
+		}
+	}
+}
+
+func TestGenreYearPrefixDrilldownAndPlaylistParity(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "1", Title: "A", Genre: "Jazz", Year: "1959", FileFormat: "FLAC"},
+		{ID: "2", Title: "B", Genre: "Rock", Year: "1970", FileFormat: "MP3"},
+		{ID: "3", Title: "C", Genre: "Jazz", Year: "1961", FileFormat: "MP3"},
+	}
+	ids := map[string]bool{"1": true, "2": true, "3": true}
+	for _, q := range []string{"g:jazz", "y:1970", "g:rock y:1970", "jazz"} {
+		lib := selectTrackIndices(tracks, q, formatPrefAll)
+		drill := selectDrilldownIndices(tracks, ids, q, formatPrefAll)
+		if strings.Join(intsToStrings(lib), ",") != strings.Join(intsToStrings(drill), ",") {
+			t.Errorf("query %q: library=%v drilldown=%v", q, lib, drill)
+		}
+	}
+	// Playlist search reuses the same helper; verify playlist subset matches.
+	subset := tracks[:2]
+	pl := selectTrackIndices(subset, "g:jazz", formatPrefAll)
+	if len(pl) != 1 || subset[pl[0]].ID != "1" {
+		t.Errorf("playlist g:jazz = %v, want [1]", pl)
+	}
+}

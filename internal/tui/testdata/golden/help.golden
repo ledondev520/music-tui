@@ -23,7 +23,7 @@
            │  ────────────────────────────────────────────────────────────────────────  │           
            │    ── Current context ──────────────────────────                           │           
            │    ❮Enter❯         Play selected track                                     │           
-           │    ❮/❯             Search  (s: artist  a: album  t: title  f: format)      │           
+           │    ❮/❯             Search  (s: artist  a: album  t: title  f: format  g:…  │           
            │    ❮a❯             Add to a playlist                                       │           
            │    ❮i❯             Track info                                              │           
            │    ❮1❯             Show tracks view                                        │           
