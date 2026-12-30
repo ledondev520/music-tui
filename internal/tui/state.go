@@ -292,6 +292,10 @@ type QueueState struct {
 	// undoClear remembers the queue snapshot taken by the most recent
 	// queue.clear so it can be restored within the undo window.
 	undoClear *undoQueueClear
+
+	// queueSortOrder is the independent sort cycle state of the queue
+	// overlay (queue.sort).  It never affects the library sort order.
+	queueSortOrder library.SortOrder
 }
 
 // undoQueueKind distinguishes the queue mutation captured by an undo
@@ -303,6 +307,7 @@ const (
 	undoQueueRemoveOp
 	undoQueueShuffleOp
 	undoQueueMoveOp
+	undoQueueSortOp
 )
 
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full

@@ -401,6 +401,52 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 	case actionQueueUndoClear:
 		return a.undoQueueClear()
+	case actionQueueSort:
+		if len(a.ids) <= 1 {
+			return nil
+		}
+		realCursor := a.queueIndexOf(a.cursor)
+		if realCursor < 0 {
+			realCursor = 0
+		}
+		snap := &undoQueueClear{
+			kind:      undoQueueSortOp,
+			ids:       append([]string(nil), a.ids...),
+			cursor:    realCursor,
+			expiresAt: time.Now().Add(queueUndoWindow),
+		}
+		next := library.NextSortOrder(a.queueSortOrder)
+		a.queueSortOrder = next
+		// Sort only the entries that still exist in the library; missing
+		// entries keep their original queue positions.
+		present := make([]library.Track, 0, len(a.ids))
+		slots := make([]int, 0, len(a.ids))
+		for i, id := range a.ids {
+			pos := a.trackPos(id)
+			if pos < 0 || pos >= len(a.tracks) {
+				continue
+			}
+			present = append(present, a.tracks[pos])
+			slots = append(slots, i)
+		}
+		library.SortTracks(present, next)
+		sorted := append([]string(nil), a.ids...)
+		for k, slot := range slots {
+			sorted[slot] = present[k].ID
+		}
+		snap.expected = append([]string(nil), sorted...)
+		a.ids = sorted
+		a.undoClear = snap
+		if a.qQuery != "" {
+			a.qFiltered = nil
+			a.qQuery = ""
+			a.searchInput.SetValue("")
+			a.searchInput.Blur()
+		}
+		a.cursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionQueueSavePlaylist:
 		if len(a.ids) == 0 {
 			a.statusMsg = T("queue_empty")
@@ -456,7 +502,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
