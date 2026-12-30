@@ -93,11 +93,19 @@ const (
 // renderFooterChips builds an overlay footer from the registry. The last chip
 // is always the cancel/close action.
 func (a *App) renderFooterChips(s Scope) string {
+	hints := a.footerHints(s)
 	var sb strings.Builder
+	sb.Grow(16 + len(hints)*28)
 	sb.WriteString("  ")
-	for _, h := range a.footerHints(s) {
-		sb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
-		sb.WriteString(ansiStyled(" "+h.label+"  ", overlay0, "", false))
+	tc := lipgloss.ColorProfile().Name() == "TrueColor"
+	for _, h := range hints {
+		if tc {
+			writeStyled(&sb, lavender, "", true, "❮", h.key, "❯")
+			writeStyled(&sb, overlay0, "", false, " ", h.label, "  ")
+		} else {
+			sb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
+			sb.WriteString(ansiStyled(" "+h.label+"  ", overlay0, "", false))
+		}
 	}
 	return sb.String()
 }
@@ -127,17 +135,35 @@ func (a *App) renderHelpOverlay() string {
 		div,
 	}
 
+	tc := lipgloss.ColorProfile().Name() == "TrueColor"
 	renderBinding := func(h keyHint) string {
-		chip := ansiStyled("❮"+h.key+"❯", lavender, "", true)
-		chipW := 2 + strWidth(h.key)
-		if chipW < keyColW {
-			chip += strings.Repeat(" ", keyColW-chipW)
-		}
 		action := h.label
 		if strWidth(action) > actionW {
 			action = truncate(action, actionW)
 		}
-		return "  " + chip + "  " + ansiStyled(action, text, "", false)
+		chipW := 2 + strWidth(h.key)
+		pad := 0
+		if chipW < keyColW {
+			pad = keyColW - chipW
+		}
+		var rb strings.Builder
+		rb.Grow(2 + chipW + pad + 2 + len(action) + 32)
+		rb.WriteString("  ")
+		if tc {
+			writeStyled(&rb, lavender, "", true, "❮", h.key, "❯")
+		} else {
+			rb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
+		}
+		if pad > 0 {
+			writeSpaces(&rb, pad)
+		}
+		rb.WriteString("  ")
+		if tc {
+			writeStyled(&rb, text, "", false, action)
+		} else {
+			rb.WriteString(ansiStyled(action, text, "", false))
+		}
+		return rb.String()
 	}
 
 	var bodyRows []string

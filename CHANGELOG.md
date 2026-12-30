@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Overlay footer chips and help rows built in one buffer** — footer chips and help-overlay binding rows avoid per-chip concatenations (`BenchmarkRenderQueueOverlay200`: ~56 -> ~52 allocs/op; `BenchmarkRenderAddToPlaylistOverlay` 10k: ~46 -> ~41 allocs).
 - **Queue overlay rows built in one buffer** — rows avoid `fmt.Sprintf`/`padRight`/`ansiStyled` chains and overlay slices are pre-sized (`BenchmarkRenderQueueOverlay200`: ~148 -> ~56 allocs/op, ~60us -> ~52us); selected queue rows now use the palette text colour instead of falling back to white.
 - **Marquee and fullscreen lyrics trim allocations** — gradient titles read the fitted window directly, centred meta lines write into a builder and the fullscreen lyrics header/content join in one buffer.
 - **Lyrics scroll and gradient allocations cut** — lyric rows append directly via `writeCenterLines`, lyric rule gradients reuse pre-parsed stops and non-ASCII gradient widths skip `string(r)` allocation (`BenchmarkViewFullscreen10K`: ~165 -> ~45 allocs/op, ~123us -> ~114us).
