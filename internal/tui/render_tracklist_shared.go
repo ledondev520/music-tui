@@ -59,6 +59,9 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 
 	// ── Header ───────────────────────────────────────────────────────────────
 	searchActive := ctx.ShowSearchBar && a.activeOvl == overlaySearch
+	// Read the input value once per frame: textinput.Value allocates a copy
+	// of its rune buffer, and the header and empty-state checks both need it.
+	searchQuery := strings.TrimSpace(a.searchInput.Value())
 	if searchActive {
 		// Search mode: replace the title line with the search input and the
 		// registry-generated input footer. Size the input so long queries
@@ -107,8 +110,8 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		// shortened list is never unexplained.
 		var filterChip string
 		if ctx.ShowSearchBar && a.activeOvl != overlaySearch {
-			if q := strings.TrimSpace(a.searchInput.Value()); q != "" {
-				filterChip = a.searchFilterChip(q)
+			if searchQuery != "" {
+				filterChip = a.searchFilterChip(searchQuery)
 			}
 		}
 
@@ -187,9 +190,9 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 		emptyText := T(emptyKey)
 		searchEmpty := false
-		if q := strings.TrimSpace(a.searchInput.Value()); q != "" && ctx.ShowSearchBar {
+		if searchQuery != "" && ctx.ShowSearchBar {
 			searchEmpty = true
-			emptyText = fmt.Sprintf(T("no_search_results"), q) + "\n" + T("search_clear_hint") +
+			emptyText = fmt.Sprintf(T("no_search_results"), searchQuery) + "\n" + T("search_clear_hint") +
 				" " + a.renderChip(actionClearFilter)
 		}
 		if !searchEmpty && len(ctx.EmptyHints) > 0 {
