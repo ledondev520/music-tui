@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Settings overlay direct rows** — the settings overlay resolves the colour profile once per frame, reuses the cached overlay divider for its top/bottom rules, writes title/labels/values/hint rows straight into styled segments on TrueColor/Ascii, and builds the active-row inner line in one builder (`BenchmarkRenderSettingsOverlay`: 42 → 41 allocs/op).
 - **In-place queue front insert** — `enqueue(front=true)` grows the queue slice in place and shifts entries instead of allocating a new `[]string{id}` per "play next"; `popPlayableQueueID` shrinks an oversized backing array after pops so removed IDs are not kept reachable.
 - **Faster case-insensitive search scan** — `containsFoldPre` uses the query's ASCII-ness precomputed once per library scan, skips non-matching first bytes before comparing the rest, and shares the `isASCII` helper.
 - **Lossless-first dedup sort in place** — `losslessFirstIndices` sorts the live hash slots directly (insertion sort for ≤32 entries, `slices.SortFunc` otherwise) instead of allocating an intermediate order slice (`BenchmarkApplyFilter10K/LosslessFirst`: one fewer allocation).

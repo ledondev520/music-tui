@@ -421,19 +421,39 @@ func (a *App) renderSettingsOverlay() string {
 		inputW = 8
 	}
 
-	title := ansiStyled("  "+T("settings_title"), mauve, "", true)
-	topDiv := ansiStyled(strings.Repeat("─", lineW), overlay0, "", false)
-
 	sectionProfile := lipgloss.ColorProfile().Name()
+	tc := sectionProfile == "TrueColor"
+	fast := tc || sectionProfile == "Ascii"
+
+	// directRow writes text wrapped in fg (and optional bg/bold) straight for
+	// TrueColor; Ascii returns the plain text unchanged.
+	directRow := func(text, fg, bg string, bold bool) string {
+		if !fast {
+			return ansiStyled(text, fg, bg, bold)
+		}
+		if !tc || (fg == "" && bg == "" && !bold) {
+			return text
+		}
+		var b strings.Builder
+		b.Grow(len(text) + 48)
+		writeStyledOpen(&b, fg, bg, bold)
+		b.WriteString(text)
+		b.WriteString("\x1b[0m")
+		return b.String()
+	}
+
+	title := directRow("  "+T("settings_title"), mauve, "", true)
+	topDiv := dividerRow(lineW, overlay0)
+
 	sectionLabel := func(label string) string {
 		fill := lineW - strWidth(label) - 4
 		if fill < 0 {
 			fill = 0
 		}
-		if sectionProfile == "TrueColor" || sectionProfile == "Ascii" {
+		if fast {
 			var b strings.Builder
 			b.Grow(len(label) + 3 + fill*3 + 32)
-			if sectionProfile == "TrueColor" {
+			if tc {
 				writeStyledOpen(&b, overlay0, "", false)
 			}
 			b.WriteString("── ")
@@ -442,7 +462,7 @@ func (a *App) renderSettingsOverlay() string {
 			for i := 0; i < fill; i++ {
 				b.WriteString("─")
 			}
-			if sectionProfile == "TrueColor" {
+			if tc {
 				b.WriteString("\x1b[0m")
 			}
 			return b.String()
@@ -450,12 +470,58 @@ func (a *App) renderSettingsOverlay() string {
 		return ansiStyled("── "+label+" "+strings.Repeat("─", fill), overlay0, "", false)
 	}
 
+	// settingsField builds the label (padded to labelColW-2 visible columns and
+	// styled) and completes a field row with a pre-rendered value.  On the fast
+	// path the label styling is written directly, avoiding the repeated
+	// strings.Repeat + ansiStyled concatenation per field.
+	fieldLabel := func(text string, pad int, active bool) string {
+		padded := text + strings.Repeat(" ", pad)
+		if !fast {
+			return settingsLabel(padded, active)
+		}
+		fg, bg := lavender, ""
+		if active {
+			fg, bg = mauve, surface0
+		}
+		return directRow(padded, fg, bg, true)
+	}
+	fieldValue := func(text string, active bool) string {
+		if !fast {
+			return settingsValue(text, active)
+		}
+		bg := ""
+		if active {
+			bg = surface0
+		}
+		return directRow(text, text, bg, false)
+	}
+
 	buildFieldLine := func(label, value string, active bool) string {
 		if !active {
 			return "  " + label + "  " + value
 		}
-		sp := ansiStyled("  ", "", surface0, false)
-		return settingsRowLine(sp+label+sp+value, lineW)
+		if !fast {
+			sp := ansiStyled("  ", "", surface0, false)
+			return settingsRowLine(sp+label+sp+value, lineW)
+		}
+		// TrueColor/Ascii active row: build the inner line once in a single
+		// builder (surface0-padded "  "+label+"  "+value), then hand it to
+		// settingsRowLine for the full-width background fill.  Ascii has no
+		// styling, so the inner line is plain.
+		if !tc {
+			return settingsRowLine("  "+label+"  "+value, lineW)
+		}
+		var lb strings.Builder
+		lb.Grow(len(label) + len(value) + 128)
+		writeStyledOpen(&lb, "", surface0, false)
+		lb.WriteString("  ")
+		lb.WriteString("\x1b[0m")
+		lb.WriteString(label)
+		writeStyledOpen(&lb, "", surface0, false)
+		lb.WriteString("  ")
+		lb.WriteString("\x1b[0m")
+		lb.WriteString(value)
+		return settingsRowLine(lb.String(), lineW)
 	}
 
 	// ── Music Library section ─────────────────────────────────────────────
@@ -464,7 +530,7 @@ func (a *App) renderSettingsOverlay() string {
 	if dirPad < 0 {
 		dirPad = 0
 	}
-	dirLabel := settingsLabel(T("settings_dir_label")+strings.Repeat(" ", dirPad), dirActive)
+	dirLabel := fieldLabel(T("settings_dir_label"), dirPad, dirActive)
 	var dirView string
 	if dirActive && a.settingsEditing {
 		a.musicDirInput.Width = inputW
@@ -474,10 +540,10 @@ func (a *App) renderSettingsOverlay() string {
 		if strWidth(val) > inputW {
 			val = ansi.TruncateLeft(val, strWidth(val)-inputW+1, "…")
 		}
-		dirView = settingsValue(val, dirActive)
+		dirView = fieldValue(val, dirActive)
 	}
 	dirLine := buildFieldLine(dirLabel, dirView, dirActive)
-	reloadHint := "  " + a.renderChip(actionReload) + ansiStyled(" "+T("settings_reload_hint"), overlay0, "", false)
+	reloadHint := "  " + a.renderChip(actionReload) + directRow(" "+T("settings_reload_hint"), overlay0, "", false)
 
 	// ── 8-bit Conversion section ──────────────────────────────────────────
 	optsActive := a.settingsActive == settingsFieldChipOpts
@@ -485,7 +551,7 @@ func (a *App) renderSettingsOverlay() string {
 	if optsPad < 0 {
 		optsPad = 0
 	}
-	optsLabel := settingsLabel(T("settings_opts_label")+strings.Repeat(" ", optsPad), optsActive)
+	optsLabel := fieldLabel(T("settings_opts_label"), optsPad, optsActive)
 	var optsView string
 	if optsActive && a.settingsEditing {
 		a.settingsInput.Width = inputW
@@ -495,11 +561,11 @@ func (a *App) renderSettingsOverlay() string {
 		if strWidth(val) > inputW {
 			val = truncate(val, inputW)
 		}
-		optsView = settingsValue(val, optsActive)
+		optsView = fieldValue(val, optsActive)
 	}
 	optsLine := buildFieldLine(optsLabel, optsView, optsActive)
-	optsHint := ansiStyled("  "+T("settings_opts_hint"), overlay0, "", false)
-	optsEx := ansiStyled("  "+T("settings_opts_example"), overlay0, "", false)
+	optsHint := directRow("  "+T("settings_opts_hint"), overlay0, "", false)
+	optsEx := directRow("  "+T("settings_opts_example"), overlay0, "", false)
 
 	// ── Language section ──────────────────────────────────────────────────
 	langActive := a.settingsActive == settingsFieldLanguage
@@ -507,12 +573,12 @@ func (a *App) renderSettingsOverlay() string {
 	if langPad < 0 {
 		langPad = 0
 	}
-	langLabel := settingsLabel(T("settings_lang_label")+strings.Repeat(" ", langPad), langActive)
+	langLabel := fieldLabel(T("settings_lang_label"), langPad, langActive)
 	var langView string
 	if ActiveLang() == LangZH {
-		langView = settingsValue(T("settings_lang_zh"), langActive)
+		langView = fieldValue(T("settings_lang_zh"), langActive)
 	} else {
-		langView = settingsValue(T("settings_lang_en"), langActive)
+		langView = fieldValue(T("settings_lang_en"), langActive)
 	}
 	langLine := buildFieldLine(langLabel, langView, langActive)
 
@@ -522,8 +588,8 @@ func (a *App) renderSettingsOverlay() string {
 	if fmtPad < 0 {
 		fmtPad = 0
 	}
-	fmtLabel := settingsLabel(T("settings_fmt_label")+strings.Repeat(" ", fmtPad), fmtActive)
-	fmtLine := buildFieldLine(fmtLabel, settingsValue(formatPrefLabel(a.formatPref), fmtActive), fmtActive)
+	fmtLabel := fieldLabel(T("settings_fmt_label"), fmtPad, fmtActive)
+	fmtLine := buildFieldLine(fmtLabel, fieldValue(formatPrefLabel(a.formatPref), fmtActive), fmtActive)
 
 	// ── Icon set section ───────────────────────────────────────────────────
 	iconSetActive := a.settingsActive == settingsFieldIconSet
@@ -531,8 +597,8 @@ func (a *App) renderSettingsOverlay() string {
 	if iconSetPad < 0 {
 		iconSetPad = 0
 	}
-	iconSetLabel := settingsLabel(T("settings_icon_set_label")+strings.Repeat(" ", iconSetPad), iconSetActive)
-	iconSetLine := buildFieldLine(iconSetLabel, settingsValue(iconSetDisplayLabel(ActiveIconSet()), iconSetActive), iconSetActive)
+	iconSetLabel := fieldLabel(T("settings_icon_set_label"), iconSetPad, iconSetActive)
+	iconSetLine := buildFieldLine(iconSetLabel, fieldValue(iconSetDisplayLabel(ActiveIconSet()), iconSetActive), iconSetActive)
 
 	// ── Footer ────────────────────────────────────────────────────────────
 	footerScope := scopeOverlaySettingsBrowse
