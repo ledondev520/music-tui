@@ -212,6 +212,8 @@ var keyBindings = []Binding{
 		allScopes(scopePlaylistTracks)),
 	b(actionGroupBack, []string{"esc"}, "Esc", "Esc", "hint_back", "action_back", groupExit, 98,
 		allScopes(scopeGroup)),
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 99,
+		allScopes(scopeOverlayQueue), func(a *App) bool { return a.queueFilterVisible() }),
 	b(actionQueueClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
 		allScopes(scopeOverlayQueue)),
 	b(actionReplayClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
@@ -343,7 +345,7 @@ var keyBindings = []Binding{
 
 	// ── Object actions ──────────────────────────────────────────────────────
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
-		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList)),
+		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList, scopeOverlayQueue)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
 		allScopes(scopeLocalTracks)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
@@ -558,7 +560,7 @@ func (a *App) activeScopes() []Scope {
 	switch {
 	case a.activeOvl == overlaySettings && a.settingsEditing:
 		scopes = append(scopes, scopeOverlaySettingsEdit)
-	case a.activeOvl == overlaySearch:
+	case a.activeOvl == overlaySearch, a.activeOvl == overlayQueueSearch:
 		scopes = append(scopes, scopeInputSearch)
 	case a.activeOvl == overlayAddToPlaylist && a.overlayCreating:
 		scopes = append(scopes, scopeOverlayAddCreate)

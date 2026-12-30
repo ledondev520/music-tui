@@ -227,7 +227,12 @@ type OverlayState struct {
 // discards it.
 type QueueState struct {
 	ids    []string // Track.ID values in play order
-	cursor int      // cursor inside the queue overlay
+	cursor int      // cursor inside the queue overlay (display index while filtered)
+
+	// Queue overlay search state.  qFiltered holds positions into ids of the
+	// queue entries that pass qQuery; nil means the whole queue is shown.
+	qFiltered []int
+	qQuery    string
 }
 
 // RecentState holds the recently-played history shown in the recent overlay.

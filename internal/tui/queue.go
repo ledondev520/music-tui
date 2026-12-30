@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -88,21 +89,177 @@ func (a *App) popPlayableQueueID() string {
 			a.ids = append([]string(nil), a.ids...)
 		}
 		if a.findTrackByID(id) != nil {
+			a.refreshQueueFilter()
 			a.clampQueueCursor()
 			return id
 		}
 	}
+	a.refreshQueueFilter()
 	a.clampQueueCursor()
 	return ""
 }
 
+// ── Queue overlay filter ─────────────────────────────────────────────────────
+
+// queueViewLen returns the number of rows shown in the queue overlay
+// (filtered count while a filter is active).
+func (a *App) queueViewLen() int {
+	if a.qFiltered != nil {
+		return len(a.qFiltered)
+	}
+	return len(a.ids)
+}
+
+// queueIndexOf maps a displayed row position to the real index in ids.
+// Returns -1 when pos is out of range.
+func (a *App) queueIndexOf(pos int) int {
+	if a.qFiltered != nil {
+		if pos < 0 || pos >= len(a.qFiltered) {
+			return -1
+		}
+		return a.qFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.ids) {
+		return -1
+	}
+	return pos
+}
+
+// queueIDAt returns the track ID at displayed position pos, or "".
+func (a *App) queueIDAt(pos int) string {
+	idx := a.queueIndexOf(pos)
+	if idx < 0 {
+		return ""
+	}
+	return a.ids[idx]
+}
+
+// queueFilterVisible reports whether a queue overlay filter is active.
+func (a *App) queueFilterVisible() bool {
+	return a.qQuery != ""
+}
+
+// queueMatches reports whether the queue entry id matches q (lower-case).
+// Missing tracks never match a non-empty query.
+func (a *App) queueMatches(id, q string) bool {
+	pos := a.trackPos(id)
+	if pos < 0 || pos >= len(a.tracks) {
+		return false
+	}
+	t := &a.tracks[pos]
+	hay := strings.ToLower(t.DisplayTitle() + " " + displayArtist(*t))
+	return strings.Contains(hay, q)
+}
+
+// applyQueueFilter rebuilds qFiltered from the shared search input.  When the
+// query becomes empty the filter is cleared while the selected queue entry
+// keeps its position in the full queue.
+func (a *App) applyQueueFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		if a.qFiltered == nil && a.qQuery == "" {
+			return
+		}
+		keepIdx := -1
+		if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
+			keepIdx = a.qFiltered[a.cursor]
+		}
+		a.qFiltered = nil
+		a.qQuery = ""
+		if keepIdx >= 0 {
+			a.cursor = keepIdx
+		}
+		a.clampQueueCursor()
+		return
+	}
+	q := strings.ToLower(raw)
+	prevReal := -1
+	if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
+		prevReal = a.qFiltered[a.cursor]
+	}
+	idxs := make([]int, 0, len(a.ids))
+	for i, id := range a.ids {
+		if a.queueMatches(id, q) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.qFiltered = idxs
+	a.qQuery = raw
+	// Keep the previously selected entry under the cursor when it still
+	// matches; otherwise clamp into the new result window.
+	a.cursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.cursor = i
+				break
+			}
+		}
+	}
+	a.clampQueueCursor()
+}
+
+// refreshQueueFilter recomputes the active filter after the queue changed.
+func (a *App) refreshQueueFilter() {
+	if a.qQuery == "" {
+		a.clampQueueCursor()
+		return
+	}
+	prevReal := -1
+	if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
+		prevReal = a.qFiltered[a.cursor]
+	}
+	q := strings.ToLower(a.qQuery)
+	idxs := make([]int, 0, len(a.ids))
+	for i, id := range a.ids {
+		if a.queueMatches(id, q) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.qFiltered = idxs
+	a.cursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.cursor = i
+				break
+			}
+		}
+	}
+	a.clampQueueCursor()
+}
+
+// clearQueueFilter resets the queue overlay filter and the shared input.  The
+// cursor returns to the real queue entry that was selected.
+func (a *App) clearQueueFilter() {
+	keepIdx := -1
+	if a.qFiltered != nil && a.cursor >= 0 && a.cursor < len(a.qFiltered) {
+		keepIdx = a.qFiltered[a.cursor]
+	}
+	a.qFiltered = nil
+	a.qQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	if keepIdx >= 0 {
+		a.cursor = keepIdx
+	}
+	a.clampQueueCursor()
+}
+
 func (a *App) clampQueueCursor() {
-	if a.cursor >= len(a.ids) {
-		a.cursor = len(a.ids) - 1
+	n := a.queueViewLen()
+	if a.cursor >= n {
+		a.cursor = n - 1
 	}
 	if a.cursor < 0 {
 		a.cursor = 0
 	}
+}
+
+// queueSearchScope reports whether the shared search input currently drives
+// the queue overlay filter.
+func (a *App) queueSearchScope() bool {
+	return a.activeOvl == overlayQueueSearch
 }
 
 // handleQueueKey is the test-facing entry point for the queue overlay.
@@ -114,9 +271,15 @@ func (a *App) handleQueueKey(msg tea.KeyMsg) tea.Cmd {
 func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	switch action {
 	case actionQueueClose, actionCancel:
+		if a.qQuery != "" {
+			a.clearQueueFilter()
+		}
 		a.closeOverlay()
+	case actionClearFilter:
+		a.clearQueueFilter()
+		a.keepQueueCursorVisible()
 	case actionNavDown:
-		if a.cursor < len(a.ids)-1 {
+		if a.cursor < a.queueViewLen()-1 {
 			a.cursor++
 			a.keepQueueCursorVisible()
 		}
@@ -129,20 +292,20 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.cursor = 0
 		a.keepQueueCursorVisible()
 	case actionNavBottom:
-		if len(a.ids) > 0 {
-			a.cursor = len(a.ids) - 1
+		if n := a.queueViewLen(); n > 0 {
+			a.cursor = n - 1
 			a.keepQueueCursorVisible()
 		}
 	case actionNavPageDown:
-		if len(a.ids) > 0 {
+		if n := a.queueViewLen(); n > 0 {
 			a.cursor += a.overlayBodyAvail()
-			if a.cursor >= len(a.ids) {
-				a.cursor = len(a.ids) - 1
+			if a.cursor >= n {
+				a.cursor = n - 1
 			}
 			a.keepQueueCursorVisible()
 		}
 	case actionNavPageUp:
-		if len(a.ids) > 0 {
+		if n := a.queueViewLen(); n > 0 {
 			a.cursor -= a.overlayBodyAvail()
 			if a.cursor < 0 {
 				a.cursor = 0
@@ -150,10 +313,10 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.keepQueueCursorVisible()
 		}
 	case actionQueueRemove:
-		if len(a.ids) > 0 {
-			a.clampQueueCursor()
-			a.ids = append(a.ids[:a.cursor], a.ids[a.cursor+1:]...)
-			a.clampQueueCursor()
+		a.clampQueueCursor()
+		if idx := a.queueIndexOf(a.cursor); idx >= 0 {
+			a.ids = append(a.ids[:idx], a.ids[idx+1:]...)
+			a.refreshQueueFilter()
 			a.keepQueueCursorVisible()
 		}
 	case actionQueuePlaySel:
@@ -163,6 +326,10 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	case actionQueueMoveUp:
 		a.moveQueueCursor(-1)
 	case actionQueueClear:
+		a.qFiltered = nil
+		a.qQuery = ""
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
 		a.ids = nil
 		a.cursor = 0
 		a.ovlScrollRow = 0
@@ -179,12 +346,26 @@ func (a *App) keepQueueCursorVisible() {
 // moveQueueCursor swaps the selected queue entry with its neighbour delta
 // positions away and moves the cursor with it.  Boundary moves are no-ops.
 func (a *App) moveQueueCursor(delta int) {
-	next := a.cursor + delta
-	if a.cursor < 0 || a.cursor >= len(a.ids) || next < 0 || next >= len(a.ids) {
+	cur := a.queueIndexOf(a.cursor)
+	if cur < 0 {
 		return
 	}
-	a.ids[a.cursor], a.ids[next] = a.ids[next], a.ids[a.cursor]
-	a.cursor = next
+	next := cur + delta
+	if next < 0 || next >= len(a.ids) {
+		return
+	}
+	movedID := a.ids[cur]
+	a.ids[cur], a.ids[next] = a.ids[next], a.ids[cur]
+	a.refreshQueueFilter()
+	// Follow the moved entry in the (possibly filtered) displayed list.
+	a.cursor = 0
+	for i := 0; i < a.queueViewLen(); i++ {
+		if a.queueIDAt(i) == movedID {
+			a.cursor = i
+			break
+		}
+	}
+	a.clampQueueCursor()
 	a.keepQueueCursorVisible()
 }
 
@@ -192,17 +373,19 @@ func (a *App) moveQueueCursor(delta int) {
 // and every entry before it from the queue (the played track is consumed,
 // matching normal queue advance).  A missing track leaves the queue untouched.
 func (a *App) playSelectedQueueItem() tea.Cmd {
-	if a.cursor < 0 || a.cursor >= len(a.ids) {
+	idx := a.queueIndexOf(a.cursor)
+	if idx < 0 {
 		return nil
 	}
-	id := a.ids[a.cursor]
+	id := a.ids[idx]
 	t := a.findTrackByID(id)
 	if t == nil {
 		a.statusMsg = T("queue_missing_track")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
 	}
-	a.ids = a.ids[a.cursor+1:]
+	a.ids = a.ids[idx+1:]
+	a.refreshQueueFilter()
 	a.clampQueueCursor()
 	a.keepQueueCursorVisible()
 	a.closeOverlay()

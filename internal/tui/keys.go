@@ -287,6 +287,10 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionQueueOpen:
 		a.activeOvl = overlayQueue
 		a.ovlScrollRow = 0
+		if a.qQuery != "" {
+			a.searchInput.SetValue(a.qQuery)
+		}
+		a.refreshQueueFilter()
 		// Keep the previously selected queue item, clamped to the current
 		// queue length, and scroll so it is visible.
 		a.clampQueueCursor()
@@ -306,6 +310,22 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.ovlScrollRow = 0
 		return nil, true
 	case actionSearch:
+		if a.activeOvl == overlayQueue {
+			// Queue overlay search: reuse the shared input to filter the
+			// displayed queue rows without touching queue order.
+			a.activeOvl = overlayQueueSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.qQuery != "":
+				a.searchInput.SetValue(a.qQuery)
+			case a.searchInput.Value() != "":
+				// Input belongs to another list; start the queue query empty.
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
 		a.activeOvl = overlaySearch
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
 			// List-level search: the input reuses the active list query; typing
@@ -475,6 +495,12 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 			// Playlist list-scoped search: filter playlists only.
 			a.applyPlaylistListFilter()
 			a.syncPlaylistRowMarquee()
+			break
+		}
+		if a.queueSearchScope() {
+			// Queue overlay search: filter displayed queue rows only.
+			a.applyQueueFilter()
+			a.keepQueueCursorVisible()
 			break
 		}
 		// Only switch to the flat search view while a query is present; an

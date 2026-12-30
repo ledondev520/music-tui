@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -820,24 +821,67 @@ func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
-	var queueTitle string
-	{
-		var b strings.Builder
-		if writeOverlayTitleRow(&b, iconWithSpace(iconQueue()), T("queue_title")) {
-			queueTitle = b.String()
+	searchActive := a.activeOvl == overlayQueueSearch
+	var titleRows []string
+	if searchActive {
+		// Search mode: the title row becomes the shared search input followed
+		// by the input footer, matching the track-list search header.
+		titleRows = make([]string, 0, 3)
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		prof := lipgloss.ColorProfile().Name()
+		if prof == "TrueColor" || prof == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if prof == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			titleRows = append(titleRows, row)
 		} else {
-			queueTitle = ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true)
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			titleRows = append(titleRows, clipToWidth(prompt+view, innerW))
 		}
+		titleRows = append(titleRows, clipToWidth(a.renderFooterChips(scopeInputSearch), innerW), div)
+	} else {
+		var queueTitle string
+		{
+			var b strings.Builder
+			if writeOverlayTitleRow(&b, iconWithSpace(iconQueue()), T("queue_title")) {
+				queueTitle = b.String()
+			} else {
+				queueTitle = ansiStyled(iconWithSpace(iconQueue())+T("queue_title"), mauve, "", true)
+			}
+		}
+		if a.qQuery != "" {
+			queueTitle += a.searchFilterChip(a.qQuery)
+		}
+		titleRows = []string{queueTitle, div}
 	}
-	titleRows := []string{queueTitle, div}
 
-	total := len(a.ids)
+	viewLen := a.queueViewLen()
 	missingText := T("queue_missing_track")
 	rowAt := func(i int) string {
-		if total == 0 {
+		if len(a.ids) == 0 {
 			return centerEmptyLines([]string{T("queue_empty")}, innerW, 1)
 		}
-		id := a.ids[i]
+		if viewLen == 0 {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.qQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
+		realIdx := a.queueIndexOf(i)
+		id := a.ids[realIdx]
 		title, artist := "", ""
 		missing := true
 		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
@@ -846,7 +890,8 @@ func (a *App) renderQueueOverlay() string {
 			artist = displayArtist(*t)
 			missing = false
 		}
-		numW := digitsWidth(i + 1)
+		num := realIdx + 1
+		numW := digitsWidth(num)
 		if numW < 2 {
 			numW = 2
 		}
@@ -861,7 +906,7 @@ func (a *App) renderQueueOverlay() string {
 			fg, bg = text, surface0
 		}
 		writeRow := func(b *strings.Builder) {
-			writeQueueNum(b, i+1)
+			writeQueueNum(b, num)
 			b.WriteString("  ")
 			if missing {
 				b.WriteString(missingText)
@@ -900,7 +945,7 @@ func (a *App) renderQueueOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayQueue)}
 
-	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
 }
 
 // renderRecentOverlay renders the recently-played history overlay (5 key).

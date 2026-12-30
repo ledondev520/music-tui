@@ -534,7 +534,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -547,6 +547,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.playlistListSearchScope() {
 				a.applyPlaylistListFilter()
 				a.syncPlaylistRowMarquee()
+			} else if a.queueSearchScope() {
+				a.applyQueueFilter()
+				a.keepQueueCursorVisible()
 			} else {
 				a.applyFilter()
 			}

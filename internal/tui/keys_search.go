@@ -32,6 +32,9 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	if a.playlistListSearchScope() {
 		return a.handlePlaylistListSearchAction(action, msg)
 	}
+	if a.queueSearchScope() {
+		return a.handleQueueSearchAction(action, msg)
+	}
 	switch action {
 	case actionSearchPlay:
 		// Play cursor track and close search. Keep lastQuery in sync with the
@@ -193,6 +196,63 @@ func (a *App) handlePlaylistListSearchAction(action ActionID, msg tea.KeyMsg) te
 				a.listCursor = 0
 			}
 			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// handleQueueSearchAction routes actions resolved in the queue overlay's
+// search input: Enter plays the selected queue entry, Esc cancels and clears
+// the filter, navigation moves the displayed cursor, and all other keys go
+// to the shared text input.
+func (a *App) handleQueueSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		return a.playSelectedQueueItem()
+	case actionSearchCancel:
+		a.activeOvl = overlayQueue
+		a.clearQueueFilter()
+		a.keepQueueCursorVisible()
+		return nil
+	case actionNavDown:
+		if a.cursor < a.queueViewLen()-1 {
+			a.cursor++
+			a.keepQueueCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.cursor > 0 {
+			a.cursor--
+			a.keepQueueCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.cursor = 0
+		a.keepQueueCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.queueViewLen(); n > 0 {
+			a.cursor = n - 1
+			a.keepQueueCursorVisible()
+		}
+		return nil
+	case actionNavPageDown:
+		if n := a.queueViewLen(); n > 0 {
+			a.cursor += a.overlayBodyAvail()
+			if a.cursor >= n {
+				a.cursor = n - 1
+			}
+			a.keepQueueCursorVisible()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.queueViewLen(); n > 0 {
+			a.cursor -= a.overlayBodyAvail()
+			if a.cursor < 0 {
+				a.cursor = 0
+			}
+			a.keepQueueCursorVisible()
 		}
 		return nil
 	}

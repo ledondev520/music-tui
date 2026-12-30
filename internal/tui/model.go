@@ -224,6 +224,7 @@ const (
 	overlayDeletePlaylist         // d key in Playlist list — confirm delete
 	overlayQueue                  // Q key — temporary play queue
 	overlayRecent                 // 5 key — recently played history
+	overlayQueueSearch            // / inside the queue overlay — filter the queue
 )
 
 // ── Tab ───────────────────────────────────────────────────────────────────────
