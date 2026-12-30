@@ -148,7 +148,28 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 	}
 
 	app.seedLibraryTracks(tracks, sess)
+	app.restoreQueue(sess)
 	return app
+}
+
+// restoreQueue fills the play queue from the persisted session IDs, keeping
+// order and dropping duplicates and IDs no longer present in the library.
+// It never touches the cursor, current track or player.
+func (a *App) restoreQueue(sess *SessionState) {
+	if sess == nil || len(sess.QueueIDs) == 0 {
+		return
+	}
+	seen := make(map[string]struct{}, len(sess.QueueIDs))
+	for _, id := range sess.QueueIDs {
+		if id == "" || a.findTrackByID(id) == nil {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		a.ids = append(a.ids, id)
+	}
 }
 
 // restoredPrefs holds the persisted UI preferences read from the settings

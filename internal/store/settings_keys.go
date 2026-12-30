@@ -53,6 +53,8 @@ const (
 	// KeySortOrder stores the local library sort order.
 	// Valid values are defined by library.SortOrderKey.
 	KeySortOrder = "sort_order"
+	// KeyQueueIDs stores the play queue as a JSON array of track IDs.
+	KeyQueueIDs = "queue_ids"
 	// KeyLyricsOffsetPrefix is the prefix for per-track lyrics timing offsets,
 	// stored in milliseconds.  Append the Track.ID to form the full key.
 	KeyLyricsOffsetPrefix = "lyrics_offset."

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -116,6 +117,7 @@ func loadSession(st *store.Store) *tui.SessionState {
 	settings, _ := st.GetSettings(
 		store.KeyLastTrackID, store.KeyLastPositionMs, store.KeyWasPlaying,
 		store.KeyVolume, store.KeyPlayMode, store.KeyRetroIdx, store.KeyChip8Options,
+		store.KeyQueueIDs,
 	)
 	get := func(key string) string {
 		return settings[key]
@@ -141,6 +143,8 @@ func loadSession(st *store.Store) *tui.SessionState {
 		return f
 	}
 
+	queueIDs := parseQueueIDs(get(store.KeyQueueIDs))
+
 	lastTrackID := get(store.KeyLastTrackID)
 	if lastTrackID == "" {
 		// No previous session.  -1 marks "volume not saved" so NewApp falls
@@ -150,6 +154,7 @@ func loadSession(st *store.Store) *tui.SessionState {
 			PlayMode:     atoi(get(store.KeyPlayMode), 0),
 			RetroIdx:     atoi(get(store.KeyRetroIdx), 0),
 			Chip8Options: get(store.KeyChip8Options),
+			QueueIDs:     queueIDs,
 		}
 	}
 
@@ -161,7 +166,30 @@ func loadSession(st *store.Store) *tui.SessionState {
 		PlayMode:       atoi(get(store.KeyPlayMode), 0),
 		RetroIdx:       atoi(get(store.KeyRetroIdx), 0),
 		Chip8Options:   get(store.KeyChip8Options),
+		QueueIDs:       queueIDs,
 	}
+}
+
+// parseQueueIDs decodes the persisted play-queue JSON array.  Malformed or
+// empty values yield nil so the queue simply starts empty.
+func parseQueueIDs(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var ids []string
+	if err := json.Unmarshal([]byte(raw), &ids); err != nil {
+		return nil
+	}
+	out := ids[:0]
+	for _, id := range ids {
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // parseArgs parses command-line arguments. It returns run=false with an exit

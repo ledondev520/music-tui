@@ -23,6 +23,8 @@ type SessionState struct {
 	PlayMode     int
 	RetroIdx     int
 	Chip8Options string
+	// QueueIDs holds the remaining play-queue track IDs restored at startup.
+	QueueIDs []string
 }
 
 // PlaybackState holds all current playback-related state.

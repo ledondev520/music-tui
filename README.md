@@ -19,7 +19,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 芯片音乐模式 | `b` 键调用 p2chip 将当前曲目转换为 8-bit 风格，1.2 秒淡入淡出切换 |
 | Lo-Fi 效果 | `r`/`R` 键实时切换 7 档虚拟采样率（含关闭，IIR 低通 + 采样保持） |
 | 歌词 | 本地 `.lrc`/`.srt` 与内嵌 USLT 优先，在线来源兜底并缓存；支持时间偏移与全屏歌词浏览 |
-| 播放队列 | 临时队列支持“下一首播放”与“加入队尾”，队列面板可移除与清空 |
+| 播放队列 | 临时队列支持“下一首播放”与“加入队尾”，队列面板可移除与清空；退出时保存，重启后恢复（跳过已删除曲目） |
 | 渐变色与跑马灯 | 播放中行和播放器标题使用 Catppuccin 渐变；过长文本在列表与播放器中自动滚动 |
 | 封面艺术 | 读取内嵌封面渲染为终端色块图，懒加载并缓存到磁盘 |
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
@@ -469,7 +469,7 @@ pkill xbindkeys; xbindkeys
 
 | 路径 | 内容 |
 |------|------|
-| `~/.local/share/music-tui/music-tui.db` | SQLite 数据库：曲库、配置、会话状态 |
+| `~/.local/share/music-tui/music-tui.db` | SQLite 数据库：曲库、配置、会话状态（含恢复用的播放队列 `queue_ids`） |
 | `~/.cache/music-tui/covers/` | 封面图缓存（按文件路径 SHA256 命名） |
 | `~/.cache/music-tui/lyrics/` | 在线歌词缓存（30 天有效） |
 | `$TMPDIR/music-tui-*/` | 8-bit 转换临时文件（退出时自动清理） |

@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -225,11 +226,25 @@ func (a *App) saveSession() {
 	if posMs > 0 || state != audio.StateStopped {
 		pairs[store.KeyLastPositionMs] = strconv.FormatInt(posMs, 10)
 	}
+	pairs[store.KeyQueueIDs] = encodeQueueIDs(a.ids)
 	if err := a.st.SetSettings(pairs); err != nil {
 		// Cleanup runs after the TUI has stopped, so there is no status bar
 		// left to notify; the log is the only visible trace.
 		log.Printf("persist session: %v", err)
 	}
+}
+
+// encodeQueueIDs serialises the play queue as a JSON array of track IDs.  An
+// empty queue is stored as the empty string so a previous value is cleared.
+func encodeQueueIDs(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(ids)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // saveSetting persists one setting and reports failures instead of silently

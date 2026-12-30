@@ -224,3 +224,54 @@ func TestLoadSessionMutedVolumePreserved(t *testing.T) {
 		t.Fatalf("muted Volume = %v, want 0 preserved", sess.Volume)
 	}
 }
+
+func TestLoadSessionRestoresQueueIDs(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLastTrackID: "track-1",
+		store.KeyQueueIDs:    `["a","b","a",""]`,
+	}); err != nil {
+		t.Fatalf("SetSettings: %v", err)
+	}
+	sess := loadSession(st)
+	want := []string{"a", "b", "a"}
+	if len(sess.QueueIDs) != len(want) {
+		t.Fatalf("QueueIDs = %v, want %v", sess.QueueIDs, want)
+	}
+	for i := range want {
+		if sess.QueueIDs[i] != want[i] {
+			t.Fatalf("QueueIDs = %v, want %v", sess.QueueIDs, want)
+		}
+	}
+}
+
+func TestLoadSessionQueueIDsWithoutLastTrack(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.SetSetting(store.KeyQueueIDs, `["x"]`); err != nil {
+		t.Fatal(err)
+	}
+	sess := loadSession(st)
+	if len(sess.QueueIDs) != 1 || sess.QueueIDs[0] != "x" {
+		t.Fatalf("QueueIDs = %v, want [x]", sess.QueueIDs)
+	}
+}
+
+func TestLoadSessionMalformedQueueIDs(t *testing.T) {
+	st := openTestStore(t)
+	for _, raw := range []string{"", "not-json", "{", `["ok"]`} {
+		if err := st.SetSetting(store.KeyQueueIDs, raw); err != nil {
+			t.Fatal(err)
+		}
+		sess := loadSession(st)
+		switch raw {
+		case `["ok"]`:
+			if len(sess.QueueIDs) != 1 || sess.QueueIDs[0] != "ok" {
+				t.Errorf("raw %q: QueueIDs = %v, want [ok]", raw, sess.QueueIDs)
+			}
+		default:
+			if len(sess.QueueIDs) != 0 {
+				t.Errorf("raw %q: QueueIDs = %v, want nil/empty", raw, sess.QueueIDs)
+			}
+		}
+	}
+}

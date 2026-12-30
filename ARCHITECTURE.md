@@ -62,7 +62,7 @@ internal/tui ──► internal/audio
 - 新增字段/表一律追加迁移，不修改已发布的迁移。
 - 用户配置、会话和按曲目歌词偏移存在 `settings` 表，键名集中在 `settings_keys.go`。
 - 歌单顺序存于 `playlist_tracks.position`，排序/插入必须在一个事务内重写位置。
-- 播放队列不落库，退出即清空。
+- 播放队列以 `queue_ids`（曲目 ID 的 JSON 数组）存在 `settings` 表，退出时保存、启动时恢复并跳过已不在曲库的曲目。
 
 ## 5. 扩展检查清单
 
