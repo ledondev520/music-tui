@@ -59,7 +59,9 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 		avail = 0
 	}
 	// Title with gradient.
-	title := centeredGradientText(a.mqTitle.FittedWindow(avail), avail)
+	var tb strings.Builder
+	writeCenteredGradientText(&tb, a.mqTitle.FittedWindow(avail), avail)
+	title := tb.String()
 	var lb strings.Builder
 	a.mqArtist.WriteCentered(&lb, avail)
 	artist := centerLines(lb.String(), w, subtext0, false)

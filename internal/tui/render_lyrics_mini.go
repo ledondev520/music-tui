@@ -64,7 +64,9 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 
 	// Track info
 	titleAvail := w - 2
-	title := centeredGradientText(a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	var tb strings.Builder
+	writeCenteredGradientText(&tb, a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	title := tb.String()
 
 	metaAvail := w - 2
 	metaText := a.mqMeta.RenderCentered(metaAvail)

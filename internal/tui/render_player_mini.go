@@ -55,7 +55,9 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 
 	// Track info — use Marquee for scrolling when text overflows.
 	titleAvail := w - 2
-	title := centeredGradientText(a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	var tb strings.Builder
+	writeCenteredGradientText(&tb, a.mqTitle.FittedWindow(titleAvail), titleAvail)
+	title := tb.String()
 
 	metaAvail := w - 2
 	var mb strings.Builder

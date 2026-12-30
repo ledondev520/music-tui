@@ -975,7 +975,16 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 	if totalW == 0 {
 		return s
 	}
+	var out strings.Builder
+	// Pre-grow: each rune needs at most ~40 bytes of ANSI overhead + 4 bytes UTF-8.
+	out.Grow(len(s) * 40)
+	writeGradientRunes(&out, s, totalW, bold, bgHex, colors)
+	return out.String()
+}
 
+// writeGradientRunes appends the gradient-coloured runes of s to out.
+// totalW is the display width of s and colors has at least two entries.
+func writeGradientRunes(out *strings.Builder, s string, totalW int, bold bool, bgHex string, colors []string) {
 	// Pre-parse background colour once.
 	var bgR, bgG, bgB uint8
 	hasBg := bgHex != ""
@@ -1003,10 +1012,6 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 			stops[i] = parseHexStop(c)
 		}
 	}
-
-	var out strings.Builder
-	// Pre-grow: each rune needs at most ~40 bytes of ANSI overhead + 4 bytes UTF-8.
-	out.Grow(len(s) * 40)
 
 	// ANSI SGR prefix constants.
 	const (
@@ -1053,11 +1058,11 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 
 		// Write: ESC[38;2;R;G;Bm [ESC[48;2;...m] [ESC[1m] char ESC[0m [ESC[48;2;...m]
 		out.WriteString(fgTrueColor)
-		writeUint8(&out, r8)
+		writeUint8(out, r8)
 		out.WriteByte(';')
-		writeUint8(&out, g8)
+		writeUint8(out, g8)
 		out.WriteByte(';')
-		writeUint8(&out, b8)
+		writeUint8(out, b8)
 		out.WriteByte('m')
 		if hasBg {
 			out.WriteString(bgSeq)
@@ -1074,7 +1079,6 @@ func gradientTextBg(s string, bold bool, bgHex string, colors ...string) string 
 		}
 		col += rw
 	}
-	return out.String()
 }
 
 // writeUint8 writes a uint8 value in decimal to b without any allocation.
@@ -1091,23 +1095,30 @@ func writeUint8(b *strings.Builder, v uint8) {
 	}
 }
 
-// centeredGradientText applies the default gradient to text, strips surrounding
-// whitespace, then re-centres the result within avail display columns.
-func centeredGradientText(text string, avail int) string {
+// writeCenteredGradientText applies the default gradient to text, strips
+// surrounding whitespace, then re-centres the result within avail display
+// columns, appending directly to sb.
+func writeCenteredGradientText(sb *strings.Builder, text string, avail int) {
 	core := strings.TrimSpace(text)
-	grad := gradientText(core, true, gradientColors...)
-	pad := avail - strWidth(core)
-	if pad <= 0 {
-		return grad
+	coreW := strWidth(core)
+	pad := avail - coreW
+	left, right := 0, 0
+	if pad > 0 {
+		left = pad / 2
+		right = pad - left
 	}
-	left := pad / 2
-	right := pad - left
-	var sb strings.Builder
-	sb.Grow(left + len(grad) + right)
-	writeSpaces(&sb, left)
-	sb.WriteString(grad)
-	writeSpaces(&sb, right)
-	return sb.String()
+	if len(core) > 0 && coreW > 0 {
+		sb.Grow(sb.Len() + left + coreW*40 + right)
+	} else {
+		sb.Grow(sb.Len() + left + right)
+	}
+	writeSpaces(sb, left)
+	if len(core) > 0 && coreW > 0 {
+		writeGradientRunes(sb, core, coreW, true, "", gradientColors)
+	} else {
+		sb.WriteString(core)
+	}
+	writeSpaces(sb, right)
 }
 
 // absInt returns the absolute value of n.
