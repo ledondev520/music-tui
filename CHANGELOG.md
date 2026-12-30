@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Help and info overlays share the direct title writer** — both overlays now build their title rows through `writeOverlayTitleRow`, removing the duplicated inline TrueColor/Ascii builders.
 - **Key hint widths cached** — `keyHint` carries its rendered width computed once in `hintFor`, so the status-bar pinned-width, drop-hint and final-guard loops reuse it instead of re-measuring key and label strings.
 - **ASCII wrap fast path** — `wrapText` wraps pure printable-ASCII text byte-wise (one column per byte, scanning back for the last `/` or space break) instead of grapheme-cluster iteration, verified equivalent to the generic path across widths and inputs.
 - **Marquee column slices built in one allocation** — `colSlice` pre-sizes its builder to `width*4` bytes and appends the trailing space padding with `writeSpaces` rather than concatenating a padded copy (`BenchmarkColSlice_Latin/CJK/Mixed/Emoji`: 4–5 → 1 allocs/op).

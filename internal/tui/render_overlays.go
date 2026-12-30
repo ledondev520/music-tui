@@ -206,25 +206,16 @@ func (a *App) renderHelpOverlay() string {
 		b.WriteString(ansiStyled(s, fg, "", false))
 	}
 
-	titleRows := []string{
-		func() string {
-			if fast {
-				var b strings.Builder
-				b.Grow(len(T("help_title")) + 48)
-				if tc {
-					writeStyledOpen(&b, mauve, "", true)
-				}
-				b.WriteString(iconWithSpace(iconHelp()))
-				b.WriteString(T("help_title"))
-				if tc {
-					b.WriteString("\x1b[0m")
-				}
-				return b.String()
-			}
-			return ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true)
-		}(),
-		div,
+	var helpTitle string
+	{
+		var b strings.Builder
+		if writeOverlayTitleRow(&b, iconWithSpace(iconHelp()), T("help_title")) {
+			helpTitle = b.String()
+		} else {
+			helpTitle = ansiStyled(iconWithSpace(iconHelp())+T("help_title"), mauve, "", true)
+		}
 	}
+	titleRows := []string{helpTitle, div}
 
 	renderBinding := func(h keyHint) string {
 		action := h.label
@@ -319,20 +310,13 @@ func (a *App) renderInfoOverlay() string {
 	fast := profile == "TrueColor" || profile == "Ascii"
 	tc := profile == "TrueColor"
 	var infoTitle string
-	if fast {
+	{
 		var b strings.Builder
-		b.Grow(len(T("info_title")) + 48)
-		if tc {
-			writeStyledOpen(&b, mauve, "", true)
+		if writeOverlayTitleRow(&b, iconWithSpace(iconInfo()), T("info_title")) {
+			infoTitle = b.String()
+		} else {
+			infoTitle = ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true)
 		}
-		b.WriteString(iconWithSpace(iconInfo()))
-		b.WriteString(T("info_title"))
-		if tc {
-			b.WriteString("\x1b[0m")
-		}
-		infoTitle = b.String()
-	} else {
-		infoTitle = ansiStyled(iconWithSpace(iconInfo())+T("info_title"), mauve, "", true)
 	}
 	titleRows := []string{infoTitle, div}
 
