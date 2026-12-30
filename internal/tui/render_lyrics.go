@@ -145,29 +145,36 @@ func (a *App) renderLyricsScroll(w, h int) string {
 			continue
 		}
 
-		text := truncate(lines[idx].Text, w)
+		raw := lines[idx].Text
+		textW := strWidth(raw)
+		text := raw
+		if w > 0 && textW > w {
+			text = truncate(raw, w)
+			textW = strWidth(text)
+		}
 
 		switch {
 		case idx == centerIdx && !isBrowsing && active >= 0:
 			// Follow mode, centre == playing line: full decoration.
-			writeActiveLyricLine(&sb, text, w, maxTextW)
+			writeActiveLyricLineW(&sb, text, textW, w, maxTextW)
 
 		case idx == centerIdx && isBrowsing && idx == active:
 			// Browse mode, cursor happens to be on the playing line: same deco.
-			writeActiveLyricLine(&sb, text, w, maxTextW)
+			writeActiveLyricLineW(&sb, text, textW, w, maxTextW)
 
 		case idx == centerIdx && isBrowsing:
 			// Browse mode, cursor on a non-playing line: neutral style + deco.
-			writeBrowseCursorLine(&sb, text, w, maxTextW)
+			writeBrowseCursorLineW(&sb, text, textW, w, maxTextW)
 
 		case isBrowsing && active >= 0 && idx == active:
 			// Browse mode, playing line is off-centre: mauve highlight, no deco.
-			writeStyledCenteredLine(&sb, text, w, mauve, true)
+			writeStyledCenteredLineW(&sb, text, textW, w, mauve, true)
 			sb.WriteByte('\n')
 			continue
 
 		default:
-			writeLyricLineCentered(&sb, text, w, dist, false)
+			colour, bold := lyricColourForDistance(dist, false)
+			writeStyledCenteredLineW(&sb, text, textW, w, colour, bold)
 			sb.WriteByte('\n')
 			continue
 		}
@@ -325,6 +332,12 @@ func writeStyledText(sb *strings.Builder, fg string, bold bool, s string) {
 // centred in w columns, matching writeCenterLines(sb, text, w, colour, bold)
 // for TrueColor and Ascii text that fits w.
 func writeStyledCenteredLine(sb *strings.Builder, text string, w int, colour string, bold bool) {
+	writeStyledCenteredLineW(sb, text, 0, w, colour, bold)
+}
+
+// writeStyledCenteredLineW is writeStyledCenteredLine with an optional
+// pre-measured display width textW (0 = measure here).
+func writeStyledCenteredLineW(sb *strings.Builder, text string, textW, w int, colour string, bold bool) {
 	profile := lipgloss.ColorProfile().Name()
 	if profile != "TrueColor" && profile != "Ascii" {
 		writeCenterLines(sb, text, w, colour, bold)
@@ -334,7 +347,10 @@ func writeStyledCenteredLine(sb *strings.Builder, text string, w int, colour str
 		writeCenterLines(sb, text, w, colour, bold)
 		return
 	}
-	lw := strWidth(text)
+	lw := textW
+	if lw == 0 {
+		lw = strWidth(text)
+	}
 	if w > 0 && lw > w {
 		writeCenterLines(sb, text, w, colour, bold)
 		return
@@ -384,7 +400,15 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 
 // writeActiveLyricLine appends renderActiveLyricLine's output to sb.
 func writeActiveLyricLine(sb *strings.Builder, text string, w, maxTextW int) {
-	textW := strWidth(text)
+	writeActiveLyricLineW(sb, text, 0, w, maxTextW)
+}
+
+// writeActiveLyricLineW is writeActiveLyricLine with an optional
+// pre-measured display width textW (0 = measure here).
+func writeActiveLyricLineW(sb *strings.Builder, text string, textW, w, maxTextW int) {
+	if textW == 0 {
+		textW = strWidth(text)
+	}
 
 	// Clamp the slot width to the panel's available width so an overlong
 	// lyric line cannot drive the rule length negative or overflow the row.
@@ -457,7 +481,15 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 
 // writeBrowseCursorLine appends renderBrowseCursorLine's output to sb.
 func writeBrowseCursorLine(sb *strings.Builder, lyric string, w, maxTextW int) {
-	lyricW := strWidth(lyric)
+	writeBrowseCursorLineW(sb, lyric, 0, w, maxTextW)
+}
+
+// writeBrowseCursorLineW is writeBrowseCursorLine with an optional
+// pre-measured display width lyricW (0 = measure here).
+func writeBrowseCursorLineW(sb *strings.Builder, lyric string, lyricW, w, maxTextW int) {
+	if lyricW == 0 {
+		lyricW = strWidth(lyric)
+	}
 
 	// Left decoration replaces the left margin: space + icon + space + space.
 	// Its width depends on the active icon set.

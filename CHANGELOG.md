@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Visible lyric lines measured once per frame** — `renderLyricsScroll` measures each line’s display width once and passes it to the width-aware `writeActiveLyricLineW`/`writeBrowseCursorLineW`/`writeStyledCenteredLineW` row writers, avoiding a second `strWidth` scan on every line.
 - **Group-list fallback rows styled directly** — the overflow/non-simple-count branch writes the simple count column with `writeFitWidthLeftRow` and styles the row through `writeStyledText`, avoiding a `fmt.Sprintf` and a styled `+ "\n"` concatenation.
 - **Overlay clip style created lazily** — `renderScrollableOverlayLazy` only constructs the lipgloss `MaxWidth` style when a row actually overflows `innerW` or contains control characters, skipping style construction on the common fit path.
 - **Clipped track-list header built in one builder** — the overflow fallbacks in `renderSharedTrackList` now assemble title, styled count, filter chip, right annotation, gap spaces and collapsed play status in one pre-sized builder using `writeTrackListCount`/`writeSpaces` before `clipToWidth`, avoiding `ansiStyled` count strings and `strings.Repeat` padding.
