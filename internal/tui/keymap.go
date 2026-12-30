@@ -456,21 +456,35 @@ func (r *keyRegistry) Resolve(scopes []Scope, msg tea.KeyMsg, app *App) (ActionI
 		top = scopes[0]
 	}
 	modal := isInputScope(top) || isOverlayScope(top) || top == scopeConfirm
+	keyStr := msg.String()
 	for i, s := range scopes {
 		for _, idx := range r.byScope[s] {
 			bd := r.bindings[idx]
 			if modal && i > 0 && !alwaysAllowedInModal(bd.Action, top) {
 				continue
 			}
+			if !bindingMatchesKey(bd, keyStr) {
+				continue
+			}
 			if bd.Enabled != nil && app != nil && !bd.Enabled(app) {
 				continue
 			}
-			if key.Matches(msg, r.keyBinding(bd, app)) {
-				return bd.Action, true
-			}
+			return bd.Action, true
 		}
 	}
 	return "", false
+}
+
+// bindingMatchesKey reports whether the canonical key string ks (from
+// tea.KeyMsg.String) matches one of the binding's declared keys, following
+// bubbles/key.Matches semantics for string keys.
+func bindingMatchesKey(bd Binding, ks string) bool {
+	for _, k := range bd.Keys {
+		if k == ks {
+			return true
+		}
+	}
+	return false
 }
 
 func alwaysAllowedInModal(action ActionID, scope Scope) bool {

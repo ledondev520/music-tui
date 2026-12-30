@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Key resolution without per-candidate bindings** — `Resolve` compares the canonical key string once and checks each binding's declared keys directly (`BenchmarkUpdateKey10K`: ~21 -> ~4 allocs/op, ~2.8us -> ~0.85us).
 - **Removed unused `overlay.save` action ID** — dead constant with no binding or handler.
 - **Collapsed play status trims allocations** — compact collapsed status uses `ansiStyled` title accent and a stack-formatted `mm:ss/mm:ss` string, removing the last lipgloss style render from the header path.
 - **Overlay footer chips and help rows built in one buffer** — footer chips and help-overlay binding rows avoid per-chip concatenations (`BenchmarkRenderQueueOverlay200`: ~56 -> ~52 allocs/op; `BenchmarkRenderAddToPlaylistOverlay` 10k: ~46 -> ~41 allocs).
