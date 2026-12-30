@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Single-write `writeHexColor`** — delegate colour prefix emission to `appendSGRColor` with a stack buffer instead of piecewise `writeUint8` calls.
 - **Stack-buffered playlist SGR prefixes** — `writeOpenFgHex`/`writeOpenFgBoldHex` build their escape prefixes in stack buffers via `appendSGRColor` instead of emitting piecewise.
 - **Overflow count formatting without fmt** — `writeFitWidthLeftRow` builds overflowing `pre+n+suf` strings in a 64-byte stack buffer via new `appendIntBytes` helper, falling back to `fmt.Sprintf` only for long templates.
 - **ASCII fast truncation in `fitWidth`/`fitWidthLeft`** — overflowing printable-ASCII text is cut to `s[:w-1] + "…"` directly instead of walking grapheme clusters; shared `isPrintableASCII` helper replaces duplicated inline checks.

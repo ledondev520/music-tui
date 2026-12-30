@@ -150,19 +150,9 @@ func ansiStyled(s, fg, bg string, bold bool) string {
 // the emitted bytes match Style.Render exactly, including the off-by-one
 // truncation some channels exhibit.
 func writeHexColor(b *strings.Builder, prefix, hex string) {
-	c := strings.TrimPrefix(hex, "#")
-	if len(c) != 6 {
-		c = "ffffff"
-	}
-	b.WriteString(prefix)
-	for i := 0; i < 3; i++ {
-		if i > 0 {
-			b.WriteByte(';')
-		}
-		v := hexPair(c[i*2 : i*2+2])
-		f := float64(v) * (1.0 / 255.0)
-		writeUint8(b, uint8(f*255))
-	}
+	var buf [32]byte
+	p := appendSGRColor(buf[:0], prefix, hex)
+	b.Write(p)
 }
 
 func hexPair(s string) int {
