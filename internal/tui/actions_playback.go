@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"math/rand"
 	"time"
 
@@ -220,8 +221,21 @@ const seekStep = 5 * time.Second
 // 10 ticks × tickInterval = 5 seconds.
 const browseFadeOutTicks = 10
 
+// seekDoneMsg reports a completed relative seek so Update can show the new
+// position as a transient status-bar message.
+type seekDoneMsg struct {
+	pos time.Duration
+	dur time.Duration
+}
+
+// formatSeekStatus renders the transient status-bar text shown after a seek.
+func formatSeekStatus(pos, dur time.Duration) string {
+	return fmt.Sprintf(T("seek_status"), formatTimePair(pos, dur))
+}
+
 // cmdSeek moves the playback position by delta relative to the current
-// position.  The result is clamped to [0, Duration].
+// position.  The result is clamped to [0, Duration].  On success it reports
+// the resulting position via seekDoneMsg for status-bar feedback.
 func (a *App) cmdSeek(delta time.Duration) tea.Cmd {
 	return func() tea.Msg {
 		if a.player == nil {
@@ -236,8 +250,10 @@ func (a *App) cmdSeek(delta time.Duration) tea.Cmd {
 		if dur > 0 && target > dur {
 			target = dur
 		}
-		_ = a.player.Seek(target)
-		return noopMsg{}
+		if err := a.player.Seek(target); err != nil {
+			return seekDoneMsg{pos: a.player.Position(), dur: dur}
+		}
+		return seekDoneMsg{pos: target, dur: dur}
 	}
 }
 

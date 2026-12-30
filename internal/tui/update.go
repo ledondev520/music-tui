@@ -378,6 +378,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case noopMsg:
 		return a, nil
 
+	case seekDoneMsg:
+		a.statusMsg = formatSeekStatus(msg.pos, msg.dur)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case playModeChangedMsg:
 		a.playMode = msg.mode
 		if a.playMode == playModeRandom {

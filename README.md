@@ -29,6 +29,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 歌单与收藏 | 新建/重命名/删除歌单、排序、移除撤销、内置收藏歌单 |
 | 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好与图标集，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 |
+| 状态反馈 | 音量、播放模式、Lo-Fi、歌词偏移与快进快退在状态栏显示本地化瞬态提示（2 秒自动清除） |
 
 ---
 
