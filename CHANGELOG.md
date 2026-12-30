@@ -13,6 +13,7 @@ a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [
 ## [Unreleased]
 
 ### Added
+- **Export filtered playlists** — `W` (`playlist.export_filtered`) in the playlist list exports each playlist of the active list filter as its own M3U file under `<data dir>/exports/` (numeric `-N` suffixes avoid overwriting existing files); without a filter it exports the cursor playlist like `w`. Status messages report the count and directory, an empty result, or an export error.
 - **Play a whole playlist from the playlist list** — `P` (`playlist.play`) loads the selected playlist as the playback list and starts from its first valid track without leaving the list level; an active list filter is cleared first, and empty playlists report an error without changing playback.
 - **Queue a whole playlist from the playlist list** — `I` (`queue.playlist_append`) appends the selected playlist's valid tracks to the queue tail and `H` (`queue.playlist_play_next`) prepends them in playlist order; tracks already queued or missing from the library are skipped, filtered lists act on the real playlist, and status messages report the count, an all-queued state, or an empty playlist.
 - **Lazy queue overlay durations** — `renderQueueOverlay` measures the duration column without formatting hidden rows and writes visible-row durations from a stack buffer (`writeDuration`), dropping `BenchmarkRenderQueueOverlay200` from ~245 to 44 allocs/op with identical output.

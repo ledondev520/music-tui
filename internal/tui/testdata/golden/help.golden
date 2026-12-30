@@ -9,7 +9,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -81,6 +80,7 @@
            │    ❮K❯             Move playlist up                                        │           
            │    ❮y❯             Duplicate playlist                                      │           
            │    ❮w❯             Export playlist to M3U                                  │           
+           │    ❮W❯             Export filtered playlists to M3U                        │           
            │    ❮b❯             Import playlist from M3U                                │           
            │    ❮Esc❯           Back to playlist list                                   │           
            │    ❮a❯             Add or remove track                                     │           

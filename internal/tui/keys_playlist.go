@@ -117,6 +117,19 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			return nil
 		}
 		return a.cmdExportPlaylist(pl.ID, a.playlistDisplayName(pl))
+	case actionPlaylistExportFiltered:
+		if a.plListQuery == "" {
+			pl := a.currentPlaylist()
+			if pl.ID == "" {
+				return nil
+			}
+			return a.cmdExportPlaylist(pl.ID, a.playlistDisplayName(pl))
+		}
+		selected := make([]store.Playlist, 0, a.playlistListViewLen())
+		for i := 0; i < a.playlistListViewLen(); i++ {
+			selected = append(selected, a.playlistListAt(i))
+		}
+		return a.cmdExportFilteredPlaylists(selected)
 	case actionPlaylistPlay:
 		pl := a.currentPlaylist()
 		if pl.ID == "" {

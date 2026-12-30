@@ -142,6 +142,70 @@ func (a *App) cmdExportPlaylist(playlistID, name string) tea.Cmd {
 	}
 }
 
+// playlistBatchExportedMsg carries the result of exporting every playlist
+// in the current list filter (or the single cursor playlist without a filter).
+type playlistBatchExportedMsg struct {
+	count int
+	dir   string
+	err   error
+}
+
+// uniqueExportPath returns path unchanged when it does not exist, otherwise
+// path with "-2", "-3", ... inserted before the ".m3u" extension until an
+// unused name is found.
+func uniqueExportPath(path string) string {
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return path
+	}
+	ext := filepath.Ext(path)
+	base := strings.TrimSuffix(path, ext)
+	for n := 2; ; n++ {
+		cand := fmt.Sprintf("%s-%d%s", base, n, ext)
+		if _, err := os.Stat(cand); os.IsNotExist(err) {
+			return cand
+		}
+	}
+}
+
+// cmdExportFilteredPlaylists writes one M3U file per playlist in playlists.
+// Existing files are never overwritten: a numeric "-N" suffix is added to
+// the file name instead.
+func (a *App) cmdExportFilteredPlaylists(playlists []store.Playlist) tea.Cmd {
+	copied := append([]store.Playlist(nil), playlists...)
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistBatchExportedMsg{err: fmt.Errorf("no store")}
+		}
+		if len(copied) == 0 {
+			return playlistBatchExportedMsg{}
+		}
+		dir := ""
+		for i, pl := range copied {
+			tracks, err := a.st.GetPlaylistTracks(pl.ID)
+			if err != nil {
+				return playlistBatchExportedMsg{count: i, dir: dir, err: err}
+			}
+			name := pl.Name
+			if pl.ID == store.FavoritesPlaylistID {
+				name = T("playlist_favorites_name")
+			}
+			path, err := exportPlaylistPath(name)
+			if err != nil {
+				return playlistBatchExportedMsg{count: i, dir: dir, err: err}
+			}
+			if dir == "" {
+				dir = filepath.Dir(path)
+			}
+			path = uniqueExportPath(path)
+			if err := library.WriteM3U(path, tracks); err != nil {
+				return playlistBatchExportedMsg{count: i, dir: dir, err: err}
+			}
+			dir = filepath.Dir(path)
+		}
+		return playlistBatchExportedMsg{count: len(copied), dir: dir}
+	}
+}
+
 // playlistImportedMsg carries the result of importing an M3U file.
 type playlistImportedMsg struct {
 	playlists  []store.Playlist
