@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Cheaper terminal width guard** — skip `strWidth` in `clipToTerminal` when a line's byte length already fits, and drop the redundant re-measure/pad branch in `joinHorizontalTop`'s single-line path.
 - **Truncate ASCII fast path** — drop the `strings.Builder` in `truncate`'s printable-ASCII path and return a single concatenation (same bytes, one allocation).
 - **Plain lyric lines measured once per row** — the fast path in `renderLyricsPlain` measures each line once and truncates only when it overflows `w`, instead of measuring inside `truncate` and again for centring.
 - **Visible lyric lines measured once per frame** — `renderLyricsScroll` measures each line’s display width once and passes it to the width-aware `writeActiveLyricLineW`/`writeBrowseCursorLineW`/`writeStyledCenteredLineW` row writers, avoiding a second `strWidth` scan on every line.

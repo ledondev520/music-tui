@@ -601,7 +601,7 @@ func (a *App) clipToTerminal(s string) string {
 			line = s[i : i+end]
 			i += end + 1
 		}
-		if strWidth(line) > a.W {
+		if len(line) > a.W && strWidth(line) > a.W {
 			goto needClip
 		}
 	}
@@ -609,7 +609,7 @@ func (a *App) clipToTerminal(s string) string {
 needClip:
 	lines := strings.Split(s, "\n")
 	for i, line := range lines {
-		if strWidth(line) > a.W {
+		if len(line) > a.W && strWidth(line) > a.W {
 			lines[i] = ansi.Truncate(line, a.W, "")
 		}
 	}
@@ -751,11 +751,8 @@ func joinHorizontalTop(blocks ...string) string {
 		}
 		var sb strings.Builder
 		sb.Grow(total)
-		for i, b := range blocks {
+		for _, b := range blocks {
 			sb.WriteString(b)
-			if pad := widths[i] - strWidth(b); pad > 0 {
-				writeSpaces(&sb, pad)
-			}
 		}
 		return sb.String()
 	}
