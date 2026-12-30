@@ -662,7 +662,7 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 			clipStyle = lipgloss.NewStyle().MaxWidth(innerW)
 			clipStyleReady = true
 		}
-		return clipOverlayRow(s, innerW, clipStyle)
+		return clipStyle.Render(s)
 	}
 
 	if total == 0 {

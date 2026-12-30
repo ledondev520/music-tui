@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Overlay clip double-check removed** — overflow rows in `renderScrollableOverlayLazy` render straight with the MaxWidth style instead of re-running the fit predicate.
 - **Overlay box width cache** — `renderOverlayBoxSized` records row widths in a stack buffer for the write pass and avoids allocating the blank-row string (queue/settings/add-to-playlist overlays shed one alloc each).
 - **Dead code cleanup** — remove the leftover `_ = writeChip` blank assignment in `renderStatusBar`.
 - **ASCII fast path in `SanitizeDisplayText`** — printable-ASCII titles/artists/albums are validated and trimmed in a single byte scan without Unicode table lookups or allocation.
