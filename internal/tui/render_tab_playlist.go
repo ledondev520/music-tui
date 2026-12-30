@@ -160,7 +160,15 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			if isSelected {
 				rb.WriteString(a.mqPlRow.Render(midAvail))
 			} else {
-				rb.WriteString(fitWidth(a.playlistDisplayName(pl), midAvail))
+				name := a.playlistDisplayName(pl)
+				if nw := strWidth(name); nw <= midAvail {
+					rb.WriteString(name)
+					if nw < midAvail {
+						writeSpaces(&rb, midAvail-nw)
+					}
+				} else {
+					rb.WriteString(fitWidth(name, midAvail))
+				}
 			}
 
 			// Right: track count.  Truncate to the column so narrow panels
