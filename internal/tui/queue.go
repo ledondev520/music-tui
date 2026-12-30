@@ -352,8 +352,38 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 	case actionQueueUndoClear:
 		return a.undoQueueClear()
+	case actionQueueSavePlaylist:
+		if len(a.ids) == 0 {
+			a.statusMsg = T("queue_empty")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return nil
+		}
+		return a.cmdSaveQueuePlaylist()
 	}
 	return nil
+}
+
+// queueSavedMsg reports the result of saving the queue as a playlist.
+type queueSavedMsg struct {
+	name  string
+	count int
+	err   error
+}
+
+// cmdSaveQueuePlaylist saves the complete current queue (not the filtered
+// subset) as a new playlist named with the localised default queue name.
+func (a *App) cmdSaveQueuePlaylist() tea.Cmd {
+	ids := append([]string(nil), a.ids...)
+	return func() tea.Msg {
+		if a.st == nil {
+			return queueSavedMsg{err: fmt.Errorf("no store")}
+		}
+		pl, count, err := a.st.CreatePlaylistFromTrackIDs(T("queue_playlist_default"), ids)
+		if err != nil {
+			return queueSavedMsg{err: err}
+		}
+		return queueSavedMsg{name: pl.Name, count: count}
+	}
 }
 
 // queueUndoWindow is how long a cleared queue can be restored.

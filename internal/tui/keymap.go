@@ -123,6 +123,7 @@ const (
 	actionQueueRemove          ActionID = "queue.remove"
 	actionQueueClear           ActionID = "queue.clear"
 	actionQueueUndoClear       ActionID = "queue.undo_clear"
+	actionQueueSavePlaylist    ActionID = "queue.save_playlist"
 	actionQueueMoveDown        ActionID = "queue.move_down"
 	actionQueueMoveUp          ActionID = "queue.move_up"
 	actionQueuePlaySel         ActionID = "queue.play_selected"
@@ -375,6 +376,8 @@ var keyBindings = []Binding{
 	b(actionQueueClear, []string{"C"}, "C", "C", "queue_clear", "action_queue_clear", groupObject, 47,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_queue_undo_clear", groupObject, 47,
+		allScopes(scopeOverlayQueue)),
+	b(actionQueueSavePlaylist, []string{"s"}, "s", "s", "hint_queue_save", "action_queue_save_playlist", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),

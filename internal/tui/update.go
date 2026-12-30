@@ -386,6 +386,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case noopMsg:
 		return a, nil
 
+	case queueSavedMsg:
+		if msg.err != nil {
+			a.statusMsg = fmt.Sprintf(T("queue_save_error"), msg.err.Error())
+		} else {
+			a.statusMsg = fmt.Sprintf(T("queue_saved_playlist"), msg.count, msg.name)
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case playlistImportedMsg:
 		if msg.err != nil {
 			a.statusMsg = fmt.Sprintf(T("playlist_import_error"), msg.err.Error())

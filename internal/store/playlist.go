@@ -230,6 +230,91 @@ func (s *Store) GetPlaylistByName(name string) (Playlist, error) {
 	return p, nil
 }
 
+// uniquePlaylistName returns base when no playlist uses that name, otherwise
+// the first of "base (2)", "base (3)"... that is free.
+func (s *Store) uniquePlaylistName(base string) (string, error) {
+	name := base
+	for n := 2; ; n++ {
+		var count int
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM playlists WHERE name = ?`, name,
+		).Scan(&count); err != nil {
+			return "", fmt.Errorf("playlist name check: %w", err)
+		}
+		if count == 0 {
+			return name, nil
+		}
+		name = fmt.Sprintf("%s (%d)", base, n)
+	}
+}
+
+// CreatePlaylistFromTrackIDs creates a new playlist from the given track IDs
+// in order, skipping IDs that no longer exist in the library and duplicates.
+// The playlist name gets a numeric suffix when already taken.  It returns
+// the created playlist and the number of tracks added; an empty name errors.
+func (s *Store) CreatePlaylistFromTrackIDs(name string, ids []string) (Playlist, int, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playlist{}, 0, fmt.Errorf("create playlist from ids: empty name")
+	}
+	seen := make(map[string]bool)
+	var valid []string
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		var one int
+		err := s.db.QueryRow(`SELECT 1 FROM tracks WHERE id = ?`, id).Scan(&one)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return Playlist{}, 0, fmt.Errorf("create playlist from ids check: %w", err)
+		}
+		valid = append(valid, id)
+	}
+	newName, err := s.uniquePlaylistName(name)
+	if err != nil {
+		return Playlist{}, 0, err
+	}
+	pl, err := s.CreatePlaylist(newName)
+	if err != nil {
+		return Playlist{}, 0, err
+	}
+	if len(valid) == 0 {
+		return pl, 0, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("create playlist from ids begin: %w", err)
+	}
+	stmt, err := tx.Prepare(
+		`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+	)
+	if err != nil {
+		_ = tx.Rollback()
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("create playlist from ids prepare: %w", err)
+	}
+	for i, id := range valid {
+		if _, err := stmt.Exec(pl.ID, id, i); err != nil {
+			_ = stmt.Close()
+			_ = tx.Rollback()
+			_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+			return Playlist{}, 0, fmt.Errorf("create playlist from ids insert: %w", err)
+		}
+	}
+	_ = stmt.Close()
+	if err := tx.Commit(); err != nil {
+		_, _ = s.db.Exec(`DELETE FROM playlists WHERE id = ?`, pl.ID)
+		return Playlist{}, 0, fmt.Errorf("create playlist from ids commit: %w", err)
+	}
+	pl.TrackCount = len(valid)
+	return pl, len(valid), nil
+}
+
 // ImportPlaylist creates a new playlist named name containing the library
 // tracks whose path appears in paths, in the order of first appearance.
 // Unmatched paths are ignored.  When name is already taken a numeric suffix
@@ -270,18 +355,9 @@ func (s *Store) ImportPlaylist(name string, paths []string) (Playlist, int, erro
 		ids = append(ids, id)
 	}
 
-	newName := name
-	for n := 2; ; n++ {
-		var count int
-		if err := s.db.QueryRow(
-			`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
-		).Scan(&count); err != nil {
-			return Playlist{}, 0, fmt.Errorf("import playlist name check: %w", err)
-		}
-		if count == 0 {
-			break
-		}
-		newName = fmt.Sprintf("%s (%d)", name, n)
+	newName, err := s.uniquePlaylistName(name)
+	if err != nil {
+		return Playlist{}, 0, err
 	}
 
 	pl, err := s.CreatePlaylist(newName)

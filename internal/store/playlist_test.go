@@ -1157,3 +1157,44 @@ func TestImportPlaylistMatchesPathsInOrder(t *testing.T) {
 		t.Fatal("blank name should error")
 	}
 }
+
+func TestCreatePlaylistFromTrackIDsSkipsMissingAndDedups(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, count, err := st.CreatePlaylistFromTrackIDs("Queue", []string{"c", "", "missing", "a", "c", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 3 || pl.Name != "Queue" || pl.TrackCount != 3 {
+		t.Fatalf("result = %+v count=%d", pl, count)
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	var ids []string
+	for _, tr := range tracks {
+		ids = append(ids, tr.ID)
+	}
+	if strings.Join(ids, ",") != "c,a,b" {
+		t.Fatalf("tracks = %v, want [c a b]", ids)
+	}
+	// Numeric suffix on conflict.
+	pl2, _, err := st.CreatePlaylistFromTrackIDs("Queue", []string{"a"})
+	if err != nil || pl2.Name != "Queue (2)" {
+		t.Fatalf("second = %+v err=%v", pl2, err)
+	}
+	pl3, _, err := st.CreatePlaylistFromTrackIDs("Queue", []string{"a"})
+	if err != nil || pl3.Name != "Queue (3)" {
+		t.Fatalf("third = %+v err=%v", pl3, err)
+	}
+	// Empty name errors; empty IDs still creates an empty playlist.
+	if _, _, err := st.CreatePlaylistFromTrackIDs("  ", []string{"a"}); err == nil {
+		t.Fatal("blank name should error")
+	}
+	empty, count, err := st.CreatePlaylistFromTrackIDs("Empty", nil)
+	if err != nil || count != 0 || empty.TrackCount != 0 {
+		t.Fatalf("empty = %+v count=%d err=%v", empty, count, err)
+	}
+}
