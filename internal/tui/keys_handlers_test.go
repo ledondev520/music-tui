@@ -63,8 +63,8 @@ func TestSettingsOverlayNavigationAndToggle(t *testing.T) {
 	}
 	// Up from the first field wraps to the last field (collapsed panel).
 	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
-	if a.settingsActive != settingsFieldCollapsed {
-		t.Fatalf("settingsActive = %v, want collapsed panel on wrap", a.settingsActive)
+	if a.settingsActive != settingsFieldSort {
+		t.Fatalf("settingsActive = %v, want library sort on wrap", a.settingsActive)
 	}
 	// Pressing Down from the wrapped last field returns to the first field.
 	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})

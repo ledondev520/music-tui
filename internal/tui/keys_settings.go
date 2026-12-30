@@ -161,6 +161,9 @@ func (a *App) settingsActivateField() tea.Cmd {
 			a.saveSetting(store.KeyRightCollapsed, val)
 		}
 		return nil
+
+	case settingsFieldSort:
+		return a.cycleSortOrder()
 	}
 	return nil
 }

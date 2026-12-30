@@ -191,6 +191,7 @@ func TestSettingsFieldRowsMatchPlan(t *testing.T) {
 		settingsFieldIconSet:   settingsRowIcon,
 		settingsFieldRightMode: settingsRowRightMode,
 		settingsFieldCollapsed: settingsRowCollapsed,
+		settingsFieldSort:      settingsRowSort,
 	}
 	prev := -1
 	for f := settingsField(0); f < settingsFieldCount; f++ {

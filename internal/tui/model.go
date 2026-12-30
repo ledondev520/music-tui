@@ -67,6 +67,7 @@ const (
 	settingsFieldIconSet                        // icon set toggle (no text input)
 	settingsFieldRightMode                      // right panel mode toggle (player / lyrics)
 	settingsFieldCollapsed                      // collapse right panel toggle (on / off)
+	settingsFieldSort                           // local library sort order cycle
 	settingsFieldCount                          // sentinel — must be last
 )
 
@@ -125,6 +126,7 @@ const (
 	settingsRowSectionUI
 	settingsRowRightMode
 	settingsRowCollapsed
+	settingsRowSort
 )
 
 var settingsBodyPlan = []settingsRow{
@@ -157,6 +159,7 @@ var settingsBodyPlan = []settingsRow{
 	settingsRowBlank,
 	settingsRowRightMode,
 	settingsRowCollapsed,
+	settingsRowSort,
 }
 
 // settingsFieldRows returns the body row index of each settings field.
@@ -178,6 +181,8 @@ func settingsFieldRows() [settingsFieldCount]int {
 			rows[settingsFieldRightMode] = i
 		case settingsRowCollapsed:
 			rows[settingsFieldCollapsed] = i
+		case settingsRowSort:
+			rows[settingsFieldSort] = i
 		}
 	}
 	return rows

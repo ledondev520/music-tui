@@ -667,6 +667,14 @@ func (a *App) renderSettingsOverlay() string {
 	}
 	collapsedLine := buildFieldLine(collapsedLabel, fieldValue(collapsedValue, collapsedActive), collapsedActive)
 
+	sortActive := a.settingsActive == settingsFieldSort
+	sortPad := labelColW - 2 - strWidth(T("settings_sort_label"))
+	if sortPad < 0 {
+		sortPad = 0
+	}
+	sortLabel := fieldLabel(T("settings_sort_label"), sortPad, sortActive)
+	sortLine := buildFieldLine(sortLabel, fieldValue(sortOrderLabel(a.sortOrder), sortActive), sortActive)
+
 	// ── Footer ────────────────────────────────────────────────────────────
 	footerScope := scopeOverlaySettingsBrowse
 	if a.settingsEditing {
@@ -710,6 +718,8 @@ func (a *App) renderSettingsOverlay() string {
 			return rightModeLine
 		case settingsRowCollapsed:
 			return collapsedLine
+		case settingsRowSort:
+			return sortLine
 		default:
 			return ""
 		}

@@ -73,12 +73,19 @@ func TestSettingsRightPanelNavigationReachesNewFields(t *testing.T) {
 		t.Fatalf("next after right mode = %v, want collapsed", a.settingsActive)
 	}
 	a.settingsMoveNext()
+	if a.settingsActive != settingsFieldSort {
+		t.Fatalf("next after collapsed = %v, want library sort", a.settingsActive)
+	}
+	if a.ovlScrollRow != rows[settingsFieldSort] {
+		t.Fatalf("scroll row = %d, want %d", a.ovlScrollRow, rows[settingsFieldSort])
+	}
+	a.settingsMoveNext()
 	if a.settingsActive != settingsFieldMusicDir {
-		t.Fatalf("next after collapsed = %v, want wrap to music dir", a.settingsActive)
+		t.Fatalf("next after sort = %v, want wrap to music dir", a.settingsActive)
 	}
 	a.settingsMovePrev()
-	if a.settingsActive != settingsFieldCollapsed {
-		t.Fatalf("prev from music dir = %v, want collapsed", a.settingsActive)
+	if a.settingsActive != settingsFieldSort {
+		t.Fatalf("prev from music dir = %v, want library sort", a.settingsActive)
 	}
 }
 
