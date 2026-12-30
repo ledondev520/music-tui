@@ -1323,8 +1323,23 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 	}
 	edges := borderEdgesFor(innerW)
 	var sb strings.Builder
-	// Each row grows to innerW+2 visible columns; leave room for ANSI.
-	sb.Grow((innerW+2)*rows*2 + len(content) + 64)
+	// Exact output estimate: line content (kept as-is, ANSI included),
+	// per-line padding to innerW, and the left/right edge bytes per row.
+	contentRows := len(widths)
+	if contentRows > rows {
+		contentRows = rows
+	}
+	padBytes := 0
+	for i := 0; i < contentRows; i++ {
+		if w := widths[i]; w < innerW {
+			padBytes += innerW - w
+		}
+	}
+	if extra := rows - contentRows; extra > 0 {
+		padBytes += extra * innerW
+	}
+	sideBytes := len(edges.left) * rows
+	sb.Grow(len(edges.top) + len(edges.bottom) + len(content) + padBytes + 2*sideBytes + rows + 8)
 	sb.WriteString(edges.top)
 	pos := 0
 	for i := 0; i < rows; i++ {

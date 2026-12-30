@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Panel border builder sized from measured rows** — `renderPanelBorder` estimates its output bytes from the measured line widths, padding, side-edge bytes and border lines instead of the coarse `(innerW+2)*rows*2` guess (`BenchmarkViewNormal10K`: ~46.5KB → ~38.1KB/op; `BenchmarkViewFullscreen10K`: ~61.5KB → ~53.8KB/op; `BenchmarkRenderAddTracksPanel`: ~16.8KB → ~12.7KB/op).
 - **Add-tracks panel takes the direct border path** — the inline add-tracks result rows no longer emit raw true-colour checkmark SGR in Ascii (matching `ansiStyled` colourless output), so `measurePanelLinesInto` accepts the content and `renderPanelBorder` renders the border directly instead of falling back to lipgloss (`BenchmarkRenderAddTracksPanel`: 698 → 21 allocs/op, ~96.5KB → ~16.8KB/op).
 - **Help binding row builders sized for escapes** — `renderHelpOverlay` reserves the key text and TrueColor SGR overhead up front in each binding row builder so tall help overlays avoid a builder reallocation.
 - **Status-bar chips written with the known profile** — `renderStatusBar` writes its state, retro, chip/8-bit, queue, message and hint chip segments through a local writer that uses the already-resolved TrueColor/Ascii profile instead of calling `writeStyled` per chip.
