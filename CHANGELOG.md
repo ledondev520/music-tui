@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Batched session restore reads** — `loadSession` fetches all persisted session keys in a single `GetSettings` query instead of one `GetSetting` per key.
 - **Batched startup settings read** — new `Store.GetSettings(keys ...string)` fetches several settings in one `IN (...)` query; `applyGlobalPrefs` and `restorePreferences` each batch their keys, cutting startup SQLite round-trips from ~12 single-key queries to 2.
 - **Terminal window title (OSC 2)** — the window title now follows the current track and playback state (`▶ Title · Artist — music-tui` while playing, `⏸ …` when paused/stopped, `music-tui` with no track) and is only emitted when it changes.
 - **Single-write `writeHexColor`** — delegate colour prefix emission to `appendSGRColor` with a stack buffer instead of piecewise `writeUint8` calls.

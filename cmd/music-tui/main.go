@@ -113,9 +113,12 @@ func main() {
 // loadSession reads all persisted playback state from the DB.
 // Returns nil when there is no previous session to restore.
 func loadSession(st *store.Store) *tui.SessionState {
+	settings, _ := st.GetSettings(
+		store.KeyLastTrackID, store.KeyLastPositionMs, store.KeyWasPlaying,
+		store.KeyVolume, store.KeyPlayMode, store.KeyRetroIdx, store.KeyChip8Options,
+	)
 	get := func(key string) string {
-		v, _ := st.GetSetting(key)
-		return v
+		return settings[key]
 	}
 	atoi := func(s string, def int) int {
 		if s == "" {
