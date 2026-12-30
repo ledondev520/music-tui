@@ -805,7 +805,6 @@ func (a *App) renderQueueOverlay() string {
 				writeSpaces(b, pad)
 			}
 		}
-		profile := lipgloss.ColorProfile().Name()
 		if rowW > innerW && innerW > 0 {
 			// Overlong rows keep the original styled-row + clipRow path so
 			// the MaxWidth truncation matches byte for byte.
@@ -813,6 +812,7 @@ func (a *App) renderQueueOverlay() string {
 			writeRow(&raw)
 			return ansiStyled(padRight(raw.String(), innerW), fg, bg, selected)
 		}
+		profile := lipgloss.ColorProfile().Name()
 		var row strings.Builder
 		row.Grow(innerW + 64)
 		if profile == "TrueColor" {
