@@ -560,7 +560,11 @@ var stylePanelBorderGlyph = lipgloss.NewStyle().Foreground(lipgloss.Color(surfac
 // stylePanelBorder.Width(innerW).Height(innerH).Render(content).
 // Everything else falls back to that style.
 func renderPanelBorder(content string, innerW, innerH int) string {
-	if innerW <= 0 || innerH <= 0 || !panelBorderFits(content, innerW) {
+	if innerW <= 0 || innerH <= 0 {
+		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	}
+	widths, ok := measurePanelLines(content, innerW)
+	if !ok {
 		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
 	}
 	lines := strings.Split(content, "\n")
@@ -580,7 +584,7 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 		if i < len(lines) {
 			line := lines[i]
 			sb.WriteString(line)
-			if w := strWidth(line); w < innerW {
+			if w := widths[i]; w < innerW {
 				sb.WriteString(strings.Repeat(" ", innerW-w))
 			}
 		} else {
@@ -593,43 +597,71 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 	return sb.String()
 }
 
-// panelBorderFits reports whether content can take the direct border path:
-// content must contain no tab, carriage return or control byte other than
-// ESC (ANSI sequences) and newline, and every line must fit innerW and end
+// measurePanelLines validates content for renderPanelBorder's direct path
+// and returns the display width of each "\n"-separated line in one pass.
+// Content must contain no tab, carriage return or control byte other than
+// ESC (SGR sequences) and newline, and every line must fit innerW and end
 // without an active SGR style.  lipgloss' Wrap re-emits an open style at the
 // start of the next line and appends a reset, so lines that leave a style
-// open fall back to the style renderer and stay byte-identical.
-func panelBorderFits(content string, innerW int) bool {
-	for i := 0; i < len(content); i++ {
-		if b := content[i]; (b < 0x20 && b != '\n' && b != 0x1b) || b == 0x7f {
-			return false
-		}
-	}
-	lineStart := 0
+// open (or any other CSI sequence) fall back to the style renderer and stay
+// byte-identical.
+func measurePanelLines(content string, innerW int) ([]int, bool) {
+	widths := make([]int, 0, strings.Count(content, "\n")+1)
+	lineW := 0
 	styleActive := false
-	for i := 0; i < len(content); i++ {
-		switch content[i] {
-		case 0x1b:
-			if i+1 < len(content) && content[i+1] == '[' {
-				j := i + 2
-				for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
-					j++
-				}
-				if j < len(content) {
-					if content[j] == 'm' {
-						styleActive = sgrLeavesStyle(content[i+2:j], styleActive)
-					}
-					i = j
-				}
+	for i := 0; i < len(content); {
+		b := content[i]
+		switch {
+		case b == '\n':
+			if styleActive || lineW > innerW {
+				return nil, false
 			}
-		case '\n':
-			if styleActive || strWidth(content[lineStart:i]) > innerW {
-				return false
+			widths = append(widths, lineW)
+			lineW = 0
+			styleActive = false
+			i++
+		case b == 0x1b:
+			// Only plain SGR sequences are handled; anything else falls back.
+			if i+1 >= len(content) || content[i+1] != '[' {
+				return nil, false
 			}
-			lineStart = i + 1
+			j := i + 2
+			for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
+				j++
+			}
+			if j >= len(content) || content[j] != 'm' {
+				return nil, false
+			}
+			styleActive = sgrLeavesStyle(content[i+2:j], styleActive)
+			i = j + 1
+		case b >= 0x20 && b < 0x7f:
+			start := i
+			for i < len(content) && content[i] >= 0x20 && content[i] < 0x7f {
+				i++
+			}
+			lineW += i - start
+		case b >= 0x80:
+			// Non-ASCII run up to the next ESC/newline: width via strWidth.
+			start := i
+			for i < len(content) && content[i] >= 0x80 {
+				i++
+			}
+			lineW += strWidth(content[start:i])
+		default:
+			return nil, false
 		}
 	}
-	return !styleActive && strWidth(content[lineStart:]) <= innerW
+	if styleActive || lineW > innerW {
+		return nil, false
+	}
+	widths = append(widths, lineW)
+	return widths, true
+}
+
+// panelBorderFits reports whether content can take the direct border path.
+func panelBorderFits(content string, innerW int) bool {
+	_, ok := measurePanelLines(content, innerW)
+	return ok
 }
 
 // sgrLeavesStyle updates the active-style flag for one SGR parameter list

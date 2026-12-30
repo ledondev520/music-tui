@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Single-pass panel border measurement** — `renderPanelBorder` validates and measures every line in one scan (ASCII fast path, CSI sequences skipped, non-ASCII delegated to `strWidth`) and reuses the widths when padding (`BenchmarkViewNormal10K`: ~0.89ms/897 allocs -> ~0.84ms/899 allocs).
 - **Centering fast path** — mini player, mini lyrics, fullscreen player and empty-state placeholders centre content with `centerBlock`, measuring plain ASCII lines without lipgloss `Place` (`BenchmarkViewNormal10K`: ~0.93ms/956 allocs -> ~0.93ms/897 allocs).
 - **Panel border fast path** — track-list, group-list, playlist, mini player, fullscreen player and mini lyrics panels whose lines already fit and contain no open ANSI style are bordered directly, skipping lipgloss `Wrap` and per-line re-measurement (`BenchmarkViewNormal10K`: ~1.24ms/1678 allocs -> ~0.93ms/956 allocs).
 - **Header row clip fast path** — track-list, group-list and playlist headers that already fit their panel width are returned unchanged instead of running through lipgloss `MaxWidth` every frame (benchmark `BenchmarkClipToWidth/fit`: ~0 allocs).
