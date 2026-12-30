@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/audio"
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 	"github.com/lonsty/music-tui/internal/tui"
 )
@@ -48,10 +50,11 @@ func resolveVersion() string {
 }
 
 func main() {
-	run, musicDirArg, code := parseArgs(os.Args[1:], os.Stdout, os.Stderr)
-	if !run {
-		os.Exit(code)
+	cli := parseArgsFull(os.Args[1:], os.Stdout, os.Stderr)
+	if !cli.run {
+		os.Exit(cli.code)
 	}
+	musicDirArg := cli.musicDir
 
 	if err := tui.ValidateKeyRegistry(); err != nil {
 		fmt.Fprintf(os.Stderr, "invalid key registry: %v\n", err)
@@ -70,6 +73,14 @@ func main() {
 		os.Exit(1)
 	}
 	defer func() { _ = st.Close() }()
+
+	// ── One-shot M3U export mode: write the file and exit before any audio
+	// or session work starts.
+	if cli.exportPlaylist != "" {
+		code := runExportPlaylist(st, cli.exportPlaylist, cli.exportOut, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -196,43 +207,108 @@ func parseQueueIDs(raw string) []string {
 // code when the process should exit without starting the TUI (version, help
 // or an invalid option). On success musicDir is the optional positional
 // music directory argument (empty when absent).
-func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
+type cliArgs struct {
+	run            bool
+	musicDir       string
+	code           int
+	exportPlaylist string // playlist name for --export-playlist mode
+	exportOut      string // output path for --export-out
+}
+
+func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs := flag.NewFlagSet("music-tui", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	showVersion := fs.Bool("version", false, "print version and exit")
 	fs.BoolVar(showVersion, "v", false, "print version and exit")
 	showHelp := fs.Bool("help", false, "print usage and exit")
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
+	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
+	exportOut := fs.String("export-out", "", "output path for --export-playlist")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
-			"  -h, --help       print this help and exit\n" +
-			"  -v, --version    print version and exit\n"
+			"  -h, --help                 print this help and exit\n" +
+			"  -v, --version              print version and exit\n" +
+			"  --export-playlist <name>   export the named playlist to M3U and exit\n" +
+			"  --export-out <path>        output path for --export-playlist\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
-			return false, "", 0
+			return cliArgs{code: 0}
 		}
-		return false, "", 2
+		return cliArgs{code: 2}
 	}
 	if *showHelp {
 		fs.Usage()
-		return false, "", 0
+		return cliArgs{code: 0}
 	}
 	if *showVersion {
 		_, _ = fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
-		return false, "", 0
+		return cliArgs{code: 0}
+	}
+	if *exportOut != "" && *exportPlaylist == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist\n")
+		return cliArgs{code: 2}
 	}
 	rest := fs.Args()
 	if len(rest) > 1 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
-		return false, "", 2
+		return cliArgs{code: 2}
 	}
+	musicDir := ""
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return true, musicDir, 0
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut}
+}
+
+func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
+	res := parseArgsFull(args, out, errOut)
+	return res.run, res.musicDir, res.code
+}
+
+// defaultExportPath mirrors the TUI export location:
+// <data dir>/exports/<sanitized playlist name>.m3u.
+func defaultExportPath(name string) string {
+	dir, err := store.DataDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "exports", library.SanitizeFilename(name)+".m3u")
+}
+
+// runExportPlaylist writes the named playlist to an M3U file and prints a
+// one-line summary.  It returns the process exit code.  The lookup accepts
+// the built-in Favorites name ("favorites") in addition to stored names.
+func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.Writer) int {
+	var (
+		pl  store.Playlist
+		err error
+	)
+	if strings.EqualFold(name, store.FavoritesPlaylistID) {
+		pl.ID = store.FavoritesPlaylistID
+	} else {
+		pl, err = st.GetPlaylistByName(name)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist not found: %s\n", name)
+			return 1
+		}
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	if outPath == "" {
+		outPath = defaultExportPath(name)
+	}
+	if err := library.WriteM3U(outPath, tracks); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+	return 0
 }
 
 // resolveMusicDir returns a sensible default music directory.

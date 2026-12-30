@@ -386,6 +386,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case noopMsg:
 		return a, nil
 
+	case playlistExportedMsg:
+		if msg.err != nil {
+			a.statusMsg = fmt.Sprintf(T("playlist_export_error"), msg.err.Error())
+		} else {
+			a.statusMsg = fmt.Sprintf(T("playlist_exported"), msg.path)
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case seekDoneMsg:
 		a.statusMsg = formatSeekStatus(msg.pos, msg.dur)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

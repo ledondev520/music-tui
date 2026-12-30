@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -273,5 +274,112 @@ func TestLoadSessionMalformedQueueIDs(t *testing.T) {
 				t.Errorf("raw %q: QueueIDs = %v, want nil/empty", raw, sess.QueueIDs)
 			}
 		}
+	}
+}
+
+func TestParseArgsExportPlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	got := parseArgsFull([]string{"--export-playlist", "Road", "--export-out", "/tmp/road.m3u"}, &out, &errOut)
+	if !got.run || got.code != 0 || got.exportPlaylist != "Road" || got.exportOut != "/tmp/road.m3u" {
+		t.Fatalf("parseArgsFull = %+v", got)
+	}
+	// Backwards-compatible wrapper still reports run/no code/dir.
+	run, dir, code := parseArgs([]string{"--export-playlist", "Road"}, &out, &errOut)
+	if !run || dir != "" || code != 0 {
+		t.Fatalf("parseArgs = %v %q %d", run, dir, code)
+	}
+}
+
+func TestParseArgsExportOutRequiresPlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	got := parseArgsFull([]string{"--export-out", "/tmp/x.m3u"}, &out, &errOut)
+	if got.run || got.code == 0 {
+		t.Fatalf("export-out without playlist should fail: %+v", got)
+	}
+	if !strings.Contains(errOut.String(), "--export-playlist") {
+		t.Fatalf("error output = %q", errOut.String())
+	}
+}
+
+func TestParseArgsHelpListsExportOptions(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := parseArgsFull([]string{"--help"}, &out, &errOut).code
+	if code != 0 {
+		t.Fatalf("help code = %d", code)
+	}
+	if !strings.Contains(out.String(), "--export-playlist") || !strings.Contains(out.String(), "--export-out") {
+		t.Fatalf("help missing export options:\n%s", out.String())
+	}
+}
+
+func TestRunExportPlaylistWritesM3U(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"t1", "t2"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: "Title " + id, Artist: "Art"}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Road / Trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"t1", "t2"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outPath := filepath.Join(t.TempDir(), "road.m3u")
+	var stdout, stderr bytes.Buffer
+	if code := runExportPlaylist(st, "Road / Trip", outPath, &stdout, &stderr); code != 0 {
+		t.Fatalf("export code = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Exported 2 tracks to "+outPath) {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "#EXTM3U\n#EXTINF:0,Art - Title t1\n/music/t1.mp3\n#EXTINF:0,Art - Title t2\n/music/t2.mp3\n"
+	if string(data) != want {
+		t.Fatalf("m3u =\n%q\nwant\n%q", string(data), want)
+	}
+}
+
+func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "f1", Path: "/music/f1.mp3", Title: "Fav"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "f1", 0); err != nil {
+		t.Fatal(err)
+	}
+	outPath := filepath.Join(t.TempDir(), "fav.m3u")
+	var stdout, stderr bytes.Buffer
+	if code := runExportPlaylist(st, "favorites", outPath, &stdout, &stderr); code != 0 {
+		t.Fatalf("favorites export code = %d stderr=%q", code, stderr.String())
+	}
+	data, _ := os.ReadFile(outPath)
+	if !strings.Contains(string(data), "/music/f1.mp3") {
+		t.Fatalf("favorites m3u missing track: %q", string(data))
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := runExportPlaylist(st, "Missing", outPath, &stdout, &stderr); code == 0 {
+		t.Fatal("missing playlist export should fail")
+	}
+	if !strings.Contains(stderr.String(), "playlist not found: Missing") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestDefaultExportPathSanitizesName(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	got := defaultExportPath("A/B")
+	if !strings.HasSuffix(filepath.ToSlash(got), "/exports/A_B.m3u") {
+		t.Fatalf("defaultExportPath = %q", got)
 	}
 }

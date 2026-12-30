@@ -214,6 +214,21 @@ func (s *Store) DuplicatePlaylist(playlistID string) (Playlist, error) {
 	return cp, nil
 }
 
+// GetPlaylistByName returns the playlist whose stored name equals name
+// exactly, or sql.ErrNoRows when none exists.
+func (s *Store) GetPlaylistByName(name string) (Playlist, error) {
+	var p Playlist
+	var ts int64
+	err := s.db.QueryRow(
+		`SELECT id, name, created_at FROM playlists WHERE name = ? ORDER BY rowid ASC LIMIT 1`, name,
+	).Scan(&p.ID, &p.Name, &ts)
+	if err != nil {
+		return Playlist{}, err
+	}
+	p.CreatedAt = time.Unix(ts, 0)
+	return p, nil
+}
+
 // DeletePlaylist removes a playlist and all of its track associations.
 func (s *Store) DeletePlaylist(id string) error {
 	tx, err := s.db.Begin()

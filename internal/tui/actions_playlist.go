@@ -3,6 +3,8 @@ package tui
 import (
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -98,6 +100,45 @@ func (a *App) cmdDuplicatePlaylist(id string) tea.Cmd {
 			focusPlaylistID: cp.ID,
 			successMsg:      fmt.Sprintf(T("playlist_duplicated"), cp.Name),
 		}
+	}
+}
+
+// playlistExportedMsg carries the result of exporting one playlist to M3U.
+type playlistExportedMsg struct {
+	path string
+	err  error
+}
+
+// exportPlaylistPath returns the default M3U export location for name:
+// <data dir>/exports/<sanitized name>.m3u.  When the data directory cannot
+// be resolved the exports directory falls back to the system temp directory.
+func exportPlaylistPath(name string) (string, error) {
+	dir, err := store.DataDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	base := library.SanitizeFilename(name)
+	return filepath.Join(dir, "exports", base+".m3u"), nil
+}
+
+// cmdExportPlaylist writes the playlist's tracks to an M3U file.
+func (a *App) cmdExportPlaylist(playlistID, name string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistExportedMsg{err: fmt.Errorf("no store")}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		if err != nil {
+			return playlistExportedMsg{err: err}
+		}
+		path, err := exportPlaylistPath(name)
+		if err != nil {
+			return playlistExportedMsg{err: err}
+		}
+		if err := library.WriteM3U(path, tracks); err != nil {
+			return playlistExportedMsg{err: err}
+		}
+		return playlistExportedMsg{path: path}
 	}
 }
 
