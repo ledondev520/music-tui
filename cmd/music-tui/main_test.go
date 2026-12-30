@@ -1074,3 +1074,98 @@ func TestRunDeletePlaylist(t *testing.T) {
 		t.Fatalf("favorites code=%d", code)
 	}
 }
+
+func TestParseArgsImportQueue(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--import-queue", "/tmp/q.m3u"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.importQueue != "/tmp/q.m3u" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--import-queue <path>") {
+		t.Fatalf("help missing --import-queue: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--import-queue", "  "},
+		{"--import-queue", "/tmp/q.m3u", "--list-playlists"},
+		{"--import-queue", "/tmp/q.m3u", "--export-queue", "/tmp/out.m3u"},
+		{"--import-queue", "/tmp/q.m3u", "--queue", "/m/a.mp3"},
+		{"--import-queue", "/tmp/q.m3u", "--search", "x"},
+		{"--import-queue", "/tmp/q.m3u", "--delete-playlist", "Road"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunImportQueueFromM3U(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "iq.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Y"},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "q.m3u")
+	content := "#EXTM3U\n#EXTINF:1,Beta\n/m/b.mp3\n#EXTINF:1,Missing\n/m/missing.mp3\n#EXTINF:1,Alpha\n/m/a.mp3\n/m/b.mp3\n"
+	if err := os.WriteFile(m3u, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runImportQueue(st, m3u, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if out.String() != "Queued 2 tracks\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if got := strings.Join(parseQueueIDs(raw), ","); got != "b,a" {
+		t.Fatalf("queue ids = %q, want b,a", got)
+	}
+	// Re-importing skips everything already queued.
+	out.Reset()
+	if code := runImportQueue(st, m3u, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
+		t.Fatalf("reimport code=%d out=%q", code, out.String())
+	}
+	// Relative paths resolve against the M3U directory.
+	if err := os.WriteFile(filepath.Join(dir, "rel.mp3"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	relDir := t.TempDir()
+	relM3U := filepath.Join(relDir, "rel.m3u")
+	if err := os.WriteFile(relM3U, []byte("#EXTM3U\n../"+filepath.Base(dir)+"/rel.mp3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A relative path pointing at a library track matches after resolution.
+	if err := st.UpsertTrack(library.Track{ID: "r", Path: filepath.Join(dir, "rel.mp3"), Title: "Rel"}, 3); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runImportQueue(st, relM3U, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks\n" {
+		t.Fatalf("relative import code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Missing file fails and leaves the queue unchanged.
+	rawBefore, _ := st.GetSetting(store.KeyQueueIDs)
+	errOut.Reset()
+	if code := runImportQueue(st, filepath.Join(dir, "nope.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("missing file code=%d", code)
+	}
+	rawAfter, _ := st.GetSetting(store.KeyQueueIDs)
+	if rawBefore != rawAfter {
+		t.Fatalf("queue changed after failed import: %q -> %q", rawBefore, rawAfter)
+	}
+}
