@@ -132,7 +132,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	return renderPanelBorder(content, innerW, innerH)
 }
 
 // ── Playlist track level ──────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 	a.renderAddTrackResults(&sb, innerW, maxRows)
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	return renderPanelBorder(content, innerW, innerH)
 }
 
 // renderAddTrackResults renders search results inside the add-tracks panel.

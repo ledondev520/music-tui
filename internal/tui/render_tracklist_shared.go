@@ -124,7 +124,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 		sb.WriteString(centerEmptyLines(strings.Split(emptyText, "\n"), innerW, maxRows))
 		content := strings.TrimRight(sb.String(), "\n")
-		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+		return renderPanelBorder(content, innerW, innerH)
 	}
 
 	start, end := visibleWindow(cursor, total, maxRows)
@@ -224,5 +224,5 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	return renderPanelBorder(content, innerW, innerH)
 }

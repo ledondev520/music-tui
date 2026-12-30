@@ -33,7 +33,7 @@ func (a *App) renderFullPlayer() string {
 		content = a.buildFullPlayerContent(innerW, innerH)
 	}
 
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	return renderPanelBorder(content, innerW, innerH)
 }
 
 func (a *App) buildFullPlayerContent(w, h int) string {
@@ -137,7 +137,7 @@ func (a *App) renderFullLyrics() string {
 	}
 
 	content := header + "\n" + lyricsContent
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	return renderPanelBorder(content, innerW, innerH)
 }
 
 // renderLyricsScroll renders the lyric lines with the active line fixed at the

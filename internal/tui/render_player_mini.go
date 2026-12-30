@@ -17,7 +17,7 @@ func (a *App) renderMiniPlayer() string {
 
 	content := a.buildMiniPlayerContent(innerW, innerH)
 	centered := lipgloss.Place(innerW, innerH, lipgloss.Center, lipgloss.Center, content)
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(centered)
+	return renderPanelBorder(centered, innerW, innerH)
 }
 
 func (a *App) buildMiniPlayerContent(w, h int) string {

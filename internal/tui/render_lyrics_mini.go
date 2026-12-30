@@ -31,7 +31,7 @@ func (a *App) renderMiniLyrics() string {
 
 	content := a.buildMiniLyricsContent(innerW, innerH)
 	centered := lipgloss.Place(innerW, innerH, lipgloss.Center, lipgloss.Center, content)
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(centered)
+	return renderPanelBorder(centered, innerW, innerH)
 }
 
 func (a *App) buildMiniLyricsContent(w, h int) string {

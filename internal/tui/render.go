@@ -548,6 +548,107 @@ func strWidth(s string) int {
 	return len(s)
 }
 
+// stylePanelBorderGlyph renders the border glyphs with the same foreground
+// colour as stylePanelBorder; used by renderPanelBorder's fast path.
+var stylePanelBorderGlyph = lipgloss.NewStyle().Foreground(lipgloss.Color(surface1))
+
+// renderPanelBorder draws content inside the rounded panel border at the
+// given inner dimensions.  content whose lines already fit innerW and that
+// contains no tabs, carriage returns or other control bytes is bordered
+// directly, skipping lipgloss' per-grapheme Wrap and re-measurement; the
+// output is byte-identical to
+// stylePanelBorder.Width(innerW).Height(innerH).Render(content).
+// Everything else falls back to that style.
+func renderPanelBorder(content string, innerW, innerH int) string {
+	if innerW <= 0 || innerH <= 0 || !panelBorderFits(content, innerW) {
+		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+	}
+	lines := strings.Split(content, "\n")
+	rows := len(lines)
+	if innerH > rows {
+		rows = innerH
+	}
+	var sb strings.Builder
+	// Each row grows to innerW+2 visible columns; leave room for ANSI.
+	sb.Grow((innerW+2)*rows*2 + len(content) + 64)
+	edge := stylePanelBorderGlyph.Render
+	sb.WriteString(edge("╭" + strings.Repeat("─", innerW) + "╮"))
+	left := edge("│")
+	for i := 0; i < rows; i++ {
+		sb.WriteByte('\n')
+		sb.WriteString(left)
+		if i < len(lines) {
+			line := lines[i]
+			sb.WriteString(line)
+			if w := strWidth(line); w < innerW {
+				sb.WriteString(strings.Repeat(" ", innerW-w))
+			}
+		} else {
+			sb.WriteString(strings.Repeat(" ", innerW))
+		}
+		sb.WriteString(left)
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(edge("╰" + strings.Repeat("─", innerW) + "╯"))
+	return sb.String()
+}
+
+// panelBorderFits reports whether content can take the direct border path:
+// content must contain no tab, carriage return or control byte other than
+// ESC (ANSI sequences) and newline, and every line must fit innerW and end
+// without an active SGR style.  lipgloss' Wrap re-emits an open style at the
+// start of the next line and appends a reset, so lines that leave a style
+// open fall back to the style renderer and stay byte-identical.
+func panelBorderFits(content string, innerW int) bool {
+	for i := 0; i < len(content); i++ {
+		if b := content[i]; (b < 0x20 && b != '\n' && b != 0x1b) || b == 0x7f {
+			return false
+		}
+	}
+	lineStart := 0
+	styleActive := false
+	for i := 0; i < len(content); i++ {
+		switch content[i] {
+		case 0x1b:
+			if i+1 < len(content) && content[i+1] == '[' {
+				j := i + 2
+				for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
+					j++
+				}
+				if j < len(content) {
+					if content[j] == 'm' {
+						styleActive = sgrLeavesStyle(content[i+2:j], styleActive)
+					}
+					i = j
+				}
+			}
+		case '\n':
+			if styleActive || strWidth(content[lineStart:i]) > innerW {
+				return false
+			}
+			lineStart = i + 1
+		}
+	}
+	return !styleActive && strWidth(content[lineStart:]) <= innerW
+}
+
+// sgrLeavesStyle updates the active-style flag for one SGR parameter list
+// (the bytes between ESC[ and the final m): a reset ("", "0") clears it and
+// any other parameter applies a style.
+func sgrLeavesStyle(params string, active bool) bool {
+	if params == "" {
+		return false
+	}
+	for _, p := range strings.Split(params, ";") {
+		if p == "" || p == "0" {
+			active = false
+		} else {
+			active = true
+		}
+	}
+	return active
+}
+
 // clipToWidth truncates a styled row to w visible columns without
 // breaking ANSI sequences, so headers never wrap the panel divider.
 // A single-line row that already fits is returned unchanged without going

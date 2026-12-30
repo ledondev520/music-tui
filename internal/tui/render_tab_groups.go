@@ -44,7 +44,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	if len(groups) == 0 {
 		empty := styleOverlayMuted.Render(T("no_tracks_hint"))
 		sb.WriteString(lipgloss.Place(innerW, maxRows, lipgloss.Center, lipgloss.Center, empty))
-		return stylePanelBorder.Width(innerW).Height(innerH).Render(strings.TrimRight(sb.String(), "\n"))
+		return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 	}
 
 	// Left icon column width follows the actual display width of the active
@@ -130,5 +130,5 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		sb.WriteString(style.Render(line) + "\n")
 	}
 
-	return stylePanelBorder.Width(innerW).Height(innerH).Render(strings.TrimRight(sb.String(), "\n"))
+	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 }
