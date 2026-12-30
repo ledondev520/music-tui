@@ -1,0 +1,208 @@
+package tui
+
+import (
+	"strings"
+
+	"github.com/lonsty/music-tui/internal/library"
+)
+
+// ── Playlist track search ────────────────────────────────────────────────────
+//
+// The Playlist tab's track level has its own filter state so a search inside
+// a playlist never touches the Local library's filteredIdxs / cursorPos.  The
+// shared searchInput holds whichever query belongs to the scope that is
+// currently visible: entering the Playlist tab saves the Local query and
+// clears the input, leaving the Playlist tab clears the playlist query and
+// restores the saved Local query.
+
+// playlistViewLen returns the number of rows in the playlist track list
+// (filtered count while a playlist search is active).
+func (a *App) playlistViewLen() int {
+	if a.plFiltered != nil {
+		return len(a.plFiltered)
+	}
+	return len(a.plTracks)
+}
+
+// playlistIndexOf maps a displayed row position to the real index in plTracks.
+// Returns -1 when pos is out of range.
+func (a *App) playlistIndexOf(pos int) int {
+	if a.plFiltered != nil {
+		if pos < 0 || pos >= len(a.plFiltered) {
+			return -1
+		}
+		return a.plFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.plTracks) {
+		return -1
+	}
+	return pos
+}
+
+// playlistTrackAt returns the track at displayed position pos.
+func (a *App) playlistTrackAt(pos int) library.Track {
+	idx := a.playlistIndexOf(pos)
+	if idx < 0 {
+		return library.Track{}
+	}
+	return a.plTracks[idx]
+}
+
+// playlistPlayingPos returns the displayed position of track id, or -1.
+func (a *App) playlistPlayingPos(id string) int {
+	if a.plFiltered != nil {
+		for i, idx := range a.plFiltered {
+			if idx >= 0 && idx < len(a.plTracks) && a.plTracks[idx].ID == id {
+				return i
+			}
+		}
+		return -1
+	}
+	for i := range a.plTracks {
+		if a.plTracks[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// playlistRealPos returns the real position of track id in plTracks, or -1.
+func (a *App) playlistRealPos(id string) int {
+	for i := range a.plTracks {
+		if a.plTracks[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// playlistCursorTrackInfo returns the track under the playlist cursor and its
+// real index in plTracks.
+func (a *App) playlistCursorTrackInfo() (t library.Track, realIdx int, ok bool) {
+	idx := a.playlistIndexOf(a.trackCursor)
+	if idx < 0 || idx >= len(a.plTracks) {
+		return t, -1, false
+	}
+	return a.plTracks[idx], idx, true
+}
+
+// playlistCursorTrack returns a copy of the track under the playlist cursor.
+func (a *App) playlistCursorTrack() (library.Track, bool) {
+	t, _, ok := a.playlistCursorTrackInfo()
+	return t, ok
+}
+
+// clampPlaylistTrackCursor keeps trackCursor inside the displayed playlist
+// track view (filtered count when a search is active).
+func (a *App) clampPlaylistTrackCursor() {
+	n := a.playlistViewLen()
+	if n <= 0 {
+		a.trackCursor = 0
+		return
+	}
+	if a.trackCursor >= n {
+		a.trackCursor = n - 1
+	}
+	if a.trackCursor < 0 {
+		a.trackCursor = 0
+	}
+}
+
+// searchFilterVisible reports whether the active track-list context has a
+// visible search filter; used by the registry to enable library.clear_filter.
+func (a *App) searchFilterVisible() bool {
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		return a.plSearchQuery != ""
+	}
+	return strings.TrimSpace(a.searchInput.Value()) != ""
+}
+
+// applyPlaylistFilter rebuilds plFiltered from plTracks and the current
+// searchInput value, mirroring applyFilter's cursor rules for the playlist
+// track list.  When the query becomes empty the filter is cleared while the
+// selected track keeps its position in the full playlist.
+func (a *App) applyPlaylistFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		if a.plFiltered == nil && a.plSearchQuery == "" {
+			return
+		}
+		keepIdx := -1
+		if a.plFiltered != nil && a.trackCursor >= 0 && a.trackCursor < len(a.plFiltered) {
+			keepIdx = a.plFiltered[a.trackCursor]
+		}
+		a.plFiltered = nil
+		a.plSearchQuery = ""
+		if keepIdx >= 0 {
+			a.trackCursor = keepIdx
+		}
+		a.clampPlaylistTrackCursor()
+		return
+	}
+	queryChanged := raw != a.plSearchQuery
+	prevReal := -1
+	if !queryChanged && a.plFiltered != nil && a.trackCursor >= 0 && a.trackCursor < len(a.plFiltered) {
+		prevReal = a.plFiltered[a.trackCursor]
+	}
+	idxs := selectTrackIndices(a.plTracks, raw, a.formatPref)
+	a.plFiltered = idxs
+	a.plSearchQuery = raw
+	if queryChanged || len(idxs) == 0 {
+		a.trackCursor = 0
+		if len(idxs) > 0 && prevReal >= 0 {
+			for i, idx := range idxs {
+				if idx == prevReal {
+					a.trackCursor = i
+					break
+				}
+			}
+		}
+	} else if prevReal >= 0 {
+		found := false
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.trackCursor = i
+				found = true
+				break
+			}
+		}
+		if !found {
+			a.clampPlaylistTrackCursor()
+		}
+	}
+	a.clampPlaylistTrackCursor()
+}
+
+// clearPlaylistSearch resets the playlist search filter and the shared input.
+// When anchor is true and the playing track is in this playlist the cursor is
+// moved to it, matching the "clear filter returns to playing track" contract.
+func (a *App) clearPlaylistSearch(anchor bool) {
+	keepIdx := -1
+	if a.plFiltered != nil && a.trackCursor >= 0 && a.trackCursor < len(a.plFiltered) {
+		keepIdx = a.plFiltered[a.trackCursor]
+	}
+	a.plFiltered = nil
+	a.plSearchQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	if anchor && a.currentTrack != nil {
+		if pos := a.playlistRealPos(a.currentTrack.ID); pos >= 0 {
+			a.trackCursor = pos
+			return
+		}
+	}
+	if keepIdx >= 0 {
+		a.trackCursor = keepIdx
+	}
+	a.clampPlaylistTrackCursor()
+}
+
+// localSearchQuery returns the query that applies to the Local library.  While
+// the Playlist tab is active the shared searchInput holds the playlist query,
+// and the Local query lives in savedLocalQuery.
+func (a *App) localSearchQuery() string {
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		return a.savedLocalQuery
+	}
+	return a.searchInput.Value()
+}

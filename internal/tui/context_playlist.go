@@ -21,24 +21,12 @@ func (a *App) playlistTrackCtx() TrackListContext {
 	a.cachedPlaylistCtx = TrackListContext{
 		// ── Data ─────────────────────────────────────────────────────────
 		Count: func() int {
-			return len(a.plTracks)
+			return a.playlistViewLen()
 		},
-		TrackAt: func(pos int) library.Track {
-			if pos < 0 || pos >= len(a.plTracks) {
-				return library.Track{}
-			}
-			return a.plTracks[pos]
-		},
-		CursorPos: &a.trackCursor,
-		PlayingPos: func(id string) int {
-			for i, t := range a.plTracks {
-				if t.ID == id {
-					return i
-				}
-			}
-			return -1
-		},
-		PageSize: a.trackPageSize,
+		TrackAt:    a.playlistTrackAt,
+		CursorPos:  &a.trackCursor,
+		PlayingPos: a.playlistPlayingPos,
+		PageSize:   a.trackPageSize,
 
 		// ── Rendering ────────────────────────────────────────────────────
 		HeaderTitle: func() string {
@@ -52,25 +40,28 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		},
 		// Enable marquee so the selected track row scrolls just like Local tab.
 		UseMarquee:    true,
-		ShowSearchBar: false,
+		ShowSearchBar: true,
 
 		// ── Key callbacks ─────────────────────────────────────────────────
 		OnEnter: func(a *App, pos int) tea.Cmd {
 			pl := a.currentPlaylist()
-			return a.cmdPlayPlaylist(pl.ID, pos)
+			// pos is a position in the displayed (possibly filtered) view; the
+			// play command loads the full playlist and starts at the real index.
+			if real := a.playlistIndexOf(pos); real >= 0 {
+				return a.cmdPlayPlaylist(pl.ID, real)
+			}
+			return nil
 		},
 		OnExtraKeys: func(a *App, action ActionID, msg tea.KeyMsg) (bool, tea.Cmd) {
 			switch action {
 			case actionPlaylistRemove:
 				// Remove cursor track from the playlist and arm undo.
-				tracks := a.plTracks
-				if a.trackCursor >= 0 && a.trackCursor < len(tracks) {
+				if t, realIdx, ok := a.playlistCursorTrackInfo(); ok {
 					pl := a.currentPlaylist()
-					t := tracks[a.trackCursor]
 					a.undoRemove = &undoRemove{
 						playlistID: pl.ID,
 						trackID:    t.ID,
-						position:   a.trackCursor,
+						position:   realIdx,
 						title:      t.DisplayTitle(),
 						expiresAt:  time.Now().Add(playlistUndoWindow),
 					}
@@ -101,15 +92,16 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				if action == actionPlaylistMoveUp {
 					delta = -1
 				}
-				tracks := a.plTracks
-				next := a.trackCursor + delta
-				if a.trackCursor < 0 || a.trackCursor >= len(tracks) || next < 0 || next >= len(tracks) {
+				t, realIdx, ok := a.playlistCursorTrackInfo()
+				next := realIdx + delta
+				if !ok || next < 0 || next >= len(a.plTracks) {
 					return true, nil
 				}
 				pl := a.currentPlaylist()
-				t := tracks[a.trackCursor]
-				a.trackCursor = next
-				a.syncPlaylistTrackMarquee()
+				if a.plFiltered == nil {
+					a.trackCursor = next
+					a.syncPlaylistTrackMarquee()
+				}
 				return true, a.cmdMoveTrack(pl.ID, t.ID, delta)
 			case actionPlaylistAddTrack:
 				// Open inline add-tracks search panel.
@@ -124,7 +116,9 @@ func (a *App) playlistTrackCtx() TrackListContext {
 			return false, nil
 		},
 		OnEsc: func(a *App) {
-			// Return to the playlist list level.
+			// Return to the playlist list level; leaving the level also drops
+			// any playlist-scoped search filter.
+			a.clearPlaylistSearch(false)
 			a.depth = playlistDepthList
 			// Sync the playlist row marquee so the selected row
 			// shows the correct playlist name immediately.
@@ -137,8 +131,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		},
 		LikeTarget: func(a *App) *library.Track {
 			// Like the track under the cursor, consistent with Local tab.
-			if a.trackCursor >= 0 && a.trackCursor < len(a.plTracks) {
-				t := a.plTracks[a.trackCursor]
+			if t, ok := a.playlistCursorTrack(); ok {
 				return &t
 			}
 			return nil

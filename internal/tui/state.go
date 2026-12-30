@@ -168,6 +168,13 @@ type PlaylistState struct {
 	// playlist's track list.  The playlistsLoadedMsg handler reads this
 	// and triggers a track load if the playlist still exists.
 	restorePlaylistID string
+
+	// Playlist-scoped search state.  plFiltered holds positions into plTracks
+	// of the rows that pass plSearchQuery; nil means the full playlist is
+	// shown.  trackCursor is an index into plFiltered while a filter is
+	// active, otherwise into plTracks.
+	plFiltered    []int
+	plSearchQuery string
 }
 
 // OverlayState holds transient UI state for panels layered over the playlist

@@ -23,7 +23,7 @@ import (
 // After text filtering, applyFormatPreference is applied to deduplicate or
 // hide tracks based on the active formatPreference setting.
 func (a *App) applyFilter() {
-	raw := strings.TrimSpace(a.searchInput.Value())
+	raw := strings.TrimSpace(a.localSearchQuery())
 
 	var idxs []int
 	if raw == "" && a.formatPref == formatPrefAll && a.drilldown == nil {

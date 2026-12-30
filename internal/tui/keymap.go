@@ -190,12 +190,18 @@ var keyBindings = []Binding{
 		allScopes(scopeGlobal)),
 	b(actionForceQuit, []string{"ctrl+c"}, "Ctrl+C", "Ctrl+C", "hint_quit", "action_force_quit", groupExit, 99,
 		allScopes(scopeGlobal)),
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 99,
+		allScopes(scopeLocalTracks), func(a *App) bool { return a.searchFilterVisible() }),
+	// In playlist.tracks Esc clears an active search filter first and falls
+	// back to leaving the playlist when no filter is applied.  The conditional
+	// clear binding is listed before the unconditional back fallback so
+	// resolution picks the filter clear while a query is visible.
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 97,
+		allScopes(scopePlaylistTracks), func(a *App) bool { return a.searchFilterVisible() }),
 	b(actionPlaylistBack, []string{"esc"}, "Esc", "Esc", "hint_back", "action_playlist_back", groupExit, 98,
 		allScopes(scopePlaylistTracks)),
 	b(actionGroupBack, []string{"esc"}, "Esc", "Esc", "hint_back", "action_back", groupExit, 98,
 		allScopes(scopeGroup)),
-	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 99,
-		allScopes(scopeLocalTracks), func(a *App) bool { return strings.TrimSpace(a.searchInput.Value()) != "" }),
 	b(actionQueueClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
 		allScopes(scopeOverlayQueue)),
 	b(actionSettingsClose, []string{"esc"}, "Esc", "Esc", "settings_cancel", "action_close", groupExit, 98,
@@ -325,7 +331,7 @@ var keyBindings = []Binding{
 
 	// ── Object actions ──────────────────────────────────────────────────────
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
-		allScopes(scopeLocalTracks, scopeGroup)),
+		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
 		allScopes(scopeLocalTracks)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
@@ -625,13 +631,24 @@ func ValidateKeyRegistry() error { return registry.Validate() }
 func (r *keyRegistry) Validate() error {
 	for s, idxs := range r.byScope {
 		seen := map[string]ActionID{}
+		seenConditional := map[string]bool{}
 		for _, idx := range idxs {
 			bd := r.bindings[idx]
 			for _, k := range bd.Keys {
 				if prev, ok := seen[k]; ok && prev != bd.Action {
-					return fmt.Errorf("scope %s: key %q bound to both %s and %s", s, k, prev, bd.Action)
+					// A conditional binding (Enabled != nil) listed before an
+					// unconditional fallback may share its key: resolution
+					// picks the conditional one while it is enabled and the
+					// fallback otherwise.  Two unconditional bindings, or a
+					// conditional binding after the fallback, are conflicts.
+					if !seenConditional[k] || bd.Enabled != nil {
+						return fmt.Errorf("scope %s: key %q bound to both %s and %s", s, k, prev, bd.Action)
+					}
 				}
-				seen[k] = bd.Action
+				if _, ok := seen[k]; !ok {
+					seen[k] = bd.Action
+					seenConditional[k] = bd.Enabled != nil
+				}
 				lower := strings.ToLower(k)
 				for bad, reason := range forbiddenKeys {
 					if strings.HasPrefix(lower, bad) {

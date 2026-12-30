@@ -297,6 +297,14 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case actionSearch:
 		a.activeOvl = overlaySearch
+		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+			// Playlist-scoped search: the input reuses whatever playlist query
+			// is active; typing filters plTracks without touching the Local tab.
+			a.syncSearchInputWidth(a.trackListInnerW())
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
 		// Opening search from a grouped or drilled view switches to the flat
 		// track list immediately so the search input and footer are visible
 		// before the first character is typed. The previous view/drilldown is
@@ -356,11 +364,28 @@ func (a *App) setLibraryView(v libraryView) tea.Cmd {
 }
 
 func (a *App) switchTab() tea.Cmd {
+	prev := a.activeTab
 	a.activeTab = (a.activeTab + 1) % tabCount
+	if prev == tabPlaylist && a.activeTab != tabPlaylist {
+		// Leaving the Playlist tab drops the playlist-scoped search and hands
+		// the shared input back to the Local tab's saved query.
+		a.clearPlaylistSearch(false)
+		a.searchInput.SetValue(a.savedLocalQuery)
+		a.savedLocalQuery = ""
+	}
 	switch a.activeTab {
 	case tabLocal:
 		a.restoreLocalFilter()
 	case tabPlaylist:
+		// Stash the Local query so the shared input can hold the playlist's
+		// own query while the Playlist tab is visible.  The Local input is
+		// never edited while on this tab, so savedLocalQuery is already the
+		// right thing to restore and the shared input starts empty.
+		if prev == tabLocal {
+			a.savedLocalQuery = a.searchInput.Value()
+		}
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
 		if len(a.playlists) == 0 {
 			return a.cmdLoadPlaylists()
 		}
@@ -418,6 +443,12 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		// bubbles can scroll long queries horizontally with the cursor visible.
 		a.syncSearchInputWidth(a.trackListInnerW())
 		a.searchInput, cmd = a.searchInput.Update(msg)
+		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+			// Playlist-scoped search: filter plTracks only.
+			a.applyPlaylistFilter()
+			a.syncPlaylistTrackMarquee()
+			break
+		}
 		// Only switch to the flat search view while a query is present; an
 		// emptied query keeps the search input open (the previous view is
 		// restored only when the search is cancelled or the filter is cleared).

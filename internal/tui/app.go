@@ -39,6 +39,9 @@ type App struct {
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model
+	// savedLocalQuery holds the Local tab's query while the Playlist tab is
+	// active, because the shared searchInput is reused for playlist search.
+	savedLocalQuery string
 
 	// ── Settings overlay ─────────────────────────────────────────────────────
 	settingsInput  textinput.Model // p2chip options

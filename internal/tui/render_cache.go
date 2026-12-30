@@ -258,11 +258,8 @@ func (a *App) syncPlaylistRowMarquee() {
 // entering or switching to a track list.
 func (a *App) anchorPlaylistTrackCursor() {
 	if a.currentTrack != nil && len(a.plTracks) > 0 {
-		for i, t := range a.plTracks {
-			if t.ID == a.currentTrack.ID {
-				a.trackCursor = i
-				return
-			}
+		if pos := a.playlistPlayingPos(a.currentTrack.ID); pos >= 0 {
+			a.trackCursor = pos
 		}
 	}
 }
@@ -272,8 +269,8 @@ func (a *App) anchorPlaylistTrackCursor() {
 // tab's track level shares mqRow with the Local tab; without syncing, the
 // selected row may render stale text from a different view.
 func (a *App) syncPlaylistTrackMarquee() {
-	if a.trackCursor >= 0 && a.trackCursor < len(a.plTracks) {
-		a.mqRow.SetText(rowMidText(a.plTracks[a.trackCursor]))
+	if t, ok := a.playlistCursorTrack(); ok {
+		a.mqRow.SetText(rowMidText(t))
 	} else {
 		a.mqRow.SetText("")
 	}

@@ -108,15 +108,20 @@ func (a *App) settingsActivateField() tea.Cmd {
 		if a.st != nil {
 			a.saveSetting(store.KeyFormatPreference, formatPrefKey(a.formatPref))
 		}
-		a.applyFilter()
 		// The filtered list changed and cursorPos may now point to a
 		// different track; refresh cached selected-row text for the view
 		// actually on screen and any open add-tracks panel that also honours
 		// the format preference.  The Playlist tab's track level shares mqRow
-		// with the Local tab and must not be overwritten by the Local cursor.
+		// with the Local tab and must not be overwritten by the Local cursor;
+		// it also recomputes its own playlist-scoped filter.
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+			if a.plSearchQuery != "" {
+				a.applyPlaylistFilter()
+			}
+			a.clampPlaylistTrackCursor()
 			a.syncPlaylistTrackMarquee()
 		} else {
+			a.applyFilter()
 			a.syncRowMarquee()
 		}
 		if a.addingTracks {

@@ -351,3 +351,17 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 - **WHEN** 用户在设置面板对音乐目录或 p2chip 选项字段触发编辑
 - **THEN** 返回的 tea.Cmd 非空
 - **AND** 执行后产生光标闪烁消息
+
+### Requirement: 歌单曲目层级搜索绑定
+
+键位注册表 SHALL 在 playlist.tracks 作用域绑定 `library.search` 到 `/`，并在该作用域存在可见过滤时绑定 `library.clear_filter` 到 `Esc`；这些绑定 SHALL 由注册表派生到帮助浮层与 README 键位表。
+
+#### Scenario: 歌单曲目按斜杠搜索
+
+- **WHEN** 用户在歌单曲目层级按 `/`
+- **THEN** 触发 `library.search` 并进入搜索输入态
+
+#### Scenario: 歌单曲目清除过滤绑定
+
+- **WHEN** 歌单曲目层级存在生效的搜索过滤时按 `Esc`
+- **THEN** 触发 `library.clear_filter` 而非返回歌单列表

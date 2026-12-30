@@ -243,8 +243,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks &&
 			a.currentPlaylist().ID == msg.playlistID {
 			a.plTracks = msg.tracks
-			if a.trackCursor >= len(a.plTracks) {
-				a.trackCursor = len(a.plTracks) - 1
+			if a.plSearchQuery != "" {
+				// Keep an active playlist search applied to the new track list
+				// (add/remove/undo/move/rescan all arrive through this message).
+				a.applyPlaylistFilter()
+			}
+			if a.trackCursor >= a.playlistViewLen() {
+				a.trackCursor = a.playlistViewLen() - 1
 			}
 			if a.trackCursor < 0 {
 				a.trackCursor = 0
@@ -515,7 +520,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Cursor-blink and other non-text messages must not re-run the whole
 		// library filter; only an actual query change does.
 		if a.searchInput.Value() != before {
-			a.applyFilter()
+			if a.playlistSearchScope() {
+				a.applyPlaylistFilter()
+				a.syncPlaylistTrackMarquee()
+			} else {
+				a.applyFilter()
+			}
 		}
 		return a, cmd
 	}

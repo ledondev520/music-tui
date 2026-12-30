@@ -121,7 +121,14 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 }
 
 // clearSearchFilter resets the inline search and restores the full list.
+// In the Playlist tab's track level it clears the playlist-scoped filter and
+// anchors the cursor to the playing track when it is in the playlist.
 func (a *App) clearSearchFilter(ctx TrackListContext) {
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		a.clearPlaylistSearch(true)
+		syncMarquee(a, ctx)
+		return
+	}
 	a.searchInput.SetValue("")
 	a.searchInput.Blur()
 	a.lastQuery = ""
