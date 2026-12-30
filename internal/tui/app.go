@@ -81,8 +81,13 @@ type App struct {
 	rightCollapsed    bool           // true = right panel hidden, track list takes full width
 
 	// ── Status / feedback ────────────────────────────────────────────────────
-	statusMsg         string
-	statusMsgExpiry   time.Time // when non-zero, statusMsg is cleared after this time
+	statusMsg       string
+	statusMsgExpiry time.Time // when non-zero, statusMsg is cleared after this time
+	// sleepEnd is the absolute deadline of an active sleep timer; zero means
+	// no timer is armed.  sleepPresetIdx remembers which preset (0=off,
+	// 1=15m, 2=30m, 3=60m) is active so cycling advances predictably.
+	sleepEnd          time.Time
+	sleepPresetIdx    int
 	windowTitle       string    // last window title sent to the terminal (OSC 2)
 	libScanFromReload bool      // true when the current scan was triggered by Ctrl+R (not startup)
 	quitArmedAt       time.Time // first q press; a second q within the window quits

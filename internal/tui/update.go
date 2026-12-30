@@ -497,6 +497,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case playbackEndedMsg:
 		// Sequential mode reached the end of the list — clear the playing
 		// state so the status bar correctly shows Stopped.
+		a.clearSleepTimer()
 		a.currentTrack = nil
 		a.isFavorite = false
 		a.clearLyricsState()
@@ -514,6 +515,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		a.tickMarquees()
 		a.syncLyricsActive()
+		a.checkSleepTimer(time.Now())
 		// Clear transient status messages after their expiry time.
 		if !a.statusMsgExpiry.IsZero() && time.Now().After(a.statusMsgExpiry) {
 			a.statusMsg = ""

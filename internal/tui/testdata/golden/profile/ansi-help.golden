@@ -15,7 +15,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -47,6 +46,8 @@
            [95m│[0m    [1;94m❮b❯[0m             [95mToggle 8-bit chip mode  (converts + crossfades)[0m         [95m│[0m           
            [95m│[0m    [1;94m❮r❯[0m             [95mLo-Fi lower sample rate[0m                                 [95m│[0m           
            [95m│[0m    [1;94m❮R❯[0m             [95mLo-Fi raise sample rate[0m                                 [95m│[0m           
+           [95m│[0m    [1;94m❮t❯[0m             [95mCycle sleep timer[0m                                       [95m│[0m           
+           [95m│[0m    [1;94m❮T❯[0m             [95mCancel sleep timer[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮4❯[0m             [95mOpen play queue[0m                                         [95m│[0m           
            [95m│[0m    [1;94m❮f❯[0m             [95mToggle fullscreen[0m                                       [95m│[0m           
            [95m│[0m    [1;94m❮5❯[0m             [95mOpen recently played[0m                                    [95m│[0m           
@@ -99,7 +100,6 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

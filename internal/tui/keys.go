@@ -242,11 +242,18 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionOffsetLater:
 		a.adjustLyricsOffset(+lyricsOffsetStep)
 		return nil, true
+	case actionSleepTimer:
+		a.cycleSleepTimer()
+		return nil, true
+	case actionSleepCancel:
+		a.cancelSleepTimer()
+		return nil, true
 	case actionMediaPlay:
 		return a.cmdTogglePause(), true
 	case actionMediaStop:
 		a.saveSession()
 		a.stopPlayer()
+		a.clearSleepTimer()
 		a.currentTrack = nil
 		a.isFavorite = false
 		a.clearLyricsState()

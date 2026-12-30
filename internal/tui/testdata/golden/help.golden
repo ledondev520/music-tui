@@ -15,7 +15,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -47,6 +46,8 @@
            │    ❮b❯             Toggle 8-bit chip mode  (converts + crossfades)         │           
            │    ❮r❯             Lo-Fi lower sample rate                                 │           
            │    ❮R❯             Lo-Fi raise sample rate                                 │           
+           │    ❮t❯             Cycle sleep timer                                       │           
+           │    ❮T❯             Cancel sleep timer                                      │           
            │    ❮4❯             Open play queue                                         │           
            │    ❮f❯             Toggle fullscreen                                       │           
            │    ❮5❯             Open recently played                                    │           
@@ -99,7 +100,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

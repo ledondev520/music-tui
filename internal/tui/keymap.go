@@ -104,6 +104,8 @@ const (
 	actionLofiUp        ActionID = "playback.lofi_up"
 	actionOffsetEarlier ActionID = "lyrics.offset_earlier"
 	actionOffsetLater   ActionID = "lyrics.offset_later"
+	actionSleepTimer    ActionID = "playback.sleep_timer"
+	actionSleepCancel   ActionID = "playback.sleep_cancel"
 	actionMediaPlay     ActionID = "global.media_play"
 	actionMediaStop     ActionID = "global.media_stop"
 	actionMediaNext     ActionID = "global.media_next"
@@ -332,6 +334,10 @@ var keyBindings = []Binding{
 		allScopes(scopeTracklist)),
 	b(actionOffsetLater, []string{"]"}, "]", "[ ]", "hint_offset", "action_offset_later", groupPlayback, 61,
 		allScopes(scopeTracklist)),
+	b(actionSleepTimer, []string{"t"}, "t", "t", "hint_sleep", "action_sleep_timer", groupPlayback, 60,
+		allScopes(scopeGlobal)),
+	b(actionSleepCancel, []string{"T"}, "T", "T", "hint_sleep", "action_sleep_cancel", groupPlayback, 59,
+		allScopes(scopeGlobal)),
 	b(actionMediaPlay, []string{"f7"}, "F7", "F7", "hint_play_pause", "action_media_play", groupPlayback, 60,
 		allScopes(scopeGlobal)),
 	b(actionMediaStop, []string{"f8"}, "F8", "F8", "hint_stop", "action_media_stop", groupPlayback, 59,

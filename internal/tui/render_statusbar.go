@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -174,6 +175,14 @@ func (a *App) renderStatusBar() string {
 		offsetW = 2 + strWidth(offsetText)
 	}
 
+	// Persistent sleep-timer countdown chip after the offset badge.
+	var sleepText string
+	sleepW := 0
+	if sleep := a.sleepTimerChip(time.Now()); sleep != "" {
+		sleepText = sleep
+		sleepW = 2 + strWidth(sleepText)
+	}
+
 	// Hints are generated once; pinned chips define the width that must be
 	// reserved for the status message.
 	hints := a.shortHints(a.currentHintScope())
@@ -187,10 +196,10 @@ func (a *App) renderStatusBar() string {
 	// Dynamic statusMsg width: truncate so the pinned chips always fit.
 	var msgText string
 	msgW := 0
+	fixedW := 1 + stateW + retroW + chipW + queueW + offsetW + sleepW
 	if a.statusMsg != "" {
 		msgText = a.statusMsg
-		baseW := 1 + stateW + retroW + chipW + queueW + offsetW + 1
-		maxMsgW := a.W - baseW - pinnedW - 2
+		maxMsgW := a.W - fixedW - 1 - pinnedW - 2
 		if maxMsgW >= 4 {
 			if strWidth(msgText) > maxMsgW {
 				msgText = truncate(msgText, maxMsgW)
@@ -202,30 +211,41 @@ func (a *App) renderStatusBar() string {
 		}
 	}
 
-	// A persistent offset badge must never push the bar past the terminal
-	// width on very narrow screens: drop it when the fixed prefix alone would
-	// exceed the width (the fullscreen lyrics header still shows it).
-	if offsetText != "" && 1+stateW+retroW+chipW+queueW+offsetW+2 > a.W {
-		offsetText = ""
-		offsetW = 0
-		if msgText != "" {
-			baseW := 1 + stateW + retroW + chipW + queueW + 1
-			maxMsgW := a.W - baseW - pinnedW - 2
-			if maxMsgW >= 4 {
-				msg := a.statusMsg
-				if strWidth(msg) > maxMsgW {
-					msg = truncate(msg, maxMsgW)
-				}
-				msgText = " " + msg + " "
-				msgW = 1 + strWidth(msgText)
-			} else {
-				msgText = ""
-				msgW = 0
+	// Persistent badges must never push the bar past the terminal width on
+	// very narrow screens: drop the offset badge first (the fullscreen lyrics
+	// header still shows it), then the sleep chip, recomputing the status
+	// message budget after each drop.
+	recomputeMsg := func(fixed int) {
+		if msgText == "" {
+			return
+		}
+		maxMsgW := a.W - fixed - 1 - pinnedW - 2
+		if maxMsgW >= 4 {
+			msg := a.statusMsg
+			if strWidth(msg) > maxMsgW {
+				msg = truncate(msg, maxMsgW)
 			}
+			msgText = " " + msg + " "
+			msgW = 1 + strWidth(msgText)
+		} else {
+			msgText = ""
+			msgW = 0
 		}
 	}
+	if offsetText != "" && fixedW+2 > a.W {
+		offsetText = ""
+		offsetW = 0
+		fixedW = 1 + stateW + retroW + chipW + queueW + offsetW + sleepW
+		recomputeMsg(fixedW)
+	}
+	if sleepText != "" && fixedW+2 > a.W {
+		sleepText = ""
+		sleepW = 0
+		fixedW = 1 + stateW + retroW + chipW + queueW + offsetW + sleepW
+		recomputeMsg(fixedW)
+	}
 
-	prefixW := 1 + stateW + retroW + chipW + queueW + offsetW + msgW + 2
+	prefixW := fixedW + msgW + 2
 	available := a.W - prefixW
 	if available < 0 {
 		available = 0
@@ -289,6 +309,15 @@ func (a *App) renderStatusBar() string {
 			sb.WriteString(offsetText)
 		}
 	}
+	if sleepText != "" {
+		if tc {
+			sb.WriteString("  ")
+			writeChip(&sb, blue, surface0, true, sleepText)
+		} else {
+			sb.WriteString("  ")
+			sb.WriteString(sleepText)
+		}
+	}
 	if msgText != "" {
 		if tc {
 			sb.WriteString(" ")
@@ -347,9 +376,20 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 	var offsetChip string
 	if a.lyricsOffsetBadgeVisible() {
 		offsetChip = "  " + ansiStyled(" "+formatLyricsOffsetBadge(a.offset)+" ", blue, surface0, true)
-		if 1+strWidth(stateChipStr)+strWidth(retroChip)+strWidth(chipChip)+strWidth(queueChip)+strWidth(offsetChip)+2 > a.W {
-			offsetChip = ""
-		}
+	}
+	var sleepChip string
+	if sleep := a.sleepTimerChip(time.Now()); sleep != "" {
+		sleepChip = "  " + ansiStyled(sleep, blue, surface0, true)
+	}
+	fixedChipsW := func() int {
+		return 1 + strWidth(stateChipStr) + strWidth(retroChip) + strWidth(chipChip) +
+			strWidth(queueChip) + strWidth(offsetChip) + strWidth(sleepChip)
+	}
+	if offsetChip != "" && fixedChipsW()+2 > a.W {
+		offsetChip = ""
+	}
+	if sleepChip != "" && fixedChipsW()+2 > a.W {
+		sleepChip = ""
 	}
 
 	hints := a.shortHints(a.currentHintScope())
@@ -363,7 +403,7 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 	var msgChip string
 	if a.statusMsg != "" {
 		msgText := a.statusMsg
-		basePrefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + " "
+		basePrefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + sleepChip + " "
 		maxMsgW := a.W - strWidth(basePrefix) - pinnedW - 2
 		if maxMsgW >= 4 {
 			if strWidth(msgText) > maxMsgW {
@@ -372,7 +412,7 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 			msgChip = " " + ansiStyled(" "+msgText+" ", blue, surface0, true)
 		}
 	}
-	prefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + msgChip + "  "
+	prefix := " " + stateChipStr + retroChip + chipChip + queueChip + offsetChip + sleepChip + msgChip + "  "
 	prefixW := strWidth(prefix)
 
 	available := a.W - prefixW
