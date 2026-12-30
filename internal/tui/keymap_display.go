@@ -127,7 +127,7 @@ func (a *App) footerHints(s Scope) []keyHint {
 			actions = []ActionID{actionQueuePlaySel, actionQueueRemove, actionQueueClose}
 		}
 	}
-	var out []keyHint
+	out := a.footerScratch[:0]
 	for i, action := range actions {
 		h, ok := hintFor(a, action, i, i == len(actions)-1)
 		if ok {

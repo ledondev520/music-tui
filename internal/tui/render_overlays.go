@@ -97,15 +97,9 @@ func (a *App) renderFooterChips(s Scope) string {
 	var sb strings.Builder
 	sb.Grow(16 + len(hints)*28)
 	sb.WriteString("  ")
-	tc := lipgloss.ColorProfile().Name() == "TrueColor"
 	for _, h := range hints {
-		if tc {
-			writeStyled(&sb, lavender, "", true, "❮", h.key, "❯")
-			writeStyled(&sb, overlay0, "", false, " ", h.label, "  ")
-		} else {
-			sb.WriteString(ansiStyled("❮"+h.key+"❯", lavender, "", true))
-			sb.WriteString(ansiStyled(" "+h.label+"  ", overlay0, "", false))
-		}
+		writeStyled(&sb, lavender, "", true, "❮", h.key, "❯")
+		writeStyled(&sb, overlay0, "", false, " ", h.label, "  ")
 	}
 	return sb.String()
 }
@@ -479,16 +473,6 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	clipStyle := lipgloss.NewStyle().MaxWidth(innerW)
 	clipRow := func(s string) string { return clipOverlayRow(s, innerW, clipStyle) }
 
-	clip := func(rows []string) []string {
-		out := make([]string, len(rows))
-		for i, r := range rows {
-			out[i] = clipRow(r)
-		}
-		return out
-	}
-	titleRows = clip(titleRows)
-	hintRows = clip(hintRows)
-
 	if total == 0 {
 		total = 1
 	}
@@ -519,14 +503,10 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 	}
 	a.ovlScrollRow = offset // write back clamped value
 
-	// Visible body slice: only these rows are rendered.
+	// Visible body window: only these rows are rendered.
 	end := offset + bodyAvail
 	if end > total {
 		end = total
-	}
-	visibleBody := make([]string, 0, end-offset)
-	for i := offset; i < end; i++ {
-		visibleBody = append(visibleBody, clipRow(rowAt(i)))
 	}
 
 	// Build scroll indicator glyphs to embed in the hint row (no extra line).
@@ -542,21 +522,23 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 		scrollIndicator = ansiStyled(" "+up+down, overlay0, "", false)
 	}
 
-	// Embed scroll indicator at the right end of the last hint row so it
-	// doesn't consume an extra line.
-	hintRowsRendered := hintRows
-	if scrollIndicator != "" && len(hintRows) > 0 {
-		hintRowsRendered = make([]string, len(hintRows))
-		copy(hintRowsRendered, hintRows)
-		last := hintRowsRendered[len(hintRowsRendered)-1]
-		hintRowsRendered[len(hintRowsRendered)-1] = last + scrollIndicator
+	// Assemble title + visible body + hint rows in one slice, clipping each
+	// row to innerW as it is written.
+	nRows := len(titleRows) + (end - offset) + len(hintRows)
+	all := make([]string, 0, nRows)
+	for _, r := range titleRows {
+		all = append(all, clipRow(r))
 	}
-
-	// Assemble: title + visible body + hint (with embedded scroll indicator).
-	all := make([]string, 0, len(titleRows)+len(visibleBody)+len(hintRowsRendered))
-	all = append(all, titleRows...)
-	all = append(all, visibleBody...)
-	all = append(all, hintRowsRendered...)
+	for i := offset; i < end; i++ {
+		all = append(all, clipRow(rowAt(i)))
+	}
+	hintStart := len(all)
+	for _, r := range hintRows {
+		all = append(all, clipRow(r))
+	}
+	if scrollIndicator != "" && len(all) > hintStart {
+		all[len(all)-1] += scrollIndicator
+	}
 
 	box := renderOverlayBox(all, innerW)
 

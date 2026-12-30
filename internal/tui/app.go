@@ -128,8 +128,9 @@ type App struct {
 	playlistCtxReady  bool
 
 	// ── Scratch slices for key hints and scopes ──────────────────────────────
-	hintsScratch [8]keyHint
-	scopesBuf    [8]Scope
+	hintsScratch  [8]keyHint
+	footerScratch [8]keyHint
+	scopesBuf     [8]Scope
 }
 
 // Cleanup saves the current session state to the database and removes

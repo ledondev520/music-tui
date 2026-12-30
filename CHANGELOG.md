@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Single-slice overlay assembly and reusable footer hints** — `renderScrollableOverlayLazy` fills one pre-sized row slice in place instead of copying title/body/hint slices, `footerHints` reuses a per-App scratch array, and `renderFooterChips` writes chip parts via `writeStyled` without concatenation (`BenchmarkRenderQueueOverlay200`: 52 → 40 allocs/op; add-to-playlist 10k: 41 → 31; settings: 56 → 49).
 - **Add-tracks panel trims per-row prefixes** — the checkmark icon prefix is built once per frame and the result builder grows to the visible window (`BenchmarkRenderAddTracksPanel` 10k playlist: 793 → 733 allocs/op; 10-track playlist: 729 → 711 allocs/op).
 - **Ascii progress bar fast path** — `writeProgressBar` renders colourless profiles as plain full/empty glyph runs instead of going through `bubbles/progress.Model.ViewAs` per cell (`BenchmarkViewNormal10K`: 41 → 33 allocs/op, `BenchmarkViewFullscreen10K`: 44 → 36 allocs/op).
 - **Playlist list rows built in one buffer** — `renderPlaylistListLevel` pre-sizes the panel builder and writes each row (favourites icon, count template and TrueColor styling) directly, with a legacy-equivalence test across all colour profiles (`BenchmarkRenderPlaylistListLevel`: 703 → 699 allocs/op).
