@@ -17,35 +17,86 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		icon = iconArtist()
 	}
 
-	title := ansiStyled(iconWithSpace(icon)+T("library_title")+" · "+viewLabel, lavender, "", true)
 	countTmpl := T("library_count")
-	var count string
-	if prefix, suffix, ok := splitCountTemplate(countTmpl); ok {
-		var cb strings.Builder
-		cb.Grow(len(prefix) + 12 + len(suffix) + 8)
-		cb.WriteString("  ")
-		cb.WriteString(prefix)
-		writeIntBytes(&cb, len(groups))
-		cb.WriteString(suffix)
-		count = ansiStyled(cb.String(), overlay0, "", false)
-	} else {
-		count = ansiStyled(fmt.Sprintf("  "+countTmpl, len(groups)), overlay0, "", false)
-	}
-	header := title + count
-	if !a.showMiniPlayer() && a.currentTrack != nil {
-		remainW := innerW - strWidth(header) - 2
-		if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
-			gap := innerW - strWidth(header) - strWidth(ps)
-			if gap < 1 {
-				gap = 1
-			}
-			header = header + strings.Repeat(" ", gap) + ps
-		}
-	}
+	prefix, suffix, countSimple := splitCountTemplate(countTmpl)
+	profile := lipgloss.ColorProfile().Name()
+	tc := profile == "TrueColor"
+	fastHeader := (tc || profile == "Ascii") && countSimple
 
 	var sb strings.Builder
-	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(panelDividerRow(innerW) + "\n")
+	sb.Grow(innerW*4 + 256)
+	headerWritten := false
+	if fastHeader {
+		titleIcon := iconWithSpace(icon)
+		libTitle := T("library_title")
+		headerW := strWidth(titleIcon) + strWidth(libTitle) + 3 + strWidth(viewLabel) +
+			2 + strWidth(prefix) + digitsWidth(len(groups)) + strWidth(suffix)
+		var ps string
+		gap := 0
+		if !a.showMiniPlayer() && a.currentTrack != nil {
+			if ps = a.buildCollapsedPlayStatus(innerW - headerW - 2); ps != "" {
+				gap = innerW - headerW - strWidth(ps)
+				if gap < 1 {
+					gap = 1
+				}
+			}
+		}
+		if headerW+gap+strWidth(ps) <= innerW || innerW <= 0 {
+			if tc {
+				writeStyledOpen(&sb, lavender, "", true)
+			}
+			sb.WriteString(titleIcon)
+			sb.WriteString(libTitle)
+			sb.WriteString(" · ")
+			sb.WriteString(viewLabel)
+			if tc {
+				sb.WriteString("\x1b[0m")
+				writeStyledOpen(&sb, overlay0, "", false)
+			}
+			sb.WriteString("  ")
+			sb.WriteString(prefix)
+			writeIntBytes(&sb, len(groups))
+			sb.WriteString(suffix)
+			if tc {
+				sb.WriteString("\x1b[0m")
+			}
+			if ps != "" {
+				writeSpaces(&sb, gap)
+				sb.WriteString(ps)
+			}
+			headerWritten = true
+		}
+	}
+	if !headerWritten {
+		title := ansiStyled(iconWithSpace(icon)+T("library_title")+" · "+viewLabel, lavender, "", true)
+		var count string
+		if countSimple {
+			var cb strings.Builder
+			cb.Grow(len(prefix) + 12 + len(suffix) + 8)
+			cb.WriteString("  ")
+			cb.WriteString(prefix)
+			writeIntBytes(&cb, len(groups))
+			cb.WriteString(suffix)
+			count = ansiStyled(cb.String(), overlay0, "", false)
+		} else {
+			count = ansiStyled(fmt.Sprintf("  "+countTmpl, len(groups)), overlay0, "", false)
+		}
+		header := title + count
+		if !a.showMiniPlayer() && a.currentTrack != nil {
+			remainW := innerW - strWidth(header) - 2
+			if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
+				gap := innerW - strWidth(header) - strWidth(ps)
+				if gap < 1 {
+					gap = 1
+				}
+				header = header + strings.Repeat(" ", gap) + ps
+			}
+		}
+		sb.WriteString(clipToWidth(header, innerW))
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(panelDividerRow(innerW))
+	sb.WriteByte('\n')
 
 	const headerLines = 2
 	maxRows := innerH - headerLines
@@ -120,13 +171,6 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	if ic != "" {
 		iconCol = ic + " "
 	}
-	countPre, countSuf, countSimple := "", "", false
-	if strings.Count(countTmpl, "%d") == 1 && strings.Count(countTmpl, "%") == 1 {
-		idx := strings.Index(countTmpl, "%d")
-		countPre = countTmpl[:idx]
-		countSuf = countTmpl[idx+2:]
-		countSimple = true
-	}
 
 	start, end := visibleWindow(a.groupCursor, len(groups), maxRows)
 	visible := end - start
@@ -146,7 +190,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 		if countSimple {
 			n := len(g.IDs)
-			preW, sufW := strWidth(countPre), strWidth(countSuf)
+			preW, sufW := strWidth(prefix), strWidth(suffix)
 			dw := digitsWidth(n)
 			rw := preW + dw + sufW
 			fits := rw <= rightColW
@@ -172,11 +216,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 						if pad := rightColW - rw; pad > 0 {
 							writeSpaces(s, pad)
 						}
-						s.WriteString(countPre)
+						s.WriteString(prefix)
 						writeIntBytes(s, n)
-						s.WriteString(countSuf)
+						s.WriteString(suffix)
 					} else {
-						writeFitWidthLeftRow(s, countPre, n, countSuf, rightColW)
+						writeFitWidthLeftRow(s, prefix, n, suffix, rightColW)
 					}
 				}
 				switch lipgloss.ColorProfile().Name() {
