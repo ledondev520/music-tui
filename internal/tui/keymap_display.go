@@ -30,7 +30,7 @@ type helpSection struct {
 var shortSlots = map[Scope][]ActionID{
 	scopeLocalTracks:    {actionHelp, actionPlay, actionNavDown, actionNext, actionSearch, actionQuit},
 	scopeGroup:          {actionHelp, actionDrillDown, actionNavDown, actionNext, actionViewAlbums, actionQuit},
-	scopePlaylistList:   {actionHelp, actionOpenPlaylist, actionNavDown, actionNext, actionPlaylistNew, actionQuit},
+	scopePlaylistList:   {actionHelp, actionOpenPlaylist, actionNavDown, actionNext, actionSearch, actionQuit},
 	scopePlaylistTracks: {actionHelp, actionPlay, actionNavDown, actionNext, actionPlaylistRemove, actionPlaylistBack},
 	scopeFullscreen:     {actionHelp, actionPause, actionBrowseDown, actionSeekForward, actionOffsetLater, actionFullscreen},
 }

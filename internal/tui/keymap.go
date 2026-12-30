@@ -203,6 +203,10 @@ var keyBindings = []Binding{
 	// resolution picks the filter clear while a query is visible.
 	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 97,
 		allScopes(scopePlaylistTracks), func(a *App) bool { return a.searchFilterVisible() }),
+	// At the playlist list level Esc clears an active list filter before
+	// falling back to the global cancel binding.
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 97,
+		allScopes(scopePlaylistList), func(a *App) bool { return a.searchFilterVisible() }),
 	b(actionPlaylistBack, []string{"esc"}, "Esc", "Esc", "hint_back", "action_playlist_back", groupExit, 98,
 		allScopes(scopePlaylistTracks)),
 	b(actionGroupBack, []string{"esc"}, "Esc", "Esc", "hint_back", "action_back", groupExit, 98,
@@ -338,7 +342,7 @@ var keyBindings = []Binding{
 
 	// ── Object actions ──────────────────────────────────────────────────────
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
-		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks)),
+		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
 		allScopes(scopeLocalTracks)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,

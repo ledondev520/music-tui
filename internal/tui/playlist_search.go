@@ -114,6 +114,9 @@ func (a *App) searchFilterVisible() bool {
 	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
 		return a.plSearchQuery != ""
 	}
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
+		return a.playlistListFilterVisible()
+	}
 	return strings.TrimSpace(a.searchInput.Value()) != ""
 }
 
@@ -201,8 +204,15 @@ func (a *App) clearPlaylistSearch(anchor bool) {
 // the Playlist tab is active the shared searchInput holds the playlist query,
 // and the Local query lives in savedLocalQuery.
 func (a *App) localSearchQuery() string {
-	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+	if a.activeTab == tabPlaylist && a.playlistOwnsSearchInput() {
 		return a.savedLocalQuery
 	}
 	return a.searchInput.Value()
+}
+
+// playlistOwnsSearchInput reports whether the shared search input currently
+// holds a playlist-scoped query rather than the Local library query.
+func (a *App) playlistOwnsSearchInput() bool {
+	return a.depth == playlistDepthTracks ||
+		(a.depth == playlistDepthList && (a.playlists != nil || a.plListQuery != "" || a.plListFiltered != nil))
 }

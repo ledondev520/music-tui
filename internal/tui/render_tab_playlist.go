@@ -43,59 +43,102 @@ func (a *App) renderPlaylistList() string {
 func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	var sb strings.Builder
 
-	// Header — show only the section title; no track/count number here.
 	profile := lipgloss.ColorProfile().Name()
-	headerWritten := false
-	if profile == "TrueColor" || profile == "Ascii" {
-		titleIcon := iconWithSpace(iconPlaylist())
-		titleLabel := T("playlist_header")
-		titleW := strWidth(titleIcon) + strWidth(titleLabel)
-		var ps string
-		gap := 0
-		if !a.showMiniPlayer() && a.currentTrack != nil {
-			if ps = a.buildCollapsedPlayStatus(innerW - titleW - 2); ps != "" {
-				gap = innerW - titleW - strWidth(ps)
-				if gap < 1 {
-					gap = 1
+	searchActive := a.activeOvl == overlaySearch && a.activeTab == tabPlaylist && a.depth == playlistDepthList
+	if searchActive {
+		// Search mode: replace the title line with the search input and the
+		// registry-generated input footer, matching renderSharedTrackList.
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		if profile == "TrueColor" || profile == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if profile == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			sb.WriteString(row)
+		} else {
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			sb.WriteString(clipToWidth(prompt+view, innerW))
+		}
+		sb.WriteByte('\n')
+		sb.WriteString(clipToWidth(a.renderFooterChips(scopeInputSearch), innerW))
+		sb.WriteByte('\n')
+	} else {
+		// Header — section title, optional active filter chip, play status.
+		filterChip := ""
+		if a.plListQuery != "" {
+			filterChip = a.searchFilterChip(a.plListQuery)
+		}
+		headerWritten := false
+		if profile == "TrueColor" || profile == "Ascii" {
+			titleIcon := iconWithSpace(iconPlaylist())
+			titleLabel := T("playlist_header")
+			titleW := strWidth(titleIcon) + strWidth(titleLabel) + strWidth(filterChip)
+			var ps string
+			gap := 0
+			if !a.showMiniPlayer() && a.currentTrack != nil {
+				if ps = a.buildCollapsedPlayStatus(innerW - titleW - 2); ps != "" {
+					gap = innerW - titleW - strWidth(ps)
+					if gap < 1 {
+						gap = 1
+					}
 				}
 			}
-		}
-		if titleW+gap+strWidth(ps) <= innerW || innerW <= 0 {
-			if profile == "TrueColor" {
-				writeStyledOpen(&sb, lavender, "", true)
-			}
-			sb.WriteString(titleIcon)
-			sb.WriteString(titleLabel)
-			if profile == "TrueColor" {
-				sb.WriteString("\x1b[0m")
-			}
-			if ps != "" {
-				writeSpaces(&sb, gap)
-				sb.WriteString(ps)
-			}
-			headerWritten = true
-		}
-	}
-	if !headerWritten {
-		title := ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_header"), lavender, "", true)
-		header := title
-		if !a.showMiniPlayer() && a.currentTrack != nil {
-			remainW := innerW - strWidth(title) - 2
-			if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
-				gap := innerW - strWidth(title) - strWidth(ps)
-				if gap < 1 {
-					gap = 1
+			noCtl := !strings.ContainsAny(titleIcon+titleLabel+filterChip, "\n\t\r") &&
+				!strings.ContainsAny(ps, "\n\t\r")
+			if (titleW+gap+strWidth(ps) <= innerW || innerW <= 0) && noCtl {
+				if profile == "TrueColor" {
+					writeStyledOpen(&sb, lavender, "", true)
 				}
-				header = title + strings.Repeat(" ", gap) + ps
+				sb.WriteString(titleIcon)
+				sb.WriteString(titleLabel)
+				if profile == "TrueColor" {
+					sb.WriteString("\x1b[0m")
+				}
+				sb.WriteString(filterChip)
+				if ps != "" {
+					writeSpaces(&sb, gap)
+					sb.WriteString(ps)
+				}
+				headerWritten = true
 			}
 		}
-		sb.WriteString(clipToWidth(header, innerW))
+		if !headerWritten {
+			title := ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_header"), lavender, "", true) + filterChip
+			header := title
+			if !a.showMiniPlayer() && a.currentTrack != nil {
+				remainW := innerW - strWidth(title) - 2
+				if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
+					gap := innerW - strWidth(title) - strWidth(ps)
+					if gap < 1 {
+						gap = 1
+					}
+					header = title + strings.Repeat(" ", gap) + ps
+				}
+			}
+			sb.WriteString(clipToWidth(header, innerW))
+		}
+		sb.WriteByte('\n')
 	}
-	sb.WriteByte('\n')
 	sb.WriteString(panelDividerRow(innerW))
 	sb.WriteByte('\n')
 
-	const headerLines = 2
+	headerLines := 2
+	if searchActive {
+		headerLines = 3
+	}
 
 	// Inline input (new / rename).
 	inputLines := 0
@@ -122,22 +165,25 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			lines = append(lines, "❮"+bd.ShortKey+"❯ "+T(bd.LabelKey))
 		}
 		sb.WriteString(centerEmptyLines(lines, innerW, maxRows))
+	} else if a.playlistListViewLen() == 0 {
+		emptyText := fmt.Sprintf(T("no_search_results"), a.plListQuery) + "\n" + T("search_clear_hint") +
+			" " + a.renderChip(actionClearFilter)
+		sb.WriteString(centerEmptyLines(strings.Split(emptyText, "\n"), innerW, maxRows))
 	} else {
 		// Use the cached right-column width (computed once when playlists
 		// are loaded / modified) to avoid N DB queries per render frame.
 		const leftFixW = 2
 		midAvail, rightColW := playlistListCols(innerW, leftFixW, a.plListMaxColW)
 
-		start, end := visibleWindow(a.listCursor, len(a.playlists), maxRows)
+		start, end := visibleWindow(a.listCursor, a.playlistListViewLen(), maxRows)
 		sb.Grow(innerW*(end-start+2) + 256)
-		profile := lipgloss.ColorProfile().Name()
 		useFg := profile == "TrueColor"
 		plain := profile == "Ascii"
 		countPre, countSuf, countSimple := splitCountTemplate(T("playlist_track_count"))
 		var rb strings.Builder
 		rb.Grow(innerW + 64)
 		for i := start; i < end; i++ {
-			pl := a.playlists[i]
+			pl := a.playlistListAt(i)
 			isSelected := i == a.listCursor
 			isFav := pl.ID == store.FavoritesPlaylistID
 
@@ -386,10 +432,7 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 // currentPlaylist returns the playlist currently open in depth == tracks.
 // Returns a zero Playlist if the cursor is out of range.
 func (a *App) currentPlaylist() store.Playlist {
-	if a.listCursor < 0 || a.listCursor >= len(a.playlists) {
-		return store.Playlist{}
-	}
-	return a.playlists[a.listCursor]
+	return a.playlistListAt(a.listCursor)
 }
 
 // applyAddFilter rebuilds a.addResults from a.tracks using the addInput query.

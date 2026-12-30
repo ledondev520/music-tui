@@ -175,6 +175,16 @@ type PlaylistState struct {
 	// active, otherwise into plTracks.
 	plFiltered    []int
 	plSearchQuery string
+
+	// Playlist list-level search state.  plListFiltered holds positions into
+	// playlists of the rows that pass plListQuery; nil means the full list is
+	// shown.  listCursor is an index into plListFiltered while a filter is
+	// active, otherwise into playlists.
+	plListFiltered []int
+	plListQuery    string
+	// plListAnchor is the real playlist index selected before the list-level
+	// filter was applied; clearing the filter returns the cursor to it.
+	plListAnchor int
 }
 
 // OverlayState holds transient UI state for panels layered over the playlist

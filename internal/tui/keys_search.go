@@ -19,9 +19,18 @@ func (a *App) playlistSearchScope() bool {
 	return a.activeTab == tabPlaylist && a.depth == playlistDepthTracks
 }
 
+// playlistListSearchScope reports whether the shared search input currently
+// drives the Playlist tab's list of playlists.
+func (a *App) playlistListSearchScope() bool {
+	return a.activeTab == tabPlaylist && a.depth == playlistDepthList && a.playlists != nil
+}
+
 func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	if a.playlistSearchScope() {
 		return a.handlePlaylistSearchAction(action, msg)
+	}
+	if a.playlistListSearchScope() {
+		return a.handlePlaylistListSearchAction(action, msg)
 	}
 	switch action {
 	case actionSearchPlay:
@@ -130,6 +139,60 @@ func (a *App) handlePlaylistSearchAction(action ActionID, msg tea.KeyMsg) tea.Cm
 				a.trackCursor = 0
 			}
 			a.syncPlaylistTrackMarquee()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// handlePlaylistListSearchAction is the playlist list-level counterpart of
+// handleSearchAction: navigation and play operate on the filtered list of
+// playlists and never touch the Local library view.
+func (a *App) handlePlaylistListSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		// Close the input but keep the filter applied; the selected playlist
+		// is opened through the list-level open action.
+		a.activeOvl = overlayNone
+		a.searchInput.Blur()
+		a.syncPlaylistRowMarquee()
+		if a.playlistListViewLen() > 0 {
+			return a.handlePlaylistListAction(actionOpenPlaylist, msg)
+		}
+		return nil
+	case actionSearchCancel:
+		a.activeOvl = overlayNone
+		a.clearPlaylistListSearch()
+		a.syncPlaylistRowMarquee()
+		return nil
+	case actionNavDown:
+		if a.listCursor < a.playlistListViewLen()-1 {
+			a.listCursor++
+			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	case actionNavUp:
+		if a.listCursor > 0 {
+			a.listCursor--
+			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	case actionNavPageDown:
+		if n := a.playlistListViewLen(); n > 0 {
+			a.listCursor += a.searchPageSize()
+			if a.listCursor >= n {
+				a.listCursor = n - 1
+			}
+			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.playlistListViewLen(); n > 0 {
+			a.listCursor -= a.searchPageSize()
+			if a.listCursor < 0 {
+				a.listCursor = 0
+			}
+			a.syncPlaylistRowMarquee()
 		}
 		return nil
 	}

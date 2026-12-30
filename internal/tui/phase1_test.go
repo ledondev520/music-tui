@@ -19,6 +19,7 @@ func testApp(tracks ...library.Track) *App {
 			tracks: tracks,
 		},
 	}
+	a.activeTab = tabLocal
 	a.applyFilter()
 	return a
 }

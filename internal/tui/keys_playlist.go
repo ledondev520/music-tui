@@ -22,9 +22,10 @@ func (a *App) handlePlaylistListKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	n := a.playlistListViewLen()
 	switch action {
 	case actionNavDown:
-		if a.listCursor < len(a.playlists)-1 {
+		if a.listCursor < n-1 {
 			a.listCursor++
 			a.syncPlaylistRowMarquee()
 		}
@@ -37,29 +38,44 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		a.listCursor = 0
 		a.syncPlaylistRowMarquee()
 	case actionNavBottom:
-		if len(a.playlists) > 0 {
-			a.listCursor = len(a.playlists) - 1
+		if n > 0 {
+			a.listCursor = n - 1
 			a.syncPlaylistRowMarquee()
 		}
 	case actionNavPageDown:
-		if len(a.playlists) > 0 {
+		if n > 0 {
 			a.listCursor += a.trackPageSize()
-			if a.listCursor >= len(a.playlists) {
-				a.listCursor = len(a.playlists) - 1
+			if a.listCursor >= n {
+				a.listCursor = n - 1
 			}
 			a.syncPlaylistRowMarquee()
 		}
 	case actionNavPageUp:
-		if len(a.playlists) > 0 {
+		if n > 0 {
 			a.listCursor -= a.trackPageSize()
 			if a.listCursor < 0 {
 				a.listCursor = 0
 			}
 			a.syncPlaylistRowMarquee()
 		}
+	case actionClearFilter:
+		a.clearPlaylistListSearch()
+		a.syncPlaylistRowMarquee()
 	case actionOpenPlaylist:
-		if len(a.playlists) == 0 {
+		if n == 0 {
 			return nil
+		}
+		pl := a.currentPlaylist()
+		// Opening leaves the list level: clear any list-level search filter
+		// and pin the cursor to the opened playlist for when the list is
+		// shown again.
+		a.plListFiltered = nil
+		a.plListQuery = ""
+		a.plListAnchor = 0
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
+		if idx := a.playlistListIndexOfForID(pl.ID); idx >= 0 {
+			a.listCursor = idx
 		}
 		a.depth = playlistDepthTracks
 		a.trackCursor = 0
@@ -68,7 +84,6 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		// playlist does not briefly render the wrong songs while loading.
 		a.plTracks = nil
 		a.syncPlaylistTrackMarquee()
-		pl := a.currentPlaylist()
 		return a.cmdLoadPlaylistTracks(pl.ID)
 	case actionPlaylistNew:
 		a.inputMode = playlistInputCreate

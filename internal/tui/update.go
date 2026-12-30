@@ -190,14 +190,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		} else {
+			prevPlID := a.currentPlaylist().ID
 			a.playlists = msg.playlists
-			// Clamp cursor after reload (e.g. after delete).
-			if a.listCursor >= len(a.playlists) {
-				a.listCursor = len(a.playlists) - 1
-			}
-			if a.listCursor < 0 {
-				a.listCursor = 0
-			}
+			// Recompute any active list-level filter against the fresh
+			// playlists and clamp the cursor (e.g. after delete).
+			a.refreshPlaylistListFilter(prevPlID)
 			// Sync the playlist row marquee after any list reload.
 			a.syncPlaylistRowMarquee()
 			// Recompute the right-column width cache after list changes.
@@ -545,6 +542,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.playlistSearchScope() {
 				a.applyPlaylistFilter()
 				a.syncPlaylistTrackMarquee()
+			} else if a.playlistListSearchScope() {
+				a.applyPlaylistListFilter()
+				a.syncPlaylistRowMarquee()
 			} else {
 				a.applyFilter()
 			}

@@ -307,6 +307,14 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, true
 	case actionSearch:
 		a.activeOvl = overlaySearch
+		if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
+			// List-level search: the input reuses the active list query; typing
+			// filters playlists without touching the Local or track filters.
+			a.syncSearchInputWidth(a.trackListInnerW())
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
 			// Playlist-scoped search: the input reuses whatever playlist query
 			// is active; typing filters plTracks without touching the Local tab.
@@ -377,9 +385,11 @@ func (a *App) switchTab() tea.Cmd {
 	prev := a.activeTab
 	a.activeTab = (a.activeTab + 1) % tabCount
 	if prev == tabPlaylist && a.activeTab != tabPlaylist {
-		// Leaving the Playlist tab drops the playlist-scoped search and hands
+		// Leaving the Playlist tab drops the playlist-scoped filters and hands
 		// the shared input back to the Local tab's saved query.
 		a.clearPlaylistSearch(false)
+		a.clearPlaylistListSearch()
+		a.activeOvl = overlayNone
 		a.searchInput.SetValue(a.savedLocalQuery)
 		a.savedLocalQuery = ""
 	}
@@ -394,7 +404,7 @@ func (a *App) switchTab() tea.Cmd {
 		if prev == tabLocal {
 			a.savedLocalQuery = a.searchInput.Value()
 		}
-		a.searchInput.SetValue("")
+		a.searchInput.SetValue(a.plListQuery)
 		a.searchInput.Blur()
 		if len(a.playlists) == 0 {
 			return a.cmdLoadPlaylists()
@@ -459,6 +469,12 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 			// Playlist-scoped search: filter plTracks only.
 			a.applyPlaylistFilter()
 			a.syncPlaylistTrackMarquee()
+			break
+		}
+		if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
+			// Playlist list-scoped search: filter playlists only.
+			a.applyPlaylistListFilter()
+			a.syncPlaylistRowMarquee()
 			break
 		}
 		// Only switch to the flat search view while a query is present; an

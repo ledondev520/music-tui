@@ -42,6 +42,7 @@ func TestDispatchFullscreenHelpAndEsc(t *testing.T) {
 
 func TestDispatchTextInputPassthrough(t *testing.T) {
 	a := testApp()
+	a.activeTab = tabPlaylist
 	a.nameInput = textinput.New()
 	a.inputMode = playlistInputCreate
 	a.nameInput.Focus()

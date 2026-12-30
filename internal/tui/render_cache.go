@@ -233,8 +233,9 @@ func (a *App) maybeRestorePlaylistTracks() tea.Cmd {
 
 // clampPlaylistCursor keeps listCursor inside the loaded playlists range.
 func (a *App) clampPlaylistCursor() {
-	if a.listCursor >= len(a.playlists) {
-		a.listCursor = len(a.playlists) - 1
+	n := a.playlistListViewLen()
+	if a.listCursor >= n {
+		a.listCursor = n - 1
 	}
 	if a.listCursor < 0 {
 		a.listCursor = 0
@@ -247,11 +248,11 @@ func (a *App) syncPlaylistRowMarquee() {
 	if a.mqPlRow == nil {
 		return
 	}
-	if a.listCursor < 0 || a.listCursor >= len(a.playlists) {
+	pl := a.playlistListAt(a.listCursor)
+	if pl.ID == "" {
 		a.mqPlRow.SetText("")
 		return
 	}
-	pl := a.playlists[a.listCursor]
 	name := a.playlistDisplayName(pl)
 	a.mqPlRow.SetText(name)
 }
