@@ -65,11 +65,6 @@ var (
 				Background(lipgloss.Color(surface0)).
 				Foreground(lipgloss.Color(text)).
 				Bold(true)
-	// Playing rows use a solid blue accent for the icon and duration columns.
-	styleTrackRowPlayingAccent = lipgloss.NewStyle().
-					Foreground(lipgloss.Color(blue)).
-					Bold(true)
-
 	// ── Mini / fullscreen player ─────────────────────────────────────────────
 
 	// ── Cover art placeholder ─────────────────────────────────────────────────
@@ -1865,6 +1860,16 @@ func writeDuration(buf []byte, off int, d time.Duration) int {
 	buf[n] = ':'
 	n++
 	return writeTwoDigits(buf, n, t%60)
+}
+
+// formatDurationSlash returns "mm:ss/mm:ss" for position and duration.
+func formatDurationSlash(pos, dur time.Duration) string {
+	var buf [40]byte
+	n := writeDuration(buf[:], 0, pos)
+	buf[n] = '/'
+	n++
+	n = writeDuration(buf[:], n, dur)
+	return string(buf[:n])
 }
 
 // formatTimePair returns "mm:ss / mm:ss" for position and duration, matching

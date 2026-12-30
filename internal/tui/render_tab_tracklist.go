@@ -137,7 +137,7 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 	pos := a.framePlayback.position
 	dur := a.framePlayback.duration
 
-	timeStr := formatDuration(pos) + "/" + formatDuration(dur)
+	timeStr := formatDurationSlash(pos, dur)
 	const timeGap = 1
 	timeW := strWidth(timeStr) + timeGap
 
@@ -174,18 +174,18 @@ func (a *App) buildCollapsedPlayStatus(availW int) string {
 		if titleNatW+sepW+artistNatW <= textAvail {
 			// Both title and artist fit — show both, no truncation.
 			if artistNatW > 0 {
-				return styleTrackRowPlayingAccent.Render(a.mqTitle.text) +
+				return ansiStyled(a.mqTitle.text, blue, "", true) +
 					ansiStyled(sep+a.mqArtist.text, overlay0, "", false)
 			}
-			return styleTrackRowPlayingAccent.Render(a.mqTitle.text)
+			return ansiStyled(a.mqTitle.text, blue, "", true)
 		}
 		if titleNatW <= textAvail {
 			// Title fits but artist doesn't — show title only, no padding.
-			return styleTrackRowPlayingAccent.Render(a.mqTitle.text)
+			return ansiStyled(a.mqTitle.text, blue, "", true)
 		}
 		// Title overflows — use marquee window (scrolling, no padding).
 		tStr := a.mqTitle.Render(textAvail)
-		return styleTrackRowPlayingAccent.Render(strings.TrimRight(tStr, " "))
+		return ansiStyled(strings.TrimRight(tStr, " "), blue, "", true)
 	}
 
 	// Variant 1: mode + title[+artist] + time
