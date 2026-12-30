@@ -27,8 +27,7 @@ func (a *App) renderFullPlayer() string {
 
 	var content string
 	if a.currentTrack == nil {
-		content = lipgloss.Place(innerW, innerH, lipgloss.Center, lipgloss.Center,
-			stylePlayerArtist.Align(lipgloss.Center).Width(innerW).Render(T("no_track_selected")))
+		content = centerBlock(stylePlayerArtist.Align(lipgloss.Center).Width(innerW).Render(T("no_track_selected")), innerW, innerH)
 	} else {
 		content = a.buildFullPlayerContent(innerW, innerH)
 	}
@@ -100,7 +99,7 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 		controls,
 	)
 
-	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, block)
+	return centerBlock(block, w, h)
 }
 
 func (a *App) renderFullLyrics() string {
@@ -120,8 +119,7 @@ func (a *App) renderFullLyrics() string {
 	switch {
 	case a.lyricsLoading:
 		spinner := styleLyricNormal.Render(lyricsLoadingText())
-		lyricsContent = lipgloss.Place(innerW, lyricsH,
-			lipgloss.Center, lipgloss.Center, spinner)
+		lyricsContent = centerBlock(spinner, innerW, lyricsH)
 	case len(a.lines) == 0:
 		placeholder := lipgloss.JoinVertical(lipgloss.Center,
 			// lyricsNoneText() includes the icon prefix; strip it for the fullscreen
@@ -130,8 +128,7 @@ func (a *App) renderFullLyrics() string {
 			"",
 			styleOverlayMuted.Render(T("lyrics_hint_lrc")),
 		)
-		lyricsContent = lipgloss.Place(innerW, lyricsH,
-			lipgloss.Center, lipgloss.Center, placeholder)
+		lyricsContent = centerBlock(placeholder, innerW, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(innerW, lyricsH)
 	}

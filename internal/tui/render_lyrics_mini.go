@@ -30,7 +30,7 @@ func (a *App) renderMiniLyrics() string {
 	innerH := a.panelInnerH()
 
 	content := a.buildMiniLyricsContent(innerW, innerH)
-	centered := lipgloss.Place(innerW, innerH, lipgloss.Center, lipgloss.Center, content)
+	centered := centerBlock(content, innerW, innerH)
 	return renderPanelBorder(centered, innerW, innerH)
 }
 
@@ -42,7 +42,7 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
 			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")),
 		)
-		return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, idle)
+		return centerBlock(idle, w, h)
 	}
 
 	// Fixed rows below the lyrics area:
@@ -60,10 +60,10 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	switch {
 	case a.lyricsLoading:
 		spinner := styleLyricNormal.Render(lyricsLoadingText())
-		lyricsContent = lipgloss.Place(w, lyricsH, lipgloss.Center, lipgloss.Center, spinner)
+		lyricsContent = centerBlock(spinner, w, lyricsH)
 	case len(a.lines) == 0:
 		placeholder := styleLyricNormal.Render(T("no_lyrics"))
-		lyricsContent = lipgloss.Place(w, lyricsH, lipgloss.Center, lipgloss.Center, placeholder)
+		lyricsContent = centerBlock(placeholder, w, lyricsH)
 	default:
 		lyricsContent = a.renderLyricsScroll(w, lyricsH)
 	}

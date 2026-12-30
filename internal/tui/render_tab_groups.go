@@ -3,8 +3,6 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 // renderGroupList renders the Albums or Artists view for the Library tab.
@@ -43,7 +41,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 	if len(groups) == 0 {
 		empty := styleOverlayMuted.Render(T("no_tracks_hint"))
-		sb.WriteString(lipgloss.Place(innerW, maxRows, lipgloss.Center, lipgloss.Center, empty))
+		sb.WriteString(centerBlock(empty, innerW, maxRows))
 		return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 	}
 

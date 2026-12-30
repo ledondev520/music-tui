@@ -649,6 +649,76 @@ func sgrLeavesStyle(params string, active bool) bool {
 	return active
 }
 
+// centerBlock centres content horizontally and vertically inside a block of
+// width w and height h, matching lipgloss.Place(w, h, lipgloss.Center,
+// lipgloss.Center, content) with default (unstyled space) whitespace.  It
+// measures each line with strWidth (ASCII fast path) and pads with plain
+// spaces directly, skipping lipgloss' per-line ansi.StringWidth pass and
+// whitespace style allocations.
+func centerBlock(content string, w, h int) string {
+	lines := strings.Split(content, "\n")
+	widest := 0
+	widths := make([]int, len(lines))
+	for i, ln := range lines {
+		lw := strWidth(ln)
+		widths[i] = lw
+		if lw > widest {
+			widest = lw
+		}
+	}
+	placedW := widest
+	if gap := w - widest; gap > 0 {
+		placedW = w
+		var b strings.Builder
+		b.Grow(len(content) + w*widest - sumInts(widths) + len(lines))
+		for i, ln := range lines {
+			// lipgloss: totalGap = gap + (widest - lineWidth) = w - lineWidth,
+			// split = round(totalGap/2) goes right, the rest goes left.
+			total := w - widths[i]
+			right := (total + 1) / 2
+			left := total - right
+			if left > 0 {
+				b.WriteString(strings.Repeat(" ", left))
+			}
+			b.WriteString(ln)
+			if right > 0 {
+				b.WriteString(strings.Repeat(" ", right))
+			}
+			if i < len(lines)-1 {
+				b.WriteByte('\n')
+			}
+		}
+		content = b.String()
+	}
+	if gap := h - len(lines); gap > 0 {
+		spilt := (gap + 1) / 2
+		top := gap - spilt
+		bottom := gap - top
+		empty := strings.Repeat(" ", placedW)
+		var b strings.Builder
+		b.Grow(len(content) + gap*(placedW+1))
+		for i := 0; i < top; i++ {
+			b.WriteString(empty)
+			b.WriteByte('\n')
+		}
+		b.WriteString(content)
+		for i := 0; i < bottom; i++ {
+			b.WriteByte('\n')
+			b.WriteString(empty)
+		}
+		content = b.String()
+	}
+	return content
+}
+
+func sumInts(xs []int) int {
+	n := 0
+	for _, v := range xs {
+		n += v
+	}
+	return n
+}
+
 // clipToWidth truncates a styled row to w visible columns without
 // breaking ANSI sequences, so headers never wrap the panel divider.
 // A single-line row that already fits is returned unchanged without going
@@ -679,7 +749,7 @@ func centerEmptyLines(lines []string, innerW, maxRows int) string {
 		}
 		rows = append(rows, strings.Repeat(" ", pad)+styled+strings.Repeat(" ", right))
 	}
-	return lipgloss.Place(innerW, maxRows, lipgloss.Center, lipgloss.Center, strings.Join(rows, "\n"))
+	return centerBlock(strings.Join(rows, "\n"), innerW, maxRows)
 }
 
 // fgColor returns s wrapped in a 24-bit ANSI foreground colour sequence
@@ -995,7 +1065,7 @@ func buildCoverPlaceholderSized(outerCols, outerRows int) string {
 	}
 	icon := lipgloss.NewStyle().
 		Foreground(lipgloss.Color(blue)).Bold(true).Render(iconCoverPlaceholder())
-	inner := lipgloss.Place(innerCols, innerRows, lipgloss.Center, lipgloss.Center, icon)
+	inner := centerBlock(icon, innerCols, innerRows)
 	return styleCoverBorder.Width(innerCols).Height(innerRows).Render(inner)
 }
 

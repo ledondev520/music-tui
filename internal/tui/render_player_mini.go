@@ -16,7 +16,7 @@ func (a *App) renderMiniPlayer() string {
 	innerH := a.panelInnerH()
 
 	content := a.buildMiniPlayerContent(innerW, innerH)
-	centered := lipgloss.Place(innerW, innerH, lipgloss.Center, lipgloss.Center, content)
+	centered := centerBlock(content, innerW, innerH)
 	return renderPanelBorder(centered, innerW, innerH)
 }
 
@@ -29,7 +29,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 			stylePlayerArtist.Width(w).Render(T("no_track_selected")),
 			stylePlayerMuted().Width(w).Render(T("press_enter_to_play")),
 		)
-		return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, idle)
+		return centerBlock(idle, w, h)
 	}
 
 	// Fixed rows consumed by everything below the cover art:

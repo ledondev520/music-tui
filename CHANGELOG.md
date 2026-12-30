@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Centering fast path** — mini player, mini lyrics, fullscreen player and empty-state placeholders centre content with `centerBlock`, measuring plain ASCII lines without lipgloss `Place` (`BenchmarkViewNormal10K`: ~0.93ms/956 allocs -> ~0.93ms/897 allocs).
 - **Panel border fast path** — track-list, group-list, playlist, mini player, fullscreen player and mini lyrics panels whose lines already fit and contain no open ANSI style are bordered directly, skipping lipgloss `Wrap` and per-line re-measurement (`BenchmarkViewNormal10K`: ~1.24ms/1678 allocs -> ~0.93ms/956 allocs).
 - **Header row clip fast path** — track-list, group-list and playlist headers that already fit their panel width are returned unchanged instead of running through lipgloss `MaxWidth` every frame (benchmark `BenchmarkClipToWidth/fit`: ~0 allocs).
 - queue: 队列浮层 footer 收紧为最多 4 个提示（播放选中 / 移动 / 移除 / 关闭，清空仍可从帮助与键位表查到），符合浮层 footer 2–4 个 chip 的键位规格。
