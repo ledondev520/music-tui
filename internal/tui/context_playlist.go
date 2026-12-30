@@ -115,6 +115,37 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				a.statusMsg = fmt.Sprintf(T("playlist_shuffled"), len(a.plTracks))
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return true, a.cmdShufflePlaylist(pl.ID)
+			case actionPlaylistSort:
+				pl := a.currentPlaylist()
+				if pl.ID == "" || len(a.plTracks) == 0 {
+					return true, nil
+				}
+				prevID := ""
+				if t, ok := a.playlistCursorTrack(); ok {
+					prevID = t.ID
+				}
+				next := library.NextSortOrder(a.plSortOrder)
+				a.plSortOrder = next
+				if a.plFiltered != nil {
+					a.clearPlaylistSearch(false)
+				}
+				sorted := append([]library.Track(nil), a.plTracks...)
+				library.SortTracks(sorted, next)
+				a.plTracks = sorted
+				if prevID != "" {
+					if pos := a.playlistRealPos(prevID); pos >= 0 {
+						a.trackCursor = pos
+					}
+				}
+				a.clampPlaylistTrackCursor()
+				a.syncPlaylistTrackMarquee()
+				ids := make([]string, len(sorted))
+				for i := range sorted {
+					ids[i] = sorted[i].ID
+				}
+				a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return true, a.cmdSortPlaylist(pl.ID, ids)
 			case actionPlaylistAddTrack:
 				// Open inline add-tracks search panel.
 				a.addingTracks = true

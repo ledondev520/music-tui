@@ -243,6 +243,22 @@ func (a *App) cmdShufflePlaylist(playlistID string) tea.Cmd {
 	}
 }
 
+// cmdSortPlaylist persists a new playlist track order and reloads the
+// playlist's tracks so counts and cached state stay in sync.
+func (a *App) cmdSortPlaylist(playlistID string, ids []string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if err := a.st.ReorderPlaylist(playlistID, ids); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdInsertTrackAt restores a removed track at its original position.
 func (a *App) cmdInsertTrackAt(playlistID, trackID string, position int) tea.Cmd {
 	return func() tea.Msg {

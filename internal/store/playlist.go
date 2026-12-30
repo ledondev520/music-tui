@@ -722,6 +722,60 @@ func (s *Store) ShufflePlaylistWithRand(playlistID string, intn func(int) int) e
 	return nil
 }
 
+// ReorderPlaylist rewrites the positions of playlistID's valid tracks so they
+// follow ids.  ids must be exactly the set of tracks in the playlist that
+// still exist in the library, with no duplicates and no unknown IDs; anything
+// else returns an error and leaves the playlist untouched.  Positions are
+// written contiguously as 0..n-1 in one transaction.
+func (s *Store) ReorderPlaylist(playlistID string, ids []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("reorder playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	valid, err := orderedValidTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	validSet := make(map[string]bool, len(valid))
+	for _, id := range valid {
+		validSet[id] = true
+	}
+	if len(ids) != len(validSet) {
+		return fmt.Errorf("reorder playlist: got %d tracks, playlist has %d", len(ids), len(validSet))
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !validSet[id] {
+			return fmt.Errorf("reorder playlist: track %q not in playlist", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("reorder playlist: duplicate track %q", id)
+		}
+		seen[id] = true
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	stmt, err := tx.Prepare(
+		`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+	)
+	if err != nil {
+		return fmt.Errorf("reorder playlist prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, playlistID, id); err != nil {
+			return fmt.Errorf("reorder playlist update: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("reorder playlist commit: %w", err)
+	}
+	return nil
+}
+
 // orderedValidTrackIDs returns the playlist's track IDs that still exist in
 // the library in position order.
 func orderedValidTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {

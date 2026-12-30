@@ -1294,3 +1294,80 @@ func TestShufflePlaylistNoops(t *testing.T) {
 		t.Fatalf("single shuffle changed playlist: %+v", tr)
 	}
 }
+
+func TestReorderPlaylistPersistsAndValidates(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Ordered")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Reorder to c, a, b.
+	if err := st.ReorderPlaylist(pl.ID, []string{"c", "a", "b"}); err != nil {
+		t.Fatalf("ReorderPlaylist: %v", err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 3 || tracks[0].ID != "c" || tracks[1].ID != "a" || tracks[2].ID != "b" {
+		t.Fatalf("tracks after reorder = %v", tracks)
+	}
+	// Positions must be contiguous 0..n-1.
+	rows, err := st.db.Query(`SELECT position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var positions []int
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		positions = append(positions, p)
+	}
+	if fmt.Sprint(positions) != "[0 1 2]" {
+		t.Fatalf("positions = %v, want [0 1 2]", positions)
+	}
+
+	// Unknown, duplicate, missing and extra IDs are rejected without changes.
+	badCases := [][]string{
+		{"c", "a"},               // missing
+		{"c", "a", "b", "d"},     // unknown
+		{"c", "c", "a"},          // duplicate
+		{"c", "a", "a"},          // duplicate replacing b
+		{"c", "a", "missing-id"}, // unknown
+	}
+	for _, ids := range badCases {
+		if err := st.ReorderPlaylist(pl.ID, ids); err == nil {
+			t.Errorf("ReorderPlaylist(%v) succeeded, want error", ids)
+		}
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 3 || tracks[0].ID != "c" || tracks[1].ID != "a" || tracks[2].ID != "b" {
+		t.Fatalf("failed reorders changed playlist: %v", tracks)
+	}
+
+	// Empty playlist accepts an empty order as a no-op and rejects non-empty.
+	empty, err := st.CreatePlaylist("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReorderPlaylist(empty.ID, nil); err != nil {
+		t.Fatalf("empty reorder: %v", err)
+	}
+	if err := st.ReorderPlaylist(empty.ID, []string{"a"}); err == nil {
+		t.Fatal("empty playlist accepted a track")
+	}
+}

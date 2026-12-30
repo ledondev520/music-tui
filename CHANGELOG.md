@@ -13,6 +13,7 @@ a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式，版本号遵循 [
 ## [Unreleased]
 
 ### Added
+- **Sort playlist tracks** — `o` (`playlist.sort`) in the playlist track level cycles the playlist through the library sort orders (artist/album, title, album, year, duration, format), re-sorts the tracks and persists the new order via `Store.ReorderPlaylist` (exact set validation, contiguous positions). Active search filters are cleared, the cursor follows the previously selected track, the status bar shows the sort name, and the local library sort order is unaffected. Help/README key tables regenerated.
 - **Queue duration column** — the queue overlay shows each track's duration right-aligned (`mm:ss`, missing/unknown tracks keep the column blank) and the total duration of library-present queue tracks in the title row (`Total h:mm:ss`), both dropped when the terminal is too narrow so titles stay intact. Filter chip still renders after the total; zero-duration queues render byte-identically to the previous layout.
 - **Multi-token search** — search queries in the local library, add-tracks panel, playlist tracks, queue, recently-played and top-played overlays now split on whitespace into AND-ed tokens, each with optional `s:`/`a:`/`t:`/`f:`/`g:`/`y:` prefixes (so `s:miles g:jazz` works); double quotes keep phrases together with the quotes stripped (e.g. `a:"kind of blue"`); the playlist list search shares the same AND / quoted-phrase matching on playlist names. Single-token behavior is unchanged.
 

@@ -11,7 +11,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -88,6 +87,7 @@
            [95m│[0m    [1;94m❮J❯[0m             [95mMove track down[0m                                         [95m│[0m           
            [95m│[0m    [1;94m❮K❯[0m             [95mMove track up[0m                                           [95m│[0m           
            [95m│[0m    [1;94m❮S❯[0m             [95mShuffle playlist order[0m                                  [95m│[0m           
+           [95m│[0m    [1;94m❮o❯[0m             [95mSort playlist tracks[0m                                    [95m│[0m           
            [95m│[0m    [1;94m❮Enter❯[0m         [95mConfirm[0m                                                 [95m│[0m           
            [95m│[0m    [1;94m❮Enter❯[0m         [95mCreate playlist and add the track[0m                       [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           

@@ -179,6 +179,11 @@ type PlaylistState struct {
 	plFiltered    []int
 	plSearchQuery string
 
+	// plSortOrder is the playlist track-level sort mode cycled by
+	// playlist.sort.  It is session-only and independent of the local
+	// library sort order.
+	plSortOrder library.SortOrder
+
 	// Playlist list-level search state.  plListFiltered holds positions into
 	// playlists of the rows that pass plListQuery; nil means the full list is
 	// shown.  listCursor is an index into plListFiltered while a filter is
