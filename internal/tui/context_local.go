@@ -33,7 +33,7 @@ func (a *App) localTrackListCtx() TrackListContext {
 		// ── Rendering ────────────────────────────────────────────────────
 		HeaderTitle: func() string {
 			if a.drilldown == nil {
-				return a.staticLibraryHeaderTitle(strWidth(ansiStyled(iconSearch()+" ", yellow, "", true)))
+				return a.staticLibraryHeaderTitle(a.searchPromptWidth())
 			}
 			label := T("library_title")
 			if a.drilldown != nil {
@@ -120,4 +120,18 @@ type libraryHeaderCacheKey struct {
 type libraryHeaderCache struct {
 	key   libraryHeaderCacheKey
 	title string
+}
+
+// searchPromptWidth returns the display width of the styled search prompt
+// prefix (icon + space) for the active icon set. Widths are measured from
+// the styled string (SGR escapes have zero width), so the cached value is
+// valid across colour profiles until the icon set changes.
+func (a *App) searchPromptWidth() int {
+	if icons := ActiveIconSet(); a.savedSearchPromptW > 0 && a.savedSearchPromptIcons == icons {
+		return a.savedSearchPromptW
+	}
+	w := strWidth(ansiStyled(iconSearch()+" ", yellow, "", true))
+	a.savedSearchPromptW = w
+	a.savedSearchPromptIcons = ActiveIconSet()
+	return w
 }
