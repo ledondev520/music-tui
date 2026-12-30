@@ -137,6 +137,11 @@ func TestGoldenRender(t *testing.T) {
 			a.ids = []string{"t2", "t4"}
 			a.cursor = 0
 		}},
+		{"recent", func(a *App) {
+			a.activeOvl = overlayRecent
+			a.recentTracks = goldenTracks()[:3]
+			a.recentCursor = 1
+		}},
 		{"playlist-list", func(a *App) {
 			a.activeTab = tabPlaylist
 			a.depth = playlistDepthList

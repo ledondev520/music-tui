@@ -121,6 +121,9 @@ func iconArtist() string { return icon("󰠃", "🎤", "") }
 // iconQueue returns the play-queue glyph.
 func iconQueue() string { return icon("󰐕", "🎶", "") }
 
+// iconHistory returns the recently-played history glyph.
+func iconHistory() string { return icon("󰋚", "🕘", "R") }
+
 // iconSearch returns the search prompt glyph.
 func iconSearch() string { return icon("󰍉", "⌕", "/") }
 

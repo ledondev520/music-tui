@@ -903,6 +903,99 @@ func (a *App) renderQueueOverlay() string {
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
 }
 
+// renderRecentOverlay renders the recently-played history overlay (5 key).
+func (a *App) renderRecentOverlay() string {
+	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
+	div := dividerRow(innerW, overlay0)
+
+	var recentTitle string
+	{
+		var b strings.Builder
+		if writeOverlayTitleRow(&b, iconWithSpace(iconHistory()), T("recent_title")) {
+			recentTitle = b.String()
+		} else {
+			recentTitle = ansiStyled(iconWithSpace(iconHistory())+T("recent_title"), mauve, "", true)
+		}
+	}
+	titleRows := []string{recentTitle, div}
+
+	total := len(a.recentTracks)
+	rowAt := func(i int) string {
+		if total == 0 {
+			return centerEmptyLines([]string{T("recent_empty")}, innerW, 1)
+		}
+		t := a.recentTracks[i]
+		title, artist := t.DisplayTitle(), displayArtist(t)
+		playing := a.currentTrack != nil && a.currentTrack.ID == t.ID
+		numW := digitsWidth(i + 1)
+		if numW < 2 {
+			numW = 2
+		}
+		if playing {
+			if iw := strWidth(iconPlaying()); iw > numW {
+				numW = iw
+			}
+		}
+		titleW := strWidth(title)
+		artistW := strWidth(artist)
+		textW := titleW
+		if artistW > 0 {
+			textW += 3 + artistW
+		}
+		rowW := numW + 2 + textW
+		selected := i == a.recentCursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		writeRow := func(b *strings.Builder) {
+			if playing {
+				// Keep the playing icon inside the number column so the
+				// title/artist column aligns with numbered rows.
+				if pad := numW - strWidth(iconPlaying()); pad > 0 {
+					writeSpaces(b, pad)
+				}
+				b.WriteString(iconPlaying())
+			} else {
+				writeQueueNum(b, i+1)
+			}
+			b.WriteString("  ")
+			b.WriteString(title)
+			if artistW > 0 {
+				b.WriteString(" · ")
+				b.WriteString(artist)
+			}
+			if pad := innerW - rowW; pad > 0 {
+				writeSpaces(b, pad)
+			}
+		}
+		if rowW > innerW && innerW > 0 {
+			var raw strings.Builder
+			writeRow(&raw)
+			return ansiStyled(padRight(raw.String(), innerW), fg, bg, selected)
+		}
+		profile := lipgloss.ColorProfile().Name()
+		var row strings.Builder
+		row.Grow(innerW + 64)
+		if profile == "TrueColor" {
+			writeStyledOpen(&row, fg, bg, selected)
+		}
+		writeRow(&row)
+		switch profile {
+		case "TrueColor":
+			row.WriteString("\x1b[0m")
+			return row.String()
+		case "Ascii":
+			return row.String()
+		}
+		return ansiStyled(row.String(), fg, bg, selected)
+	}
+
+	hintRows := []string{div, a.renderFooterChips(scopeOverlayRecent)}
+
+	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
 // ── Delete-playlist confirm overlay ──────────────────────────────────────────
 
 // renderDeletePlaylistOverlay renders a compact Yes/No confirm overlay for

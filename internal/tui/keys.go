@@ -288,6 +288,12 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.clampQueueCursor()
 		a.keepQueueCursorVisible()
 		return nil, true
+	case actionReplayOpen:
+		a.activeOvl = overlayRecent
+		a.ovlScrollRow = 0
+		a.clampRecentCursor()
+		a.keepRecentCursorVisible()
+		return a.cmdLoadRecent(), true
 	case actionSettingsOpen:
 		a.openSettings()
 		return nil, true
@@ -413,6 +419,8 @@ func (a *App) dispatchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.handleDeletePlaylistAction(action, msg)
 	case top == scopeOverlayQueue:
 		return a.handleQueueAction(action, msg)
+	case top == scopeOverlayRecent:
+		return a.handleRecentAction(action, msg)
 	case top == scopeOverlayHelp, top == scopeOverlayInfo:
 		return a.handleOverlayScrollAction(action, msg)
 	case top == scopeOverlayAddList, top == scopeOverlayAddCreate:

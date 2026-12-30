@@ -143,6 +143,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.resetChipState()
 
 		a.currentTrack = msg.track
+		// Record a successful play in the recently-played history.
+		recordCmd := a.recordPlayCmd(msg.track)
 		// Position the cursor on the newly playing track.
 		if msg.track != nil {
 			if pos := a.filteredPos(msg.track.ID); pos >= 0 {
@@ -176,6 +178,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.track != nil {
 			cmds = append(cmds, a.cmdLoadLyrics(*msg.track))
 			cmds = append(cmds, a.cmdCheckFavorite(msg.track.ID))
+		}
+		if recordCmd != nil {
+			cmds = append(cmds, recordCmd)
 		}
 		cmds = append(cmds, a.windowTitleCmd())
 		return a, tea.Batch(cmds...)
@@ -303,6 +308,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			)
 		}
 		return a, a.cmdLoadPlaylists()
+
+	case recentLoadedMsg:
+		if msg.err != nil {
+			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		a.recentTracks = msg.tracks
+		a.recentLoaded = true
+		a.clampRecentCursor()
+		if a.activeOvl == overlayRecent {
+			a.keepRecentCursorVisible()
+		}
+		return a, nil
 
 	case playlistPlayMsg:
 		// Replace the local library filteredIdxs with the playlist track order.

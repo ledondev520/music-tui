@@ -223,6 +223,7 @@ const (
 	overlayAddToPlaylist          // a key in Library tab — add cursor track to a playlist
 	overlayDeletePlaylist         // d key in Playlist list — confirm delete
 	overlayQueue                  // Q key — temporary play queue
+	overlayRecent                 // 5 key — recently played history
 )
 
 // ── Tab ───────────────────────────────────────────────────────────────────────

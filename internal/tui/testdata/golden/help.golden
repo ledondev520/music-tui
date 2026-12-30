@@ -49,6 +49,7 @@
            │    ❮R❯             Lo-Fi raise sample rate                                 │           
            │    ❮4❯             Open play queue                                         │           
            │    ❮f❯             Toggle fullscreen                                       │           
+           │    ❮5❯             Open recently played                                    │           
            │    ❮l❯             Toggle lyrics / player panel                            │           
            │    ❮\❯             Collapse / expand right panel                           │           
            │    ❮Tab❯           Switch tab                                              │           
@@ -98,7 +99,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

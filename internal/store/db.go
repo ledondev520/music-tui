@@ -166,6 +166,21 @@ func migrate(db *sql.DB) error {
 					LOWER(title)
 				);
 		`},
+		{5, `
+			-- Play history: one row per successful play.  RecentTracks
+			-- deduplicates by track_id keeping the latest row per track.
+			CREATE TABLE IF NOT EXISTS play_history (
+				id        INTEGER PRIMARY KEY AUTOINCREMENT,
+				track_id  TEXT    NOT NULL,
+				played_at INTEGER NOT NULL DEFAULT 0
+			);
+
+			CREATE INDEX IF NOT EXISTS idx_play_history_order
+				ON play_history(played_at DESC, id DESC);
+
+			CREATE INDEX IF NOT EXISTS idx_play_history_track
+				ON play_history(track_id);
+		`},
 	}
 
 	for _, m := range migrations {
@@ -462,6 +477,14 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 	// up orphans that predate a sync where no track was pruned.
 	if _, err := s.db.Exec(
 		`DELETE FROM playlist_tracks WHERE track_id NOT IN (SELECT id FROM tracks)`,
+	); err != nil {
+		return deleted, err
+	}
+
+	// Drop play-history rows for removed tracks so the recent list never
+	// points at tracks that no longer exist.
+	if _, err := s.db.Exec(
+		`DELETE FROM play_history WHERE track_id NOT IN (SELECT id FROM tracks)`,
 	); err != nil {
 		return deleted, err
 	}

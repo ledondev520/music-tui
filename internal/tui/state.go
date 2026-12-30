@@ -217,6 +217,14 @@ type QueueState struct {
 	cursor int      // cursor inside the queue overlay
 }
 
+// RecentState holds the recently-played history shown in the recent overlay.
+// history is loaded from the store when the overlay opens and after a play.
+type RecentState struct {
+	recentTracks []library.Track // recent tracks, newest first
+	recentCursor int             // cursor inside the recent overlay
+	recentLoaded bool            // true once history has been fetched
+}
+
 // LyricsState holds the lyrics for the currently playing track.
 // It is embedded in App and accessed via a.lines, a.activeIdx, etc.
 type LyricsState struct {

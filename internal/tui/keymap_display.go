@@ -38,6 +38,7 @@ var shortSlots = map[Scope][]ActionID{
 // footerSlots is the T2 template. The cancel action is always last.
 var footerSlots = map[Scope][]ActionID{
 	scopeOverlayQueue:          {actionQueuePlaySel, actionQueueMoveDown, actionQueueRemove, actionQueueClose},
+	scopeOverlayRecent:         {actionReplayPlaySel, actionReplayClose},
 	scopeOverlayAddList:        {actionConfirm, actionPlaylistNew, actionCancel},
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},
 	scopeConfirm:               {actionDeleteConfirm, actionCancel},
@@ -261,6 +262,7 @@ func ReadmeKeyTables() string {
 		{"歌单曲目 / Playlist tracks", []Scope{scopePlaylistTracks, scopeTracklist}},
 		{"全屏 / Fullscreen", []Scope{scopeFullscreen}},
 		{"队列浮层 / Queue", []Scope{scopeOverlayQueue}},
+		{"最近播放 / Recent", []Scope{scopeOverlayRecent}},
 		{"设置浏览 / Settings browse", []Scope{scopeOverlaySettingsBrowse}},
 		{"设置编辑 / Settings edit", []Scope{scopeOverlaySettingsEdit}},
 	}

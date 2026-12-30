@@ -1,0 +1,181 @@
+package store
+
+import (
+	"fmt"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
+)
+
+func openHistoryStore(t *testing.T) *Store {
+	t.Helper()
+	st, err := Open(filepath.Join(t.TempDir(), "history.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return st
+}
+
+func seedTrack(t *testing.T, st *Store, id, title string) {
+	t.Helper()
+	tr := library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: title, Artist: "Artist", Album: "Album", FileFormat: "MP3", Duration: time.Minute}
+	if err := st.UpsertTrack(tr, 1); err != nil {
+		t.Fatalf("UpsertTrack %s: %v", id, err)
+	}
+}
+
+func recentIDs(t *testing.T, st *Store, limit int) []string {
+	t.Helper()
+	trs, err := st.RecentTracks(limit)
+	if err != nil {
+		t.Fatalf("RecentTracks: %v", err)
+	}
+	out := make([]string, len(trs))
+	for i, tr := range trs {
+		out[i] = tr.ID
+	}
+	return out
+}
+
+func TestRecordPlayNewestFirst(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		seedTrack(t, st, id, "Track "+id)
+	}
+	base := time.Unix(1000, 0)
+	if err := st.RecordPlayAt("a", base); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", base.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("c", base.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	got := recentIDs(t, st, 0)
+	want := []string{"c", "b", "a"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("recent = %v, want %v", got, want)
+	}
+}
+
+func TestRecordPlayDedupsAndMovesToFront(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		seedTrack(t, st, id, "Track "+id)
+	}
+	base := time.Unix(2000, 0)
+	_ = st.RecordPlayAt("a", base)
+	_ = st.RecordPlayAt("b", base.Add(time.Second))
+	_ = st.RecordPlayAt("c", base.Add(2*time.Second))
+	if err := st.RecordPlayAt("a", base.Add(3*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	got := recentIDs(t, st, 0)
+	want := []string{"a", "c", "b"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("recent = %v, want %v", got, want)
+	}
+	n, err := st.HistoryCount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Fatalf("HistoryCount = %d, want 3 (no duplicate rows)", n)
+	}
+}
+
+func TestRecordPlayTrimsToLimit(t *testing.T) {
+	st := openHistoryStore(t)
+	base := time.Unix(3000, 0)
+	for i := 0; i < PlayHistoryLimit+5; i++ {
+		id := fmt.Sprintf("t%03d", i)
+		seedTrack(t, st, id, "Track")
+		if err := st.RecordPlayAt(id, base.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatalf("RecordPlayAt %s: %v", id, err)
+		}
+	}
+	n, err := st.HistoryCount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != PlayHistoryLimit {
+		t.Fatalf("HistoryCount = %d, want %d", n, PlayHistoryLimit)
+	}
+	got := recentIDs(t, st, 0)
+	if len(got) != PlayHistoryLimit {
+		t.Fatalf("recent len = %d, want %d", len(got), PlayHistoryLimit)
+	}
+	if got[0] != fmt.Sprintf("t%03d", PlayHistoryLimit+4) {
+		t.Fatalf("newest = %q, want newest track", got[0])
+	}
+	// The five oldest tracks must have been trimmed.
+	for _, id := range got {
+		if id == "t000" || id == "t004" {
+			t.Fatalf("oldest track %q survived trimming", id)
+		}
+	}
+}
+
+func TestRecentTracksSkipsMissingTracks(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	// Record a track that was never inserted into the library.
+	if err := st.RecordPlayAt("missing", time.Unix(4000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", time.Unix(4001, 0)); err != nil {
+		t.Fatal(err)
+	}
+	got := recentIDs(t, st, 0)
+	if fmt.Sprint(got) != "[a]" {
+		t.Fatalf("recent = %v, want [a]", got)
+	}
+}
+
+func TestPruneMissingCleansHistory(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	seedTrack(t, st, "b", "Track b")
+	if err := st.RecordPlayAt("a", time.Unix(5000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", time.Unix(5001, 0)); err != nil {
+		t.Fatal(err)
+	}
+	// Only track a still exists on disk.
+	existing := map[string]struct{}{"/music/a.mp3": {}}
+	if _, err := st.PruneMissing(existing); err != nil {
+		t.Fatalf("PruneMissing: %v", err)
+	}
+	n, err := st.HistoryCount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("HistoryCount = %d, want 1 after prune", n)
+	}
+	if got := recentIDs(t, st, 0); fmt.Sprint(got) != "[a]" {
+		t.Fatalf("recent after prune = %v, want [a]", got)
+	}
+}
+
+func TestRecentTracksEmptyStore(t *testing.T) {
+	st := openHistoryStore(t)
+	got, err := st.RecentTracks(0)
+	if err != nil {
+		t.Fatalf("RecentTracks: %v", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("recent on empty store = %d tracks, want 0", len(got))
+	}
+	if err := st.RecordPlayAt("", time.Now()); err != nil {
+		t.Fatalf("RecordPlayAt empty id: %v", err)
+	}
+	if n, _ := st.HistoryCount(); n != 0 {
+		t.Fatalf("HistoryCount = %d after empty id, want 0", n)
+	}
+}

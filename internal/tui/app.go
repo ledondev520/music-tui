@@ -36,6 +36,7 @@ type App struct {
 	PlaylistState
 	OverlayState
 	QueueState
+	RecentState
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model
