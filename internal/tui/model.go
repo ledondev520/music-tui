@@ -423,6 +423,9 @@ type playlistsLoadedMsg struct {
 	playlists  []store.Playlist
 	err        error
 	successMsg string // optional status-bar message shown on success
+	// focusPlaylistID, when non-empty, makes the handler keep the cursor on
+	// this playlist after the list is replaced (used after reordering).
+	focusPlaylistID string
 }
 
 // playlistTracksLoadedMsg carries the tracks for one playlist.

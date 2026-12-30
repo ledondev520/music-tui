@@ -113,32 +113,34 @@ const (
 	actionMediaVolDown  ActionID = "global.media_vol_down"
 	actionMediaVolUp    ActionID = "global.media_vol_up"
 
-	actionSearch           ActionID = "library.search"
-	actionClearFilter      ActionID = "library.clear_filter"
-	actionAddToPlaylist    ActionID = "library.add_to_playlist"
-	actionTrackInfo        ActionID = "library.track_info"
-	actionLike             ActionID = "library.like"
-	actionQueueAppend      ActionID = "queue.append"
-	actionQueueInsert      ActionID = "queue.insert_next"
-	actionQueueRemove      ActionID = "queue.remove"
-	actionQueueClear       ActionID = "queue.clear"
-	actionQueueMoveDown    ActionID = "queue.move_down"
-	actionQueueMoveUp      ActionID = "queue.move_up"
-	actionQueuePlaySel     ActionID = "queue.play_selected"
-	actionQueueClose       ActionID = "queue.close"
-	actionReplayOpen       ActionID = "replay.open"
-	actionReplayClose      ActionID = "replay.close"
-	actionReplayPlaySel    ActionID = "replay.play_selected"
-	actionReplayClear      ActionID = "replay.clear"
-	actionPlaylistNew      ActionID = "playlist.new"
-	actionPlaylistRename   ActionID = "playlist.rename"
-	actionPlaylistDelete   ActionID = "playlist.delete"
-	actionPlaylistAddTrack ActionID = "playlist.add_track"
-	actionPlaylistRemove   ActionID = "playlist.remove_track"
-	actionPlaylistUndo     ActionID = "playlist.undo"
-	actionPlaylistMoveDown ActionID = "playlist.move_down"
-	actionPlaylistMoveUp   ActionID = "playlist.move_up"
-	actionPlaylistBack     ActionID = "playlist.back"
+	actionSearch               ActionID = "library.search"
+	actionClearFilter          ActionID = "library.clear_filter"
+	actionAddToPlaylist        ActionID = "library.add_to_playlist"
+	actionTrackInfo            ActionID = "library.track_info"
+	actionLike                 ActionID = "library.like"
+	actionQueueAppend          ActionID = "queue.append"
+	actionQueueInsert          ActionID = "queue.insert_next"
+	actionQueueRemove          ActionID = "queue.remove"
+	actionQueueClear           ActionID = "queue.clear"
+	actionQueueMoveDown        ActionID = "queue.move_down"
+	actionQueueMoveUp          ActionID = "queue.move_up"
+	actionQueuePlaySel         ActionID = "queue.play_selected"
+	actionQueueClose           ActionID = "queue.close"
+	actionReplayOpen           ActionID = "replay.open"
+	actionReplayClose          ActionID = "replay.close"
+	actionReplayPlaySel        ActionID = "replay.play_selected"
+	actionReplayClear          ActionID = "replay.clear"
+	actionPlaylistNew          ActionID = "playlist.new"
+	actionPlaylistRename       ActionID = "playlist.rename"
+	actionPlaylistDelete       ActionID = "playlist.delete"
+	actionPlaylistAddTrack     ActionID = "playlist.add_track"
+	actionPlaylistRemove       ActionID = "playlist.remove_track"
+	actionPlaylistUndo         ActionID = "playlist.undo"
+	actionPlaylistMoveDown     ActionID = "playlist.move_down"
+	actionPlaylistMoveUp       ActionID = "playlist.move_up"
+	actionPlaylistListMoveDown ActionID = "playlist.list_move_down"
+	actionPlaylistListMoveUp   ActionID = "playlist.list_move_up"
+	actionPlaylistBack         ActionID = "playlist.back"
 
 	actionCycleSort    ActionID = "library.cycle_sort"
 	actionViewTracks   ActionID = "library.view_tracks"
@@ -394,6 +396,10 @@ var keyBindings = []Binding{
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 39,
 		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistListMoveUp, []string{"K"}, "K", "J/K", "hint_move_playlist", "action_playlist_list_move_up", groupObject, 39,
+		allScopes(scopePlaylistList)),
 
 	// ── Views / panels ──────────────────────────────────────────────────────
 	b(actionViewTracks, []string{"1"}, "1", "1/2/3", "hint_view", "action_view_tracks", groupView, 38,

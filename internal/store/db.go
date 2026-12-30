@@ -194,6 +194,12 @@ func migrate(db *sql.DB) error {
 			CREATE INDEX IF NOT EXISTS idx_track_stats_last
 				ON track_stats(last_played_at DESC);
 		`},
+		{7, `
+			-- Manual playlist ordering: position is rewritten contiguously by
+			-- MovePlaylist.  Existing rows default to 0 so the old
+			-- created_at / rowid order is preserved until the user reorders.
+			ALTER TABLE playlists ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+		`},
 	}
 
 	for _, m := range migrations {

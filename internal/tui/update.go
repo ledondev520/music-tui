@@ -197,6 +197,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Recompute any active list-level filter against the fresh
 			// playlists and clamp the cursor (e.g. after delete).
 			a.refreshPlaylistListFilter(prevPlID)
+			// After a reorder keep the cursor on the moved playlist so
+			// repeated J/K presses continue moving the same entry.  The
+			// cursor is a display index, so map through the active list
+			// filter when one is applied.
+			if msg.focusPlaylistID != "" {
+				a.focusPlaylistInList(msg.focusPlaylistID)
+				a.clampPlaylistCursor()
+			}
 			// Sync the playlist row marquee after any list reload.
 			a.syncPlaylistRowMarquee()
 			// Recompute the right-column width cache after list changes.

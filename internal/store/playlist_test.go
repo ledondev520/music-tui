@@ -862,3 +862,139 @@ func benchPlaylist1000(b *testing.B) (*Store, Playlist) {
 	}
 	return st, pl
 }
+
+func playlistNames(t *testing.T, st *Store) []string {
+	t.Helper()
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(pls))
+	for i, p := range pls {
+		names[i] = p.Name
+	}
+	return names
+}
+
+func TestPlaylistMigrationLegacyOrderPreserved(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a pre-migration-7 database: drop the position column and
+	// re-record migration 7 as pending.
+	if _, err := st.db.Exec(`ALTER TABLE playlists DROP COLUMN position`); err != nil {
+		t.Fatalf("drop position: %v", err)
+	}
+	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version = 7`); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"Alpha", "Bravo", "Charlie"} {
+		if _, err := st.db.Exec(
+			`INSERT INTO playlists(id, name, created_at) VALUES (?, ?, ?)`,
+			fmt.Sprintf("legacy-%d", i), name, 1700000000+i,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(st.db); err != nil {
+		t.Fatalf("re-run migrations: %v", err)
+	}
+	want := []string{"Favorites", "Alpha", "Bravo", "Charlie"}
+	got := playlistNames(t, st)
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("legacy order = %v, want %v", got, want)
+	}
+}
+
+func TestMovePlaylistSwapBoundsAndFavorites(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "move.db")
+	st, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := st.CreatePlaylist("Alpha")
+	_, _ = st.CreatePlaylist("Bravo")
+	c, _ := st.CreatePlaylist("Charlie")
+
+	// Favorites never moves.
+	if err := st.MovePlaylist(FavoritesPlaylistID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Alpha Bravo Charlie]" {
+		t.Fatalf("after favorites move = %v", got)
+	}
+	// First up / last down are no-ops.
+	if err := st.MovePlaylist(a.ID, -1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MovePlaylist(c.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Alpha Bravo Charlie]" {
+		t.Fatalf("after boundary moves = %v", got)
+	}
+	// Move Alpha down twice: Alpha ends up last, order follows each step.
+	if err := st.MovePlaylist(a.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Bravo Alpha Charlie]" {
+		t.Fatalf("after down = %v", got)
+	}
+	if err := st.MovePlaylist(a.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Bravo Charlie Alpha]" {
+		t.Fatalf("after second down = %v", got)
+	}
+	// Move Charlie up twice.
+	if err := st.MovePlaylist(c.ID, -1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Charlie Bravo Alpha]" {
+		t.Fatalf("after up = %v", got)
+	}
+	// Positions among non-favorites are contiguous 0..n-1.
+	rows, err := st.db.Query(`SELECT position FROM playlists WHERE id != ? ORDER BY position`, FavoritesPlaylistID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var pos []int
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			t.Fatal(err)
+		}
+		pos = append(pos, p)
+	}
+	if fmt.Sprint(pos) != "[0 1 2]" {
+		t.Fatalf("positions = %v, want [0 1 2]", pos)
+	}
+	// Unknown ID is a no-op.
+	if err := st.MovePlaylist("missing", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Charlie Bravo Alpha]" {
+		t.Fatalf("after unknown move = %v", got)
+	}
+	// New playlists append after the custom order.
+	d, _ := st.CreatePlaylist("Delta")
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Charlie Bravo Alpha Delta]" {
+		t.Fatalf("after create = %v", got)
+	}
+	_ = d
+	_ = st.Close()
+
+	st2, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st2.Close() }()
+	if got := playlistNames(t, st2); fmt.Sprint(got) != "[Favorites Charlie Bravo Alpha Delta]" {
+		t.Fatalf("reloaded order = %v", got)
+	}
+}

@@ -105,6 +105,16 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			a.ovlScrollRow = 0
 			a.deletePlaylistID = pl.ID
 		}
+	case actionPlaylistListMoveDown, actionPlaylistListMoveUp:
+		pl := a.currentPlaylist()
+		if pl.ID == "" || pl.ID == store.FavoritesPlaylistID {
+			return nil
+		}
+		delta := 1
+		if action == actionPlaylistListMoveUp {
+			delta = -1
+		}
+		return a.cmdMovePlaylist(pl.ID, delta)
 	case actionPause:
 		return a.cmdTogglePause()
 	}

@@ -14,7 +14,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -78,6 +77,8 @@
            │    ❮N❯             New playlist                                            │           
            │    ❮F2❯            Rename playlist                                         │           
            │    ❮d❯             Delete playlist                                         │           
+           │    ❮J❯             Move playlist down                                      │           
+           │    ❮K❯             Move playlist up                                        │           
            │    ❮Esc❯           Back to playlist list                                   │           
            │    ❮a❯             Add or remove track                                     │           
            │    ❮x❯             Remove track                                            │           
@@ -100,7 +101,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

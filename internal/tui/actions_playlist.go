@@ -64,6 +64,22 @@ func (a *App) cmdDeletePlaylist(id string) tea.Cmd {
 	}
 }
 
+// cmdMovePlaylist reorders playlistID by delta positions (negative = up) and
+// reloads the playlist list.  The returned message asks the handler to keep
+// the cursor on the moved playlist so repeated presses continue moving it.
+func (a *App) cmdMovePlaylist(id string, delta int) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{}
+		}
+		if err := a.st.MovePlaylist(id, delta); err != nil {
+			return playlistsLoadedMsg{err: err}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistsLoadedMsg{playlists: pls, err: err, focusPlaylistID: id}
+	}
+}
+
 // cmdRenamePlaylist renames the playlist with id and reloads the list.
 func (a *App) cmdRenamePlaylist(id, name string) tea.Cmd {
 	return func() tea.Msg {

@@ -184,3 +184,23 @@ func (a *App) playlistListIndexOfForID(id string) int {
 	}
 	return -1
 }
+
+// focusPlaylistInList moves listCursor to the display row of playlist id,
+// honouring an active list-level filter.  Unknown IDs leave the cursor
+// untouched.
+func (a *App) focusPlaylistInList(id string) {
+	real := a.playlistListIndexOfForID(id)
+	if real < 0 {
+		return
+	}
+	if a.plListFiltered != nil {
+		for i, idx := range a.plListFiltered {
+			if idx == real {
+				a.listCursor = i
+				return
+			}
+		}
+		return
+	}
+	a.listCursor = real
+}

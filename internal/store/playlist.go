@@ -65,9 +65,18 @@ func (s *Store) CreatePlaylist(name string) (Playlist, error) {
 	h := sha256.Sum256([]byte(key))
 	id := fmt.Sprintf("%x", h[:8]) // 16-char hex
 
+	// New playlists are appended after every existing playlist so a custom
+	// order is never disturbed.
+	var next int
+	if err := s.db.QueryRow(
+		`SELECT COALESCE(MAX(position)+1, 0) FROM playlists WHERE id != ?`,
+		FavoritesPlaylistID,
+	).Scan(&next); err != nil {
+		return Playlist{}, fmt.Errorf("create playlist: next position: %w", err)
+	}
 	_, err := s.db.Exec(
-		`INSERT INTO playlists(id, name, created_at) VALUES (?, ?, ?)`,
-		id, name, now.Unix(),
+		`INSERT INTO playlists(id, name, created_at, position) VALUES (?, ?, ?, ?)`,
+		id, name, now.Unix(), next,
 	)
 	if err != nil {
 		return Playlist{}, fmt.Errorf("create playlist: %w", err)
@@ -75,9 +84,11 @@ func (s *Store) CreatePlaylist(name string) (Playlist, error) {
 	return Playlist{ID: id, Name: name, CreatedAt: now}, nil
 }
 
-// GetPlaylists returns all playlists ordered by creation time (oldest first),
-// breaking ties by insertion order (rowid) so equal-second timestamps keep a
-// stable order across loads.
+// GetPlaylists returns all playlists in display order: the built-in Favorites
+// playlist is always first, then playlists by their manual position
+// (oldest-inserted first when positions tie, which is the case for databases
+// created before migration 7), then creation time and insertion order so
+// equal timestamps keep a stable order across loads.
 // Track counts are included in the same query.
 func (s *Store) GetPlaylists() ([]Playlist, error) {
 	// COUNT(t.id) only counts tracks that still exist in the library, matching
@@ -88,8 +99,9 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 		FROM playlists p
 		LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
 		LEFT JOIN tracks t ON t.id = pt.track_id
-		GROUP BY p.id, p.name, p.created_at
-		ORDER BY p.created_at ASC, p.rowid ASC
+		GROUP BY p.id, p.name, p.created_at, p.position
+		ORDER BY CASE WHEN p.id = 'favorites' THEN 0 ELSE 1 END,
+			p.position ASC, p.created_at ASC, p.rowid ASC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("get playlists: %w", err)
@@ -122,6 +134,73 @@ func (s *Store) DeletePlaylist(id string) error {
 	if _, err := tx.Exec(`DELETE FROM playlists WHERE id = ?`, id); err != nil {
 		_ = tx.Rollback()
 		return fmt.Errorf("delete playlist: %w", err)
+	}
+	return tx.Commit()
+}
+
+// MovePlaylist moves playlistID one position down (delta > 0) or up
+// (delta < 0) among the non-Favorites playlists and rewrites every
+// non-Favorites position contiguously.  Moving the first playlist up, the
+// last playlist down, the built-in Favorites playlist or an unknown ID is a
+// no-op.
+func (s *Store) MovePlaylist(playlistID string, delta int) error {
+	if playlistID == "" || playlistID == FavoritesPlaylistID || delta == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("move playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.Query(`
+		SELECT id FROM playlists
+		WHERE id != ?
+		ORDER BY position ASC, created_at ASC, rowid ASC
+	`, FavoritesPlaylistID)
+	if err != nil {
+		return fmt.Errorf("move playlist query: %w", err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("move playlist scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("move playlist rows: %w", err)
+	}
+	_ = rows.Close()
+
+	from := -1
+	for i, id := range ids {
+		if id == playlistID {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		return nil
+	}
+	to := from + delta
+	if to < 0 || to >= len(ids) {
+		return nil
+	}
+	ids[from], ids[to] = ids[to], ids[from]
+
+	stmt, err := tx.Prepare(`UPDATE playlists SET position = ? WHERE id = ?`)
+	if err != nil {
+		return fmt.Errorf("move playlist prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, id); err != nil {
+			return fmt.Errorf("move playlist update: %w", err)
+		}
 	}
 	return tx.Commit()
 }
