@@ -17,6 +17,11 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		innerH = 1
 	}
 	var sb strings.Builder
+	rows := innerH
+	if rows < 1 {
+		rows = 1
+	}
+	sb.Grow(innerW*rows + 512)
 
 	// ── Header ───────────────────────────────────────────────────────────────
 	searchActive := ctx.ShowSearchBar && a.activeOvl == overlaySearch

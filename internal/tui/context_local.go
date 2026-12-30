@@ -32,6 +32,9 @@ func (a *App) localTrackListCtx() TrackListContext {
 
 		// ── Rendering ────────────────────────────────────────────────────
 		HeaderTitle: func() string {
+			if a.drilldown == nil {
+				return a.staticLibraryHeaderTitle(strWidth(ansiStyled(iconSearch()+" ", yellow, "", true)))
+			}
 			label := T("library_title")
 			if a.drilldown != nil {
 				for i := range a.tracks {
@@ -84,4 +87,37 @@ func (a *App) localTrackListCtx() TrackListContext {
 		EmptyHints: []ActionID{actionSettingsOpen},
 	}
 	return a.cachedLocalCtx
+}
+
+// staticLibraryHeaderTitle returns the styled Local-tab header for the
+// undrilled library view.  The string only depends on the active language,
+// icon set, colour profile and search prompt width, so it is cached on the
+// App between frames; any of those changing invalidates the cache.
+func (a *App) staticLibraryHeaderTitle(promptW int) string {
+	key := libraryHeaderCacheKey{
+		lang:    ActiveLang(),
+		icons:   ActiveIconSet(),
+		profile: profileID(),
+		promptW: promptW,
+	}
+	if a.libraryHeaderCache.key == key && a.libraryHeaderCache.title != "" {
+		return a.libraryHeaderCache.title
+	}
+	title := ansiStyled(iconWithSpace(iconLibrary())+T("library_title"), lavender, "", true)
+	a.libraryHeaderCache = libraryHeaderCache{key: key, title: title}
+	return title
+}
+
+// libraryHeaderCacheKey captures every input of staticLibraryHeaderTitle.
+type libraryHeaderCacheKey struct {
+	lang    Lang
+	icons   iconSet
+	profile int
+	promptW int
+}
+
+// libraryHeaderCache stores the last rendered static library header title.
+type libraryHeaderCache struct {
+	key   libraryHeaderCacheKey
+	title string
 }

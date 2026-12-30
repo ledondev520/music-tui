@@ -46,8 +46,9 @@ type App struct {
 	settingsActive settingsField   // active field in the settings overlay
 
 	// ── Progress bar ─────────────────────────────────────────────────────────
-	progressBar  progress.Model
-	progressFast int8 // 0 unknown, 1 fast writer validated, -1 fallback
+	progressBar        progress.Model
+	progressFast       int8 // 0 unknown, 1 fast writer validated, -1 fallback
+	libraryHeaderCache libraryHeaderCache
 
 	// framePlayback is refreshed once at the start of every render and read by
 	// render helpers, so a single frame takes one player lock snapshot instead
