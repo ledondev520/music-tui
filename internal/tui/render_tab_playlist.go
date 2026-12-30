@@ -344,10 +344,20 @@ func (a *App) renderAddTrackResults(sb *strings.Builder, innerW, maxRows int) {
 			if isSelected {
 				// Use fgColorBold (no trailing reset) so the selection background
 				// fills the entire row, including the checkmark icon column.
-				leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
+				// In Ascii no SGR is emitted (matching ansiStyled's colourless
+				// output, so the panel border direct path stays eligible).
+				if profile == "Ascii" {
+					leftIcon = iconCheck() + " "
+				} else {
+					leftIcon = fgColorBoldBg(iconCheck(), mauve, surface0) + " "
+				}
 			} else {
 				if checkIcon == "" {
-					checkIcon = fgColorBold(iconCheck(), mauve) + " "
+					if profile == "Ascii" {
+						checkIcon = iconCheck() + " "
+					} else {
+						checkIcon = fgColorBold(iconCheck(), mauve) + " "
+					}
 				}
 				leftIcon = checkIcon
 			}

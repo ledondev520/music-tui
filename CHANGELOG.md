@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Add-tracks panel takes the direct border path** — the inline add-tracks result rows no longer emit raw true-colour checkmark SGR in Ascii (matching `ansiStyled` colourless output), so `measurePanelLinesInto` accepts the content and `renderPanelBorder` renders the border directly instead of falling back to lipgloss (`BenchmarkRenderAddTracksPanel`: 698 → 21 allocs/op, ~96.5KB → ~16.8KB/op).
 - **Help binding row builders sized for escapes** — `renderHelpOverlay` reserves the key text and TrueColor SGR overhead up front in each binding row builder so tall help overlays avoid a builder reallocation.
 - **Status-bar chips written with the known profile** — `renderStatusBar` writes its state, retro, chip/8-bit, queue, message and hint chip segments through a local writer that uses the already-resolved TrueColor/Ascii profile instead of calling `writeStyled` per chip.
 - **Footer chips written directly** — `renderFooterChips` resolves the colour profile once and writes the TrueColor key-chip and label segments with `writeStyledOpen`/reset directly (plain for Ascii), avoiding per-chip `writeStyled` dispatch on every overlay frame.
