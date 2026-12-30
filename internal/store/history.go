@@ -177,6 +177,53 @@ func (s *Store) ClearHistory() error {
 	return nil
 }
 
+// PlayHistoryEntry is one play-history row as restored by
+// RestorePlayHistory: the track ID and its original play timestamp.
+type PlayHistoryEntry struct {
+	TrackID  string
+	PlayedAt time.Time
+}
+
+// RestorePlayHistory reinserts history entries with their original
+// timestamps in one transaction.  Existing rows for the same track IDs are
+// replaced so restoring a removal or a clear never duplicates a track.
+// entries are expected newest first; they are inserted oldest first so the
+// auto-increment IDs keep ties in the same display order.  Cumulative
+// track_stats are not modified.
+func (s *Store) RestorePlayHistory(entries []PlayHistoryEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("restore history begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := entries[i]
+		if e.TrackID == "" {
+			continue
+		}
+		if _, err := tx.Exec(`DELETE FROM play_history WHERE track_id = ?`, e.TrackID); err != nil {
+			return fmt.Errorf("restore history delete: %w", err)
+		}
+		var ts int64
+		if !e.PlayedAt.IsZero() {
+			ts = e.PlayedAt.UnixNano()
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO play_history(track_id, played_at) VALUES (?, ?)`,
+			e.TrackID, ts,
+		); err != nil {
+			return fmt.Errorf("restore history insert: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
+
 // HistoryCount returns the number of play-history rows (including rows that
 // point at tracks no longer in the library).
 func (s *Store) HistoryCount() (int, error) {

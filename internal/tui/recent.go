@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // ── Recently played overlay ──────────────────────────────────────────────────
@@ -61,6 +62,115 @@ func (a *App) cmdRemovePlayHistory(trackID string) tea.Cmd {
 		_ = a.st.RemovePlayHistory(trackID)
 		return noopMsg{}
 	}
+}
+
+// historyRestoredMsg reports a completed RestorePlayHistory write.
+type historyRestoredMsg struct{}
+
+// cmdRestorePlayHistory writes entries back into the store with their
+// original timestamps.  The in-memory overlay state is updated immediately by
+// the caller; this command only persists.
+func (a *App) cmdRestorePlayHistory(entries []undoRecentEntry) tea.Cmd {
+	copied := append([]undoRecentEntry(nil), entries...)
+	return func() tea.Msg {
+		if a.st == nil || len(copied) == 0 {
+			return historyRestoredMsg{}
+		}
+		rows := make([]store.PlayHistoryEntry, len(copied))
+		for i := range copied {
+			rows[i] = store.PlayHistoryEntry{TrackID: copied[i].track.ID, PlayedAt: copied[i].playedAt}
+		}
+		_ = a.st.RestorePlayHistory(rows)
+		return historyRestoredMsg{}
+	}
+}
+
+// recentUndoWindow is how long a cleared or removed history can be restored.
+const recentUndoWindow = 5 * time.Second
+
+// recentIDs returns the track IDs currently shown in the history, in order.
+func (a *App) recentIDs() []string {
+	ids := make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		ids[i] = a.recentTracks[i].ID
+	}
+	return ids
+}
+
+func equalRecentIDs(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// undoRecentRestore applies the pending undo snapshot if it is still valid
+// (within the 5-second window and the history is unchanged since the action).
+func (a *App) undoRecentRestore() tea.Cmd {
+	undo := a.undoRecent
+	if undo == nil || time.Now().After(undo.expiresAt) || !equalRecentIDs(a.recentIDs(), undo.expected) {
+		a.undoRecent = nil
+		a.statusMsg = T("undo_expired")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	a.undoRecent = nil
+	if undo.kind == undoRecentClear {
+		tracks := make([]library.Track, len(undo.entries))
+		times := make([]time.Time, len(undo.entries))
+		for i, e := range undo.entries {
+			tracks[i] = e.track
+			times[i] = e.playedAt
+		}
+		a.recentTracks = tracks
+		a.recentTimes = times
+		a.refreshRecentFilter()
+		a.recentCursor = undo.cursor
+		a.clampRecentCursor()
+		a.keepRecentCursorVisible()
+		a.statusMsg = fmt.Sprintf(T("history_restored"), len(tracks))
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdRestorePlayHistory(undo.entries)
+	}
+	// Remove undo: put the entry back at its original index.
+	idx := undo.index
+	if idx < 0 {
+		idx = 0
+	}
+	if idx > len(a.recentTracks) {
+		idx = len(a.recentTracks)
+	}
+	tracks := make([]library.Track, 0, len(a.recentTracks)+1)
+	tracks = append(tracks, a.recentTracks[:idx]...)
+	tracks = append(tracks, undo.entries[0].track)
+	tracks = append(tracks, a.recentTracks[idx:]...)
+	a.recentTracks = tracks
+	times := make([]time.Time, 0, len(a.recentTimes)+1)
+	if len(a.recentTimes) >= idx {
+		times = append(times, a.recentTimes[:idx]...)
+	} else {
+		times = append(times, a.recentTimes...)
+		for len(times) < idx {
+			times = append(times, time.Time{})
+		}
+	}
+	times = append(times, undo.entries[0].playedAt)
+	if idx < len(a.recentTimes) {
+		times = append(times, a.recentTimes[idx:]...)
+	}
+	a.recentTimes = times
+	a.refreshRecentFilter()
+	a.recentCursor = undo.cursor
+	a.clampRecentCursor()
+	a.keepRecentCursorVisible()
+	a.statusMsg = fmt.Sprintf(T("undo_restored"), undo.title)
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return a.cmdRestorePlayHistory(undo.entries)
 }
 
 // historyClearedMsg reports a completed ClearHistory write.
@@ -313,9 +423,24 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		t := a.recentTracks[idx]
+		entry := undoRecentEntry{track: t}
+		if idx < len(a.recentTimes) {
+			entry.playedAt = a.recentTimes[idx]
+		}
+		// Snapshot the entry and the expected post-removal history first.
+		expectedTrack := t
 		a.recentTracks = append(a.recentTracks[:idx], a.recentTracks[idx+1:]...)
 		if idx < len(a.recentTimes) {
 			a.recentTimes = append(a.recentTimes[:idx], a.recentTimes[idx+1:]...)
+		}
+		a.undoRecent = &undoRecent{
+			kind:      undoRecentRemove,
+			entries:   []undoRecentEntry{entry},
+			index:     idx,
+			title:     expectedTrack.DisplayTitle(),
+			expected:  a.recentIDs(),
+			cursor:    a.recentCursor,
+			expiresAt: time.Now().Add(recentUndoWindow),
 		}
 		a.refreshRecentFilter()
 		a.clampRecentCursor()
@@ -327,6 +452,14 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		if len(a.recentTracks) == 0 {
 			return nil
 		}
+		entries := make([]undoRecentEntry, len(a.recentTracks))
+		for i := range a.recentTracks {
+			entries[i].track = a.recentTracks[i]
+			if i < len(a.recentTimes) {
+				entries[i].playedAt = a.recentTimes[i]
+			}
+		}
+		cursor := a.recentCursor
 		a.recentTracks = nil
 		a.recentTimes = nil
 		a.rFiltered = nil
@@ -335,9 +468,18 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.searchInput.Blur()
 		a.recentCursor = 0
 		a.ovlScrollRow = 0
+		a.undoRecent = &undoRecent{
+			kind:      undoRecentClear,
+			entries:   entries,
+			expected:  nil,
+			cursor:    cursor,
+			expiresAt: time.Now().Add(recentUndoWindow),
+		}
 		a.statusMsg = T("history_cleared")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a.cmdClearHistory()
+	case actionReplayUndo:
+		return a.undoRecentRestore()
 	}
 	return nil
 }

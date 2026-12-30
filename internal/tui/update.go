@@ -145,6 +145,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.resetChipState()
 
 		a.currentTrack = msg.track
+		// A successful play changes the history and invalidates any pending
+		// recent clear/remove undo.
+		a.undoRecent = nil
 		// Record a successful play in the recently-played history.
 		recordCmd := a.recordPlayCmd(msg.track)
 		// Position the cursor on the newly playing track.
@@ -405,7 +408,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.syncRowMarquee()
 		return a, a.cmdPlayTrack(pos)
 
-	case noopMsg:
+	case historyRestoredMsg, noopMsg:
 		return a, nil
 
 	case playlistQueuedMsg:

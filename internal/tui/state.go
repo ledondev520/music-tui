@@ -281,6 +281,35 @@ type undoQueueClear struct {
 	expiresAt time.Time
 }
 
+// undoRecentKind identifies which destructive recent-history action the
+// snapshot belongs to.
+type undoRecentKind int
+
+const (
+	undoRecentClear undoRecentKind = iota
+	undoRecentRemove
+)
+
+// undoRecentEntry is one history row captured for undo.
+type undoRecentEntry struct {
+	track    library.Track
+	playedAt time.Time
+}
+
+// undoRecent is the snapshot restored by replay.undo: either the full history
+// before a clear, or the single entry removed at index.  expected holds the
+// track IDs right after the action so the undo only applies while the history
+// is still in that state.
+type undoRecent struct {
+	kind      undoRecentKind
+	entries   []undoRecentEntry
+	index     int
+	title     string
+	expected  []string
+	cursor    int
+	expiresAt time.Time
+}
+
 // RecentState holds the recently-played history shown in the recent overlay.
 // history is loaded from the store when the overlay opens and after a play.
 type RecentState struct {
@@ -288,6 +317,7 @@ type RecentState struct {
 	recentTimes  []time.Time     // latest play time per recentTracks entry (parallel; zero = unknown)
 	recentCursor int             // cursor inside the recent overlay (display index while filtered)
 	recentLoaded bool            // true once history has been fetched
+	undoRecent   *undoRecent     // 5-second undo snapshot for clear/remove
 
 	// Recent overlay search state.  rFiltered holds positions into
 	// recentTracks that pass rQuery; nil means the whole history is shown.

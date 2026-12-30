@@ -448,3 +448,55 @@ func TestRemovePlayHistoryKeepsStats(t *testing.T) {
 		t.Fatalf("recent changed by no-op removes: %+v", recent)
 	}
 }
+
+func TestRestorePlayHistoryPreservesOrderAndTimestamps(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "t2", Path: "/m/2.mp3", Title: "Two"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t1", time.Unix(1000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t2", time.Unix(2000, 0)); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("entries = %+v, %v", entries, err)
+	}
+	if entries[0].Track.ID != "t2" {
+		t.Fatalf("newest = %s, want t2", entries[0].Track.ID)
+	}
+	// Clear then restore in display order (newest first).
+	restore := []PlayHistoryEntry{
+		{TrackID: "t2", PlayedAt: entries[0].PlayedAt},
+		{TrackID: "t1", PlayedAt: entries[1].PlayedAt},
+	}
+	if err := st.ClearHistory(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RestorePlayHistory(restore); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.RecentTrackEntries(0)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("restored = %+v, %v", got, err)
+	}
+	if got[0].Track.ID != "t2" || got[1].Track.ID != "t1" {
+		t.Fatalf("restored order = %s,%s", got[0].Track.ID, got[1].Track.ID)
+	}
+	if got[0].PlayedAt.Unix() != 2000 || got[1].PlayedAt.Unix() != 1000 {
+		t.Fatalf("restored timestamps = %v, %v", got[0].PlayedAt, got[1].PlayedAt)
+	}
+	// Restoring again replaces existing rows instead of duplicating them.
+	if err := st.RestorePlayHistory(restore); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.HistoryCount()
+	if err != nil || n != 2 {
+		t.Fatalf("history count after second restore = %d, %v", n, err)
+	}
+}
