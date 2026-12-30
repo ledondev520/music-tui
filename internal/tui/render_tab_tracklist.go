@@ -36,17 +36,15 @@ func (a *App) renderTabBar() string {
 		}
 		body := ic + sep + t.label
 		if t.id == a.activeTab {
-			mark := styleTabActive.Render(activeMark)
-			parts = append(parts, mark+styleTabActive.Render(body)+styleTabActive.Render(" "))
+			mark := ansiStyled(activeMark, mauve, "", true)
+			parts = append(parts, mark+ansiStyled(body, mauve, "", true)+ansiStyled(" ", mauve, "", true))
 		} else {
-			parts = append(parts, styleTabInactive.Render(inactiveMark+body+" "))
+			parts = append(parts, ansiStyled(inactiveMark+body+" ", overlay0, "", false))
 		}
 	}
 
 	// Pad remaining width so the tab bar spans the full terminal width.
-	return styleTabBar.Width(a.W).Render(
-		joinHorizontalTop(parts...),
-	)
+	return padRight(joinHorizontalTop(parts...), a.W)
 }
 
 // ── Normal body (track list + mini player) ────────────────────────────────────

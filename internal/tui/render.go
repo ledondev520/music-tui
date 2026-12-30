@@ -50,15 +50,6 @@ var (
 	// ── Tab bar ──────────────────────────────────────────────────────────────
 	// Single-line tabs: active tab is bold + underlined; inactive tabs are dim.
 	// No background colour on any tab element — the terminal background shows through.
-	styleTabActive = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(lipgloss.Color(mauve))
-
-	styleTabInactive = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay0))
-
-	styleTabBar = lipgloss.NewStyle()
-
 	// ── Panels ───────────────────────────────────────────────────────────────
 	stylePanelBorder = lipgloss.NewStyle().
 				Border(lipgloss.RoundedBorder()).
@@ -151,22 +142,6 @@ var (
 
 	// ── Status bar ───────────────────────────────────────────────────────────
 	// No background on the line itself — only chips have backgrounds.
-	styleStatusLine = lipgloss.NewStyle().
-			Foreground(lipgloss.Color(overlay0))
-
-	styleStatusKey = lipgloss.NewStyle().
-			Background(lipgloss.Color(surface0)).
-			Foreground(lipgloss.Color(subtext1)).
-			Bold(true)
-
-	styleStatusHintLabel = lipgloss.NewStyle().
-				Foreground(lipgloss.Color(overlay0))
-
-	styleStatusState = lipgloss.NewStyle().
-				Background(lipgloss.Color(surface0)).
-				Foreground(lipgloss.Color(blue)).
-				Bold(true)
-
 	// ── Overlays ─────────────────────────────────────────────────────────────
 	// styleOverlayBox uses only a border and padding — no background fill.
 	// Setting a background colour inside a terminal that already has its own
@@ -206,6 +181,100 @@ var (
 				Foreground(lipgloss.Color(yellow)).
 				Bold(true)
 )
+
+// ansiStyled renders a single-line, known-safe string with a foreground
+// and/or background hex colour and optional bold using the same 24-bit SGR
+// sequence lipgloss.Style.Render emits in TrueColor mode, without lipgloss'
+// per-call style parsing, line splitting and wrapping.  When lipgloss would
+// not emit colour (Ascii profile) it returns s unchanged.
+func ansiStyled(s, fg, bg string, bold bool) string {
+	if fg == "" && bg == "" && !bold {
+		return s
+	}
+	name := lipgloss.ColorProfile().Name()
+	if name == "Ascii" {
+		return s
+	}
+	if name != "TrueColor" {
+		// ANSI256/ANSI profiles need lipgloss' colour quantisation; rare in
+		// practice and not worth reimplementing, so defer to lipgloss.
+		st := lipgloss.NewStyle()
+		if fg != "" {
+			st = st.Foreground(lipgloss.Color(fg))
+		}
+		if bg != "" {
+			st = st.Background(lipgloss.Color(bg))
+		}
+		if bold {
+			st = st.Bold(true)
+		}
+		return st.Render(s)
+	}
+	var b strings.Builder
+	b.Grow(len(s) + 48)
+	b.WriteString("\x1b[")
+	first := true
+	sep := func() {
+		if !first {
+			b.WriteByte(';')
+		}
+		first = false
+	}
+	if bold {
+		sep()
+		b.WriteByte('1')
+	}
+	if fg != "" {
+		sep()
+		writeHexColor(&b, "38;2;", fg)
+	}
+	if bg != "" {
+		sep()
+		writeHexColor(&b, "48;2;", bg)
+	}
+	b.WriteByte('m')
+	b.WriteString(s)
+	b.WriteString("\x1b[0m")
+	return b.String()
+}
+
+// writeHexColor writes a 24-bit SGR colour component list for a "#RRGGBB"
+// string.  It mirrors the arithmetic lipgloss/termenv use (go-colorful Hex
+// stores v*(1/255) and RGBColor.Sequence truncates f*255 back to uint8) so
+// the emitted bytes match Style.Render exactly, including the off-by-one
+// truncation some channels exhibit.
+func writeHexColor(b *strings.Builder, prefix, hex string) {
+	c := strings.TrimPrefix(hex, "#")
+	if len(c) != 6 {
+		c = "ffffff"
+	}
+	b.WriteString(prefix)
+	for i := 0; i < 3; i++ {
+		if i > 0 {
+			b.WriteByte(';')
+		}
+		v := hexPair(c[i*2 : i*2+2])
+		f := float64(v) * (1.0 / 255.0)
+		writeUint8(b, uint8(f*255))
+	}
+}
+
+func hexPair(s string) int {
+	v := 0
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		v <<= 4
+		switch {
+		case ch >= '0' && ch <= '9':
+			v += int(ch - '0')
+		case ch >= 'a' && ch <= 'f':
+			v += int(ch-'a') + 10
+		case ch >= 'A' && ch <= 'F':
+			v += int(ch-'A') + 10
+		}
+	}
+	return v
+}
 
 // ── Top-level render ──────────────────────────────────────────────────────────
 

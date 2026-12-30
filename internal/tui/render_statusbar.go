@@ -48,34 +48,34 @@ func (a *App) renderStatusBar() string {
 		if a.scanTotal > 0 {
 			text = fmt.Sprintf(T("scanning_progress"), a.scanDone, a.scanTotal)
 		}
-		return styleStatusLine.Render("  " + iconSpinner() + "  " + text)
+		return ansiStyled("  "+iconSpinner()+"  "+text, overlay0, "", false)
 	}
 	// During a track change the player briefly passes through Stopped; the
 	// display state hides that flash and is shared with the hint template.
 	displayState := a.playbackDisplayState()
 
-	stateChipStr := styleStatusState.Render(stateLabel(displayState))
+	stateChipStr := ansiStyled(stateLabel(displayState), blue, surface0, true)
 
 	var retroChip string
 	if a.retroIdx > 0 {
-		retroChip = "  " + styleStatusState.Render(" "+retroLabel(a.retroIdx)+" ")
+		retroChip = "  " + ansiStyled(" "+retroLabel(a.retroIdx)+" ", blue, surface0, true)
 	}
 
 	var chipChip string
 	switch {
 	case a.chipConverting:
-		chipChip = "  " + styleStatusState.Render(T("chip_converting"))
+		chipChip = "  " + ansiStyled(T("chip_converting"), blue, surface0, true)
 	case a.chipBusy && a.chipMode:
-		chipChip = "  " + styleStatusState.Render(T("chip_switching"))
+		chipChip = "  " + ansiStyled(T("chip_switching"), blue, surface0, true)
 	case a.chipBusy:
-		chipChip = "  " + styleStatusState.Render(T("chip_busy"))
+		chipChip = "  " + ansiStyled(T("chip_busy"), blue, surface0, true)
 	case a.chipMode:
-		chipChip = "  " + styleStatusState.Render(T("chip_active"))
+		chipChip = "  " + ansiStyled(T("chip_active"), blue, surface0, true)
 	}
 
 	var queueChip string
 	if len(a.ids) > 0 {
-		queueChip = "  " + styleStatusState.Render(" "+fmt.Sprintf(T("queue_count"), len(a.ids))+" ")
+		queueChip = "  " + ansiStyled(" "+fmt.Sprintf(T("queue_count"), len(a.ids))+" ", blue, surface0, true)
 	}
 
 	// Hints are generated once; pinned chips define the width that must be
@@ -98,7 +98,7 @@ func (a *App) renderStatusBar() string {
 			if strWidth(msgText) > maxMsgW {
 				msgText = truncate(msgText, maxMsgW)
 			}
-			msgChip = " " + styleStatusState.Render(" "+msgText+" ")
+			msgChip = " " + ansiStyled(" "+msgText+" ", blue, surface0, true)
 		}
 	}
 	prefix := " " + stateChipStr + retroChip + chipChip + queueChip + msgChip + "  "
@@ -122,10 +122,10 @@ func (a *App) renderStatusBar() string {
 
 	var sb strings.Builder
 	for _, h := range kept {
-		sb.WriteString(styleStatusKey.Render(" "+h.key+" ") +
-			styleStatusHintLabel.Render(" "+h.label+" "))
+		sb.WriteString(ansiStyled(" "+h.key+" ", subtext1, surface0, true) +
+			ansiStyled(" "+h.label+" ", overlay0, "", false))
 	}
 
 	line := prefix + sb.String()
-	return styleStatusLine.Render(line)
+	return ansiStyled(line, overlay0, "", false)
 }
