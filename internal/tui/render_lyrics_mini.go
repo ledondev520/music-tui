@@ -69,8 +69,13 @@ func (a *App) buildMiniLyricsContent(w, h int) string {
 	title := tb.String()
 
 	metaAvail := w - 2
-	metaText := a.mqMeta.RenderCentered(metaAvail)
-	meta := centerLines(metaText, 0, subtext0, false)
+	var mb strings.Builder
+	if !writeMarqueeCentered(&mb, a.mqMeta, metaAvail, 0, subtext0) {
+		var lb strings.Builder
+		a.mqMeta.WriteCentered(&lb, metaAvail)
+		mb.WriteString(centerLines(lb.String(), 0, subtext0, false))
+	}
+	meta := mb.String()
 
 	// Progress
 	pos := a.framePlayback.position

@@ -61,8 +61,12 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 
 	metaAvail := w - 2
 	var mb strings.Builder
-	a.mqMeta.WriteCentered(&mb, metaAvail)
-	meta := centerLines(mb.String(), 0, subtext0, false)
+	if !writeMarqueeCentered(&mb, a.mqMeta, metaAvail, 0, subtext0) {
+		var lb strings.Builder
+		a.mqMeta.WriteCentered(&lb, metaAvail)
+		mb.WriteString(centerLines(lb.String(), 0, subtext0, false))
+	}
+	meta := mb.String()
 
 	// Current lyric line — truncated to the panel width so a long line can
 	// never stretch or misalign the mini player layout.

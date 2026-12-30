@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Marquee meta rows written in place** — `writeMarqueeCentered` emits the inner-centred style segment and outer-centring padding directly into the row builder instead of round-tripping through `WriteCentered` → `centerLines` (`BenchmarkViewNormal10K`: 29 → 28 allocs/op; `BenchmarkViewFullscreen10K`: 31 → 30 allocs/op).
 - **Centred gradient titles written in place** — `writeCenteredGradientText` (backed by the extracted `writeGradientRunes`) appends the smooth title gradient and its centring padding straight into the caller's builder (`BenchmarkViewNormal10K`: 30 → 29 allocs/op; `BenchmarkViewFullscreen10K`: 31 → 30 allocs/op).
 - **Template-driven track-count header** — `renderSharedTrackList` formats the "N tracks" / "N/M tracks" annotation by splitting the localized template and writing integers directly instead of `fmt.Sprintf` per frame (`BenchmarkViewNormal10K`: 31 → 30 allocs/op).
 - **Single-pass block centring** — `centerBlock` applies horizontal and vertical padding in one pre-sized builder instead of building the block twice (`BenchmarkRenderQueueOverlay200`: 40 → 39 allocs/op, ~28.0KB → ~21.9KB/op; `BenchmarkRenderSettingsOverlay`: 49 → 48 allocs/op, ~25.9KB → ~20.5KB/op).

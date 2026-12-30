@@ -63,11 +63,19 @@ func (a *App) buildFullPlayerContent(w, h int) string {
 	writeCenteredGradientText(&tb, a.mqTitle.FittedWindow(avail), avail)
 	title := tb.String()
 	var lb strings.Builder
-	a.mqArtist.WriteCentered(&lb, avail)
-	artist := centerLines(lb.String(), w, subtext0, false)
+	if !writeMarqueeCentered(&lb, a.mqArtist, avail, w, subtext0) {
+		var rb strings.Builder
+		a.mqArtist.WriteCentered(&rb, avail)
+		lb.WriteString(centerLines(rb.String(), w, subtext0, false))
+	}
+	artist := lb.String()
 	lb.Reset()
-	a.mqAlbum.WriteCentered(&lb, avail)
-	album := centerLines(lb.String(), w, overlay1, false)
+	if !writeMarqueeCentered(&lb, a.mqAlbum, avail, w, overlay1) {
+		var rb strings.Builder
+		a.mqAlbum.WriteCentered(&rb, avail)
+		lb.WriteString(centerLines(rb.String(), w, overlay1, false))
+	}
+	album := lb.String()
 
 	// Progress bar + time (single line each)
 	pos := a.framePlayback.position

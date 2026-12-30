@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -238,4 +239,63 @@ func colSlice(s string, start, width int) string {
 		result += padRight("", width-col)
 	}
 	return result
+}
+
+// writeMarqueeCentered appends a centred marquee row to sb, matching
+// writeCenterLines(sb, m.WriteCentered(innerW), outerW, fg, false).
+// It returns false when the generic path must be used (quantised profiles,
+// overflowing or empty marquees, tabs/CRs, or target width narrower than
+// the text).
+func writeMarqueeCentered(sb *strings.Builder, m *Marquee, innerW, outerW int, fg string) bool {
+	if innerW < 0 {
+		innerW = 0
+	}
+	if m.text == "" || strings.ContainsAny(m.text, "\t\r") {
+		return false
+	}
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		return false
+	}
+	if m.textW > innerW {
+		return false
+	}
+	targetW := outerW
+	if targetW <= 0 {
+		targetW = innerW
+	}
+	if targetW < innerW {
+		return false
+	}
+	// WriteCentered pads the text to innerW (left gets the floor half); the
+	// styled segment is that inner line; centerLines then centres the whole
+	// inner line within targetW with unstyled outer padding (right gets the
+	// ceil half of the outer surplus).
+	innerPad := innerW - m.textW
+	innerLeft := innerPad / 2
+	innerRight := innerPad - innerLeft
+	outerPad := targetW - innerPad - m.textW
+	outerLeft := outerPad / 2
+	outerRight := outerPad - outerLeft
+	if outerLeft > 0 {
+		writeSpaces(sb, outerLeft)
+	}
+	styled := profile == "TrueColor" && fg != ""
+	if styled {
+		writeStyledOpen(sb, fg, "", false)
+	}
+	if innerLeft > 0 {
+		writeSpaces(sb, innerLeft)
+	}
+	sb.WriteString(m.text)
+	if innerRight > 0 {
+		writeSpaces(sb, innerRight)
+	}
+	if styled {
+		sb.WriteString("\x1b[0m")
+	}
+	if outerRight > 0 {
+		writeSpaces(sb, outerRight)
+	}
+	return true
 }
