@@ -7,6 +7,38 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// searchFilterChip returns the header chip showing the active search filter
+// followed by the clear-filter chip.  For TrueColor and Ascii with the
+// common single-%s template it writes the styled pieces into one small
+// builder; other cases keep the legacy ansiStyled concatenation.
+func (a *App) searchFilterChip(q string) string {
+	profile := lipgloss.ColorProfile().Name()
+	tmpl := T("search_filter_active")
+	idx := strings.Index(tmpl, "%s")
+	if (profile != "TrueColor" && profile != "Ascii") || idx < 0 ||
+		strings.Count(tmpl, "%") != 1 {
+		return ansiStyled("  "+fmt.Sprintf(tmpl, q), yellow, "", true) +
+			" " + a.renderChip(actionClearFilter)
+	}
+	pre := tmpl[:idx]
+	suf := tmpl[idx+2:]
+	var b strings.Builder
+	b.Grow(len(pre) + len(q) + len(suf) + 96)
+	if profile == "TrueColor" {
+		writeStyledOpen(&b, yellow, "", true)
+	}
+	b.WriteString("  ")
+	b.WriteString(pre)
+	b.WriteString(q)
+	b.WriteString(suf)
+	if profile == "TrueColor" {
+		b.WriteString("\x1b[0m")
+	}
+	b.WriteByte(' ')
+	b.WriteString(a.renderChip(actionClearFilter))
+	return b.String()
+}
+
 // renderSharedTrackList renders a track-list panel using the supplied
 // TrackListContext.  It produces the full bordered panel (header + divider +
 // rows) at the given dimensions and is the single source of truth for track-
@@ -52,8 +84,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		var filterChip string
 		if ctx.ShowSearchBar && a.activeOvl != overlaySearch {
 			if q := strings.TrimSpace(a.searchInput.Value()); q != "" {
-				filterChip = ansiStyled("  "+fmt.Sprintf(T("search_filter_active"), q), yellow, "", true) +
-					" " + a.renderChip(actionClearFilter)
+				filterChip = a.searchFilterChip(q)
 			}
 		}
 

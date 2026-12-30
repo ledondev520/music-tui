@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Active search-filter chip written directly** — `renderSharedTrackList` builds the "Search: query" annotation plus clear-filter chip in one builder for TrueColor and Ascii when the localized template has a single `%s` placeholder, avoiding `fmt.Sprintf` and `ansiStyled` concatenation per frame.
 - **Overlay boxes centred with known geometry** — `renderOverlayBoxSized` reports the rendered box width and `renderScrollableOverlayLazy` pads the box lines straight into the final frame via `centerBoxDirect` when the box fits `a.W`, avoiding the second ANSI width scan and rebuild in `centerBlock` (`BenchmarkRenderSettingsOverlay`: ~20KB → ~16.8KB/op; queue overlay ~21.9KB → ~18.6KB/op).
 - **Add-to-playlist picker rows hoisted and written directly** — the picker hoists its profile name, cursor/blank prefixes and their widths out of the per-row closure, and writes the TrueColor selected/unselected segments with `writeStyledOpen`/reset directly.
 - **Dialog overlay titles and body rows written directly** — queue, delete-playlist confirm and add-to-playlist overlays share `writeOverlayTitleRow`/`writeOverlayBodyRow` to emit their styled title and body rows without `ansiStyled` concatenation on TrueColor and Ascii profiles.
