@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,6 +14,7 @@ import (
 // recentLoadedMsg carries the recent-play history fetched from the store.
 type recentLoadedMsg struct {
 	tracks []library.Track
+	times  []time.Time
 	err    error
 }
 
@@ -22,8 +24,17 @@ func (a *App) cmdLoadRecent() tea.Cmd {
 		if a.st == nil {
 			return recentLoadedMsg{}
 		}
-		tracks, err := a.st.RecentTracks(0)
-		return recentLoadedMsg{tracks: tracks, err: err}
+		entries, err := a.st.RecentTrackEntries(0)
+		if err != nil {
+			return recentLoadedMsg{err: err}
+		}
+		tracks := make([]library.Track, len(entries))
+		times := make([]time.Time, len(entries))
+		for i := range entries {
+			tracks[i] = entries[i].Track
+			times[i] = entries[i].PlayedAt
+		}
+		return recentLoadedMsg{tracks: tracks, times: times}
 	}
 }
 
@@ -135,6 +146,7 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		a.recentTracks = nil
+		a.recentTimes = nil
 		a.recentCursor = 0
 		a.ovlScrollRow = 0
 		a.statusMsg = T("history_cleared")
@@ -166,4 +178,38 @@ func (a *App) recordPlayCmd(track *library.Track) tea.Cmd {
 		return nil
 	}
 	return a.cmdRecordPlay(track.ID)
+}
+
+// recentPlayedAt returns the stored latest play time for the recent overlay
+// entry at index i, or the zero time when unknown.
+func recentPlayedAt(a *App, i int) time.Time {
+	if i < 0 || i >= len(a.recentTimes) {
+		return time.Time{}
+	}
+	return a.recentTimes[i]
+}
+
+// formatRelativePlayedAt renders a lightweight relative timestamp for the
+// recently-played list.  A zero time yields "" so callers omit the column.
+func formatRelativePlayedAt(at, now time.Time, _ Lang) string {
+	if at.IsZero() {
+		return ""
+	}
+	d := now.Sub(at)
+	if d < time.Minute {
+		return T("relative_just_now")
+	}
+	if d < time.Hour {
+		return fmt.Sprintf(T("relative_minutes_ago"), int(d/time.Minute))
+	}
+	if d < 24*time.Hour {
+		return fmt.Sprintf(T("relative_hours_ago"), int(d/time.Hour))
+	}
+	if d < 48*time.Hour {
+		return T("relative_yesterday")
+	}
+	if d < 7*24*time.Hour {
+		return fmt.Sprintf(T("relative_days_ago"), int(d/(24*time.Hour)))
+	}
+	return at.Format("2006-01-02")
 }

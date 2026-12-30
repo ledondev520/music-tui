@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -965,6 +966,22 @@ func (a *App) renderRecentOverlay() string {
 	titleRows := []string{recentTitle, div}
 
 	total := len(a.recentTracks)
+	now := time.Now()
+	// Relative play times per visible-position row; the widest label sets the
+	// right-aligned time column so rows line up.  Zero times render nothing.
+	var timeLabels []string
+	timeColW := 0
+	if total > 0 {
+		timeLabels = make([]string, total)
+		lang := ActiveLang()
+		for i := 0; i < total; i++ {
+			labels := formatRelativePlayedAt(recentPlayedAt(a, i), now, lang)
+			timeLabels[i] = labels
+			if w := strWidth(labels); w > timeColW {
+				timeColW = w
+			}
+		}
+	}
 	rowAt := func(i int) string {
 		if total == 0 {
 			return centerEmptyLines([]string{T("recent_empty")}, innerW, 1)
@@ -981,6 +998,20 @@ func (a *App) renderRecentOverlay() string {
 				numW = iw
 			}
 		}
+		timeLabel := ""
+		if i < len(timeLabels) {
+			timeLabel = timeLabels[i]
+		}
+		timeW := 0
+		if timeColW > 0 {
+			// Reserve the aligned column plus a two-space gap, but never let
+			// it squeeze the title/artist below a minimal readable width.
+			timeW = timeColW + 2
+			if numW+2+timeW+4 > innerW {
+				timeLabel = ""
+				timeW = 0
+			}
+		}
 		titleW := strWidth(title)
 		artistW := strWidth(artist)
 		textW := titleW
@@ -988,6 +1019,9 @@ func (a *App) renderRecentOverlay() string {
 			textW += 3 + artistW
 		}
 		rowW := numW + 2 + textW
+		if timeW > 0 {
+			rowW += timeW
+		}
 		selected := i == a.recentCursor
 		fg, bg := subtext0, ""
 		if selected {
@@ -1010,7 +1044,15 @@ func (a *App) renderRecentOverlay() string {
 				b.WriteString(" · ")
 				b.WriteString(artist)
 			}
-			if pad := innerW - rowW; pad > 0 {
+			if timeW > 0 {
+				if pad := innerW - rowW; pad > 0 {
+					writeSpaces(b, pad)
+				}
+				if gap := timeColW - strWidth(timeLabel); gap > 0 {
+					writeSpaces(b, gap)
+				}
+				b.WriteString(timeLabel)
+			} else if pad := innerW - rowW; pad > 0 {
 				writeSpaces(b, pad)
 			}
 		}

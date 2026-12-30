@@ -48,17 +48,38 @@ func (s *Store) RecordPlayAt(trackID string, at time.Time) error {
 	return tx.Commit()
 }
 
+// RecentEntry pairs a recently played track with the time of its latest play.
+type RecentEntry struct {
+	Track    library.Track
+	PlayedAt time.Time
+}
+
 // RecentTracks returns up to limit most recently played tracks, newest first.
 // Tracks that no longer exist in the library are skipped via the JOIN.
 // limit <= 0 returns up to PlayHistoryLimit tracks.
 func (s *Store) RecentTracks(limit int) ([]library.Track, error) {
+	entries, err := s.RecentTrackEntries(limit)
+	if err != nil {
+		return nil, err
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	return tracks, nil
+}
+
+// RecentTrackEntries is RecentTracks with each track's latest play time.
+// Entries whose history row carries no timestamp (played_at <= 0) report a
+// zero PlayedAt.
+func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 	if limit <= 0 {
 		limit = PlayHistoryLimit
 	}
 	rows, err := s.db.Query(`
 		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
 		       t.year, t.track_number, t.genre, t.comment,
-		       t.duration_ms, t.cover_path, t.format
+		       t.duration_ms, t.cover_path, t.format, MAX(ph.played_at)
 		FROM play_history ph
 		INNER JOIN tracks t ON t.id = ph.track_id
 		GROUP BY ph.track_id
@@ -70,21 +91,25 @@ func (s *Store) RecentTracks(limit int) ([]library.Track, error) {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var tracks []library.Track
+	var entries []RecentEntry
 	for rows.Next() {
 		var t library.Track
-		var durationMs int64
+		var durationMs, playedNs int64
 		if err := rows.Scan(
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
-			&durationMs, &t.CoverPath, &t.FileFormat,
+			&durationMs, &t.CoverPath, &t.FileFormat, &playedNs,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent track: %w", err)
 		}
 		t.Duration = time.Duration(durationMs) * time.Millisecond
-		tracks = append(tracks, t)
+		var playedAt time.Time
+		if playedNs > 0 {
+			playedAt = time.Unix(0, playedNs)
+		}
+		entries = append(entries, RecentEntry{Track: t, PlayedAt: playedAt})
 	}
-	return tracks, rows.Err()
+	return entries, rows.Err()
 }
 
 // ClearHistory removes every play-history row.  Tracks, playlists and

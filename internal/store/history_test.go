@@ -210,3 +210,50 @@ func TestClearHistory(t *testing.T) {
 		t.Fatalf("recent after re-record = %v, want [a]", got)
 	}
 }
+
+func TestRecentTrackEntriesReturnsPlayedAt(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, id := range []string{"a", "b"} {
+		seedTrack(t, st, id, "Track "+id)
+	}
+	base := time.Unix(9000, 0)
+	if err := st.RecordPlayAt("a", base); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", base.Add(30*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Track.ID != "b" || entries[1].Track.ID != "a" {
+		t.Fatalf("entries = %+v", entries)
+	}
+	if !entries[0].PlayedAt.Equal(base.Add(30 * time.Second)) {
+		t.Errorf("b PlayedAt = %v", entries[0].PlayedAt)
+	}
+	if !entries[1].PlayedAt.Equal(base) {
+		t.Errorf("a PlayedAt = %v", entries[1].PlayedAt)
+	}
+	// RecentTracks stays equivalent to the entry tracks.
+	tracks, err := st.RecentTracks(0)
+	if err != nil || len(tracks) != 2 || tracks[0].ID != entries[0].Track.ID {
+		t.Fatalf("RecentTracks = %v err %v", tracks, err)
+	}
+}
+
+func TestRecentTrackEntriesZeroTimestamp(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	if err := st.RecordPlayAt("a", time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || !entries[0].PlayedAt.IsZero() {
+		t.Fatalf("entries = %+v, want one zero-time entry", entries)
+	}
+}

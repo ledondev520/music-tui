@@ -318,6 +318,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		a.recentTracks = msg.tracks
+		a.recentTimes = msg.times
 		a.recentLoaded = true
 		a.clampRecentCursor()
 		if a.activeOvl == overlayRecent {

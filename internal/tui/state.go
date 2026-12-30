@@ -239,6 +239,7 @@ type QueueState struct {
 // history is loaded from the store when the overlay opens and after a play.
 type RecentState struct {
 	recentTracks []library.Track // recent tracks, newest first
+	recentTimes  []time.Time     // latest play time per recentTracks entry (parallel; zero = unknown)
 	recentCursor int             // cursor inside the recent overlay
 	recentLoaded bool            // true once history has been fetched
 }
