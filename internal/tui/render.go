@@ -210,6 +210,8 @@ func centerLines(s string, w int, fg string, bold bool) string {
 	if strings.ContainsAny(s, "\t\r") {
 		return lipglossCenterFallback(s, w, fg, bold)
 	}
+	var wbuf [64]int
+	nW := 0
 	widest := 0
 	nLines := 1
 	for start := 0; ; {
@@ -219,7 +221,12 @@ func centerLines(s string, w int, fg string, bold bool) string {
 			ln = s[start : start+end]
 			nLines++
 		}
-		if lw := strWidth(ln); lw > widest {
+		lw := strWidth(ln)
+		if nW < len(wbuf) {
+			wbuf[nW] = lw
+			nW++
+		}
+		if lw > widest {
 			widest = lw
 		}
 		if end < 0 {
@@ -236,6 +243,7 @@ func centerLines(s string, w int, fg string, bold bool) string {
 	}
 	var sb strings.Builder
 	sb.Grow(len(s) + target*nLines + 20*nLines)
+	idx := 0
 	for start := 0; ; {
 		end := strings.IndexByte(s[start:], '\n')
 		ln := s[start:]
@@ -245,7 +253,13 @@ func centerLines(s string, w int, fg string, bold bool) string {
 		if start > 0 {
 			sb.WriteByte('\n')
 		}
-		lw := strWidth(ln)
+		lw := 0
+		if idx < nW {
+			lw = wbuf[idx]
+		} else {
+			lw = strWidth(ln)
+		}
+		idx++
 		left := (target - lw) / 2
 		right := target - lw - left
 		if left > 0 {
@@ -550,16 +564,6 @@ func splitLines(s string) []string {
 	return strings.Split(s, "\n")
 }
 
-func widestLine(lines []string) int {
-	w := 0
-	for _, ln := range lines {
-		if lw := strWidth(ln); lw > w {
-			w = lw
-		}
-	}
-	return w
-}
-
 // joinHorizontalTop joins blocks side by side, top-aligned, padding each
 // block's lines to the block's widest line and shorter blocks with blank
 // lines at the bottom (mirrors lipgloss.JoinHorizontal(lipgloss.Top, ...)).
@@ -598,10 +602,27 @@ func joinHorizontalTop(blocks ...string) string {
 	}
 	rows := make([][]string, len(blocks))
 	widths := make([]int, len(blocks))
+	offsets := make([]int, len(blocks))
+	// Reuse the line widths measured for the block width in the write pass.
+	// Widths live in a stack buffer; unusually tall inputs re-measure.
+	var wbuf [256]int
+	nW := 0
 	height := 0
 	for i, b := range blocks {
 		rows[i] = splitLines(b)
-		widths[i] = widestLine(rows[i])
+		offsets[i] = nW
+		w := 0
+		for _, ln := range rows[i] {
+			v := strWidth(ln)
+			if nW < len(wbuf) {
+				wbuf[nW] = v
+				nW++
+			}
+			if v > w {
+				w = v
+			}
+		}
+		widths[i] = w
 		if len(rows[i]) > height {
 			height = len(rows[i])
 		}
@@ -623,7 +644,13 @@ func joinHorizontalTop(blocks ...string) string {
 			}
 			line := lines[r]
 			sb.WriteString(line)
-			if pad := widths[i] - strWidth(line); pad > 0 {
+			lw := 0
+			if offsets[i]+r < nW && offsets[i]+len(lines) <= nW {
+				lw = wbuf[offsets[i]+r]
+			} else {
+				lw = strWidth(line)
+			}
+			if pad := widths[i] - lw; pad > 0 {
 				sb.WriteString(strings.Repeat(" ", pad))
 			}
 		}
@@ -641,6 +668,8 @@ func joinVertical(center bool, blocks ...string) string {
 	if len(blocks) == 1 {
 		return blocks[0]
 	}
+	var wbuf [128]int
+	nW := 0
 	widest := 0
 	nLines := 0
 	total := 0
@@ -653,8 +682,13 @@ func joinVertical(center bool, blocks ...string) string {
 			if end >= 0 {
 				line = b[start : start+end]
 			}
-			if w := strWidth(line); w > widest {
-				widest = w
+			lw := strWidth(line)
+			if nW < len(wbuf) {
+				wbuf[nW] = lw
+				nW++
+			}
+			if lw > widest {
+				widest = lw
 			}
 			if end < 0 {
 				break
@@ -665,6 +699,7 @@ func joinVertical(center bool, blocks ...string) string {
 	var sb strings.Builder
 	sb.Grow(total + (widest+1)*nLines)
 	first := true
+	idx := 0
 	for _, b := range blocks {
 		for start := 0; ; {
 			end := strings.IndexByte(b[start:], '\n')
@@ -676,7 +711,14 @@ func joinVertical(center bool, blocks ...string) string {
 				sb.WriteByte('\n')
 			}
 			first = false
-			w := widest - strWidth(line)
+			lw := 0
+			if idx < nW {
+				lw = wbuf[idx]
+			} else {
+				lw = strWidth(line)
+			}
+			idx++
+			w := widest - lw
 			if w <= 0 {
 				sb.WriteString(line)
 			} else if center {
@@ -1198,6 +1240,8 @@ func sgrLeavesStyle(params string) bool {
 // spaces directly, skipping lipgloss' per-line ansi.StringWidth pass and
 // whitespace style allocations.
 func centerBlock(content string, w, h int) string {
+	var wbuf [128]int
+	nW := 0
 	widest := 0
 	nLines := 1
 	for start := 0; ; {
@@ -1207,7 +1251,12 @@ func centerBlock(content string, w, h int) string {
 			ln = content[start : start+end]
 			nLines++
 		}
-		if lw := strWidth(ln); lw > widest {
+		lw := strWidth(ln)
+		if nW < len(wbuf) {
+			wbuf[nW] = lw
+			nW++
+		}
+		if lw > widest {
 			widest = lw
 		}
 		if end < 0 {
@@ -1221,6 +1270,7 @@ func centerBlock(content string, w, h int) string {
 		placedW = w
 		var b strings.Builder
 		b.Grow(len(content) + w*nLines)
+		idx := 0
 		for start := 0; ; {
 			end := strings.IndexByte(content[start:], '\n')
 			ln := content[start:]
@@ -1230,9 +1280,16 @@ func centerBlock(content string, w, h int) string {
 			if start > 0 {
 				b.WriteByte('\n')
 			}
+			lw := 0
+			if idx < nW {
+				lw = wbuf[idx]
+			} else {
+				lw = strWidth(ln)
+			}
+			idx++
 			// lipgloss: totalGap = gap + (widest - lineWidth) = w - lineWidth,
 			// split = round(totalGap/2) goes right, the rest goes left.
-			total := w - strWidth(ln)
+			total := w - lw
 			right := (total + 1) / 2
 			left := total - right
 			if left > 0 {
