@@ -222,6 +222,9 @@ func colSlice(s string, start, width int) string {
 	// Phase 2: collect `width` display columns.
 	col = 0
 	var sb strings.Builder
+	if width > 0 {
+		sb.Grow(width * 4)
+	}
 	for col < width && len(rest) > 0 {
 		cluster, w := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
 		if col+w > width {
@@ -232,13 +235,13 @@ func colSlice(s string, start, width int) string {
 		rest = rest[len(cluster):]
 	}
 
-	result := sb.String()
 	// Pad if we collected fewer columns than requested (e.g. a double-wide
-	// cluster would overflow the remaining slot).
+	// cluster would overflow the remaining slot).  Write the padding straight
+	// into the builder instead of concatenating a padded copy.
 	if col < width {
-		result += padRight("", width-col)
+		writeSpaces(&sb, width-col)
 	}
-	return result
+	return sb.String()
 }
 
 // writeMarqueeCentered appends a centred marquee row to sb, matching
