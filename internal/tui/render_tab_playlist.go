@@ -426,25 +426,19 @@ func playlistListCols(innerW, leftFixW, maxColW int) (midAvail, rightColW int) {
 // writeOpenFgHex writes a foreground-only 24-bit SGR prefix matching
 // fgColor's byte output without wrapping a string.
 func writeOpenFgHex(b *strings.Builder, fgHex string) {
-	c := parseHexStop(fgHex)
-	b.WriteString("\x1b[38;2;")
-	writeUint8(b, clampU8(c.r))
-	b.WriteByte(';')
-	writeUint8(b, clampU8(c.g))
-	b.WriteByte(';')
-	writeUint8(b, clampU8(c.b))
-	b.WriteByte('m')
+	var buf [32]byte
+	p := append(buf[:0], 0x1b, '[')
+	p = appendSGRColor(p, "38;2;", fgHex)
+	p = append(p, 'm')
+	b.Write(p)
 }
 
 // writeOpenFgBoldHex writes a bold foreground 24-bit SGR prefix matching
 // fgColorBold's prefix byte output.
 func writeOpenFgBoldHex(b *strings.Builder, fgHex string) {
-	c := parseHexStop(fgHex)
-	b.WriteString("\x1b[1;38;2;")
-	writeUint8(b, clampU8(c.r))
-	b.WriteByte(';')
-	writeUint8(b, clampU8(c.g))
-	b.WriteByte(';')
-	writeUint8(b, clampU8(c.b))
-	b.WriteByte('m')
+	var buf [32]byte
+	p := append(buf[:0], 0x1b, '[', '1', ';')
+	p = appendSGRColor(p, "38;2;", fgHex)
+	p = append(p, 'm')
+	b.Write(p)
 }
