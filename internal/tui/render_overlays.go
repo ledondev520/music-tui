@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -519,15 +518,16 @@ func (a *App) renderScrollableOverlayLazy(titleRows []string, total int, rowAt f
 
 	// Embed scroll indicator at the right end of the last hint row so it
 	// doesn't consume an extra line.
-	hintRowsRendered := make([]string, len(hintRows))
-	copy(hintRowsRendered, hintRows)
-	if scrollIndicator != "" && len(hintRowsRendered) > 0 {
+	hintRowsRendered := hintRows
+	if scrollIndicator != "" && len(hintRows) > 0 {
+		hintRowsRendered = make([]string, len(hintRows))
+		copy(hintRowsRendered, hintRows)
 		last := hintRowsRendered[len(hintRowsRendered)-1]
 		hintRowsRendered[len(hintRowsRendered)-1] = last + scrollIndicator
 	}
 
 	// Assemble: title + visible body + hint (with embedded scroll indicator).
-	var all []string
+	all := make([]string, 0, len(titleRows)+len(visibleBody)+len(hintRowsRendered))
 	all = append(all, titleRows...)
 	all = append(all, visibleBody...)
 	all = append(all, hintRowsRendered...)
@@ -552,21 +552,70 @@ func (a *App) renderQueueOverlay() string {
 	}
 
 	total := len(a.ids)
+	missingText := T("queue_missing_track")
 	rowAt := func(i int) string {
 		if total == 0 {
 			return centerEmptyLines([]string{T("queue_empty")}, innerW, 1)
 		}
 		id := a.ids[i]
-		text := T("queue_missing_track")
+		title, artist := "", ""
+		missing := true
 		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
-			t := a.tracks[pos]
-			text = t.DisplayTitle() + " · " + displayArtist(t)
+			t := &a.tracks[pos]
+			title = t.DisplayTitle()
+			artist = displayArtist(*t)
+			missing = false
 		}
-		row := fmt.Sprintf("%2d  %s", i+1, text)
-		if i == a.cursor {
-			return ansiStyled(padRight(row, innerW), text, surface0, true)
+		numW := digitsWidth(i + 1)
+		if numW < 2 {
+			numW = 2
 		}
-		return ansiStyled(padRight(row, innerW), subtext0, "", false)
+		textW := strWidth(missingText)
+		if !missing {
+			textW = strWidth(title) + 3 + strWidth(artist)
+		}
+		rowW := numW + 2 + textW
+		selected := i == a.cursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		writeRow := func(b *strings.Builder) {
+			writeQueueNum(b, i+1)
+			b.WriteString("  ")
+			if missing {
+				b.WriteString(missingText)
+			} else {
+				b.WriteString(title)
+				b.WriteString(" · ")
+				b.WriteString(artist)
+			}
+			if pad := innerW - rowW; pad > 0 {
+				writeSpaces(b, pad)
+			}
+		}
+		profile := lipgloss.ColorProfile().Name()
+		if rowW > innerW && innerW > 0 {
+			// Overlong rows keep the original styled-row + clipRow path so
+			// the MaxWidth truncation matches byte for byte.
+			var raw strings.Builder
+			writeRow(&raw)
+			return ansiStyled(padRight(raw.String(), innerW), fg, bg, selected)
+		}
+		var row strings.Builder
+		row.Grow(innerW + 64)
+		if profile == "TrueColor" {
+			writeStyledOpen(&row, fg, bg, selected)
+		}
+		writeRow(&row)
+		switch profile {
+		case "TrueColor":
+			row.WriteString("\x1b[0m")
+			return row.String()
+		case "Ascii":
+			return row.String()
+		}
+		return ansiStyled(row.String(), fg, bg, selected)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayQueue)}
@@ -698,4 +747,15 @@ func (a *App) renderAddToPlaylistOverlay() string {
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayAddList)}
 
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// writeQueueNum writes the 1-based queue row number right-aligned in two
+// columns (matching fmt "%2d"); wider numbers use as many digits as needed.
+func writeQueueNum(b *strings.Builder, n int) {
+	if n < 10 {
+		b.WriteByte(' ')
+		b.WriteByte(byte('0' + n))
+		return
+	}
+	writeIntBytes(b, n)
 }

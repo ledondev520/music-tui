@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Queue overlay rows built in one buffer** — rows avoid `fmt.Sprintf`/`padRight`/`ansiStyled` chains and overlay slices are pre-sized (`BenchmarkRenderQueueOverlay200`: ~148 -> ~56 allocs/op, ~60us -> ~52us); selected queue rows now use the palette text colour instead of falling back to white.
 - **Marquee and fullscreen lyrics trim allocations** — gradient titles read the fitted window directly, centred meta lines write into a builder and the fullscreen lyrics header/content join in one buffer.
 - **Lyrics scroll and gradient allocations cut** — lyric rows append directly via `writeCenterLines`, lyric rule gradients reuse pre-parsed stops and non-ASCII gradient widths skip `string(r)` allocation (`BenchmarkViewFullscreen10K`: ~165 -> ~45 allocs/op, ~123us -> ~114us).
 - **In-place group-list and playlist-picker rows** — plain group rows, cached count templates and add-to-playlist picker rows write straight into builders (`BenchmarkRenderGroupList10K`: ~218 -> ~13 allocs/op, ~40us -> ~21us; `BenchmarkRenderAddToPlaylistOverlay` 10k: ~65 -> ~46 allocs).
