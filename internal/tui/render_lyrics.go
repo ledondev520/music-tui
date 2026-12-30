@@ -130,6 +130,7 @@ func (a *App) renderLyricsScroll(w, h int) string {
 	}
 
 	centerRow := h / 2
+	profile := lipgloss.ColorProfile().Name()
 	var sb strings.Builder
 	if h > 0 {
 		sb.Grow(h*(w+16) + 64)
@@ -168,13 +169,13 @@ func (a *App) renderLyricsScroll(w, h int) string {
 
 		case isBrowsing && active >= 0 && idx == active:
 			// Browse mode, playing line is off-centre: mauve highlight, no deco.
-			writeStyledCenteredLineW(&sb, text, textW, w, mauve, true)
+			writeStyledCenteredLineProfile(&sb, text, textW, w, mauve, true, profile)
 			sb.WriteByte('\n')
 			continue
 
 		default:
 			colour, bold := lyricColourForDistance(dist, false)
-			writeStyledCenteredLineW(&sb, text, textW, w, colour, bold)
+			writeStyledCenteredLineProfile(&sb, text, textW, w, colour, bold, profile)
 			sb.WriteByte('\n')
 			continue
 		}
@@ -343,7 +344,12 @@ func writeStyledCenteredLine(sb *strings.Builder, text string, w int, colour str
 // writeStyledCenteredLineW is writeStyledCenteredLine with an optional
 // pre-measured display width textW (0 = measure here).
 func writeStyledCenteredLineW(sb *strings.Builder, text string, textW, w int, colour string, bold bool) {
-	profile := lipgloss.ColorProfile().Name()
+	writeStyledCenteredLineProfile(sb, text, textW, w, colour, bold, lipgloss.ColorProfile().Name())
+}
+
+// writeStyledCenteredLineProfile is writeStyledCenteredLineW with the
+// active lipgloss colour profile name resolved once by the caller.
+func writeStyledCenteredLineProfile(sb *strings.Builder, text string, textW, w int, colour string, bold bool, profile string) {
 	if profile != "TrueColor" && profile != "Ascii" {
 		writeCenterLines(sb, text, w, colour, bold)
 		return

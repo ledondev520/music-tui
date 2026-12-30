@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Lyrics scroll profile hoist** — resolve the colour profile once per frame in `renderLyricsScroll` and route centred lyric rows through a profile-aware writer.
 - **Lint fix in `strWidth` guard** — express the 3-byte UTF-8 overlong/surrogate check as positive comparisons to satisfy staticcheck QF1001.
 - **Inline UTF-8 decode in `strWidth`** — decode common 2-byte and 3-byte runes directly in `strWidth`'s non-ASCII branch, reducing frame time on Latin/CJK-mixed content.
 - **Cheaper terminal width guard** — skip `strWidth` in `clipToTerminal` when a line's byte length already fits, and drop the redundant re-measure/pad branch in `joinHorizontalTop`'s single-line path.
