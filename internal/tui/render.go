@@ -1290,7 +1290,7 @@ func strWidth(s string) int {
 			}
 			if b >= 0xE0 && b <= 0xEF && i+2 < len(s) &&
 				s[i+1]&0xC0 == 0x80 && s[i+2]&0xC0 == 0x80 &&
-				!(b == 0xE0 && s[i+1] < 0xA0) && !(b == 0xED && s[i+1] >= 0xA0) {
+				(b != 0xE0 || s[i+1] >= 0xA0) && (b != 0xED || s[i+1] < 0xA0) {
 				r := rune(b&0x0F)<<12 | rune(s[i+1]&0x3F)<<6 | rune(s[i+2]&0x3F)
 				if !narrowSingleWidthRune(r) {
 					return ansi.StringWidth(s)
