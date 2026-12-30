@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Plain lyric lines measured once per row** — the fast path in `renderLyricsPlain` measures each line once and truncates only when it overflows `w`, instead of measuring inside `truncate` and again for centring.
 - **Visible lyric lines measured once per frame** — `renderLyricsScroll` measures each line’s display width once and passes it to the width-aware `writeActiveLyricLineW`/`writeBrowseCursorLineW`/`writeStyledCenteredLineW` row writers, avoiding a second `strWidth` scan on every line.
 - **Group-list fallback rows styled directly** — the overflow/non-simple-count branch writes the simple count column with `writeFitWidthLeftRow` and styles the row through `writeStyledText`, avoiding a `fmt.Sprintf` and a styled `+ "\n"` concatenation.
 - **Overlay clip style created lazily** — `renderScrollableOverlayLazy` only constructs the lipgloss `MaxWidth` style when a row actually overflows `innerW` or contains control characters, skipping style construction on the common fit path.

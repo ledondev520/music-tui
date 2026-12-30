@@ -247,10 +247,15 @@ func (a *App) renderLyricsPlain(w, h int) string {
 			continue
 		}
 		line := ""
+		tw := 0
 		if text != "" {
-			line = truncate(text, w)
+			line = text
+			tw = strWidth(text)
+			if tw > w {
+				line = truncate(text, w)
+				tw = strWidth(line)
+			}
 		}
-		tw := strWidth(line)
 		left := (w - tw) / 2
 		right := w - tw - left
 		writeSpaces(&sb, left)
