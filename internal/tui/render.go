@@ -1642,6 +1642,22 @@ func truncate(s string, maxW int) string {
 	if maxW == 1 {
 		return "…"
 	}
+	// Printable-ASCII fast path: every byte is one column, so the truncated
+	// result is the first maxW-1 bytes plus the ellipsis.
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if b := s[i]; b < 0x20 || b >= 0x7f {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		var b strings.Builder
+		b.Grow(maxW + 3)
+		b.WriteString(s[:maxW-1])
+		b.WriteString("…")
+		return b.String()
+	}
 	return ansi.Truncate(s, maxW, "…")
 }
 
