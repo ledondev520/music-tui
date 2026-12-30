@@ -82,6 +82,9 @@ func (a *App) renderLyricsScroll(w, h int) string {
 
 	centerRow := h / 2
 	var sb strings.Builder
+	if h > 0 {
+		sb.Grow(h*(w+16) + 64)
+	}
 
 	for row := 0; row < h; row++ {
 		idx := centerIdx + (row - centerRow)
@@ -175,14 +178,17 @@ func (a *App) renderLyricsPlain(w, h int) string {
 	}
 
 	var sb strings.Builder
+	if h > 0 {
+		sb.Grow(h*(w+16) + 64)
+	}
 	for row := 0; row < h; row++ {
 		idx := offset + row
 		if idx < total {
-			text := truncate(lines[idx].Text, w)
-			sb.WriteString(centerLines(text, w, subtext0, false) + "\n")
+			writeCenterLines(&sb, truncate(lines[idx].Text, w), w, subtext0, false)
 		} else {
-			sb.WriteString(centerLines("", w, subtext0, false) + "\n")
+			writeCenterLines(&sb, "", w, subtext0, false)
 		}
+		sb.WriteByte('\n')
 	}
 
 	return strings.TrimRight(sb.String(), "\n")

@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Pre-sized lyrics scroll builders** — `renderLyricsScroll` reserves the row area before appending (eliminating per-row builder growth) and `renderLyricsPlain` writes rows through `writeCenterLines` without per-row string concatenation (`BenchmarkViewFullscreen10K`: 36 → 33 allocs/op, ~73.5KB → ~72.0KB/op).
 - **Leaner sync path sets and prune batches** — `SyncDir` pre-sizes its candidate and existing-path collections and `PruneMissing` reuses a single argument slice with a cached 500-placeholder delete statement per batch (`BenchmarkPruneMissing`: 3050 → 3049 allocs/op, ~1.46ms → ~1.26ms).
 - **Single-slice overlay assembly and reusable footer hints** — `renderScrollableOverlayLazy` fills one pre-sized row slice in place instead of copying title/body/hint slices, `footerHints` reuses a per-App scratch array, and `renderFooterChips` writes chip parts via `writeStyled` without concatenation (`BenchmarkRenderQueueOverlay200`: 52 → 40 allocs/op; add-to-playlist 10k: 41 → 31; settings: 56 → 49).
 - **Add-tracks panel trims per-row prefixes** — the checkmark icon prefix is built once per frame and the result builder grows to the visible window (`BenchmarkRenderAddTracksPanel` 10k playlist: 793 → 733 allocs/op; 10-track playlist: 729 → 711 allocs/op).
