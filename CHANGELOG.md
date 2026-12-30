@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Status bar and tab bar built in one buffer** — chips and hint labels no longer allocate per styled fragment and the tab bar skips the parts slice and double copy (`BenchmarkViewNormal10K`: ~252 -> ~229 allocs/op), with byte-identical output verified across all colour profiles.
 - **Layout helpers reuse measured line widths** — `joinVertical`, `joinHorizontalTop`, `centerLines` and `centerBlock` no longer measure every line twice per frame, cutting the normal-view frame time from ~170us to ~133us and the fullscreen frame from ~162us to ~136us at the same allocation count.
 - **Split-free layout helpers** — `sgrLeavesStyle`, `joinHorizontalTop`, `joinVertical`, `centerLines` and `centerBlock` now scan and write lines without `strings.Split` slices, with a single-line fast path and pre-sized builders (`BenchmarkViewNormal10K`: ~325 -> ~252 allocs/op, ~190us -> ~172us; `BenchmarkViewFullscreen10K`: ~390 -> ~201 allocs, ~199us -> ~162us).
 - **Track-list row writes and cached dividers** — track rows now write directly into the panel builder via `writeStyled` (no per-row concatenated line), and styled panel/overlay divider rows are cached by profile, colour and width (`BenchmarkViewNormal10K`: ~393 -> ~325 allocs/op, ~203us -> ~190us; `BenchmarkRenderQueueOverlay200`: ~212 -> ~153 allocs).

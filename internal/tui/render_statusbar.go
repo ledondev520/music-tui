@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
+
 	"github.com/lonsty/music-tui/internal/audio"
 )
 
@@ -54,6 +56,161 @@ func (a *App) renderStatusBar() string {
 	// display state hides that flash and is shared with the hint template.
 	displayState := a.playbackDisplayState()
 
+	profile := lipgloss.ColorProfile().Name()
+	if profile != "TrueColor" && profile != "Ascii" {
+		return a.renderStatusBarQuantized(displayState)
+	}
+	tc := profile == "TrueColor"
+
+	// Labels and widths are computed first so the hint budget is known before
+	// any styling work happens.
+	stateLabelText := stateLabel(displayState)
+	stateW := strWidth(stateLabelText)
+
+	var retroText string
+	retroW := 0
+	if a.retroIdx > 0 {
+		retroText = " " + retroLabel(a.retroIdx) + " "
+		retroW = 2 + strWidth(retroText)
+	}
+
+	var chipText string
+	chipW := 0
+	switch {
+	case a.chipConverting:
+		chipText = T("chip_converting")
+	case a.chipBusy && a.chipMode:
+		chipText = T("chip_switching")
+	case a.chipBusy:
+		chipText = T("chip_busy")
+	case a.chipMode:
+		chipText = T("chip_active")
+	}
+	if chipText != "" {
+		chipW = 2 + strWidth(chipText)
+	}
+
+	var queueText string
+	queueW := 0
+	if len(a.ids) > 0 {
+		queueText = " " + fmt.Sprintf(T("queue_count"), len(a.ids)) + " "
+		queueW = 2 + strWidth(queueText)
+	}
+
+	// Hints are generated once; pinned chips define the width that must be
+	// reserved for the status message.
+	hints := a.shortHints(a.currentHintScope())
+	pinnedW := 0
+	for _, h := range hints {
+		if h.pinned {
+			pinnedW += hintWidth(h)
+		}
+	}
+
+	// Dynamic statusMsg width: truncate so the pinned chips always fit.
+	var msgText string
+	msgW := 0
+	if a.statusMsg != "" {
+		msgText = a.statusMsg
+		baseW := 1 + stateW + retroW + chipW + queueW + 1
+		maxMsgW := a.W - baseW - pinnedW - 2
+		if maxMsgW >= 4 {
+			if strWidth(msgText) > maxMsgW {
+				msgText = truncate(msgText, maxMsgW)
+			}
+			msgText = " " + msgText + " "
+			msgW = 1 + strWidth(msgText)
+		} else {
+			msgText = ""
+		}
+	}
+
+	prefixW := 1 + stateW + retroW + chipW + queueW + msgW + 2
+	available := a.W - prefixW
+	if available < 0 {
+		available = 0
+	}
+	kept := dropShortHints(hints, hintWidth, available)
+	// Final guard: on very narrow terminals even pinned chips cannot fit.
+	// Drop from the right rather than letting the line overflow the frame.
+	total := 0
+	for _, h := range kept {
+		total += hintWidth(h)
+	}
+	for total > available && len(kept) > 0 {
+		total -= hintWidth(kept[len(kept)-1])
+		kept = kept[:len(kept)-1]
+	}
+
+	var sb strings.Builder
+	sb.Grow(prefixW + total + 64)
+	if tc {
+		writeStyledOpen(&sb, overlay0, "", false)
+	}
+	sb.WriteByte(' ')
+	if tc {
+		writeStyled(&sb, blue, surface0, true, stateLabelText)
+	} else {
+		sb.WriteString(stateLabelText)
+	}
+	if retroText != "" {
+		if tc {
+			sb.WriteString("  ")
+			writeStyled(&sb, blue, surface0, true, retroText)
+		} else {
+			sb.WriteString("  ")
+			sb.WriteString(retroText)
+		}
+	}
+	if chipText != "" {
+		if tc {
+			sb.WriteString("  ")
+			writeStyled(&sb, blue, surface0, true, chipText)
+		} else {
+			sb.WriteString("  ")
+			sb.WriteString(chipText)
+		}
+	}
+	if queueText != "" {
+		if tc {
+			sb.WriteString("  ")
+			writeStyled(&sb, blue, surface0, true, queueText)
+		} else {
+			sb.WriteString("  ")
+			sb.WriteString(queueText)
+		}
+	}
+	if msgText != "" {
+		if tc {
+			sb.WriteString(" ")
+			writeStyled(&sb, blue, surface0, true, msgText)
+		} else {
+			sb.WriteString(" ")
+			sb.WriteString(msgText)
+		}
+	}
+	sb.WriteString("  ")
+	for _, h := range kept {
+		if tc {
+			writeStyled(&sb, subtext1, surface0, true, " ", h.key, " ")
+			writeStyled(&sb, overlay0, "", false, " ", h.label, " ")
+		} else {
+			sb.WriteString(" ")
+			sb.WriteString(h.key)
+			sb.WriteString("  ")
+			sb.WriteString(h.label)
+			sb.WriteString(" ")
+		}
+	}
+	if tc {
+		sb.WriteString("\x1b[0m")
+	}
+	return sb.String()
+}
+
+// renderStatusBarQuantized is the lipgloss-quantised status bar used for
+// ANSI256/ANSI profiles, where ansiStyled defers colour mapping to lipgloss.
+func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 	stateChipStr := ansiStyled(stateLabel(displayState), blue, surface0, true)
 
 	var retroChip string
@@ -78,8 +235,6 @@ func (a *App) renderStatusBar() string {
 		queueChip = "  " + ansiStyled(" "+fmt.Sprintf(T("queue_count"), len(a.ids))+" ", blue, surface0, true)
 	}
 
-	// Hints are generated once; pinned chips define the width that must be
-	// reserved for the status message.
 	hints := a.shortHints(a.currentHintScope())
 	pinnedW := 0
 	for _, h := range hints {
@@ -88,7 +243,6 @@ func (a *App) renderStatusBar() string {
 		}
 	}
 
-	// Dynamic statusMsg width: truncate so the pinned chips always fit.
 	var msgChip string
 	if a.statusMsg != "" {
 		msgText := a.statusMsg
@@ -109,8 +263,6 @@ func (a *App) renderStatusBar() string {
 		available = 0
 	}
 	kept := dropShortHints(hints, hintWidth, available)
-	// Final guard: on very narrow terminals even pinned chips cannot fit.
-	// Drop from the right rather than letting the line overflow the frame.
 	total := 0
 	for _, h := range kept {
 		total += hintWidth(h)

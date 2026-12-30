@@ -2,6 +2,8 @@ package tui
 
 import (
 	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
@@ -16,7 +18,7 @@ func (a *App) renderTabBar() string {
 		icon  string
 		label string
 	}
-	tabs := []tabDef{
+	tabs := [2]tabDef{
 		{tabPlaylist, iconPlaylist(), T("tab_playlist")},
 		{tabLocal, iconLibrary(), T("tab_local")},
 	}
@@ -27,24 +29,65 @@ func (a *App) renderTabBar() string {
 	const activeMark = "▌ "   // 1 col block + 1 space = 2 display cols
 	const inactiveMark = "  " // 2 spaces — same width as activeMark
 
-	var parts []string
-	for _, t := range tabs {
-		ic := t.icon
-		sep := ""
-		if ic != "" {
-			sep = " " // gap between icon and label only when icon is present
+	profile := lipgloss.ColorProfile().Name()
+	tc := profile == "TrueColor"
+	// Non-TrueColor styled profiles quantise colours through lipgloss; build
+	// the parts as before and join them.
+	if profile != "TrueColor" && profile != "Ascii" {
+		parts := make([]string, 0, len(tabs))
+		for _, t := range tabs {
+			sep := ""
+			if t.icon != "" {
+				sep = " "
+			}
+			body := t.icon + sep + t.label
+			if t.id == a.activeTab {
+				mark := ansiStyled(activeMark, mauve, "", true)
+				parts = append(parts, mark+ansiStyled(body, mauve, "", true)+ansiStyled(" ", mauve, "", true))
+			} else {
+				parts = append(parts, ansiStyled(inactiveMark+body+" ", overlay0, "", false))
+			}
 		}
-		body := ic + sep + t.label
-		if t.id == a.activeTab {
-			mark := ansiStyled(activeMark, mauve, "", true)
-			parts = append(parts, mark+ansiStyled(body, mauve, "", true)+ansiStyled(" ", mauve, "", true))
-		} else {
-			parts = append(parts, ansiStyled(inactiveMark+body+" ", overlay0, "", false))
-		}
+		return padRight(joinHorizontalTop(parts...), a.W)
 	}
 
+	var sb strings.Builder
+	sb.Grow(a.W + 64)
+	lineW := 0
+	for _, t := range tabs {
+		sep := ""
+		if t.icon != "" {
+			sep = " "
+		}
+		body := t.icon + sep + t.label
+		if t.id == a.activeTab {
+			if tc {
+				// Keep the same segment boundaries as the former per-part
+				// ansiStyled calls so the emitted bytes are identical.
+				writeStyled(&sb, mauve, "", true, activeMark)
+				writeStyled(&sb, mauve, "", true, body)
+				writeStyled(&sb, mauve, "", true, " ")
+			} else {
+				sb.WriteString(activeMark)
+				sb.WriteString(body)
+				sb.WriteByte(' ')
+			}
+		} else {
+			if tc {
+				writeStyled(&sb, overlay0, "", false, inactiveMark, body, " ")
+			} else {
+				sb.WriteString(inactiveMark)
+				sb.WriteString(body)
+				sb.WriteByte(' ')
+			}
+		}
+		lineW += strWidth(activeMark) + strWidth(body) + 1
+	}
 	// Pad remaining width so the tab bar spans the full terminal width.
-	return padRight(joinHorizontalTop(parts...), a.W)
+	if pad := a.W - lineW; pad > 0 {
+		sb.WriteString(strings.Repeat(" ", pad))
+	}
+	return sb.String()
 }
 
 // ── Normal body (track list + mini player) ────────────────────────────────────

@@ -340,26 +340,7 @@ func writeStyled(b *strings.Builder, fg, bg string, bold bool, parts ...string) 
 		}
 		return
 	case "TrueColor":
-		b.WriteString("\x1b[")
-		first := true
-		if bold {
-			b.WriteByte('1')
-			first = false
-		}
-		if fg != "" {
-			if !first {
-				b.WriteByte(';')
-			}
-			writeHexColor(b, "38;2;", fg)
-			first = false
-		}
-		if bg != "" {
-			if !first {
-				b.WriteByte(';')
-			}
-			writeHexColor(b, "48;2;", bg)
-		}
-		b.WriteByte('m')
+		writeStyledOpen(b, fg, bg, bold)
 		for _, p := range parts {
 			b.WriteString(p)
 		}
@@ -367,6 +348,33 @@ func writeStyled(b *strings.Builder, fg, bg string, bold bool, parts ...string) 
 		return
 	}
 	b.WriteString(ansiStyled(strings.Join(parts, ""), fg, bg, bold))
+}
+
+// writeStyledOpen writes the SGR prefix for fg/bg/bold in TrueColor directly.
+// Callers wrapping a whole line with several inner styled segments emit the
+// prefix once at the start and a single reset at the end; writeStyled appends
+// the reset itself after the parts.
+func writeStyledOpen(b *strings.Builder, fg, bg string, bold bool) {
+	b.WriteString("\x1b[")
+	first := true
+	if bold {
+		b.WriteByte('1')
+		first = false
+	}
+	if fg != "" {
+		if !first {
+			b.WriteByte(';')
+		}
+		writeHexColor(b, "38;2;", fg)
+		first = false
+	}
+	if bg != "" {
+		if !first {
+			b.WriteByte(';')
+		}
+		writeHexColor(b, "48;2;", bg)
+	}
+	b.WriteByte('m')
 }
 
 // panelDividerCache caches the styled horizontal divider row of a panel by
