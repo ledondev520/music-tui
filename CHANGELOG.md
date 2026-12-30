@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Plain lyrics rows centred directly** — `renderLyricsPlain` writes each single-line row (left padding, optional TrueColor subtext0 segment including its reset for empty rows, line, right padding) straight into the row builder for TrueColor and Ascii, avoiding the multi-line `writeCenterLines` scan per row (verified equal across profiles by `TestRenderLyricsPlainDirectMatchesLegacy`).
 - **Overflowing hint lists compacted in place** — `dropShortHints` marks over-budget non-pinned chips from the end and compacts the scratch-backed slice forward in order instead of copying into a new slice (verified equal to the legacy algorithm across widths by `TestDropShortHintsMatchesLegacy`).
 - **Help and info overlays share the direct title writer** — both overlays now build their title rows through `writeOverlayTitleRow`, removing the duplicated inline TrueColor/Ascii builders.
 - **Key hint widths cached** — `keyHint` carries its rendered width computed once in `hintFor`, so the status-bar pinned-width, drop-hint and final-guard loops reuse it instead of re-measuring key and label strings.

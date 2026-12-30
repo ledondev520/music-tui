@@ -228,13 +228,35 @@ func (a *App) renderLyricsPlain(w, h int) string {
 	if h > 0 {
 		sb.Grow(h*(w+16) + 64)
 	}
+	profile := lipgloss.ColorProfile().Name()
+	fast := (profile == "TrueColor" || profile == "Ascii") && w > 0
 	for row := 0; row < h; row++ {
 		idx := offset + row
+		text := ""
 		if idx < total {
-			writeCenterLines(&sb, truncate(lines[idx].Text, w), w, subtext0, false)
-		} else {
-			writeCenterLines(&sb, "", w, subtext0, false)
+			text = lines[idx].Text
 		}
+		if !fast || strings.ContainsAny(text, "\n\t\r") {
+			writeCenterLines(&sb, truncate(text, w), w, subtext0, false)
+			sb.WriteByte('\n')
+			continue
+		}
+		line := ""
+		if text != "" {
+			line = truncate(text, w)
+		}
+		tw := strWidth(line)
+		left := (w - tw) / 2
+		right := w - tw - left
+		writeSpaces(&sb, left)
+		if profile == "TrueColor" {
+			writeStyledOpen(&sb, subtext0, "", false)
+			sb.WriteString(line)
+			sb.WriteString("\x1b[0m")
+		} else {
+			sb.WriteString(line)
+		}
+		writeSpaces(&sb, right)
 		sb.WriteByte('\n')
 	}
 
