@@ -44,20 +44,56 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	var sb strings.Builder
 
 	// Header — show only the section title; no track/count number here.
-	title := ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_header"), lavender, "", true)
-	header := title
-	if !a.showMiniPlayer() && a.currentTrack != nil {
-		remainW := innerW - strWidth(title) - 2
-		if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
-			gap := innerW - strWidth(title) - strWidth(ps)
-			if gap < 1 {
-				gap = 1
+	profile := lipgloss.ColorProfile().Name()
+	headerWritten := false
+	if profile == "TrueColor" || profile == "Ascii" {
+		titleIcon := iconWithSpace(iconPlaylist())
+		titleLabel := T("playlist_header")
+		titleW := strWidth(titleIcon) + strWidth(titleLabel)
+		var ps string
+		gap := 0
+		if !a.showMiniPlayer() && a.currentTrack != nil {
+			if ps = a.buildCollapsedPlayStatus(innerW - titleW - 2); ps != "" {
+				gap = innerW - titleW - strWidth(ps)
+				if gap < 1 {
+					gap = 1
+				}
 			}
-			header = title + strings.Repeat(" ", gap) + ps
+		}
+		if titleW+gap+strWidth(ps) <= innerW || innerW <= 0 {
+			if profile == "TrueColor" {
+				writeStyledOpen(&sb, lavender, "", true)
+			}
+			sb.WriteString(titleIcon)
+			sb.WriteString(titleLabel)
+			if profile == "TrueColor" {
+				sb.WriteString("\x1b[0m")
+			}
+			if ps != "" {
+				writeSpaces(&sb, gap)
+				sb.WriteString(ps)
+			}
+			headerWritten = true
 		}
 	}
-	sb.WriteString(clipToWidth(header, innerW) + "\n")
-	sb.WriteString(panelDividerRow(innerW) + "\n")
+	if !headerWritten {
+		title := ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_header"), lavender, "", true)
+		header := title
+		if !a.showMiniPlayer() && a.currentTrack != nil {
+			remainW := innerW - strWidth(title) - 2
+			if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {
+				gap := innerW - strWidth(title) - strWidth(ps)
+				if gap < 1 {
+					gap = 1
+				}
+				header = title + strings.Repeat(" ", gap) + ps
+			}
+		}
+		sb.WriteString(clipToWidth(header, innerW))
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(panelDividerRow(innerW))
+	sb.WriteByte('\n')
 
 	const headerLines = 2
 
