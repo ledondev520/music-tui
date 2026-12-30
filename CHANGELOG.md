@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Direct group-list fallback rows** — overflowing group rows write icon, fitted middle text and count straight into the panel builder per profile instead of joining an intermediate line.
 - **Direct playlist-name fitting** — unselected playlist rows write the name and padding straight into the row builder when it fits, avoiding the intermediate `fitWidth` string.
 - **ASCII fast path in `colSlice`** — scrolling marquee windows over printable-ASCII text return a direct byte slice instead of iterating grapheme clusters.
 - **Overlay clip double-check removed** — overflow rows in `renderScrollableOverlayLazy` render straight with the MaxWidth style instead of re-running the fit predicate.

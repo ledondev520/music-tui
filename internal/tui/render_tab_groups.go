@@ -257,20 +257,37 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 		mid = fitWidth(mid, midAvail)
 
-		var countBuf strings.Builder
-		if countSimple {
-			countBuf.Grow(rightColW + 8)
-			writeFitWidthLeftRow(&countBuf, prefix, len(g.IDs), suffix, rightColW)
-		} else {
-			countBuf.WriteString(fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW))
+		writeRow := func(dst *strings.Builder) {
+			dst.WriteString(iconCol)
+			dst.WriteString(mid)
+			if countSimple {
+				writeFitWidthLeftRow(dst, prefix, len(g.IDs), suffix, rightColW)
+			} else {
+				dst.WriteString(fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW))
+			}
 		}
-		line := iconCol + mid + countBuf.String()
-		if isSelected {
-			writeStyledText(&sb, text, true, line)
-		} else {
-			writeStyledText(&sb, subtext0, false, line)
+		switch rowProfile {
+		case "TrueColor":
+			if isSelected {
+				writeStyledOpen(&sb, text, surface0, true)
+			} else {
+				writeStyledOpen(&sb, subtext0, "", false)
+			}
+			writeRow(&sb)
+			sb.WriteString("\x1b[0m\n")
+		case "Ascii":
+			writeRow(&sb)
+			sb.WriteByte('\n')
+		default:
+			var lb strings.Builder
+			writeRow(&lb)
+			if isSelected {
+				sb.WriteString(ansiStyled(lb.String(), text, surface0, true))
+			} else {
+				sb.WriteString(ansiStyled(lb.String(), subtext0, "", false))
+			}
+			sb.WriteByte('\n')
 		}
-		sb.WriteByte('\n')
 	}
 
 	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
