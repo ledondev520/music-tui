@@ -36,33 +36,47 @@ func parseSearchQuery(raw string) (searchField, string) {
 	}
 }
 
+// isASCII reports whether s contains no byte >= 0x80.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
 // containsFold reports whether s contains the lower-cased query q
 // case-insensitively. ASCII strings are scanned byte-wise without allocating;
 // non-ASCII strings fall back to strings.Contains(strings.ToLower(s), q).
 func containsFold(s, q string) bool {
+	return containsFoldPre(s, q, isASCII(q))
+}
+
+// containsFoldPre is containsFold with the query's ASCII-ness precomputed by
+// the caller (the query is constant across a whole library scan).
+func containsFoldPre(s, q string, qASCII bool) bool {
 	if q == "" {
 		return true
 	}
-	ascii := true
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			ascii = false
-			break
-		}
-	}
-	for i := 0; i < len(q); i++ {
-		if q[i] >= 0x80 {
-			ascii = false
-			break
-		}
-	}
-	if !ascii {
+	if !qASCII || !isASCII(s) {
 		return strings.Contains(strings.ToLower(s), q)
 	}
 	n := len(q)
+	if n > len(s) {
+		return false
+	}
+	q0 := q[0]
 	for i := 0; i+n <= len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != q0 {
+			continue
+		}
 		match := true
-		for j := 0; j < n; j++ {
+		for j := 1; j < n; j++ {
 			c := s[i+j]
 			if c >= 'A' && c <= 'Z' {
 				c += 'a' - 'A'
@@ -82,23 +96,29 @@ func containsFold(s, q string) bool {
 // trackMatchesQuery reports whether t matches the parsed search query.
 // q is expected to be lower-cased by parseSearchQuery.
 func trackMatchesQuery(t library.Track, field searchField, q string) bool {
+	return trackMatchesQueryPre(t, field, q, isASCII(q))
+}
+
+// trackMatchesQueryPre is trackMatchesQuery with the query's ASCII-ness
+// precomputed once per scan.
+func trackMatchesQueryPre(t library.Track, field searchField, q string, qASCII bool) bool {
 	if q == "" {
 		return true
 	}
 	switch field {
 	case searchFieldArtist:
-		return containsFold(t.Artist, q) || containsFold(t.AlbumArtist, q)
+		return containsFoldPre(t.Artist, q, qASCII) || containsFoldPre(t.AlbumArtist, q, qASCII)
 	case searchFieldAlbum:
-		return containsFold(t.Album, q)
+		return containsFoldPre(t.Album, q, qASCII)
 	case searchFieldTitle:
-		return containsFold(t.DisplayTitle(), q)
+		return containsFoldPre(t.DisplayTitle(), q, qASCII)
 	case searchFieldFormat:
-		return containsFold(t.Format(), q)
+		return containsFoldPre(t.Format(), q, qASCII)
 	default:
-		return containsFold(t.DisplayTitle(), q) ||
-			containsFold(t.Artist, q) ||
-			containsFold(t.AlbumArtist, q) ||
-			containsFold(t.Album, q)
+		return containsFoldPre(t.DisplayTitle(), q, qASCII) ||
+			containsFoldPre(t.Artist, q, qASCII) ||
+			containsFoldPre(t.AlbumArtist, q, qASCII) ||
+			containsFoldPre(t.Album, q, qASCII)
 	}
 }
 
@@ -111,10 +131,11 @@ func trackMatchesQuery(t library.Track, field searchField, q string) bool {
 // slice of Track values.
 func selectTrackIndices(tracks []library.Track, raw string, pref formatPreference) []int {
 	field, q := parseSearchQuery(raw)
+	qASCII := isASCII(q)
 
 	positions := make([]int, 0, len(tracks))
 	for i := range tracks {
-		if trackMatchesQuery(tracks[i], field, q) {
+		if trackMatchesQueryPre(tracks[i], field, q, qASCII) {
 			positions = append(positions, i)
 		}
 	}
@@ -127,13 +148,14 @@ func selectTrackIndices(tracks []library.Track, raw string, pref formatPreferenc
 // path.
 func selectDrilldownIndices(tracks []library.Track, ids map[string]bool, raw string, pref formatPreference) []int {
 	field, q := parseSearchQuery(raw)
+	qASCII := isASCII(q)
 
 	positions := make([]int, 0, len(ids))
 	for i := range tracks {
 		if !ids[tracks[i].ID] {
 			continue
 		}
-		if trackMatchesQuery(tracks[i], field, q) {
+		if trackMatchesQueryPre(tracks[i], field, q, qASCII) {
 			positions = append(positions, i)
 		}
 	}
