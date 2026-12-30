@@ -49,7 +49,7 @@ func (a *App) buildMiniPlayerContent(w, h int) string {
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
 	coverLine := centerLines(cover, w, "", false)
 
-	div := ansiStyled(strings.Repeat("─", w-2), surface1, "", false)
+	div := dividerRow(w-2, surface1)
 
 	// Track info — use Marquee for scrolling when text overflows.
 	titleAvail := w - 2
@@ -132,13 +132,25 @@ func (a *App) buildControls(w int) string {
 	if a.isFavorite {
 		heartIcon = ansiStyled(iconHeartFilled(), mauve, "", true)
 	}
-	var heartPart string
-	if heartIcon != "" {
-		heartPart = "    " + heartIcon
-	}
 
-	ctrl := iconPrev() + "  " + playIcon + "  " + iconNext() + "    " + modeIcon + "  " + volIcon + " " + volText + heartPart
-	return centerLines(ctrl, w, subtext1, false)
+	var sb strings.Builder
+	sb.Grow(64)
+	sb.WriteString(iconPrev())
+	sb.WriteString("  ")
+	sb.WriteString(playIcon)
+	sb.WriteString("  ")
+	sb.WriteString(iconNext())
+	sb.WriteString("    ")
+	sb.WriteString(modeIcon)
+	sb.WriteString("  ")
+	sb.WriteString(volIcon)
+	sb.WriteByte(' ')
+	sb.WriteString(volText)
+	if heartIcon != "" {
+		sb.WriteString("    ")
+		sb.WriteString(heartIcon)
+	}
+	return centerLines(sb.String(), w, subtext1, false)
 }
 
 // volumePercent maps the volume knob to the displayed 0-100 scale.

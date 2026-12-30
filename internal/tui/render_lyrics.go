@@ -14,7 +14,18 @@ func lyricsLoadingText() string { return iconWithSpace(iconSpinner()) + T("lyric
 
 // lyricsNoneText returns the placeholder shown in the mini player when no
 // lyrics are available.  Icon prefix is always kept for visual consistency.
-func lyricsNoneText() string { return iconWithSpace(iconLyrics()) + T("no_lyrics") }
+func lyricsNoneText() string {
+	ic := iconWithSpace(iconLyrics())
+	label := T("no_lyrics")
+	if ic == "" {
+		return label
+	}
+	var sb strings.Builder
+	sb.Grow(len(ic) + len(label))
+	sb.WriteString(ic)
+	sb.WriteString(label)
+	return sb.String()
+}
 
 // lyricRuleMargin is the number of blank columns between the panel edge and
 // the outermost ─ character of the active/cursor line decoration.

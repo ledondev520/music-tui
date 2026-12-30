@@ -1045,10 +1045,17 @@ func centeredGradientText(text string, avail int) string {
 	core := strings.TrimSpace(text)
 	grad := gradientText(core, true, gradientColors...)
 	pad := avail - strWidth(core)
-	if pad < 0 {
-		pad = 0
+	if pad <= 0 {
+		return grad
 	}
-	return strings.Repeat(" ", pad/2) + grad + strings.Repeat(" ", pad-pad/2)
+	left := pad / 2
+	right := pad - left
+	var sb strings.Builder
+	sb.Grow(left + len(grad) + right)
+	writeSpaces(&sb, left)
+	sb.WriteString(grad)
+	writeSpaces(&sb, right)
+	return sb.String()
 }
 
 // absInt returns the absolute value of n.
