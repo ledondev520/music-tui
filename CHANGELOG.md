@@ -6,6 +6,7 @@
 
 ### Added
 
+- **Playlist move and insert stay in SQL** — contiguous playlists no longer load every track ID: `MoveTrack` swaps the two affected rows via indexed lookups and `InsertTrackAt` shifts positions with one range UPDATE; playlists with legacy position gaps fall back to the normalising rewrite (`BenchmarkMoveTrack1000`: ~5.7k → ~117 allocs/op).
 - **Centring and padding without temporary strings** — `writeCenterLines`, `joinVertical`, `centerBlock`, `centerEmptyLines`, `Marquee.RenderCentered` and lyric rule rows emit spacing through `writeSpaces` into their builders (`BenchmarkViewNormal10K`: 61 → 53 allocs/op).
 - **Playlist position updates without full rewrites** — moving, inserting, and removing playlist tracks now updates only affected rows (two swap updates, a range shift, or a range decrement); legacy playlists with position gaps are normalised on the next move/insert. `BenchmarkMoveTrack1000` ~4.2ms → ~1.0ms and ~14.2k → ~5.7k allocs.
 - **Key resolution without per-candidate bindings** — `Resolve` compares the canonical key string once and checks each binding's declared keys directly (`BenchmarkUpdateKey10K`: ~21 -> ~4 allocs/op, ~2.8us -> ~0.85us).

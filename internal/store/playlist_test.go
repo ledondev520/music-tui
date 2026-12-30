@@ -726,6 +726,90 @@ func TestInsertTrackAtKeepsPrefixPositions(t *testing.T) {
 	}
 }
 
+func TestMoveTrackMultipleStepsAndBounds(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("P")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c", "d", "e"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Multi-swap semantics: MoveTrack exchanges the track with the row at
+	// from+delta.  Move a to the end, then e back two places.
+	if err := st.MoveTrack(pl.ID, "a", 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MoveTrack(pl.ID, "e", -2); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := st.orderedTrackIDsInTxForTest(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(ids) != "[e b c d a]" {
+		t.Fatalf("ids = %v, want [e b c d a]", ids)
+	}
+	// Bounds: moving the first track up or the last track down is a no-op.
+	if err := st.MoveTrack(pl.ID, "c", -1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MoveTrack(pl.ID, "a", 5); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.db.Query(
+		`SELECT track_id, position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position`, pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var got []string
+	for rows.Next() {
+		var id string
+		var pos int
+		if err := rows.Scan(&id, &pos); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s:%d", id, pos))
+	}
+	if fmt.Sprint(got) != "[e:0 c:1 b:2 d:3 a:4]" {
+		t.Fatalf("rows = %v, want [e:0 c:1 b:2 d:3 a:4]", got)
+	}
+}
+
+func TestInsertTrackAtEmptyPlaylistAndClamp(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertTrackAt(pl.ID, "a", 99); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.InsertTrackAt(pl.ID, "b", -3); err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 2 || tracks[0].ID != "b" || tracks[1].ID != "a" {
+		t.Fatalf("tracks = %+v, want [b a]", tracks)
+	}
+}
+
 func BenchmarkMoveTrack1000(b *testing.B) {
 	st, pl := benchPlaylist1000(b)
 	b.ReportAllocs()

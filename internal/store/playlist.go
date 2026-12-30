@@ -250,7 +250,49 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	ids, positions, err := orderedPlaylistRows(tx, playlistID)
+	n, contiguous, err := playlistPositionsContiguous(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	if contiguous {
+		var from int
+		err := tx.QueryRow(
+			`SELECT position FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?`,
+			playlistID, trackID,
+		).Scan(&from)
+		if err == sql.ErrNoRows {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("move track lookup: %w", err)
+		}
+		to := from + delta
+		if to < 0 || to >= n {
+			return nil
+		}
+		var otherID string
+		if err := tx.QueryRow(
+			`SELECT track_id FROM playlist_tracks WHERE playlist_id = ? AND position = ?`,
+			playlistID, to,
+		).Scan(&otherID); err != nil {
+			return fmt.Errorf("move track neighbour: %w", err)
+		}
+		if _, err := tx.Exec(
+			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+			to, playlistID, trackID,
+		); err != nil {
+			return fmt.Errorf("move track update: %w", err)
+		}
+		if _, err := tx.Exec(
+			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+			from, playlistID, otherID,
+		); err != nil {
+			return fmt.Errorf("move track update: %w", err)
+		}
+		return tx.Commit()
+	}
+
+	ids, err := orderedTrackIDs(tx, playlistID)
 	if err != nil {
 		return err
 	}
@@ -265,24 +307,6 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 	if from < 0 || to < 0 || to >= len(ids) {
 		return nil
 	}
-
-	// Only the two swapped rows change.  When the playlist still carries
-	// gaps left by removals, normalise the whole sequence instead.
-	if positionsContiguous(positions) {
-		if _, err := tx.Exec(
-			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
-			to, playlistID, trackID,
-		); err != nil {
-			return fmt.Errorf("move track update: %w", err)
-		}
-		if _, err := tx.Exec(
-			`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
-			from, playlistID, ids[to],
-		); err != nil {
-			return fmt.Errorf("move track update: %w", err)
-		}
-		return tx.Commit()
-	}
 	ids[from], ids[to] = ids[to], ids[from]
 	if err := rewritePositionsFrom(tx, playlistID, ids, 0); err != nil {
 		return fmt.Errorf("move track update: %w", err)
@@ -292,8 +316,8 @@ func (s *Store) MoveTrack(playlistID, trackID string, delta int) error {
 
 // InsertTrackAt inserts trackID at display index position (0-based), shifting
 // later tracks down.  Positions may contain gaps after removals, so the index
-// is resolved against the current ordered track list rather than used as a raw
-// position value; the sequence is normalised to 0..n afterwards, removing gaps.
+// is resolved against the current ordered track list; the sequence is
+// normalised to 0..n afterwards, removing gaps.
 // Inserting a track that is already in the playlist is a no-op.
 func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 	tx, err := s.db.Begin()
@@ -302,22 +326,29 @@ func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	ids, positions, err := orderedPlaylistRows(tx, playlistID)
+	var exists int
+	err = tx.QueryRow(
+		`SELECT 1 FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?`,
+		playlistID, trackID,
+	).Scan(&exists)
+	if err == nil {
+		return nil
+	}
+	if err != sql.ErrNoRows {
+		return fmt.Errorf("insert track membership: %w", err)
+	}
+
+	n, contiguous, err := playlistPositionsContiguous(tx, playlistID)
 	if err != nil {
 		return err
-	}
-	for _, id := range ids {
-		if id == trackID {
-			return nil
-		}
 	}
 	if position < 0 {
 		position = 0
 	}
-	if position > len(ids) {
-		position = len(ids)
+	if position > n {
+		position = n
 	}
-	if positionsContiguous(positions) {
+	if contiguous {
 		if _, err := tx.Exec(
 			`UPDATE playlist_tracks SET position = position + 1
 			 WHERE playlist_id = ? AND position >= ?`,
@@ -334,6 +365,14 @@ func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 		}
 		return tx.Commit()
 	}
+
+	ids, err := orderedTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	if position > len(ids) {
+		position = len(ids)
+	}
 	rewritten := make([]string, 0, len(ids)+1)
 	rewritten = append(rewritten, ids[:position]...)
 	rewritten = append(rewritten, trackID)
@@ -349,6 +388,22 @@ func (s *Store) InsertTrackAt(playlistID, trackID string, position int) error {
 		return fmt.Errorf("insert track rewrite positions: %w", err)
 	}
 	return tx.Commit()
+}
+
+// playlistPositionsContiguous reports whether the playlist has n tracks whose
+// stored positions are exactly 0..n-1.
+func playlistPositionsContiguous(tx *sql.Tx, playlistID string) (n int, contiguous bool, err error) {
+	var minPos, maxPos, distinct int
+	err = tx.QueryRow(
+		`SELECT COUNT(*), COALESCE(MIN(position), 0), COALESCE(MAX(position), -1), COUNT(DISTINCT position)
+		 FROM playlist_tracks WHERE playlist_id = ?`,
+		playlistID,
+	).Scan(&n, &minPos, &maxPos, &distinct)
+	if err != nil {
+		return 0, false, fmt.Errorf("playlist positions: %w", err)
+	}
+	contiguous = n == 0 || (minPos == 0 && maxPos == n-1 && distinct == n)
+	return n, contiguous, nil
 }
 
 // rewritePositionsFrom rewrites positions for ids[start:], preparing the
@@ -377,48 +432,24 @@ func rewritePositionsFrom(tx *sql.Tx, playlistID string, ids []string, start int
 
 // orderedTrackIDs returns the playlist's track IDs in position order.
 func orderedTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {
-	ids, _, err := orderedPlaylistRows(tx, playlistID)
-	return ids, err
-}
-
-// orderedPlaylistRows returns the playlist's track IDs and their stored
-// positions in position order.
-func orderedPlaylistRows(tx *sql.Tx, playlistID string) ([]string, []int, error) {
 	rows, err := tx.Query(
-		`SELECT track_id, position FROM playlist_tracks WHERE playlist_id = ? ORDER BY position ASC`,
+		`SELECT track_id FROM playlist_tracks WHERE playlist_id = ? ORDER BY position ASC`,
 		playlistID,
 	)
 	if err != nil {
-		return nil, nil, fmt.Errorf("ordered track ids: %w", err)
+		return nil, fmt.Errorf("ordered track ids: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
 	var ids []string
-	var positions []int
 	for rows.Next() {
 		var id string
-		var pos int
-		if err := rows.Scan(&id, &pos); err != nil {
-			return nil, nil, fmt.Errorf("scan ordered track id: %w", err)
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan ordered track id: %w", err)
 		}
 		ids = append(ids, id)
-		positions = append(positions, pos)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	return ids, positions, nil
-}
-
-// positionsContiguous reports whether stored positions are exactly 0..n-1 in
-// order, as left by every playlist mutation that does not remove a row.
-func positionsContiguous(positions []int) bool {
-	for i, pos := range positions {
-		if pos != i {
-			return false
-		}
-	}
-	return true
+	return ids, rows.Err()
 }
 
 // PlaylistTrackCount returns the number of tracks in a playlist.
