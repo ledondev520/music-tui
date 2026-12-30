@@ -285,12 +285,6 @@ func lyricColourForDistance(dist int, isActive bool) (colour string, bold bool) 
 	return overlay0, false
 }
 
-// lyricColorForDistance returns the foreground colour and bold flag for a
-// lyric line at dist rows from the active line.
-func lyricColorForDistance(dist int, isActive bool) (colour string, bold bool) {
-	return lyricColourForDistance(dist, isActive)
-}
-
 // lyricLineCentered centres a single lyric line in w columns at the given
 // distance from the active line, matching the former
 // lipgloss Style.Foreground(colour).Align(Center).Width(w).Render(text).
