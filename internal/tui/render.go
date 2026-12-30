@@ -1899,6 +1899,39 @@ func wrapText(s string, maxW int) []string {
 	if strWidth(s) <= maxW {
 		return []string{s}
 	}
+	// Pure printable-ASCII input can be wrapped byte-wise: every byte is one
+	// display column, so column accounting and grapheme iteration reduce to
+	// an index scan.  Non-ASCII or control bytes keep the generic path.
+	ascii := true
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] >= 0x7f {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		lines := make([]string, 0, len(s)/maxW+1)
+		for len(s) > maxW {
+			breakAt := -1
+			for i := maxW; i > 0; i-- {
+				if s[i-1] == '/' || s[i-1] == ' ' {
+					breakAt = i
+					break
+				}
+			}
+			if breakAt > 0 {
+				lines = append(lines, s[:breakAt])
+				s = strings.TrimLeft(s[breakAt:], " ")
+			} else {
+				lines = append(lines, s[:maxW])
+				s = s[maxW:]
+			}
+		}
+		if s != "" {
+			lines = append(lines, s)
+		}
+		return lines
+	}
 
 	var lines []string
 	for len(s) > 0 {
