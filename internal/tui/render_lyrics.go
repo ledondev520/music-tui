@@ -282,7 +282,7 @@ func renderActiveLyricLine(text string, w, maxTextW int) string {
 		outerPad = w - contentW
 	}
 	var sb strings.Builder
-	sb.Grow(w)
+	sb.Grow(w + len(leftRule) + len(rightRule) + 64)
 	if outerPad > 0 {
 		writeSpaces(&sb, outerPad/2)
 	}
@@ -363,7 +363,7 @@ func renderBrowseCursorLine(lyric string, w, maxTextW int) string {
 		outerPad = w - lineW
 	}
 	var sb strings.Builder
-	sb.Grow(w + len(leftRule) + len(rightRule) + 32)
+	sb.Grow(w + len(leftRule) + len(rightRule) + 64)
 	if outerPad > 0 {
 		writeSpaces(&sb, outerPad/2)
 	}
