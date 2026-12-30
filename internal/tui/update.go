@@ -309,6 +309,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, a.cmdLoadPlaylists()
 
+	case historyClearedMsg:
+		return a, nil
+
 	case recentLoadedMsg:
 		if msg.err != nil {
 			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()

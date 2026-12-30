@@ -87,6 +87,15 @@ func (s *Store) RecentTracks(limit int) ([]library.Track, error) {
 	return tracks, rows.Err()
 }
 
+// ClearHistory removes every play-history row.  Tracks, playlists and
+// settings are unaffected.
+func (s *Store) ClearHistory() error {
+	if _, err := s.db.Exec(`DELETE FROM play_history`); err != nil {
+		return fmt.Errorf("clear history: %w", err)
+	}
+	return nil
+}
+
 // HistoryCount returns the number of play-history rows (including rows that
 // point at tracks no longer in the library).
 func (s *Store) HistoryCount() (int, error) {

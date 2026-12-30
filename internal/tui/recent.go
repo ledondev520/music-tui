@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -35,6 +37,20 @@ func (a *App) cmdRecordPlay(trackID string) tea.Cmd {
 		}
 		_ = a.st.RecordPlay(trackID)
 		return noopMsg{}
+	}
+}
+
+// historyClearedMsg reports a completed ClearHistory write.
+type historyClearedMsg struct{}
+
+// cmdClearHistory clears the persisted play history.
+func (a *App) cmdClearHistory() tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return historyClearedMsg{}
+		}
+		_ = a.st.ClearHistory()
+		return historyClearedMsg{}
 	}
 }
 
@@ -105,6 +121,16 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		t := a.recentTracks[a.recentCursor]
 		a.closeOverlay()
 		return a.cmdPlayTrackByID(t.ID)
+	case actionReplayClear:
+		if len(a.recentTracks) == 0 {
+			return nil
+		}
+		a.recentTracks = nil
+		a.recentCursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = T("history_cleared")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdClearHistory()
 	}
 	return nil
 }

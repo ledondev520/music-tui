@@ -179,3 +179,34 @@ func TestRecentTracksEmptyStore(t *testing.T) {
 		t.Fatalf("HistoryCount = %d after empty id, want 0", n)
 	}
 }
+
+func TestClearHistory(t *testing.T) {
+	st := openHistoryStore(t)
+	seedTrack(t, st, "a", "Track a")
+	seedTrack(t, st, "b", "Track b")
+	_ = st.RecordPlayAt("a", time.Unix(6000, 0))
+	_ = st.RecordPlayAt("b", time.Unix(6001, 0))
+	if err := st.ClearHistory(); err != nil {
+		t.Fatalf("ClearHistory: %v", err)
+	}
+	if n, _ := st.HistoryCount(); n != 0 {
+		t.Fatalf("HistoryCount = %d after clear, want 0", n)
+	}
+	if got := recentIDs(t, st, 0); len(got) != 0 {
+		t.Fatalf("recent after clear = %v, want empty", got)
+	}
+	// Clearing an already-empty history is a no-op without error.
+	if err := st.ClearHistory(); err != nil {
+		t.Fatalf("ClearHistory on empty: %v", err)
+	}
+	// Tracks are untouched and history can record again.
+	if trs, err := st.RecentTracks(0); err != nil || len(trs) != 0 {
+		t.Fatalf("RecentTracks after clear: %v, %v", trs, err)
+	}
+	if err := st.RecordPlayAt("a", time.Unix(6002, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if got := recentIDs(t, st, 0); fmt.Sprint(got) != "[a]" {
+		t.Fatalf("recent after re-record = %v, want [a]", got)
+	}
+}

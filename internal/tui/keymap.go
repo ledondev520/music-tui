@@ -127,6 +127,7 @@ const (
 	actionReplayOpen       ActionID = "replay.open"
 	actionReplayClose      ActionID = "replay.close"
 	actionReplayPlaySel    ActionID = "replay.play_selected"
+	actionReplayClear      ActionID = "replay.clear"
 	actionPlaylistNew      ActionID = "playlist.new"
 	actionPlaylistRename   ActionID = "playlist.rename"
 	actionPlaylistDelete   ActionID = "playlist.delete"
@@ -359,6 +360,8 @@ var keyBindings = []Binding{
 	b(actionQueuePlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_queue_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayQueue)),
 	b(actionReplayPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_replay_play_selected", groupPrimary, 90,
+		allScopes(scopeOverlayRecent)),
+	b(actionReplayClear, []string{"C"}, "C", "C", "action_replay_clear", "action_replay_clear", groupObject, 47,
 		allScopes(scopeOverlayRecent)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),

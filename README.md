@@ -287,6 +287,7 @@ git tag v1.0.0 && git push origin v1.0.0
 | `G` | 跳到底部 |
 | `PgDn / Ctrl+D` | 向下翻页 |
 | `PgUp / Ctrl+U` | 向上翻页 |
+| `C` | 清空历史 |
 
 ### 设置浏览 / Settings browse
 

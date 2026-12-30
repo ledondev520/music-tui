@@ -182,3 +182,129 @@ func TestRecentOverlayAsciiPlain(t *testing.T) {
 		t.Errorf("Ascii recent overlay contains escape: %q", out[max(0, i-40):min(len(out), i+60)])
 	}
 }
+
+func TestRecentClearAction(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	base := time.Unix(5000, 0)
+	_ = st.RecordPlayAt("t1", base)
+	_ = st.RecordPlayAt("t2", base.Add(time.Second))
+	t1 := a.tracks[0]
+	a.Update(playResultMsg{track: &t1})
+	a.Update(a.cmdLoadRecent()())
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	if len(a.recentTracks) != 2 {
+		t.Fatalf("recentTracks = %d, want 2", len(a.recentTracks))
+	}
+	if a.currentTrack == nil {
+		t.Fatal("test fixture should keep a current track")
+	}
+	playingID := a.currentTrack.ID
+	cmd := a.handleRecentKey(runeMsg("C"))
+	if a.activeOvl != overlayRecent {
+		t.Fatalf("clear closed the overlay: %v", a.activeOvl)
+	}
+	if len(a.recentTracks) != 0 || a.recentCursor != 0 || a.ovlScrollRow != 0 {
+		t.Fatalf("state after clear: tracks=%d cursor=%d scroll=%d", len(a.recentTracks), a.recentCursor, a.ovlScrollRow)
+	}
+	if a.statusMsg != T("history_cleared") {
+		t.Fatalf("statusMsg = %q, want %q", a.statusMsg, T("history_cleared"))
+	}
+	if a.currentTrack == nil || a.currentTrack.ID != playingID {
+		t.Fatal("clear affected current playback")
+	}
+	if cmd == nil {
+		t.Fatal("clear returned nil cmd")
+	}
+	a.Update(cmd())
+	n, err := st.HistoryCount()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("store history count after clear = %d, want 0", n)
+	}
+	out := a.View()
+	if !strings.Contains(out, T("recent_empty")) {
+		t.Errorf("overlay after clear does not show empty state")
+	}
+	// Second clear on empty history is a no-op and shows no feedback.
+	a.statusMsg = ""
+	if cmd := a.handleRecentKey(runeMsg("C")); cmd != nil {
+		t.Error("clear on empty history returned a command")
+	}
+	if a.statusMsg != "" {
+		t.Errorf("clear on empty history set status %q", a.statusMsg)
+	}
+}
+
+func TestRecentClearFooterOnlyCloseWhenEmpty(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	a.activeOvl = overlayRecent
+	a.handleKey(runeMsg("5"))
+	hints := a.footerHints(scopeOverlayRecent)
+	if len(hints) != 1 || hints[0].action != actionReplayClose {
+		t.Fatalf("empty recent footer = %+v, want only replay.close", hints)
+	}
+	_ = st.RecordPlayAt("t1", time.Unix(5100, 0))
+	a.Update(a.cmdLoadRecent()())
+	hints = a.footerHints(scopeOverlayRecent)
+	var hasPlay, hasClear bool
+	for _, h := range hints {
+		switch h.action {
+		case actionReplayPlaySel:
+			hasPlay = true
+		case actionReplayClear:
+			hasClear = true
+		}
+	}
+	if !hasPlay || !hasClear {
+		t.Fatalf("non-empty recent footer missing actions: %+v", hints)
+	}
+	if hints[len(hints)-1].action != actionReplayClose {
+		t.Fatalf("last footer hint = %s, want replay.close", hints[len(hints)-1].action)
+	}
+}
+
+func TestRecentClearReplayedAfterClear(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	_ = st.RecordPlayAt("t1", time.Unix(5200, 0))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	a.Update(a.handleRecentKey(runeMsg("C"))())
+	tr := a.tracks[1]
+	a.Update(a.recordPlayCmd(&tr)())
+	a.Update(a.cmdLoadRecent()())
+	if len(a.recentTracks) != 1 || a.recentTracks[0].ID != "t2" {
+		t.Fatalf("recent after replay = %v, want [t2]", recentIDs(a.recentTracks))
+	}
+}
+
+func TestRecentClearKeyNotLeakingOutsideOverlay(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	_ = st.RecordPlayAt("t1", time.Unix(5300, 0))
+	for _, key := range []string{"C"} {
+		a.activeOvl = overlayNone
+		a.activeTab = tabLocal
+		a.handleKey(runeMsg(key))
+		if a.activeOvl == overlayRecent {
+			t.Fatal("C opened recent overlay from main view")
+		}
+	}
+	recent, _ := st.RecentTracks(0)
+	if len(recent) != 1 {
+		t.Fatalf("history changed from main view key: %v", recentIDs(recent))
+	}
+}
+
+func TestRecentOverlayAsciiPlainWithClear(t *testing.T) {
+	a, st := newRecentTestApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	_ = st.RecordPlayAt("t1", time.Unix(5400, 0))
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	out := a.View()
+	if !strings.Contains(out, "C") || strings.Contains(out, "\x1b[") {
+		t.Errorf("Ascii recent footer/clear rendering unexpected: %q", out)
+	}
+}
