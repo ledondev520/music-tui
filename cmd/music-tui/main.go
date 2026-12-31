@@ -58,6 +58,10 @@ func main() {
 	if !cli.run {
 		os.Exit(cli.code)
 	}
+	if cli.completionScript != "" {
+		_, _ = os.Stdout.WriteString(cli.completionScript)
+		os.Exit(0)
+	}
 	musicDirArg := cli.musicDir
 
 	if err := tui.ValidateKeyRegistry(); err != nil {
@@ -673,6 +677,8 @@ type cliArgs struct {
 	listSettingsJSON      bool     // print all settings as a JSON object and exit
 	printPaths            bool     // print resolved data directories and exit
 	printPathsJSON        bool     // print resolved data directories as JSON and exit
+	completionShell       string   // shell name for --completion and exit
+	completionScript      string   // generated completion script printed before opening the database
 	checkDB               bool     // run database integrity check and exit
 	checkDBJSON           bool     // run database integrity check and print JSON and exit
 	unsetSettings         []string // setting keys to delete
@@ -777,6 +783,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listSettingsJSON := fs.Bool("list-settings-json", false, "print all settings as a JSON object and exit")
 	printPaths := fs.Bool("paths", false, "print resolved data, database and cache paths and exit")
 	printPathsJSON := fs.Bool("paths-json", false, "print resolved data, database and cache paths as JSON and exit")
+	completion := fs.String("completion", "", "print a shell completion script (bash, zsh or fish) and exit")
 	checkDB := fs.Bool("check-db", false, "check database integrity and exit")
 	checkDBJSON := fs.Bool("check-db-json", false, "check database integrity and print JSON and exit")
 	var unsetSettings stringListFlag
@@ -802,6 +809,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --paths                        print resolved data, database and cache paths and exit\n" +
 			"    --paths-json                   print resolved data, database and cache paths as JSON and exit\n" +
 			"    --dry-run                      preview a clear or --unset-setting mode without changing data\n" +
+			"    --completion <shell>           print a shell completion script (bash, zsh or fish) and exit\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
 			"    --sync-json                    sync the music library and print JSON and exit\n" +
@@ -908,6 +916,36 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if *showVersion {
 		_, _ = fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
 		return cliArgs{code: 0}
+	}
+	if flagProvided(fs, "completion") {
+		otherMode := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name != "completion" {
+				otherMode = true
+			}
+		})
+		if otherMode {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --completion cannot be combined with other modes\n")
+			return cliArgs{code: 2}
+		}
+		if strings.TrimSpace(*completion) == "" {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --completion requires a shell name (bash, zsh or fish)\n")
+			return cliArgs{code: 2}
+		}
+		var names []string
+		fs.VisitAll(func(f *flag.Flag) {
+			// Skip short-only aliases (h, v).
+			if len(f.Name) < 2 {
+				return
+			}
+			names = append(names, f.Name)
+		})
+		script, err := completionScript(*completion, names)
+		if err != nil {
+			_, _ = fmt.Fprintf(errOut, "music-tui: %v\n", err)
+			return cliArgs{code: 2}
+		}
+		return cliArgs{run: true, code: 0, completionShell: *completion, completionScript: script}
 	}
 	searchProvided := flagProvided(fs, "search")
 	if flagProvided(fs, "export-out") && strings.TrimSpace(*exportOut) == "" {
@@ -1114,6 +1152,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listSettingsJSONSet := flagProvided(fs, "list-settings-json")
 	printPathsSet := flagProvided(fs, "paths")
 	printPathsJSONSet := flagProvided(fs, "paths-json")
+	completionSet := flagProvided(fs, "completion")
 	checkDBSet := flagProvided(fs, "check-db")
 	checkDBJSONSet := flagProvided(fs, "check-db-json")
 	unsetSettingsSet := flagProvided(fs, "unset-setting")
@@ -1300,7 +1339,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1475,6 +1514,51 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
+// completionScript renders a shell completion script listing every long flag
+// name (without the leading dashes) for the given shell.
+func completionScript(shell string, names []string) (string, error) {
+	sorted := append([]string(nil), names...)
+	sort.Strings(sorted)
+	var sb strings.Builder
+	switch shell {
+	case "bash":
+		words := make([]string, 0, len(sorted)*2)
+		for _, n := range sorted {
+			words = append(words, "--"+n)
+		}
+		sb.WriteString("# bash completion for music-tui\n")
+		sb.WriteString("_music_tui_complete() {\n")
+		sb.WriteString("  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n")
+		sb.WriteString("  COMPREPLY=( $(compgen -W \"" + strings.Join(words, " ") + "\" -- \"$cur\") )\n")
+		sb.WriteString("}\n")
+		sb.WriteString("complete -F _music_tui_complete music-tui\n")
+	case "zsh":
+		sb.WriteString("#compdef music-tui\n")
+		sb.WriteString("_music_tui() {\n")
+		sb.WriteString("  local -a opts\n")
+		sb.WriteString("  opts=(" + strings.Join(prefixFlags(sorted), " ") + ")\n")
+		sb.WriteString("  _describe 'option' opts\n")
+		sb.WriteString("}\n")
+		sb.WriteString("compdef _music_tui music-tui\n")
+	case "fish":
+		sb.WriteString("# fish completion for music-tui\n")
+		for _, n := range sorted {
+			_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s\n", n)
+		}
+	default:
+		return "", fmt.Errorf("--completion supports bash, zsh or fish, not %q", shell)
+	}
+	return sb.String(), nil
+}
+
+func prefixFlags(names []string) []string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = "'--" + n + "'"
+	}
+	return out
+}
+
 func flagProvided(fs *flag.FlagSet, name string) bool {
 	found := false
 	fs.Visit(func(f *flag.Flag) {

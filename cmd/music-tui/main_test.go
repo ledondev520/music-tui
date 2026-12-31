@@ -3317,7 +3317,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4954,6 +4954,63 @@ func TestRunScrobbleExport(t *testing.T) {
 	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 	if len(lines) != 4 || lines[0] != "Y\tDelta\tZed\t2025-12-31T23:00:00Z" || lines[3] != "3 plays" {
 		t.Fatalf("lines with album = %q", lines)
+	}
+}
+
+func TestParseArgsCompletion(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, sh := range []string{"bash", "zsh", "fish"} {
+		cli := parseArgsFull([]string{"--completion", sh}, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.completionShell != sh || cli.completionScript == "" {
+			t.Fatalf("--completion %s: cli = %+v", sh, cli)
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--completion <shell>") {
+		t.Fatalf("help missing --completion: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--completion"},
+		{"--completion", ""},
+		{"--completion", "powershell"},
+		{"--completion", "bash", "--stats"},
+		{"--completion", "bash", "--paths"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestCompletionScriptMatchesHelpFlags(t *testing.T) {
+	var out, errOut bytes.Buffer
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	helpFlags := map[string]bool{}
+	for _, f := range regexp.MustCompile(`--[a-z0-9-]+`).FindAllString(out.String(), -1) {
+		helpFlags[strings.TrimPrefix(f, "--")] = true
+	}
+	bash := parseArgsFull([]string{"--completion", "bash"}, &out, &errOut)
+	if !strings.Contains(bash.completionScript, "complete -F _music_tui_complete music-tui") {
+		t.Fatalf("bash script missing register line:\n%s", bash.completionScript)
+	}
+	for want := range helpFlags {
+		if want == "help" || want == "version" {
+			continue
+		}
+		if !strings.Contains(bash.completionScript, "--"+want+" ") && !strings.Contains(bash.completionScript, "--"+want+`"`) {
+			t.Fatalf("bash script missing --%s", want)
+		}
+	}
+	fish := parseArgsFull([]string{"--completion", "fish"}, &out, &errOut)
+	if !strings.Contains(fish.completionScript, "complete -c music-tui -l stats\n") || strings.Contains(fish.completionScript, "-l h\n") {
+		t.Fatalf("fish script wrong:\n%s", fish.completionScript)
+	}
+	zsh := parseArgsFull([]string{"--completion", "zsh"}, &out, &errOut)
+	if !strings.HasPrefix(zsh.completionScript, "#compdef music-tui\n") || !strings.Contains(zsh.completionScript, "compdef _music_tui music-tui") || !strings.Contains(zsh.completionScript, "'--queue-json'") {
+		t.Fatalf("zsh script wrong:\n%s", zsh.completionScript)
 	}
 }
 

@@ -545,6 +545,7 @@ pkill xbindkeys; xbindkeys
 | `-v`, `--version` | 打印版本号并退出 |
 | `--dry-run` | 预览清理 / 删除 / 队列修剪 / 歌单增删模式的变更数量，不改动数据 |
 | `--paths` / `--paths-json` | 输出解析后的数据目录、数据库文件、封面 / 歌词缓存目录与音乐目录（文本 / JSON） |
+| `--completion <shell>` | 输出 bash / zsh / fish 补全脚本（由当前全部选项生成） |
 
 **曲库 / Library**
 
