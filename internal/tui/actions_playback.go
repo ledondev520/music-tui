@@ -68,16 +68,23 @@ func (a *App) cmdPlayTrack(pos int) tea.Cmd {
 // cmdPlayTrackValue plays an explicit track value.  It is shared by list
 // selection and queue playback; neither touches filteredIdxs.
 func (a *App) cmdPlayTrackValue(track library.Track) tea.Cmd {
+	return a.cmdPlayTrackValueAuto(track, false)
+}
+
+// cmdPlayTrackValueAuto plays track and tags the result message with whether
+// it came from automatic advancement (so failures skip to the next
+// candidate) or an explicit user selection.
+func (a *App) cmdPlayTrackValueAuto(track library.Track, auto bool) tea.Cmd {
 	return func() tea.Msg {
 		if a.player == nil {
 			return noopMsg{}
 		}
 		src := audio.LocalSource{Path: track.Path}
 		if err := a.player.PlaySource(src); err != nil {
-			return playResultMsg{err: err}
+			return playResultMsg{err: err, trackID: track.ID, auto: auto}
 		}
 		t := track
-		return playResultMsg{track: &t}
+		return playResultMsg{track: &t, trackID: track.ID}
 	}
 }
 
@@ -90,16 +97,31 @@ func (a *App) cmdPlayTrackByID(id string) tea.Cmd {
 	return a.cmdPlayTrackValue(*t)
 }
 
+// cmdPlayTrackByIDAuto is cmdPlayTrackByID tagged as automatic playback.
+func (a *App) cmdPlayTrackByIDAuto(id string) tea.Cmd {
+	t := a.findTrackByID(id)
+	if t == nil {
+		return nil
+	}
+	return a.cmdPlayTrackValueAuto(*t, true)
+}
+
 // cmdAdvance chooses the next track: queue first, then the current play mode.
+// Failures along this automatic path trigger the skip-to-next-candidate chain.
 func (a *App) cmdAdvance() tea.Cmd {
 	if id := a.popPlayableQueueID(); id != "" {
-		return a.cmdPlayTrackByID(id)
+		return a.cmdPlayTrackByIDAuto(id)
 	}
-	return a.cmdPlayNext()
+	return a.cmdPlayNextAuto()
 }
 
 // cmdPlayNext picks the next track according to the current playMode.
 func (a *App) cmdPlayNext() tea.Cmd {
+	return a.cmdPlayNextAuto()
+}
+
+// cmdPlayNextAuto is cmdPlayNext tagged as automatic advancement.
+func (a *App) cmdPlayNextAuto() tea.Cmd {
 	nextPos, ended, ok := a.nextTrackPos()
 	if !ok {
 		return nil
@@ -108,7 +130,101 @@ func (a *App) cmdPlayNext() tea.Cmd {
 		// Reached the end of the list — stop playback and clear state.
 		return func() tea.Msg { return playbackEndedMsg{} }
 	}
-	return a.cmdPlayTrack(nextPos)
+	if nextPos < 0 || nextPos >= a.filteredLen() {
+		return nil
+	}
+	return a.cmdPlayTrackValueAuto(a.filteredTrack(nextPos), true)
+}
+
+// cmdAdvanceAfterFailure records failedID in the current failure chain and
+// returns the next candidate to try: queued tracks first (bad entries are
+// dropped), then the visible list after failedID according to playMode.  The
+// returned command is tagged as automatic.  ok is false when no untried
+// candidate remains.
+func (a *App) cmdAdvanceAfterFailure(failedID string) (tea.Cmd, bool) {
+	if a.playFailTried == nil {
+		a.playFailTried = make(map[string]bool)
+	}
+	a.playFailTried[failedID] = true
+	for {
+		id := a.popPlayableQueueID()
+		if id == "" {
+			break
+		}
+		if a.playFailTried[id] {
+			continue // drop bad queued entry
+		}
+		// Advance resumes after this queued track, so record the failed
+		// origin only; the queued track itself is not marked tried.
+		if cmd := a.cmdPlayTrackByIDAuto(id); cmd != nil {
+			return cmd, true
+		}
+	}
+	return a.nextUntriedCandidate(failedID)
+}
+
+// nextUntriedCandidate returns an automatic play command for the next visible
+// track after failedID according to the current playMode, skipping any track
+// already in playFailTried.
+func (a *App) nextUntriedCandidate(failedID string) (tea.Cmd, bool) {
+	n := a.filteredLen()
+	if n == 0 || a.playMode == playModeSingle {
+		return nil, false
+	}
+	try := func(pos int) (tea.Cmd, bool) {
+		if pos < 0 || pos >= n {
+			return nil, false
+		}
+		tr := a.filteredTrack(pos)
+		if tr.ID == "" || a.playFailTried[tr.ID] {
+			return nil, false
+		}
+		return a.cmdPlayTrackValueAuto(tr, true), true
+	}
+	switch a.playMode {
+	case playModeRandom:
+		if len(a.shuffleIDs) == 0 {
+			a.rebuildShuffleIDs()
+		}
+		start := 0
+		for i, id := range a.shuffleIDs {
+			if id == failedID {
+				start = (i + 1) % len(a.shuffleIDs)
+				break
+			}
+		}
+		for i := 0; i < len(a.shuffleIDs); i++ {
+			id := a.shuffleIDs[(start+i)%len(a.shuffleIDs)]
+			if p := a.filteredPos(id); p >= 0 {
+				if cmd, ok := try(p); ok {
+					return cmd, true
+				}
+			}
+		}
+		return nil, false
+	case playModeLoop:
+		base := a.filteredPos(failedID)
+		if base < 0 {
+			base = -1
+		}
+		for i := 1; i < n; i++ {
+			if cmd, ok := try((base + i + n) % n); ok {
+				return cmd, true
+			}
+		}
+		return nil, false
+	default: // playModeSequential
+		start := 0
+		if base := a.filteredPos(failedID); base >= 0 {
+			start = base + 1
+		}
+		for pos := start; pos < n; pos++ {
+			if cmd, ok := try(pos); ok {
+				return cmd, true
+			}
+		}
+		return nil, false
+	}
 }
 
 // nextTrackPos computes the filtered-list position of the next track for the

@@ -425,6 +425,13 @@ type scanDoneMsg struct {
 type playResultMsg struct {
 	track *library.Track
 	err   error
+	// trackID is the ID of the track that was attempted (set on failure so
+	// the auto-advance failure chain can remember it).
+	trackID string
+	// auto is true when the play came from automatic advancement
+	// (playback.next, track end, queue consumption).  Failed automatic
+	// plays skip to the next candidate; manual plays keep their error.
+	auto bool
 }
 
 // trackStatsLoadedMsg carries the cumulative play statistics for a track,

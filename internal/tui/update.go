@@ -131,10 +131,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case playResultMsg:
 		if msg.err != nil {
+			// Automatic advancement skips bad tracks: try the next candidate
+			// until one plays or all are exhausted (then show the error).
+			if msg.auto && msg.trackID != "" {
+				if cmd, ok := a.cmdAdvanceAfterFailure(msg.trackID); ok {
+					return a, cmd
+				}
+			}
+			a.playFailTried = nil
 			a.statusMsg = fmt.Sprintf(T("playback_error"), msg.err.Error())
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 			return a, nil
 		}
+		a.playFailTried = nil
 
 		// Remember whether we were in chip mode before the track change.
 		wasChipMode := a.chipMode

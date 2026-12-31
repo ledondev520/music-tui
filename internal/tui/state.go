@@ -113,6 +113,11 @@ type ChipState struct {
 	chipCtx    context.Context
 	chipCancel context.CancelFunc
 
+	// playFailTried remembers the track IDs that already failed to load in
+	// the current consecutive auto-advance failure chain, so a track is
+	// never retried (loop/single modes cannot spin forever).
+	playFailTried map[string]bool
+
 	// chipGen is a monotonic generation counter incremented whenever the
 	// playing track changes.  Chip conversion / crossfade commands capture
 	// the generation they were started for; results arriving after a track
