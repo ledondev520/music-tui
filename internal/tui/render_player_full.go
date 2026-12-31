@@ -9,18 +9,25 @@ import (
 // ── Fullscreen player ─────────────────────────────────────────────────────────
 
 func (a *App) renderFullscreen() string {
-	left := a.renderFullPlayer()
-	body := left
+	left := a.renderFullPlayerBlock()
+	body := left.text
+	bodyFull := left.ok && left.width == a.W
 	if a.fullLyricsVisible() {
-		right := a.renderFullLyrics()
-		body = joinHorizontalTop(left, right)
+		right := a.renderFullLyricsBlock()
+		if joined, width, ok := joinPanelBlocks(left, right); ok {
+			body = joined
+			bodyFull = width == a.W
+		} else {
+			body = joinHorizontalTop(left.text, right.text)
+			bodyFull = false
+		}
 	}
 	status := a.renderStatusBar()
-	if topPad == 0 && blockLinesWidth(body, a.W) {
+	if topPad == 0 && (bodyFull || blockLinesWidth(body, a.W)) {
 		// The body already spans exactly a.W columns; pad the single status
 		// row to the same width and concatenate directly, skipping the
 		// joinVerticalLeft scan of every body line.
-		if sw := strWidth(status); sw <= a.W {
+		if sw := strWidth(status); sw <= a.W && !strings.ContainsAny(status, "\n\t\r") {
 			a.frameWidthSafe = true
 			var sb strings.Builder
 			sb.Grow(len(body) + len(status) + (a.W - sw) + 1)
@@ -38,6 +45,13 @@ func (a *App) renderFullscreen() string {
 }
 
 func (a *App) renderFullPlayer() string {
+	return a.renderFullPlayerBlock().text
+}
+
+// renderFullPlayerBlock renders the fullscreen player panel and reports its
+// geometry so the fullscreen frame assembly can join and measure it without
+// rescanning the rendered rows.
+func (a *App) renderFullPlayerBlock() panelBlock {
 	innerW := a.fullPlayerInnerW()
 	innerH := a.fullBodyH()
 
@@ -48,7 +62,7 @@ func (a *App) renderFullPlayer() string {
 		content = a.buildFullPlayerContent(innerW, innerH)
 	}
 
-	return renderPanelBorder(content, innerW, innerH)
+	return renderPanelBorderBlock(content, innerW, innerH)
 }
 
 func (a *App) buildFullPlayerContent(w, h int) string {
@@ -221,6 +235,12 @@ func (a *App) buildFullPlayerContentLegacy(w, h int) string {
 }
 
 func (a *App) renderFullLyrics() string {
+	return a.renderFullLyricsBlock().text
+}
+
+// renderFullLyricsBlock renders the fullscreen lyrics panel and reports its
+// geometry for the panel-block frame join.
+func (a *App) renderFullLyricsBlock() panelBlock {
 	innerW := a.fullLyricsW()
 	innerH := a.fullBodyH()
 
@@ -262,7 +282,7 @@ func (a *App) renderFullLyrics() string {
 	content.WriteString(panelDividerRow(innerW))
 	content.WriteByte('\n')
 	content.WriteString(lyricsContent)
-	return renderPanelBorder(content.String(), innerW, innerH)
+	return renderPanelBorderBlock(content.String(), innerW, innerH)
 }
 
 // renderLyricsScroll renders the lyric lines with the active line fixed at the
