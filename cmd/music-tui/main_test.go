@@ -1794,3 +1794,94 @@ func TestRunMergePlaylist(t *testing.T) {
 		t.Fatalf("failed merge changed target: %v", tracks)
 	}
 }
+
+func TestParseArgsExportAllPlaylists(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--export-all-playlists", "--export-dir", "/tmp/out"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.exportAllPlaylists || cli.exportDir != "/tmp/out" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--export-all-playlists"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.exportAllPlaylists || cli.exportDir != "" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--export-all-playlists", "--export-dir <dir>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--export-dir", "/tmp/out"},
+		{"--export-all-playlists", "--export-dir", "  "},
+		{"--export-all-playlists", "--stats"},
+		{"--export-all-playlists", "--list-playlists"},
+		{"--export-all-playlists", "--export-dir", "/tmp/o", "--search", "x"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunExportAllPlaylists(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "b", 1); err != nil {
+		t.Fatal(err)
+	}
+	late, err := st.CreatePlaylist("Late Night")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(late.ID, "c", 0); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runExportAllPlaylists(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Exported 3 playlists to "+dir+"\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	for _, name := range []string{"Favorites.m3u", "Road.m3u", "Late Night.m3u"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatalf("missing export %s: %v", name, err)
+		}
+	}
+	paths, err := library.ParseM3U(filepath.Join(dir, "Road.m3u"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 2 || paths[0] != "/m/a.mp3" || paths[1] != "/m/b.mp3" {
+		t.Fatalf("Road export paths = %v", paths)
+	}
+	// Second run does not overwrite: -2 suffixes.
+	out.Reset()
+	if code := runExportAllPlaylists(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
+	}
+	for _, name := range []string{"Favorites-2.m3u", "Road-2.m3u", "Late Night-2.m3u"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatalf("missing suffixed export %s: %v", name, err)
+		}
+	}
+	// Empty database prints 0.
+	empty := openTestStore(t)
+	out.Reset()
+	if code := runExportAllPlaylists(empty, dir, &out, &errOut); code != 0 || out.String() != "Exported 0 playlists to "+dir+"\n" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+}
