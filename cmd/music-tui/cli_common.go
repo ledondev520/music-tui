@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -40,6 +41,16 @@ func cliTrackArtist(tr *library.Track) string {
 func validSortByField(field string) bool {
 	switch field {
 	case "artist_album", "title", "album", "year", "duration", "format", "added":
+		return true
+	}
+	return false
+}
+
+// validLyricsOffsetSortBy reports whether field is one of the sort keys for
+// --list-lyrics-offsets[-json]: path (default), offset or id.
+func validLyricsOffsetSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "path", "offset", "id":
 		return true
 	}
 	return false

@@ -209,18 +209,70 @@ func lyricsOffsetEntries(st *store.Store) ([]lyricsOffsetEntry, error) {
 	return out, nil
 }
 
+// sortLyricsOffsetEntries orders entries by the requested field: "path" (or
+// blank) keeps the default path-ascending, orphans-last order; "offset" sorts
+// by offset milliseconds ascending with the path/ID order as the tie-break;
+// "id" sorts by track ID ascending.
+func sortLyricsOffsetEntries(entries []lyricsOffsetEntry, sortBy string) {
+	switch strings.TrimSpace(sortBy) {
+	case "offset":
+		sort.SliceStable(entries, func(i, j int) bool {
+			if entries[i].OffsetMs != entries[j].OffsetMs {
+				return entries[i].OffsetMs < entries[j].OffsetMs
+			}
+			return lyricsOffsetPathLess(entries[i], entries[j])
+		})
+	case "id":
+		sort.SliceStable(entries, func(i, j int) bool {
+			return entries[i].TrackID < entries[j].TrackID
+		})
+	}
+}
+
+// lyricsOffsetPathLess is the default ordering predicate for two entries:
+// entries with a path come first in ascending path order, then orphans by ID.
+func lyricsOffsetPathLess(a, b lyricsOffsetEntry) bool {
+	if (a.Path == "") != (b.Path == "") {
+		return a.Path != ""
+	}
+	if a.Path != b.Path {
+		return a.Path < b.Path
+	}
+	return a.TrackID < b.TrackID
+}
+
+// filterListLyricsOffsets resolves the saved offsets, applies the requested
+// sort field and truncates to limit (limit <= 0 keeps every entry).
+func filterListLyricsOffsets(st *store.Store, sortBy string, limit int) ([]lyricsOffsetEntry, error) {
+	entries, err := lyricsOffsetEntries(st)
+	if err != nil {
+		return nil, err
+	}
+	sortLyricsOffsetEntries(entries, sortBy)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	return entries, nil
+}
+
 // runListLyricsOffsets prints every lyrics offset whose track still exists in
 // the library as "path<TAB>ms<TAB>+s.s" lines, followed by "<N> lyrics offsets".
-func runListLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
+// Orphaned keys are skipped before the limit is applied, so the count always
+// reflects the shown rows.
+func runListLyricsOffsets(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
 	entries, err := lyricsOffsetEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
 		return 1
 	}
+	sortLyricsOffsetEntries(entries, sortBy)
 	shown := 0
 	for _, e := range entries {
 		if e.Path == "" {
 			continue
+		}
+		if limit > 0 && shown >= limit {
+			break
 		}
 		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%+.1fs\n", e.Path, e.OffsetMs, float64(e.OffsetMs)/1000)
 		shown++
@@ -238,8 +290,8 @@ type lyricsOffsetJSON struct {
 
 // runListLyricsOffsetsJSON prints every saved lyrics offset as a JSON array,
 // keeping orphaned keys with a null path.
-func runListLyricsOffsetsJSON(st *store.Store, stdout, stderr io.Writer) int {
-	entries, err := lyricsOffsetEntries(st)
+func runListLyricsOffsetsJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
+	entries, err := filterListLyricsOffsets(st, sortBy, limit)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
 		return 1

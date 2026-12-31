@@ -750,3 +750,79 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 		t.Fatalf("scrobble json=%+v err=%v", sarr, err)
 	}
 }
+
+func TestParseArgsLyricsOffsetsSortLimit(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--list-lyrics-offsets", "--limit", "2"},
+		{"--list-lyrics-offsets", "--sort-by", "offset"},
+		{"--list-lyrics-offsets-json", "--sort-by", "id", "--limit", "1"},
+		{"--list-lyrics-offsets-json", "--sort-by", "path"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--list-lyrics-offsets", "--sort-by", "title"},
+		{"--list-lyrics-offsets", "--sort-by", "nope"},
+		{"--list-lyrics-offsets-json", "--limit", "0"},
+		{"--list-lyrics-offsets", "--sort-by", "offset", "--stats"},
+		{"--list-lyrics-offsets", "--limit", "1", "--lyrics-offset", "/m/a.mp3", "--offset-ms", "100"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunLyricsOffsetsSortLimit(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := st.SetSettings(map[string]string{
+		store.KeyLyricsOffsetPrefix + "a":     "1500",
+		store.KeyLyricsOffsetPrefix + "b":     "-500",
+		store.KeyLyricsOffsetPrefix + "c":     "3000",
+		store.KeyLyricsOffsetPrefix + "ghost": "0",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Sort by offset: b (-500), ghost (0, orphan), a (1500), c (3000);
+	// text mode skips orphans -> b, a, c. Limit 2 -> b, a.
+	if code := runListLyricsOffsets(st, "offset", 2, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	want := "/m/b.mp3\t-500\t-0.5s\n/m/a.mp3\t1500\t+1.5s\n2 lyrics offsets\n"
+	if out.String() != want {
+		t.Fatalf("offset sorted = %q, want %q", out.String(), want)
+	}
+	// Sort by id: a, b, c, ghost; limit 3 drops ghost in JSON too.
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, "id", 3, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got []lyricsOffsetJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 3 || got[0].TrackID != "a" || got[1].TrackID != "b" || got[2].TrackID != "c" {
+		t.Fatalf("json = %+v", got)
+	}
+	// Default (blank / path) order with limit 1.
+	out.Reset()
+	if code := runListLyricsOffsets(st, "", 1, &out, &errOut); code != 0 || out.String() != "/m/a.mp3\t1500\t+1.5s\n1 lyrics offsets\n" {
+		t.Fatalf("default limit out=%q err=%q", out.String(), errOut.String())
+	}
+	// Offset sort without limit in JSON keeps orphans last by offset 0.
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, "offset", 0, &out, &errOut); code != 0 {
+		t.Fatalf("json offset code=%d", code)
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 4 || got[0].TrackID != "b" || got[1].TrackID != "ghost" || got[2].TrackID != "a" || got[3].TrackID != "c" {
+		t.Fatalf("json offset = %+v err=%v", got, err)
+	}
+}

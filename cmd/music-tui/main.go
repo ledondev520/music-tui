@@ -486,12 +486,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listLyricsOffsets {
-		code := runListLyricsOffsets(st, os.Stdout, os.Stderr)
+		code := runListLyricsOffsets(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listLyricsOffsetsJSON {
-		code := runListLyricsOffsetsJSON(st, os.Stdout, os.Stderr)
+		code := runListLyricsOffsetsJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

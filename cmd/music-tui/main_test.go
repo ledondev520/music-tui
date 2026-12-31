@@ -3802,11 +3802,11 @@ func TestRunListLyricsOffsets(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty: text prints 0 lyrics offsets, JSON prints [].
-	if code := runListLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "0 lyrics offsets\n" {
+	if code := runListLyricsOffsets(st, "", 0, &out, &errOut); code != 0 || out.String() != "0 lyrics offsets\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runListLyricsOffsetsJSON(st, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Seed offsets: b first so sorting is exercised; add an orphan and a bad value.
@@ -3820,7 +3820,7 @@ func TestRunListLyricsOffsets(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runListLyricsOffsets(st, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsets(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("text code=%d stderr=%q", code, errOut.String())
 	}
 	wantText := "/m/a.mp3\t1500\t+1.5s\n/m/b.mp3\t-500\t-0.5s\n/m/c.mp3\t0\t+0.0s\n3 lyrics offsets\n"
@@ -3828,7 +3828,7 @@ func TestRunListLyricsOffsets(t *testing.T) {
 		t.Fatalf("text out = %q, want %q", out.String(), wantText)
 	}
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsetsJSON(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []lyricsOffsetJSON
