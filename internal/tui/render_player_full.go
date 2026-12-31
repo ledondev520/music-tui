@@ -111,7 +111,7 @@ func (a *App) buildFullPlayerContentDirect(w, h int, parts []string, textW int, 
 	var content strings.Builder
 	content.Grow(len(cover) + (rows+9)*w + 40*avail + w*24 + 256)
 
-	writeCenteredBlock(&content, cover, w)
+	content.WriteString(a.centeredCachedBlock(cover, w))
 
 	// Blank row + title gradient + artist + album.
 	content.WriteByte('\n')
@@ -168,7 +168,7 @@ func (a *App) buildFullPlayerContentLegacy(w, h int) string {
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
 	var coverBuilder strings.Builder
-	writeCenteredBlock(&coverBuilder, cover, w)
+	coverBuilder.WriteString(a.centeredCachedBlock(cover, w))
 	coverLine := coverBuilder.String()
 
 	// Track info lines — Marquee scrolling for overflow.

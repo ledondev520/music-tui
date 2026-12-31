@@ -2841,6 +2841,58 @@ func writeFitWidthLeftRow(b *strings.Builder, pre string, n int, suf string, w i
 	b.WriteString(suf)
 }
 
+// centeredCachedBlock returns block centred inside w columns using the same
+// rules and byte output as writeCenteredBlock.  The result is cached per
+// (block identity, width, colour profile) on the App so consecutive frames
+// with the same cover art do not re-measure every line.  Inputs that take
+// the writeCenterLines fallback (tabs/CRs or lines wider than w) are not
+// cached.
+func (a *App) centeredCachedBlock(block string, w int) string {
+	if strings.ContainsAny(block, "\t\r") {
+		var sb strings.Builder
+		writeCenterLines(&sb, block, w, "", false)
+		return sb.String()
+	}
+	prof := profileID()
+	if a.coverCentered != "" && a.coverCenteredW == w && a.coverCenteredProfile == prof &&
+		len(a.coverCenteredSrc) == len(block) && a.coverCenteredSrc == block {
+		return a.coverCentered
+	}
+	var sb strings.Builder
+	writeCenteredBlock(&sb, block, w)
+	out := sb.String()
+	// Only cache when the block itself was fully measured (no fallback):
+	// writeCenteredBlock falls back on tabs/CRs (already excluded) or when a
+	// line is wider than w.
+	if w <= 0 || !strings.Contains(block, "\n") || blockWidthAtMost(block, w) {
+		a.coverCentered = out
+		a.coverCenteredSrc = block
+		a.coverCenteredW = w
+		a.coverCenteredProfile = prof
+	}
+	return out
+}
+
+// blockWidthAtMost reports whether every newline-separated line of block has
+// display width at most w.
+func blockWidthAtMost(block string, w int) bool {
+	for start := 0; start <= len(block); {
+		end := strings.IndexByte(block[start:], '\n')
+		ln := block[start:]
+		if end >= 0 {
+			ln = block[start : start+end]
+		}
+		if strWidth(ln) > w {
+			return false
+		}
+		if end < 0 {
+			return true
+		}
+		start += end + 1
+	}
+	return true
+}
+
 // writeCenteredBlock appends block centred inside w columns, matching
 // writeCenterLines(sb, block, w, "", false) for unstyled multi-line blocks
 // whose lines fit w. Lines wider than w or containing tabs/CRs fall back to

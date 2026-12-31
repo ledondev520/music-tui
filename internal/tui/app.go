@@ -140,6 +140,14 @@ type App struct {
 	coverW           int  // outerCols value used to produce coverRendered
 	coverProfile     int  // profileID() used to produce coverRendered
 	coverPlaceholder bool // true when coverRendered is the no-art placeholder
+	// coverCentered holds the centred form of coverRendered for target width
+	// coverCenteredW at profile coverCenteredProfile.  coverCenteredSrc is
+	// compared against coverRendered (same backing bytes and length) so any
+	// change to the rendered cover invalidates the centred copy.
+	coverCentered        string
+	coverCenteredSrc     string
+	coverCenteredW       int
+	coverCenteredProfile int
 
 	// restoreLocalCursor is the persisted Local tab cursor read at startup;
 	// seedLibraryTracks applies and consumes it.

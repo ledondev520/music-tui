@@ -66,7 +66,7 @@ func (a *App) buildMiniPlayerContentDirect(w, h int, parts []string, textW int, 
 	var content strings.Builder
 	content.Grow(len(cover) + (rows+11)*w + 40*titleAvail + w*24 + 256)
 
-	writeCenteredBlock(&content, cover, w)
+	content.WriteString(a.centeredCachedBlock(cover, w))
 
 	// Blank row.
 	content.WriteByte('\n')
@@ -157,7 +157,7 @@ func (a *App) buildMiniPlayerContentLegacy(w, h int) string {
 
 	cover := a.getCoverArt(coverOuterCols, coverOuterRows)
 	var coverBuilder strings.Builder
-	writeCenteredBlock(&coverBuilder, cover, w)
+	coverBuilder.WriteString(a.centeredCachedBlock(cover, w))
 	coverLine := coverBuilder.String()
 
 	div := dividerRow(w-2, surface1)
