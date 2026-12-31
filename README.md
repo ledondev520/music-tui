@@ -610,6 +610,7 @@ pkill xbindkeys; xbindkeys
 | `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`） |
 | `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
+| `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |
 
 **设置与数据 / Settings & data**
 

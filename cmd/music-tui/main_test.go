@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4526,6 +4526,113 @@ func TestRunPaths(t *testing.T) {
 	_ = runPaths(st, &out, &errOut)
 	if !strings.Contains(out.String(), "music_dir\t/music/lib\n") {
 		t.Fatalf("text missing music_dir: %q", out.String())
+	}
+}
+
+func TestParseArgsSessionInfo(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--session"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.sessionInfo || cli.sessionInfoJSON {
+		t.Fatalf("session cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--session-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.sessionInfoJSON || cli.sessionInfo {
+		t.Fatalf("session json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--session  ", "--session-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--session", "--session-json"},
+		{"--session", "--stats"},
+		{"--session-json", "--paths-json"},
+		{"--session", "--history"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSessionInfo(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runSessionInfo(st, &out, &errOut); code != 0 {
+		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
+	}
+	wantEmpty := "Last track: -\nPosition: 0:00:00\nWas playing: no\nVolume: -\nPlay mode: 0\nLo-fi: 0\nChip options: -\nQueue: 0 tracks\n"
+	if out.String() != wantEmpty {
+		t.Fatalf("empty out = %q, want %q", out.String(), wantEmpty)
+	}
+	out.Reset()
+	if code := runSessionInfoJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("empty json code=%d stderr=%q", code, errOut.String())
+	}
+	var empty sessionJSON
+	if err := json.Unmarshal(out.Bytes(), &empty); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if empty.LastTrack != nil || empty.Volume != nil || empty.LastTrackID != "" || empty.WasPlaying || empty.QueueCount != 0 {
+		t.Fatalf("empty json = %+v", empty)
+	}
+	// Populated session.
+	if err := st.SetSettings(map[string]string{
+		store.KeyLastTrackID:    "a",
+		store.KeyLastPositionMs: "65000",
+		store.KeyWasPlaying:     store.ValWasPlayingYes,
+		store.KeyVolume:         "0.8",
+		store.KeyPlayMode:       "2",
+		store.KeyRetroIdx:       "3",
+		store.KeyChip8Options:   "--sf2 nes",
+		store.KeyQueueIDs:       `["a","b"]`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSessionInfo(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	wantFull := "Last track: X - Alpha (/m/a.mp3)\nPosition: 0:01:05\nWas playing: yes\nVolume: 0.8\nPlay mode: 2\nLo-fi: 3\nChip options: --sf2 nes\nQueue: 2 tracks\n"
+	if out.String() != wantFull {
+		t.Fatalf("full out = %q, want %q", out.String(), wantFull)
+	}
+	out.Reset()
+	if code := runSessionInfoJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got sessionJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.LastTrackID != "a" || got.LastTrack == nil || got.LastTrack.ID != "a" || got.LastTrack.Artist != "X" || got.LastTrack.Title != "Alpha" || got.LastTrack.Path != "/m/a.mp3" {
+		t.Fatalf("last track = %+v", got.LastTrack)
+	}
+	if got.PositionMs != 65000 || !got.WasPlaying || got.Volume == nil || *got.Volume != 0.8 || got.PlayMode != 2 || got.RetroIdx != 3 || got.Chip8Options != "--sf2 nes" || got.QueueCount != 2 {
+		t.Fatalf("json = %+v", got)
+	}
+	// Removed track: id kept, track null.
+	if err := st.SetSettings(map[string]string{store.KeyLastTrackID: "gone"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	_ = runSessionInfo(st, &out, &errOut)
+	if !strings.Contains(out.String(), "Last track: -\n") {
+		t.Fatalf("removed track out = %q", out.String())
+	}
+	out.Reset()
+	_ = runSessionInfoJSON(st, &out, &errOut)
+	got = sessionJSON{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.LastTrack != nil || got.LastTrackID != "gone" {
+		t.Fatalf("removed json = %+v", got)
 	}
 }
 

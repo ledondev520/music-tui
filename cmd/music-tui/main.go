@@ -156,6 +156,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.sessionInfo {
+		code := runSessionInfo(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.sessionInfoJSON {
+		code := runSessionInfoJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.duplicateReport {
 		code := runDuplicateReport(st, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -595,6 +605,8 @@ type cliArgs struct {
 	topPlayed             bool     // print most played tracks (or export with --export-out)
 	historyJSON           bool     // print recently played tracks as JSON and exit
 	historySortField      string   // field to sort --history / --top-played output by
+	sessionInfo           bool     // print the saved playback session and exit
+	sessionInfoJSON       bool     // print the saved playback session as JSON and exit
 	topPlayedJSON         bool     // print most played tracks as JSON and exit
 	sortPlaylist          string   // playlist name to sort
 	sortQueue             bool     // sort the persisted play queue and exit
@@ -692,6 +704,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
 	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
 	historySortField := fs.String("sort-by-field", "", "field to sort --history / --top-played output by (title, artist, album, format, year, duration)")
+	sessionInfo := fs.Bool("session", false, "print the saved playback session and exit")
+	sessionInfoJSON := fs.Bool("session-json", false, "print the saved playback session as JSON and exit")
 	topPlayedJSON := fs.Bool("top-played-json", false, "print most played tracks as JSON and exit")
 	sortPlaylist := fs.String("sort-playlist", "", "sort the named playlist's tracks and exit")
 	shufflePlaylist := fs.String("shuffle-playlist", "", "shuffle the named playlist's tracks and exit")
@@ -826,6 +840,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
 			"    --clear-history                clear the recently-played history and exit\n" +
 			"    --clear-stats                  clear cumulative play statistics and exit\n" +
+			"    --session                      print the saved playback session and exit\n" +
+			"    --session-json                 print the saved playback session as JSON and exit\n" +
 			"  Settings & data:\n" +
 			"    --lyrics-offset <path>         set the lyrics offset for a track path and exit\n" +
 			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
@@ -868,6 +884,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	historyJSONSet := flagProvided(fs, "history-json")
 	topPlayedJSONSet := flagProvided(fs, "top-played-json")
 	historySortFieldSet := flagProvided(fs, "sort-by-field")
+	sessionInfoSet := flagProvided(fs, "session")
+	sessionInfoJSONSet := flagProvided(fs, "session-json")
 	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history or --top-played\n")
 		return cliArgs{code: 2}
@@ -1232,7 +1250,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1271,6 +1289,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --duplicate-report cannot be combined with other modes\n")
 		case duplicateReportJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --duplicate-report-json cannot be combined with other modes\n")
+		case sessionInfoSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --session cannot be combined with other modes\n")
+		case sessionInfoJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --session-json cannot be combined with other modes\n")
 		case listPlaylistsJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists-json cannot be combined with other modes\n")
 		case exportQueueSet:
@@ -1391,7 +1413,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -3364,6 +3386,130 @@ func runTopPlayedJSON(st *store.Store, sortField string, stdout, stderr io.Write
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// sessionJSONTrack is the resolved last-played track object in --session-json.
+type sessionJSONTrack struct {
+	ID     string `json:"id"`
+	Artist string `json:"artist"`
+	Title  string `json:"title"`
+	Path   string `json:"path"`
+}
+
+// sessionSummary is the resolved playback session printed by --session and
+// --session-json.
+type sessionSummary struct {
+	State      *tui.SessionState
+	Track      *library.Track
+	WasPlaying bool
+	QueueCount int
+}
+
+// resolveSession loads the saved session state and resolves the last track
+// against the current library (nil when absent or removed).
+func resolveSession(st *store.Store) (sessionSummary, error) {
+	out := sessionSummary{State: loadSession(st)}
+	out.QueueCount = len(out.State.QueueIDs)
+	if out.State.LastTrackID != "" {
+		tracks, err := st.AllTracks()
+		if err != nil {
+			return out, err
+		}
+		for i := range tracks {
+			if tracks[i].ID == out.State.LastTrackID {
+				tr := tracks[i]
+				out.Track = &tr
+				break
+			}
+		}
+	}
+	raw, _ := st.GetSetting(store.KeyWasPlaying)
+	out.WasPlaying = raw == store.ValWasPlayingYes
+	return out, nil
+}
+
+// runSessionInfo prints the saved playback session summary.
+func runSessionInfo(st *store.Store, stdout, stderr io.Writer) int {
+	sum, err := resolveSession(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
+		return 1
+	}
+	trackLine := "-"
+	if sum.Track != nil {
+		trackLine = fmt.Sprintf("%s - %s (%s)", cliTrackArtist(sum.Track), sum.Track.DisplayTitle(), sum.Track.Path)
+	}
+	wasPlaying := "no"
+	if sum.WasPlaying {
+		wasPlaying = "yes"
+	}
+	volume := "-"
+	if sum.State.Volume >= 0 {
+		volume = strconv.FormatFloat(sum.State.Volume, 'f', -1, 64)
+	}
+	chip := sum.State.Chip8Options
+	if chip == "" {
+		chip = "-"
+	}
+	_, _ = fmt.Fprintf(stdout, "Last track: %s\n", trackLine)
+	_, _ = fmt.Fprintf(stdout, "Position: %s\n", formatTotalDuration(time.Duration(sum.State.LastPositionMs)*time.Millisecond))
+	_, _ = fmt.Fprintf(stdout, "Was playing: %s\n", wasPlaying)
+	_, _ = fmt.Fprintf(stdout, "Volume: %s\n", volume)
+	_, _ = fmt.Fprintf(stdout, "Play mode: %d\n", sum.State.PlayMode)
+	_, _ = fmt.Fprintf(stdout, "Lo-fi: %d\n", sum.State.RetroIdx)
+	_, _ = fmt.Fprintf(stdout, "Chip options: %s\n", chip)
+	_, _ = fmt.Fprintf(stdout, "Queue: %d tracks\n", sum.QueueCount)
+	return 0
+}
+
+// sessionJSON is the JSON shape printed by --session-json.
+type sessionJSON struct {
+	LastTrackID  string            `json:"last_track_id"`
+	LastTrack    *sessionJSONTrack `json:"last_track"`
+	PositionMs   int64             `json:"position_ms"`
+	WasPlaying   bool              `json:"was_playing"`
+	Volume       *float64          `json:"volume"`
+	PlayMode     int               `json:"play_mode"`
+	RetroIdx     int               `json:"retro_idx"`
+	Chip8Options string            `json:"chip8_options"`
+	QueueCount   int               `json:"queue_count"`
+}
+
+// runSessionInfoJSON prints the saved playback session as one JSON object.
+func runSessionInfoJSON(st *store.Store, stdout, stderr io.Writer) int {
+	sum, err := resolveSession(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
+		return 1
+	}
+	res := sessionJSON{
+		LastTrackID:  sum.State.LastTrackID,
+		PositionMs:   sum.State.LastPositionMs,
+		WasPlaying:   sum.WasPlaying,
+		PlayMode:     sum.State.PlayMode,
+		RetroIdx:     sum.State.RetroIdx,
+		Chip8Options: sum.State.Chip8Options,
+		QueueCount:   sum.QueueCount,
+	}
+	if sum.State.Volume >= 0 {
+		v := sum.State.Volume
+		res.Volume = &v
+	}
+	if sum.Track != nil {
+		res.LastTrack = &sessionJSONTrack{
+			ID:     sum.Track.ID,
+			Artist: cliTrackArtist(sum.Track),
+			Title:  sum.Track.DisplayTitle(),
+			Path:   sum.Track.Path,
+		}
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
 		return 1
 	}
 	_, _ = stdout.Write(append(data, '\n'))
