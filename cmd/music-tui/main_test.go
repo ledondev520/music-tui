@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4453,6 +4453,79 @@ func TestRunCoverCacheInfoAndClear(t *testing.T) {
 	out.Reset()
 	if code := runCoverCacheInfo(st, &out, &errOut); code != 0 || out.String() != "Cover cache: 1 files, 1.5 KB\n" {
 		t.Fatalf("kb info code=%d out=%q", code, out.String())
+	}
+}
+
+func TestParseArgsPaths(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--paths"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.printPaths || cli.printPathsJSON {
+		t.Fatalf("paths cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--paths-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.printPathsJSON || cli.printPaths {
+		t.Fatalf("paths json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--paths  ", "--paths-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--paths", "--paths-json"},
+		{"--paths", "--stats"},
+		{"--paths-json", "--list-settings-json"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunPaths(t *testing.T) {
+	dataHome := t.TempDir()
+	cacheHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	t.Setenv("XDG_CACHE_HOME", cacheHome)
+	st := openTestStore(t)
+	var out, errOut bytes.Buffer
+	if code := runPaths(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	wantLines := []string{
+		"data_dir\t" + filepath.Join(dataHome, "music-tui"),
+		"db_path\t" + st.Path(),
+		"cover_cache_dir\t" + filepath.Join(cacheHome, "music-tui", "covers"),
+		"lyrics_cache_dir\t" + filepath.Join(cacheHome, "music-tui", "lyrics"),
+		"music_dir\t",
+	}
+	if got := strings.Split(strings.TrimRight(out.String(), "\n"), "\n"); strings.Join(got, "|") != strings.Join(wantLines, "|") {
+		t.Fatalf("paths out = %q, want %q", got, wantLines)
+	}
+	// Setting a music dir surfaces in both text and JSON.
+	if err := st.SetSetting(store.KeyMusicDir, "/music/lib"); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPathsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got pathsInfo
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.MusicDir != "/music/lib" || got.DataDir != filepath.Join(dataHome, "music-tui") || got.DBPath != st.Path() ||
+		got.CoverCacheDir != filepath.Join(cacheHome, "music-tui", "covers") || got.LyricsCacheDir != filepath.Join(cacheHome, "music-tui", "lyrics") {
+		t.Fatalf("json = %+v", got)
+	}
+	out.Reset()
+	_ = runPaths(st, &out, &errOut)
+	if !strings.Contains(out.String(), "music_dir\t/music/lib\n") {
+		t.Fatalf("text missing music_dir: %q", out.String())
 	}
 }
 

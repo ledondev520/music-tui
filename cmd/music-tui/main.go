@@ -271,6 +271,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.printPaths {
+		code := runPaths(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.printPathsJSON {
+		code := runPathsJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.setSettings) > 0 {
 		code := runSetSettings(st, cli.setSettings, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -626,6 +636,8 @@ type cliArgs struct {
 	getSetting            string   // setting key to print
 	listSettings          bool     // print all settings as key<TAB>value lines and exit
 	listSettingsJSON      bool     // print all settings as a JSON object and exit
+	printPaths            bool     // print resolved data directories and exit
+	printPathsJSON        bool     // print resolved data directories as JSON and exit
 	unsetSettings         []string // setting keys to delete
 	setSettings           []string // key=value pairs to write
 	saveQueuePlaylist     string   // playlist name for saving the persisted queue
@@ -721,6 +733,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	getSetting := fs.String("get-setting", "", "print the value of a setting and exit")
 	listSettings := fs.Bool("list-settings", false, "print all settings as key<TAB>value lines and exit")
 	listSettingsJSON := fs.Bool("list-settings-json", false, "print all settings as a JSON object and exit")
+	printPaths := fs.Bool("paths", false, "print resolved data, database and cache paths and exit")
+	printPathsJSON := fs.Bool("paths-json", false, "print resolved data, database and cache paths as JSON and exit")
 	var unsetSettings stringListFlag
 	fs.Var(&unsetSettings, "unset-setting", "delete a setting key and exit (repeatable)")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
@@ -741,6 +755,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  General:\n" +
 			"    -h, --help                     print this help and exit\n" +
 			"    -v, --version                  print version and exit\n" +
+			"    --paths                        print resolved data, database and cache paths and exit\n" +
+			"    --paths-json                   print resolved data, database and cache paths as JSON and exit\n" +
 			"    --dry-run                      preview a clear or --unset-setting mode without changing data\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
@@ -1030,6 +1046,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	getSettingSet := flagProvided(fs, "get-setting")
 	listSettingsSet := flagProvided(fs, "list-settings")
 	listSettingsJSONSet := flagProvided(fs, "list-settings-json")
+	printPathsSet := flagProvided(fs, "paths")
+	printPathsJSONSet := flagProvided(fs, "paths-json")
 	unsetSettingsSet := flagProvided(fs, "unset-setting")
 	setSettingsSet := flagProvided(fs, "set-setting")
 	if getSettingSet && strings.TrimSpace(*getSetting) == "" {
@@ -1214,7 +1232,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1343,6 +1361,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings cannot be combined with other modes\n")
 		case listSettingsJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings-json cannot be combined with other modes\n")
+		case printPathsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --paths cannot be combined with other modes\n")
+		case printPathsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --paths-json cannot be combined with other modes\n")
 		case unsetSettingsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting cannot be combined with other modes\n")
 		case setSettingsSet:
@@ -1369,7 +1391,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2353,6 +2375,69 @@ func runImportBackup(dbPath, backupPath string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Restored database from %s (%d tracks)\n", backupPath, tracks)
+	return 0
+}
+
+// pathsInfo holds the resolved application directories printed by --paths.
+type pathsInfo struct {
+	DataDir        string `json:"data_dir"`
+	DBPath         string `json:"db_path"`
+	CoverCacheDir  string `json:"cover_cache_dir"`
+	LyricsCacheDir string `json:"lyrics_cache_dir"`
+	MusicDir       string `json:"music_dir"`
+}
+
+// resolvePaths gathers the resolved data, database, cache and music
+// directories for --paths and --paths-json.
+func resolvePaths(st *store.Store) (pathsInfo, error) {
+	info := pathsInfo{DBPath: st.Path()}
+	var err error
+	if info.DataDir, err = store.DataDir(); err != nil {
+		return info, err
+	}
+	if info.CoverCacheDir, err = store.CoverCacheDir(); err != nil {
+		return info, err
+	}
+	if info.LyricsCacheDir, err = store.LyricsCacheDir(); err != nil {
+		return info, err
+	}
+	info.MusicDir, _ = st.GetSetting(store.KeyMusicDir)
+	return info, nil
+}
+
+// runPaths prints the resolved paths as "name<TAB>value" lines.
+func runPaths(st *store.Store, stdout, stderr io.Writer) int {
+	info, err := resolvePaths(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: paths: %v\n", err)
+		return 1
+	}
+	rows := [][2]string{
+		{"data_dir", info.DataDir},
+		{"db_path", info.DBPath},
+		{"cover_cache_dir", info.CoverCacheDir},
+		{"lyrics_cache_dir", info.LyricsCacheDir},
+		{"music_dir", info.MusicDir},
+	}
+	for _, row := range rows {
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\n", row[0], row[1])
+	}
+	return 0
+}
+
+// runPathsJSON prints the resolved paths as one JSON object.
+func runPathsJSON(st *store.Store, stdout, stderr io.Writer) int {
+	info, err := resolvePaths(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: paths: %v\n", err)
+		return 1
+	}
+	data, err := json.MarshalIndent(info, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: paths: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
 
