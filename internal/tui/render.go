@@ -766,18 +766,35 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 	body := a.renderNormalBody()
 	status := a.renderStatusBar()
 
-	if topPad == 0 && blockLinesWidth(tab, a.W) && blockLinesWidth(body, a.W) && blockLinesWidth(status, a.W) {
-		// Every block line already spans exactly a.W columns: the left-aligned
-		// vertical join is a plain concatenation, skipping the join scan and
-		// per-line padding copy.
-		var sb strings.Builder
-		sb.Grow(len(tab) + len(body) + len(status) + 2)
-		sb.WriteString(tab)
-		sb.WriteByte('\n')
-		sb.WriteString(body)
-		sb.WriteByte('\n')
-		sb.WriteString(status)
-		return sb.String(), true
+	if topPad == 0 && blockLinesWidth(tab, a.W) && blockLinesWidth(body, a.W) {
+		// The tab bar and body already span exactly a.W columns.  When the
+		// single status row fits, right-pad it with spaces and concatenate
+		// directly: the left-aligned vertical join would only rescan every
+		// line to add the same padding, and marking the frame width-safe
+		// lets the terminal-width clip pass be skipped too.
+		if sw := strWidth(status); sw <= a.W && !strings.ContainsAny(status, "\n\t\r") {
+			var sb strings.Builder
+			sb.Grow(len(tab) + len(body) + len(status) + (a.W - sw) + 2)
+			sb.WriteString(tab)
+			sb.WriteByte('\n')
+			sb.WriteString(body)
+			sb.WriteByte('\n')
+			sb.WriteString(status)
+			if sw < a.W {
+				writeSpaces(&sb, a.W-sw)
+			}
+			return sb.String(), true
+		}
+		if blockLinesWidth(status, a.W) {
+			var sb strings.Builder
+			sb.Grow(len(tab) + len(body) + len(status) + 2)
+			sb.WriteString(tab)
+			sb.WriteByte('\n')
+			sb.WriteString(body)
+			sb.WriteByte('\n')
+			sb.WriteString(status)
+			return sb.String(), true
+		}
 	}
 	return strings.Repeat("\n", topPad) +
 		joinVerticalLeft(tab, body, status), false
