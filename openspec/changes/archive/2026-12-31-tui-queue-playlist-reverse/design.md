@@ -1,0 +1,6 @@
+# Design
+- `actionQueueReverse ActionID = "queue.reverse"`，绑定 `V`（`scopeOverlayQueue`，groupObject，rank 46）；`actionPlaylistReverse = "playlist.reverse"`，绑定 `V`（`scopePlaylistTracks`，rank 36）。`V` 当前在注册表中未占用。
+- 队列：`queue.go` 的 `handleQueueAction` 中新增 `case actionQueueReverse`，仿照 `actionQueueShuffle`：`len(a.ids) <= 1` 直接返回；记录 `undoQueueClear{kind: undoQueueReverseOp, ids, cursor, expiresAt}`；原地反转 `a.ids`；`snap.expected` 为反转后序列；`undoQueueClear` 中 `undoQueueRemoveOp…` 分支加入 `undoQueueReverseOp`；清空 `qQuery/qFiltered`；光标与滚动归零；状态 `fmt.Sprintf(T("queue_reversed"), len(a.ids))`。不修改 `queueSortOrder`。
+- 歌单：`context_playlist.go` 新增 `case actionPlaylistReverse`，仿照 `actionPlaylistShuffle`：记录 `undoRemove{kind: undoKindOrder, playlistID, order, target, cursorID, expiresAt}`；反转 `plTracks`；清空筛选；`plTotalDurDirty = true`；光标归零；状态 `fmt.Sprintf(T("playlist_reversed"), len(a.plTracks))`；返回 `a.cmdReorderPlaylist(pl.ID, target)`。由于长度与集合不变，`restoredPlaylistOrder` 直接走 `playlistOrderMatches` 路径，无需新增分支。
+- i18n 新增：`hint_reverse`（Reverse / 反转）、`action_queue_reverse`（Reverse queue / 反转队列）、`action_playlist_reverse`（Reverse playlist / 反转歌单）、`queue_reversed`（Reversed %d queued tracks / 已反转 %d 首队列曲目）、`playlist_reversed`（Reversed %d tracks / 已反转 %d 首曲目）。
+- 改键后运行 `go generate ./...` 回填 README，并用 `-update-golden` 重生成帮助浮层 golden。

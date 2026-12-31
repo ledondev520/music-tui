@@ -135,6 +135,7 @@ const (
 	actionQueueShuffle           ActionID = "queue.shuffle"
 	actionQueueSort              ActionID = "queue.sort"
 	actionQueueDedupe            ActionID = "queue.dedupe"
+	actionQueueReverse           ActionID = "queue.reverse"
 	actionQueueMoveDown          ActionID = "queue.move_down"
 	actionQueueMoveUp            ActionID = "queue.move_up"
 	actionQueuePlaySel           ActionID = "queue.play_selected"
@@ -164,6 +165,7 @@ const (
 	actionPlaylistShuffle        ActionID = "playlist.shuffle"
 	actionPlaylistSort           ActionID = "playlist.sort"
 	actionPlaylistDedupe         ActionID = "playlist.dedupe"
+	actionPlaylistReverse        ActionID = "playlist.reverse"
 	actionPlaylistListMoveDown   ActionID = "playlist.list_move_down"
 	actionPlaylistListMoveUp     ActionID = "playlist.list_move_up"
 	actionPlaylistDuplicate      ActionID = "playlist.duplicate"
@@ -432,6 +434,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_queue_dedupe", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
+	b(actionQueueReverse, []string{"V"}, "V", "V", "hint_reverse", "action_queue_reverse", groupObject, 46,
+		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 45,
@@ -479,6 +483,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistSort, []string{"o"}, "o", "o", "hint_sort", "action_playlist_sort", groupObject, 37,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_playlist_dedupe", groupObject, 36,
+		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistReverse, []string{"V"}, "V", "V", "hint_reverse", "action_playlist_reverse", groupObject, 36,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
 		allScopes(scopePlaylistList)),

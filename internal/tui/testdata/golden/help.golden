@@ -93,6 +93,7 @@
            │    ❮S❯             Shuffle playlist order                                  │           
            │    ❮o❯             Sort playlist tracks                                    │           
            │    ❮D❯             Remove duplicate playlist tracks                        │           
+           │    ❮V❯             Reverse playlist                                        │           
            │    ❮Enter❯         Confirm                                                 │           
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           
@@ -109,7 +110,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

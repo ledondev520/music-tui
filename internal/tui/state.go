@@ -356,6 +356,8 @@ const (
 	undoQueueEnqueueOp
 	// undoQueueDedupeOp restores the queue before a duplicate-ID removal.
 	undoQueueDedupeOp
+	// undoQueueReverseOp restores the queue before a full-order reversal.
+	undoQueueReverseOp
 )
 
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full

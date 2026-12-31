@@ -187,6 +187,39 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				a.statusMsg = fmt.Sprintf(T("playlist_shuffled"), len(a.plTracks))
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return true, a.cmdReorderPlaylist(pl.ID, target)
+			case actionPlaylistReverse:
+				pl := a.currentPlaylist()
+				if pl.ID == "" || len(a.plTracks) <= 1 {
+					return true, nil
+				}
+				cursorID := ""
+				if t, ok := a.playlistCursorTrack(); ok {
+					cursorID = t.ID
+				}
+				order := playlistIDSequence(a.plTracks)
+				reversed := make([]library.Track, len(a.plTracks))
+				for i := range a.plTracks {
+					reversed[len(a.plTracks)-1-i] = a.plTracks[i]
+				}
+				target := playlistIDSequence(reversed)
+				a.undoRemove = &undoRemove{
+					kind:       undoKindOrder,
+					playlistID: pl.ID,
+					order:      order,
+					target:     target,
+					cursorID:   cursorID,
+					expiresAt:  time.Now().Add(playlistUndoWindow),
+				}
+				if a.plFiltered != nil {
+					a.clearPlaylistSearch(false)
+				}
+				a.plTracks = reversed
+				a.plTotalDurDirty = true
+				a.trackCursor = 0
+				a.syncPlaylistTrackMarquee()
+				a.statusMsg = fmt.Sprintf(T("playlist_reversed"), len(a.plTracks))
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return true, a.cmdReorderPlaylist(pl.ID, target)
 			case actionPlaylistSort:
 				pl := a.currentPlaylist()
 				if pl.ID == "" || len(a.plTracks) == 0 {

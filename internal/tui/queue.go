@@ -460,6 +460,37 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 		a.statusMsg = fmt.Sprintf(T("queue_deduped"), removed)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	case actionQueueReverse:
+		if len(a.ids) <= 1 {
+			return nil
+		}
+		realCursor := a.queueIndexOf(a.cursor)
+		if realCursor < 0 {
+			realCursor = 0
+		}
+		reversed := make([]string, len(a.ids))
+		for i, id := range a.ids {
+			reversed[len(a.ids)-1-i] = id
+		}
+		snap := &undoQueueClear{
+			kind:      undoQueueReverseOp,
+			ids:       append([]string(nil), a.ids...),
+			expected:  reversed,
+			cursor:    realCursor,
+			expiresAt: time.Now().Add(queueUndoWindow),
+		}
+		a.undoClear = snap
+		a.ids = reversed
+		if a.qQuery != "" {
+			a.qFiltered = nil
+			a.qQuery = ""
+			a.searchInput.SetValue("")
+			a.searchInput.Blur()
+		}
+		a.cursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = fmt.Sprintf(T("queue_reversed"), len(a.ids))
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionQueueClear:
 		if len(a.ids) > 0 {
 			realCursor := a.queueIndexOf(a.cursor)
@@ -587,7 +618,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp, undoQueueDedupeOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp, undoQueueDedupeOp, undoQueueReverseOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
