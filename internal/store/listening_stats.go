@@ -160,3 +160,55 @@ func FormatListeningStatsDuration(ms int64) string {
 	s := total % 60
 	return fmt.Sprintf("%d:%02d:%02d", h, m, s)
 }
+
+// ListeningStatsTracks returns the library tracks that have play-log rows
+// (restricted to tracks matching query when non-empty), ordered by plays
+// descending, then sanitized title ascending, then ID ascending — the same
+// order as ListeningStats.TopTracks but without the top-N cap.  Track IDs
+// missing from tracks are skipped.
+func ListeningStatsTracks(rows []PlayHistoryEntry, tracks []library.Track, query string) []library.Track {
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	match := func(tr *library.Track) bool {
+		if len(tokens) == 0 {
+			return true
+		}
+		return library.TrackMatchesTokens(*tr, tokens, flags)
+	}
+	counts := make(map[string]int)
+	for _, r := range rows {
+		tr, ok := byID[r.TrackID]
+		if !ok || !match(tr) {
+			continue
+		}
+		counts[r.TrackID]++
+	}
+	type ranked struct {
+		track *library.Track
+		title string
+		plays int
+	}
+	out := make([]ranked, 0, len(counts))
+	for id, n := range counts {
+		tr := byID[id]
+		out = append(out, ranked{track: tr, title: tr.DisplayTitle(), plays: n})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].plays != out[j].plays {
+			return out[i].plays > out[j].plays
+		}
+		if out[i].title != out[j].title {
+			return out[i].title < out[j].title
+		}
+		return out[i].track.ID < out[j].track.ID
+	})
+	tracksOut := make([]library.Track, len(out))
+	for i := range out {
+		tracksOut[i] = *out[i].track
+	}
+	return tracksOut
+}

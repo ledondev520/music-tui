@@ -99,3 +99,49 @@ func TestFormatListeningStatsDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestStoreListeningStatsTracksOrderAndFilter(t *testing.T) {
+	st := openHistoryStore(t)
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/music/a.mp3", Title: "Alpha", Artist: "Miles", Duration: time.Minute},
+		{ID: "b", Path: "/music/b.mp3", Title: "Beta", Artist: "Bill", Duration: time.Minute},
+		{ID: "c", Path: "/music/c.mp3", Title: "Gamma", Artist: "Miles", Duration: time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, call := range []struct {
+		id string
+		at time.Time
+	}{{"a", at}, {"a", at.Add(time.Minute)}, {"b", at.Add(2 * time.Minute)}, {"c", at.Add(3 * time.Minute)}, {"ghost", at}} {
+		if err := st.RecordPlayAt(call.id, call.at); err != nil {
+			t.Fatalf("play %d: %v", i, err)
+		}
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ListeningStatsTracks(rows, tracks, "")
+	ids := make([]string, len(got))
+	for i := range got {
+		ids[i] = got[i].ID
+	}
+	// a has 2 plays; b and c tie at 1 and sort by title (Beta before Gamma).
+	if len(got) != 3 || ids[0] != "a" || ids[1] != "b" || ids[2] != "c" {
+		t.Fatalf("order = %v, want [a b c]", ids)
+	}
+	filtered := ListeningStatsTracks(rows, tracks, "s:miles")
+	if len(filtered) != 2 || filtered[0].ID != "a" || filtered[1].ID != "c" {
+		t.Fatalf("filtered = %+v", filtered)
+	}
+	if none := ListeningStatsTracks(rows, tracks, "nomatchxyz"); len(none) != 0 {
+		t.Fatalf("no-match = %+v", none)
+	}
+}

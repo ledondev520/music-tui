@@ -1,6 +1,6 @@
 # 架构说明
 
-> Last verified: 2026-12-31
+> Last verified: 2027-01-01
 >
 > 维护规则：本文只记录稳定的分层、状态所有权、不变量与扩展检查清单。不要在这里维护行为需求、文件清单、行数、逐文件说明或构建命令；需要行为契约看 `openspec/specs/`，需要提交门禁看 `CONTRIBUTING.md`。修改包边界、持久化结构、TUI 状态所有权或并发模型时，必须同步更新本文。
 
@@ -37,6 +37,10 @@ internal/tui ──► internal/audio
 | `PlaylistState` | 歌单列表、曲目列表、输入模式、撤销状态 |
 | `OverlayState` | “加入歌单”浮层与内联添加曲目面板的临时状态 |
 | `QueueState` | 临时播放队列 |
+| `RecentState` | 最近播放浮层：历史快照、排序、过滤与撤销 |
+| `TopPlayedState` | 最常播放浮层：累计统计快照、排序、过滤与撤销 |
+| `DuplicatesState` | 重复曲目报告浮层：打开时由内存曲库计算的重复组与过滤 |
+| `ListeningStatsState` | 收听统计浮层：播放日志与曲库快照、过滤查询与重算后的聚合 |
 
 关键不变量：
 
@@ -47,6 +51,7 @@ internal/tui ──► internal/audio
 - 空查询且无格式偏好时，`filteredIdxs` 直接引用 `identityIdxs`；该表只读。
 - 分组缓存（`albumGroups`、`artistGroups`）在 `tracks` 或格式偏好变化时标记为脏，首次读取时重建，渲染只读。
 - Local 与歌单曲目层级共用 `TrackListContext` 引擎；差异只放在 context 回调里。
+- 浮层的数据快照（历史、统计、重复组、播放日志）存放在各自嵌入的状态组里，打开时加载，关闭浮层时丢弃或重置，不跨浮层复用。
 
 ## 3. 事件与并发
 

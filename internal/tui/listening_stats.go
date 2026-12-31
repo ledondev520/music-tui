@@ -211,6 +211,9 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 			return nil
 		}
 		a.enqueueTrackFeedback(*track, action == actionListeningStatsQInsert)
+	case actionListeningStatsExport:
+		tracks := store.ListeningStatsTracks(a.lsRows, a.lsTracks, a.lsQuery)
+		return a.cmdExportTracks(T("listening_title"), tracks)
 	}
 	return nil
 }
@@ -226,6 +229,8 @@ func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) 
 		a.clearListeningStatsFilter()
 		return nil
 	case actionQueueAppend, actionQueueInsert:
+		return a.handleListeningStatsAction(action, msg)
+	case actionListeningStatsExport:
 		return a.handleListeningStatsAction(action, msg)
 	case actionNavDown:
 		if a.lsCursor < a.listeningStatsTopLen()-1 {

@@ -246,3 +246,12 @@ TUI 在正常视图与全屏视图渲染封面占位块或封面图块时 SHALL 
 
 - **WHEN** 内容行宽超过内宽或在行尾留下未重置的 SGR 样式
 - **THEN** 布局判定为无效并返回回退标记，调用方使用 lipgloss 样式渲染得到相同结果
+
+### Requirement: 架构文档状态归属表覆盖浮层状态组
+
+`ARCHITECTURE.md` 的 TUI 状态模型表 SHALL 为 `App` 嵌入的每个状态组各列一行，包括最近播放、最常播放、重复曲目报告与收听统计浮层的状态组，并说明浮层快照在关闭时丢弃。
+
+#### Scenario: 状态组表完整
+
+- **WHEN** 检查 `ARCHITECTURE.md` 的状态模型表
+- **THEN** 表中出现 `RecentState`、`TopPlayedState`、`DuplicatesState` 与 `ListeningStatsState` 行，且包含关闭浮层丢弃快照的说明

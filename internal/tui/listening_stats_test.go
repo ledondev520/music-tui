@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -385,5 +386,79 @@ func TestListeningStatsFilterKeymapAndReadme(t *testing.T) {
 	}
 	if table := ReadmeKeyTables(); !strings.Contains(table, "Clear search filter") && !strings.Contains(table, "清除搜索筛选") {
 		t.Fatal("README key table missing clear-filter row for listening stats")
+	}
+}
+
+func TestListeningStatsExportWritesM3U(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	cmd := a.handleListeningStatsKey(runeMsg("w"))
+	if cmd == nil {
+		t.Fatal("w in listening stats returned nil")
+	}
+	msg := cmd().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("export err = %v", msg.err)
+	}
+	wantPath := filepath.Join(dataHome, "music-tui", "exports", "Listening stats.m3u")
+	if msg.path != wantPath {
+		t.Fatalf("path = %q, want %q", msg.path, wantPath)
+	}
+	data, err := os.ReadFile(wantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "#EXTM3U\n#EXTINF:180,Miles - Alpha\n/m/1.mp3\n#EXTINF:120,Bill - Beta\n/m/2.mp3\n"
+	if string(data) != want {
+		t.Fatalf("m3u = %q, want %q", string(data), want)
+	}
+	a.Update(msg)
+	if !strings.Contains(a.statusMsg, wantPath) {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	// Filtered export contains only the matching played tracks.
+	a.lsQuery = "bill"
+	a.recomputeListeningStats()
+	fmsg := a.handleListeningStatsKey(runeMsg("w"))().(playlistExportedMsg)
+	if fmsg.err != nil {
+		t.Fatalf("filtered export err = %v", fmsg.err)
+	}
+	if data, _ := os.ReadFile(fmsg.path); !strings.Contains(string(data), "/m/2.mp3") || strings.Contains(string(data), "/m/1.mp3") {
+		t.Fatalf("filtered m3u = %q", string(data))
+	}
+	// Empty log writes a header-only file.
+	a.lsQuery = ""
+	a.lsRows = nil
+	a.recomputeListeningStats()
+	emsg := a.handleListeningStatsKey(runeMsg("w"))().(playlistExportedMsg)
+	if emsg.err != nil {
+		t.Fatalf("empty export err = %v", emsg.err)
+	}
+	if data, _ := os.ReadFile(emsg.path); string(data) != "#EXTM3U\n" {
+		t.Fatalf("empty m3u = %q", string(data))
+	}
+	// The binding resolves only in the listening stats scope.
+	scopes := []Scope{scopeLocalTracks, scopeGlobal}
+	if got, ok := registry.Resolve(scopes, runeMsg("w"), a); ok && got == actionListeningStatsExport {
+		t.Fatalf("w in track list resolved to listening stats export")
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Export listened tracks to M3U") {
+		t.Fatal("README key table missing listening stats export action")
+	}
+}
+
+func TestArchitectureDocListsOverlayStates(t *testing.T) {
+	data, err := os.ReadFile("../../ARCHITECTURE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(data)
+	for _, want := range []string{"RecentState", "TopPlayedState", "DuplicatesState", "ListeningStatsState", "关闭浮层时丢弃"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("ARCHITECTURE.md missing %q", want)
+		}
 	}
 }
