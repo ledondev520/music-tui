@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
@@ -255,3 +256,134 @@ func TestListeningStatsLoadErrorShowsStatus(t *testing.T) {
 type errForTest string
 
 func (e errForTest) Error() string { return string(e) }
+
+func TestListeningStatsSearchFilterReaggregates(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if a.lsStats.TotalPlays != 3 {
+		t.Fatalf("total plays = %d, want 3", a.lsStats.TotalPlays)
+	}
+	a.handleKey(runeMsg("/"))
+	if a.activeOvl != overlayListeningStatsSearch {
+		t.Fatalf("activeOvl = %v, want listening stats search", a.activeOvl)
+	}
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if a.lsQuery != "s:miles" {
+		t.Fatalf("query = %q", a.lsQuery)
+	}
+	// Only t1 (Miles) is counted: two plays on 2026-12-30, no 12-31 row.
+	if a.lsStats.TotalPlays != 2 || len(a.lsStats.Days) != 1 || a.lsStats.Days[0].Date != "2026-12-30" {
+		t.Fatalf("filtered stats = %+v", a.lsStats)
+	}
+	if len(a.lsStats.TopTracks) != 1 || a.lsStats.TopTracks[0].ID != "t1" {
+		t.Fatalf("filtered top = %+v", a.lsStats.TopTracks)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "s:miles") || strings.Contains(out, "Beta") {
+		t.Fatalf("filtered render wrong:\n%s", out)
+	}
+	// Esc in the input cancels search and clears the filter, keeping overlay open.
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayListeningStats || a.lsQuery != "" || a.lsStats.TotalPlays != 3 {
+		t.Fatalf("after cancel: ovl=%v query=%q plays=%d", a.activeOvl, a.lsQuery, a.lsStats.TotalPlays)
+	}
+	// Filter again, close the input with Enter-less path: type then reopen via
+	// clear filter path in overlay scope.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if len(a.lsStats.TopTracks) != 1 || a.lsStats.TopTracks[0].ID != "t2" {
+		t.Fatalf("bill filter top = %+v", a.lsStats.TopTracks)
+	}
+	// Back to overlay scope while keeping the filter active (simulate input
+	// blur via search cancel would clear; enter keeps filter and closes).
+	// Use handleListeningStatsAction on overlay scope via direct state.
+	a.activeOvl = overlayListeningStats
+	a.searchInput.Blur()
+	a.clampListeningStatsCursor()
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("esc"), a); !ok || got != actionClearFilter {
+		t.Fatalf("esc with filter = %q, want clear filter", got)
+	}
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayListeningStats || a.lsQuery != "" || a.lsStats.TotalPlays != 3 {
+		t.Fatalf("esc clear: ovl=%v query=%q plays=%d", a.activeOvl, a.lsQuery, a.lsStats.TotalPlays)
+	}
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("esc"), a); !ok || got != actionListeningStatsClose {
+		t.Fatalf("esc without filter = %q, want close", got)
+	}
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("second esc did not close: %v", a.activeOvl)
+	}
+	// Closing drops the raw snapshot.
+	if a.lsRows != nil || a.lsTracks != nil || a.lsLoaded {
+		t.Fatal("close did not drop the loaded snapshot")
+	}
+}
+
+func TestListeningStatsFilterNoResultsAndActions(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "zzznotfound" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if a.lsStats.TotalPlays != 0 || len(a.lsStats.TopTracks) != 0 {
+		t.Fatalf("no-result stats = %+v", a.lsStats)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, `No results for "zzznotfound"`) {
+		t.Fatalf("no-result render missing message:\n%s", out)
+	}
+	if hints := a.footerHints(scopeOverlayListeningStats); len(hints) != 1 || hints[0].action != actionListeningStatsClose {
+		t.Fatalf("empty filtered footer = %+v, want close only", hints)
+	}
+	// Enter in search with no matching top track is a no-op and keeps search open.
+	a.handleKey(runeMsg("enter"))
+	if a.activeOvl != overlayListeningStatsSearch {
+		t.Fatalf("enter with no rows closed search: %v", a.activeOvl)
+	}
+	// Clear via cancel, then filter to bill and press Enter in search: plays t2.
+	a.handleKey(runeMsg("esc"))
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	// Arrow keys navigate inside the search input; j/k would be typed text.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyDown})
+	a.handleKey(tea.KeyMsg{Type: tea.KeyUp})
+	if a.lsQuery != "bill" {
+		t.Fatalf("query changed by navigation: %q", a.lsQuery)
+	}
+	cmd := a.handleKey(runeMsg("enter"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("enter in search did not close: %v", a.activeOvl)
+	}
+	if cmd == nil {
+		t.Fatal("enter in search returned nil command")
+	}
+}
+
+func TestListeningStatsFilterKeymapAndReadme(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("/"), a); !ok || got != actionSearch {
+		t.Fatalf("/ resolved to %q, want search", got)
+	}
+	a.lsQuery = "miles"
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("esc"), a); !ok || got != actionClearFilter {
+		t.Fatalf("filtered esc resolved to %q, want clear filter", got)
+	}
+	if !strings.Contains(a.renderListeningStatsOverlay(), "Search: miles") {
+		t.Fatalf("filter chip missing from overlay:\\n%s", auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""))
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Clear search filter") && !strings.Contains(table, "清除搜索筛选") {
+		t.Fatal("README key table missing clear-filter row for listening stats")
+	}
+}

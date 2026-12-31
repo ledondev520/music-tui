@@ -1005,3 +1005,17 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 
 - **WHEN** 收听统计浮层打开并按 `e` 或 `Enter`
 - **THEN** 分别解析为 `listening_stats.queue_append` 与 `listening_stats.play_selected`
+
+### Requirement: 收听统计浮层过滤键位
+
+键位注册表 SHALL 在收听统计浮层作用域把 `library.search` 绑定到 `/`、把 `library.clear_filter` 绑定到 `Esc`（仅在过滤生效时优先于关闭）；过滤生效时 `Esc` SHALL 解析为 `library.clear_filter`，否则解析为 `listening_stats.close`。
+
+#### Scenario: 过滤时 Esc 优先清除
+
+- **WHEN** 收听统计浮层过滤生效且用户按 `Esc`
+- **THEN** 按键解析为 `library.clear_filter` 而非 `listening_stats.close`
+
+#### Scenario: 斜杠打开搜索
+
+- **WHEN** 收听统计浮层打开且用户按 `/`
+- **THEN** 按键解析为 `library.search`

@@ -366,10 +366,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 			return a, nil
 		}
-		a.lsStats = msg.stats
+		a.lsRows = msg.rows
+		a.lsTracks = msg.tracks
+		a.lsStats = store.AggregateListeningStats(a.lsRows, a.lsTracks, a.lsQuery, 0)
 		a.lsLoaded = true
 		a.clampListeningStatsCursor()
-		if a.activeOvl == overlayListeningStats {
+		if a.activeOvl == overlayListeningStats || a.activeOvl == overlayListeningStatsSearch {
 			a.keepListeningStatsCursorVisible()
 		}
 		return a, nil
@@ -710,7 +712,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch || a.activeOvl == overlayListeningStatsSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -735,6 +737,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.duplicatesSearchScope() {
 				a.applyDuplicatesFilter()
 				a.keepDuplicatesCursorVisible()
+			} else if a.listeningStatsSearchScope() {
+				a.applyListeningStatsFilter()
+				a.keepListeningStatsCursorVisible()
 			} else {
 				a.applyFilter()
 			}

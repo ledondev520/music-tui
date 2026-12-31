@@ -283,6 +283,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayDuplicates), func(a *App) bool { return a.duplicatesFilterVisible() }),
 	b(actionDuplicatesClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
 		allScopes(scopeOverlayDuplicates)),
+	b(actionClearFilter, []string{"esc"}, "Esc", "Esc", "hint_clear", "action_clear_filter", groupExit, 99,
+		allScopes(scopeOverlayListeningStats), func(a *App) bool { return a.listeningStatsFilterVisible() }),
 	b(actionListeningStatsClose, []string{"esc"}, "Esc", "Esc", "queue_close", "action_close", groupExit, 98,
 		allScopes(scopeOverlayListeningStats)),
 	b(actionSettingsClose, []string{"esc"}, "Esc", "Esc", "settings_cancel", "action_close", groupExit, 98,
@@ -729,7 +731,7 @@ func (a *App) activeScopes() []Scope {
 	switch {
 	case a.activeOvl == overlaySettings && a.settingsEditing:
 		scopes = append(scopes, scopeOverlaySettingsEdit)
-	case a.activeOvl == overlaySearch, a.activeOvl == overlayQueueSearch, a.activeOvl == overlayRecentSearch, a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch:
+	case a.activeOvl == overlaySearch, a.activeOvl == overlayQueueSearch, a.activeOvl == overlayRecentSearch, a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch, a.activeOvl == overlayListeningStatsSearch:
 		scopes = append(scopes, scopeInputSearch)
 	case a.activeOvl == overlayAddToPlaylist && a.overlayCreating:
 		scopes = append(scopes, scopeOverlayAddCreate)

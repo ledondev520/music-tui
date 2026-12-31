@@ -108,6 +108,17 @@ func (a *App) closeOverlay() {
 			a.applyTopPlayedSortDefault()
 		}
 		a.tpSortUndo = nil
+	case overlayListeningStats, overlayListeningStatsSearch:
+		// Drop the raw play-log snapshot and the filter; the next open
+		// reloads fresh data.
+		a.lsRows = nil
+		a.lsTracks = nil
+		a.lsQuery = ""
+		a.lsStats = store.ListeningStats{}
+		a.lsLoaded = false
+		a.lsCursor = 0
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
 	}
 	// Drop any add-to-playlist target captured for the closed overlay.
 	a.ovlTrackID = ""
@@ -452,6 +463,19 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			a.searchInput.CursorEnd()
 			return cmd, true
 		}
+		if a.activeOvl == overlayListeningStats {
+			a.activeOvl = overlayListeningStatsSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.lsQuery != "":
+				a.searchInput.SetValue(a.lsQuery)
+			case a.searchInput.Value() != "":
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
 		a.activeOvl = overlaySearch
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
 			// List-level search: the input reuses the active list query; typing
@@ -637,6 +661,11 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		if a.duplicatesSearchScope() {
 			a.applyDuplicatesFilter()
 			a.keepDuplicatesCursorVisible()
+			break
+		}
+		if a.listeningStatsSearchScope() {
+			a.applyListeningStatsFilter()
+			a.keepListeningStatsCursorVisible()
 			break
 		}
 		if a.playlistSearchScope() {

@@ -518,6 +518,12 @@ type ListeningStatsState struct {
 	lsStats  store.ListeningStats
 	lsLoaded bool
 	lsCursor int // index into lsStats.TopTracks
+	lsQuery  string
+	// lsRows and lsTracks are the raw play log and library snapshot loaded
+	// when the overlay opens, kept so a search filter can re-aggregate in
+	// memory.  Dropped when the overlay closes.
+	lsRows   []store.PlayHistoryEntry
+	lsTracks []library.Track
 }
 
 // undoOverlaySort snapshots a recent/top-played overlay sort so u can put

@@ -40,15 +40,25 @@ const ListeningStatsTopLimit = 5
 // truncates the days slice (newest dates first); top_tracks is always capped
 // at ListeningStatsTopLimit.
 func (s *Store) ListeningStats(query string, limit int) (ListeningStats, error) {
-	res := ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}
 	rows, err := s.PlayLogRows()
 	if err != nil {
-		return res, err
+		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}, err
 	}
 	tracks, err := s.AllTracks()
 	if err != nil {
-		return res, err
+		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}, err
 	}
+	return AggregateListeningStats(rows, tracks, query, limit), nil
+}
+
+// AggregateListeningStats aggregates already-loaded play-log rows and library
+// tracks by UTC date, optionally restricted to tracks matching query
+// (library search semantics).  limit > 0 truncates the days slice (newest
+// dates first); top_tracks is always capped at ListeningStatsTopLimit.  rows
+// order does not matter.  The TUI uses it to re-filter a loaded play log in
+// memory without re-reading the database.
+func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, query string, limit int) ListeningStats {
+	res := ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}
 	byID := make(map[string]*library.Track, len(tracks))
 	for i := range tracks {
 		byID[tracks[i].ID] = &tracks[i]
@@ -136,7 +146,7 @@ func (s *Store) ListeningStats(query string, limit int) (ListeningStats, error) 
 	if limit > 0 && limit < len(res.Days) {
 		res.Days = res.Days[:limit]
 	}
-	return res, nil
+	return res
 }
 
 // FormatListeningStatsDuration formats a millisecond total as H:MM:SS.

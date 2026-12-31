@@ -15,21 +15,54 @@ func (a *App) renderListeningStatsOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
-	var title string
-	{
-		var tb strings.Builder
-		if writeOverlayTitleRow(&tb, iconWithSpace(iconHistory()), T("listening_title")) {
-			title = tb.String()
-		} else {
-			title = ansiStyled(iconWithSpace(iconHistory())+T("listening_title"), mauve, "", true)
-		}
-	}
-	titleRows := []string{title, div}
-
 	stats := a.lsStats
 	profile := lipgloss.ColorProfile().Name()
 	tc := profile == "TrueColor"
 	fast := tc || profile == "Ascii"
+
+	var titleRows []string
+	if a.activeOvl == overlayListeningStatsSearch {
+		titleRows = make([]string, 0, 3)
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		if fast {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if tc {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			titleRows = append(titleRows, row)
+		} else {
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			titleRows = append(titleRows, clipToWidth(prompt+view, innerW))
+		}
+		titleRows = append(titleRows, clipToWidth(a.renderFooterChips(scopeInputSearch), innerW), div)
+	} else {
+		var title string
+		{
+			var tb strings.Builder
+			if writeOverlayTitleRow(&tb, iconWithSpace(iconHistory()), T("listening_title")) {
+				title = tb.String()
+			} else {
+				title = ansiStyled(iconWithSpace(iconHistory())+T("listening_title"), mauve, "", true)
+			}
+		}
+		if a.lsQuery != "" {
+			title += a.searchFilterChip(a.lsQuery)
+		}
+		titleRows = []string{title, div}
+	}
 
 	// Header rows (summary + day section) are built once per frame; the top
 	// track rows are produced lazily by rowAt so selection styling only pays
@@ -56,6 +89,11 @@ func (a *App) renderListeningStatsOverlay() string {
 	}
 	rowAt := func(i int) string {
 		if stats.TotalPlays == 0 {
+			if a.lsQuery != "" {
+				emptyText := fmt.Sprintf(T("no_search_results"), a.lsQuery) + "\n" + T("search_clear_hint") +
+					" " + a.renderChip(actionClearFilter)
+				return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+			}
 			return centerEmptyLines([]string{T("listening_empty")}, innerW, 1)
 		}
 		if i < len(header) {

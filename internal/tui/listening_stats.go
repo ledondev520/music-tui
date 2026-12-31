@@ -1,32 +1,87 @@
 package tui
 
 import (
+	"strings"
+
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
 // ── Listening statistics overlay ──────────────────────────────────────────────
 
-// listeningStatsLoadedMsg carries the aggregated play-log statistics fetched
-// from the store for the listening-statistics overlay.
+// listeningStatsLoadedMsg carries the raw play-log rows and library tracks
+// fetched from the store for the listening-statistics overlay.  The overlay
+// aggregates them in memory so a search filter can re-aggregate without
+// touching the database again.
 type listeningStatsLoadedMsg struct {
-	stats store.ListeningStats
-	err   error
+	rows   []store.PlayHistoryEntry
+	tracks []library.Track
+	err    error
 }
 
-// cmdLoadListeningStats loads the aggregated play-log statistics from the store.
+// cmdLoadListeningStats loads the play-log rows and library tracks from the
+// store.
 func (a *App) cmdLoadListeningStats() tea.Cmd {
 	return func() tea.Msg {
 		if a.st == nil {
 			return listeningStatsLoadedMsg{}
 		}
-		stats, err := a.st.ListeningStats("", 0)
+		rows, err := a.st.PlayLogRows()
 		if err != nil {
 			return listeningStatsLoadedMsg{err: err}
 		}
-		return listeningStatsLoadedMsg{stats: stats}
+		tracks, err := a.st.AllTracks()
+		if err != nil {
+			return listeningStatsLoadedMsg{err: err}
+		}
+		return listeningStatsLoadedMsg{rows: rows, tracks: tracks}
 	}
+}
+
+// listeningStatsFilterVisible reports whether a listening-statistics filter is
+// active.
+func (a *App) listeningStatsFilterVisible() bool {
+	return a.lsQuery != ""
+}
+
+// listeningStatsSearchScope reports whether the shared search input currently
+// drives the listening-statistics filter.
+func (a *App) listeningStatsSearchScope() bool {
+	return a.activeOvl == overlayListeningStatsSearch
+}
+
+// recomputeListeningStats re-aggregates the loaded play log for lsQuery and
+// clamps the cursor to the filtered top-track list.
+func (a *App) recomputeListeningStats() {
+	a.lsStats = store.AggregateListeningStats(a.lsRows, a.lsTracks, a.lsQuery, 0)
+	a.clampListeningStatsCursor()
+}
+
+// applyListeningStatsFilter rebuilds the aggregate from the shared search
+// input.
+func (a *App) applyListeningStatsFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == a.lsQuery {
+		return
+	}
+	a.lsQuery = raw
+	a.recomputeListeningStats()
+	a.lsCursor = 0
+	a.ovlScrollRow = 0
+	a.keepListeningStatsCursorVisible()
+}
+
+// clearListeningStatsFilter resets the filter and the shared search input.
+func (a *App) clearListeningStatsFilter() {
+	a.lsQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	a.recomputeListeningStats()
+	a.lsCursor = 0
+	a.ovlScrollRow = 0
+	a.keepListeningStatsCursorVisible()
 }
 
 // openListeningStatsOverlay shows the listening-statistics overlay; the data
@@ -115,6 +170,8 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	switch action {
 	case actionListeningStatsClose, actionCancel:
 		a.closeOverlay()
+	case actionClearFilter:
+		a.clearListeningStatsFilter()
 	case actionNavDown:
 		if a.lsCursor < a.listeningStatsTopLen()-1 {
 			a.lsCursor++
@@ -156,4 +213,48 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		a.enqueueTrackFeedback(*track, action == actionListeningStatsQInsert)
 	}
 	return nil
+}
+
+// handleListeningStatsSearchAction routes actions resolved in the overlay's
+// search input.
+func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		return a.handleListeningStatsAction(actionListeningStatsPlaySel, msg)
+	case actionSearchCancel:
+		a.activeOvl = overlayListeningStats
+		a.clearListeningStatsFilter()
+		return nil
+	case actionQueueAppend, actionQueueInsert:
+		return a.handleListeningStatsAction(action, msg)
+	case actionNavDown:
+		if a.lsCursor < a.listeningStatsTopLen()-1 {
+			a.lsCursor++
+			a.keepListeningStatsCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.lsCursor > 0 {
+			a.lsCursor--
+			a.keepListeningStatsCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.lsCursor = 0
+		a.keepListeningStatsCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.listeningStatsTopLen(); n > 0 {
+			a.lsCursor = n - 1
+			a.keepListeningStatsCursorVisible()
+		}
+		return nil
+	case actionNavPageDown:
+		a.scrollOverlay(a.overlayBodyAvail())
+		return nil
+	case actionNavPageUp:
+		a.scrollOverlay(-a.overlayBodyAvail())
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
 }

@@ -763,7 +763,7 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 		return a.renderTopPlayedOverlay(), a.frameWidthSafe
 	case overlayDuplicates, overlayDuplicatesSearch:
 		return a.renderDuplicatesOverlay(), a.frameWidthSafe
-	case overlayListeningStats:
+	case overlayListeningStats, overlayListeningStatsSearch:
 		return a.renderListeningStatsOverlay(), a.frameWidthSafe
 	}
 
