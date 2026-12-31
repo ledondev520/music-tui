@@ -26,7 +26,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 封面艺术 | 读取内嵌封面渲染为终端色块图（无内嵌封面时回退到同目录 `cover.*` / `folder.*` / `front.*` 图片），懒加载并缓存到磁盘 |
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
 | 搜索过滤 | `/` 键实时搜索，支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 `g:` 流派 `y:` 年份 前缀；空格分隔多个词项按 AND 匹配，双引号保留短语（如 `a:"kind of blue"`）；本地曲库、歌单、队列浮层、最近播放浮层与最常播放浮层使用同一套搜索语义 |
-| 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（`--export-playlist` / `--import-playlist` 命令行同功能，`--list-playlists` 列出歌单（`--list-playlists-json` 输出 JSON），`--queue <path>` 预置播放队列，`--search <查询>` / `--search-queue <查询>` 按与 TUI 相同的搜索语义检索曲库或把匹配曲目加入队列（`--search-json <查询>` 输出 JSON），`--track-info <路径>` / `--track-info-json <路径>` 打印单曲完整元数据（文本 / JSON），`--stats` 打印曲库统计（`--stats-json` 输出 JSON），`--export-queue <路径>` 导出持久化队列为 M3U，`--queue-tracks` / `--queue-json` 查看持久化队列（文本 / JSON，含缺失条目标记），`--search <查询> --export-out <路径>` 把搜索结果导出为 M3U，`--rename-playlist <旧名> --rename-to <新名>` 与 `--delete-playlist <名称>` 管理歌单，`--import-queue <m3u>` 从 M3U 恢复队列，`--sync [目录]` 执行增量曲库同步（`--sync-json` 输出 JSON 摘要），`--playlist-tracks <名称>` 列出歌单曲目（`--playlist-tracks-json <名称>` 输出 JSON），`--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` 增减歌单曲目，`--history` / `--top-played` 打印最近播放 / 最常播放并可配合 `--export-out` 导出 M3U（`--history-json` / `--top-played-json` 输出 JSON，四种模式均可配合 `--sort-by-field <字段>` 按 title/artist/album/format/year/duration 稳定排序），`--sort-playlist <名称> --sort-by <字段>` 按字段排序歌单，`--shuffle-playlist <名称>` 随机重排歌单，`--copy-playlist <名称> [--copy-to <新名>]` 复制歌单，`--merge-playlist <源> --into-playlist <目标>` 合并歌单，`--playlist-diff <源> --against-playlist <目标>`（可选 `--common` / `--only-in-target`）比较歌单差集与交集，`--export-all-playlists [--export-dir <目录>]` 批量导出全部歌单到目录（不覆盖已有文件），`--import-all-playlists <目录>` 批量导入目录内全部 M3U 为歌单，`--clear-queue` / `--clear-history` / `--clear-stats` 分别清空播放队列、最近播放历史与播放统计，`--queue-remove <路径>…` 从队列移除指定曲目，`--queue-prune` 清理队列中已不在曲库的条目，`--queue-move <路径> --to-index <下标>` 移动队列曲目，`--queue-reverse` 反转队列顺序，`--lyrics-offset <路径> --offset-ms <毫秒>` 设置单曲歌词偏移，`--list-lyrics-offsets` / `--list-lyrics-offsets-json` 列出已保存歌词偏移，`--clear-lyrics-offsets` 清除全部歌词偏移，`--clear-lyrics-cache` 清空在线歌词缓存，`--export-backup <路径>` 导出一致性数据库快照，`--import-backup <路径>` 校验后整体恢复数据库，`--dedupe-playlist <名称>` 去除歌单重复曲目（`--dedupe-all-playlists` 对全部歌单执行），`--get-setting <键>` / `--set-setting <键>=<值>` 读取或写入设置项，`--list-settings` / `--list-settings-json` 列出全部设置，`--unset-setting <键>…` 删除设置项（`--dry-run` 可配合 `--clear-queue` / `--clear-history` / `--clear-stats` / `--clear-lyrics-offsets` / `--clear-lyrics-cache` / `--unset-setting` / `--delete-playlist` / `--queue-remove` / `--queue-prune` / `--playlist-add` / `--playlist-remove` 预览将变更的数量而不改动数据），`--save-queue-playlist <名称>` 把队列保存为新歌单，`--create-playlist <名称>` 新建空歌单）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`S` 随机重排、`o` 按字段排序（写回歌单）、移除与删除撤销（`u`，5 秒内）、内置收藏歌单 |
+| 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（如 `--export-playlist` / `--import-playlist` / `--list-playlists` / `--search` / `--stats` 等一次性命令行选项见[命令行](#命令行--command-line)）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`S` 随机重排、`o` 按字段排序（写回歌单）、移除与删除撤销（`u`，5 秒内）、内置收藏歌单 |
 | 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好、图标集、右面板模式与折叠状态、曲库排序与在线歌词开关，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 |
 | 睡眠定时 | `t` 在 15 / 30 / 60 分钟与关闭之间循环，`T` 取消；状态栏显示剩余分钟倒计时，到期自动暂停并保留播放位置 |
@@ -526,6 +526,99 @@ pkill xbindkeys; xbindkeys
 ```
 
 > 提示：在主视图内用 `Space`/`n`/`p`/`+`/`-` 快捷键效果相同。浮层为模态，浮层内仍可用媒体 F 键、`Esc`、`?` 与 `Ctrl+R`。
+
+## 命令行 / Command Line
+
+`music-tui [music-dir]` 启动 TUI（首次启动指定音乐目录）并支持以下一次性命令行选项。
+
+除直接启动 TUI 外，`music-tui` 还提供一次性命令行模式：打开本地数据库、完成一次读写后立即退出，不启动 TUI、不初始化音频。全部选项与完整说明以 `music-tui --help` 为准，下表按帮助输出的六个主题分组给出摘要。
+
+- 一次性模式之间互斥：同时传入两个模式（如 `--history --top-played`、`--clear-queue --stats`）以退出码 2 退出并输出可读错误。
+- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--dry-run` 配合清理、删除、队列修剪与歌单增删模式只打印 `Would ...` 预览而不改动数据。
+- JSON 输出：`--*-json` 模式输出机器可读结果；数组无结果为 `[]`，对象无内容为 `{}`，时间为 UTC RFC3339 或 `null`，未知格式为 `Unknown`。字段契约见 `openspec/specs/cli-launcher/spec.md`。
+
+**通用 / General**
+
+| 选项 | 说明 |
+|------|------|
+| `-h`, `--help` | 按主题分组打印全部选项并退出 |
+| `-v`, `--version` | 打印版本号并退出 |
+| `--dry-run` | 预览清理 / 删除 / 队列修剪 / 歌单增删模式的变更数量，不改动数据 |
+
+**曲库 / Library**
+
+| 选项 | 说明 |
+|------|------|
+| `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量 |
+| `--sync-json [目录]` | 同上，输出 `{added, updated, deleted, error}` JSON |
+| `--search <查询>` | 按与 TUI 相同的搜索语义匹配曲库，打印 `艺术家<TAB>标题<TAB>路径` 与 `Matched N tracks`；配合 `--export-out` 导出 M3U |
+| `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks` |
+| `--search-json <查询>` | 同上查询，输出 JSON 数组（含 `album` 字段） |
+| `--track-info <路径>` | 打印单曲完整元数据（标签、格式、时长、大小、音频属性、统计、时间戳） |
+| `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
+| `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
+| `--stats-json` | 同上，输出 JSON 对象 |
+
+**歌单 / Playlists**
+
+| 选项 | 说明 |
+|------|------|
+| `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径） |
+| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` 的输出路径 |
+| `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称） |
+| `--import-name <名称>` | `--import-playlist` 的歌单名称 |
+| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON） |
+| `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写） |
+| `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单 |
+| `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
+| `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
+| `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单 |
+| `--shuffle-playlist <名称>` | 随机重排歌单 |
+| `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单 |
+| `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复） |
+| `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目 |
+| `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件） |
+| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单 |
+| `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目 |
+| `--create-playlist <名称>` | 新建空歌单 |
+| `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单 |
+
+**播放队列 / Play queue**
+
+| 选项 | 说明 |
+|------|------|
+| `--queue <路径>` | 向持久化队列追加曲目（可重复） |
+| `--import-queue <路径>` | 把 M3U 曲目追加到持久化队列 |
+| `--export-queue <路径>` | 把持久化队列导出为 M3U |
+| `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记） |
+| `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |
+| `--queue-prune` | 移除队列中已不在曲库的条目（支持 `--dry-run`） |
+| `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛） |
+| `--queue-reverse` | 反转队列顺序 |
+| `--clear-queue` | 清空持久化队列 |
+
+**历史与统计 / History & stats**
+
+| 选项 | 说明 |
+|------|------|
+| `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`） |
+| `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`） |
+| `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
+| `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
+
+**设置与数据 / Settings & data**
+
+| 选项 | 说明 |
+|------|------|
+| `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒） |
+| `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键） |
+| `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
+| `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复） |
+| `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象） |
+| `--unset-setting <键>…` | 删除设置项（可重复） |
+| `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |
+
+---
 
 ## 数据存储 / Data Storage
 

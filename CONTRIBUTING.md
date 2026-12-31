@@ -41,6 +41,13 @@ go test -race $(go list ./... | grep -v internal/audio)
 
 `internal/audio` 的 oto 初始化竞态是上游已知问题，`-race` 排除该包。真实播放测试需要设置 `MUSIC_TUI_TEST_MP3` 指向一个本地音频文件；未设置、文件不存在或没有可用音频设备时测试会跳过。
 
+新增或修改一次性命令行选项时额外检查：
+
+- 在 `openspec/changes/<name>/specs/cli-launcher/spec.md` 写明行为契约（参数组合、输出格式、退出码），归档后进入 `openspec/specs/cli-launcher/spec.md`。
+- 帮助文本归入既有六个主题分组之一，并把新旗标加入 `cmd/music-tui` 的 `TestHelpIsGroupedAndComplete` 旗标清单。
+- 同步 `README.md` 的「命令行 / Command Line」小节表格（摘要只需一句话，详细说明以 `--help` 为准）。
+- `--xxx-json` 变体与对应文本模式共享查询函数与排序，测试覆盖空结果（`[]` / `{}`）与互斥退出码 2；破坏性操作提供 `--dry-run` 并测试数据未被修改。
+
 渲染快照：`internal/tui/testdata/golden/` 默认以无色 Ascii 配置生成（应不含 SGR 转义）；`internal/tui/testdata/golden/profile/` 锁定 TrueColor / ANSI256 / ANSI 彩色帧。有意变更渲染输出时运行 `CGO_ENABLED=1 go test ./internal/tui -run Golden -update-golden` 并提交两组快照的 diff。
 
 大型功能或网络功能额外要求：
