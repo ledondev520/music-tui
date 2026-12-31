@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -135,6 +136,16 @@ func main() {
 	}
 	if cli.importQueue != "" {
 		code := runImportQueue(st, cli.importQueue, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.syncLibrary {
+		dir, _ := st.GetSetting(store.KeyMusicDir)
+		if dir == "" {
+			dir = resolveMusicDir(musicDirArg)
+			_ = st.SetSetting(store.KeyMusicDir, dir)
+		}
+		code := runSync(st, dir, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -282,6 +293,7 @@ type cliArgs struct {
 	renameTo       string   // new name for --rename-playlist
 	deletePlaylist string   // playlist name to delete
 	importQueue    string   // M3U path whose tracks are appended to the saved queue
+	syncLibrary    bool     // run an incremental library sync and exit
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -315,6 +327,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	renameTo := fs.String("rename-to", "", "new name for --rename-playlist")
 	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
 	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
+	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -333,7 +346,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --rename-playlist <name>   rename the named playlist and exit\n" +
 			"  --rename-to <name>         new name for --rename-playlist\n" +
 			"  --delete-playlist <name>   delete the named playlist and exit\n" +
-			"  --import-queue <path>      append the tracks of an M3U file to the saved queue and exit\n"
+			"  --import-queue <path>      append the tracks of an M3U file to the saved queue and exit\n" +
+			"  --sync                     sync the music library and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -379,6 +393,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	renameToSet := flagProvided(fs, "rename-to")
 	deleteSet := flagProvided(fs, "delete-playlist")
 	importQueueSet := flagProvided(fs, "import-queue")
+	syncSet := flagProvided(fs, "sync")
 	if importQueueSet && strings.TrimSpace(*importQueue) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue requires a path\n")
 		return cliArgs{code: 2}
@@ -408,7 +423,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet} {
 		if set {
 			modeCount++
 		}
@@ -443,6 +458,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --delete-playlist cannot be combined with other modes\n")
 		case importQueueSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue cannot be combined with other modes\n")
+		case syncSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sync cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -457,7 +474,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -690,6 +707,34 @@ func formatTotalDuration(d time.Duration) string {
 	m := (total % 3600) / 60
 	s := total % 60
 	return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+}
+
+// runSync performs an incremental library sync of dir and prints a one-line
+// summary.  A missing or non-directory root fails without touching the
+// database.  Non-fatal parse errors are reported as warnings and the sync
+// still exits 0.
+func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
+	info, err := os.Stat(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 1
+	}
+	if !info.IsDir() {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %s is not a directory\n", dir)
+		return 1
+	}
+	coverDir, _ := store.CoverCacheDir()
+	added, updated, deleted, syncErr := store.SyncDir(context.Background(), dir, st, coverDir, nil)
+	if syncErr != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync warning: %v\n", syncErr)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, deleted)
+	return 0
 }
 
 // runStats prints library statistics and returns the exit code.

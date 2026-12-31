@@ -1169,3 +1169,72 @@ func TestRunImportQueueFromM3U(t *testing.T) {
 		t.Fatalf("queue changed after failed import: %q -> %q", rawBefore, rawAfter)
 	}
 }
+
+func TestParseArgsSync(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--sync"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.syncLibrary {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--sync", "/music/lib"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.syncLibrary || cli.musicDir != "/music/lib" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--sync") {
+		t.Fatalf("help missing --sync: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--sync", "--list-playlists"},
+		{"--sync", "--stats"},
+		{"--sync", "--search", "x"},
+		{"--sync", "--queue", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunSyncSummarisesAndPrunes(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "sync.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	dir := t.TempDir()
+	// A track whose file does not exist on disk gets pruned by a sync of an
+	// empty-but-existing directory.
+	if err := st.UpsertTrack(library.Track{ID: "gone", Path: filepath.Join(dir, "gone.mp3"), Title: "Gone"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runSync(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr = %q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Synced 0 tracks (0 added, 0 updated, 1 removed)") {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	if tracks, _ := st.AllTracks(); len(tracks) != 0 {
+		t.Fatalf("tracks after prune = %v", tracks)
+	}
+	// Missing directory and non-directory root fail without touching data.
+	errOut.Reset()
+	if code := runSync(st, filepath.Join(dir, "nope"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("missing dir code=%d", code)
+	}
+	fileRoot := filepath.Join(dir, "file.mp3")
+	if err := os.WriteFile(fileRoot, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	if code := runSync(st, fileRoot, &out, &errOut); code == 0 || errOut.Len() == 0 {
+		t.Fatalf("file root code=%d", code)
+	}
+}
