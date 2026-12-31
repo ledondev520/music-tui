@@ -440,6 +440,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.statsRemove) > 0 {
+		code := runRemoveStats(st, cli.statsRemove, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearHistory {
 		code := runClearHistory(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

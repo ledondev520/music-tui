@@ -1,0 +1,7 @@
+# Design
+- 存储层：`Store.RemovePlayStats(trackID string) error` 执行 `DELETE FROM track_stats WHERE track_id = ?`；空 ID 为 no-op；错误包装为 `remove play stats: %w`。
+- TUI：`actionTopPlayedRemove ActionID = "top_played.remove"`，绑定 `x`（`scopeOverlayTopPlayed`，groupObject，rank 46），label key 复用 `queue_remove`，desc key 新增 `action_top_played_remove`。`handleTopPlayedAction` 新增 `case actionTopPlayedRemove`：取 `topPlayedIndexOf(tpCursor)`，无效直接返回；复制切片移除条目，设置 `tpSortUndo = nil`，记录 `undoTopPlayed{kind: undoTopPlayedRemove, entries: []store.PlayStatEntry{entry}, index: idx, title: entry.Track.DisplayTitle(), expected: topPlayedIDs(), cursor: tpCursor, expiresAt}`；用新的 `recomputeTopPlayedFilter()` 重算过滤（不保留旧真实下标），`clampTopPlayedCursor` + `keepTopPlayedCursorVisible`，状态 `fmt.Sprintf(T("stats_removed"), title)`，返回 `cmdRemovePlayStats(id)`。
+- `undoTopPlayed` 增加 `kind`（clear/remove）、`index`、`title`。`undoTopPlayedRestore` 校验通过后：remove 分支按原下标插回条目、重算过滤、恢复光标、状态 `undo_restored`、`cmdRestorePlayStats(entries)`；clear 分支行为不变。清空、移除、排序共享同一撤销窗口，最新操作覆盖旧快照。
+- CLI：`cliArgs.statsRemove []string`；`--remove-stats` 重复旗标 + 帮助行（History & stats）；校验非空路径、与其它模式互斥、纳入 `--dry-run` 支持列表；`main.go` 在 `historyRemove` 之后分派 `runRemoveStats`。`runRemoveStats` 通过 `AllTracks` 建路径到 ID 表，对每个去重后的匹配 ID 用 `TrackPlayStats` 判断是否有 `PlayCount > 0`，干跑打印 `Would remove N play stats`，否则逐个 `RemovePlayStats` 并打印 `Removed N play stats`。
+- i18n：新增 `action_top_played_remove`、`stats_removed`，更新 `action_top_played_undo_clear` 文案为清空 / 移除统计。
+- 重生成 README 键位表与 golden 帮助 fixtures。

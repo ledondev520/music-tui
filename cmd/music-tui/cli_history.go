@@ -79,6 +79,53 @@ func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stde
 	return 0
 }
 
+// runRemoveStats drops the cumulative play-statistics rows of every track
+// path that matches a library track with recorded plays.  Unknown paths and
+// tracks without statistics are skipped silently; play history is kept.
+func runRemoveStats(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
+		return 1
+	}
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	seen := make(map[string]struct{}, len(paths))
+	matched := make([]string, 0, len(paths))
+	for _, p := range paths {
+		id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]
+		if !ok {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		stat, err := st.TrackPlayStats(id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
+			return 1
+		}
+		if stat.PlayCount > 0 {
+			matched = append(matched, id)
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d play stats\n", len(matched))
+		return 0
+	}
+	for _, id := range matched {
+		if err := st.RemovePlayStats(id); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d play stats\n", len(matched))
+	return 0
+}
+
 // runClearStats removes cumulative play statistics and prints how many
 // tracks had recorded plays.  Play history is untouched.
 func runClearStats(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {

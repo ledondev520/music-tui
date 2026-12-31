@@ -45,6 +45,17 @@ func (a *App) cmdClearPlayStats() tea.Cmd {
 	}
 }
 
+// cmdRemovePlayStats removes one track's cumulative play statistics.
+func (a *App) cmdRemovePlayStats(trackID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil || trackID == "" {
+			return noopMsg{}
+		}
+		_ = a.st.RemovePlayStats(trackID)
+		return noopMsg{}
+	}
+}
+
 // cmdRestorePlayStats writes entries back into track_stats with their
 // original counts and timestamps.  The overlay state is restored immediately
 // by the caller; this command only persists.
@@ -82,6 +93,28 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 		return nil
 	}
 	a.undoTopPlay = nil
+	if undo.kind == undoTopPlayedRemove {
+		idx := undo.index
+		if idx < 0 {
+			idx = 0
+		}
+		if idx > len(a.tpEntries) {
+			idx = len(a.tpEntries)
+		}
+		entries := make([]store.PlayStatEntry, 0, len(a.tpEntries)+len(undo.entries))
+		entries = append(entries, a.tpEntries[:idx]...)
+		entries = append(entries, undo.entries...)
+		entries = append(entries, a.tpEntries[idx:]...)
+		a.tpEntries = entries
+		a.tpLoaded = true
+		a.recomputeTopPlayedFilter()
+		a.tpCursor = undo.cursor
+		a.clampTopPlayedCursor()
+		a.keepTopPlayedCursorVisible()
+		a.statusMsg = fmt.Sprintf(T("undo_restored"), undo.title)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdRestorePlayStats(undo.entries)
+	}
 	a.tpEntries = append([]store.PlayStatEntry(nil), undo.entries...)
 	a.tpLoaded = true
 	a.refreshTopPlayedFilter()
@@ -91,6 +124,22 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 	a.statusMsg = fmt.Sprintf(T("stats_restored"), len(a.tpEntries))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	return a.cmdRestorePlayStats(undo.entries)
+}
+
+// recomputeTopPlayedFilter rebuilds tpFiltered from tpQuery without trying to
+// keep the previously selected real row, which may have been removed.
+func (a *App) recomputeTopPlayedFilter() {
+	if a.tpQuery == "" {
+		a.tpFiltered = nil
+		return
+	}
+	idxs := make([]int, 0, len(a.tpEntries))
+	for i := range a.tpEntries {
+		if a.topPlayedMatches(i, a.tpQuery) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.tpFiltered = idxs
 }
 
 // ── Filter ───────────────────────────────────────────────────────────────────
@@ -328,6 +377,30 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		return a.openAddToPlaylistOverlay([]string{t.ID})
+	case actionTopPlayedRemove:
+		idx := a.topPlayedIndexOf(a.tpCursor)
+		if idx < 0 {
+			return nil
+		}
+		entry := a.tpEntries[idx]
+		title := entry.Track.DisplayTitle()
+		a.tpEntries = append(a.tpEntries[:idx], a.tpEntries[idx+1:]...)
+		a.tpSortUndo = nil
+		a.undoTopPlay = &undoTopPlayed{
+			kind:      undoTopPlayedRemove,
+			entries:   []store.PlayStatEntry{entry},
+			index:     idx,
+			title:     title,
+			cursor:    a.tpCursor,
+			expected:  a.topPlayedIDs(),
+			expiresAt: time.Now().Add(topPlayedUndoWindow),
+		}
+		a.recomputeTopPlayedFilter()
+		a.clampTopPlayedCursor()
+		a.keepTopPlayedCursorVisible()
+		a.statusMsg = fmt.Sprintf(T("stats_removed"), title)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a.cmdRemovePlayStats(entry.Track.ID)
 	case actionTopPlayedClear:
 		if len(a.tpEntries) == 0 {
 			return nil
@@ -343,6 +416,7 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 		a.tpSortUndo = nil
 		a.undoTopPlay = &undoTopPlayed{
+			kind:      undoTopPlayedClear,
 			entries:   entries,
 			cursor:    savedCursor,
 			expected:  nil,

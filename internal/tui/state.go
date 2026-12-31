@@ -427,12 +427,24 @@ type RecentState struct {
 	recentSortUndo *undoOverlaySort
 }
 
-// undoTopPlayed is the snapshot restored by top_played.undo_clear: the full
-// stats list and cursor before a clear.  expected holds the track IDs right
-// after the clear (always empty) so the undo only applies while the stats are
-// still empty.
+// undoTopPlayedKind identifies which destructive top-played action the
+// snapshot belongs to.
+type undoTopPlayedKind int
+
+const (
+	undoTopPlayedClear undoTopPlayedKind = iota
+	undoTopPlayedRemove
+)
+
+// undoTopPlayed is the snapshot restored by top_played.undo_clear: either the
+// full stats list before a clear, or the single entry removed at index.
+// expected holds the track IDs right after the action so the undo only
+// applies while the stats are still in that state.
 type undoTopPlayed struct {
+	kind      undoTopPlayedKind
 	entries   []store.PlayStatEntry
+	index     int
+	title     string
 	cursor    int
 	expected  []string
 	expiresAt time.Time

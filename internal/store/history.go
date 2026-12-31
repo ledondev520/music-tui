@@ -229,6 +229,19 @@ func (s *Store) RestorePlayHistory(entries []PlayHistoryEntry) error {
 	return nil
 }
 
+// RemovePlayStats deletes the cumulative play-statistics row for trackID.
+// Play history, tracks, playlists and settings are left untouched.  An empty
+// trackID is a no-op.
+func (s *Store) RemovePlayStats(trackID string) error {
+	if trackID == "" {
+		return nil
+	}
+	if _, err := s.db.Exec(`DELETE FROM track_stats WHERE track_id = ?`, trackID); err != nil {
+		return fmt.Errorf("remove play stats: %w", err)
+	}
+	return nil
+}
+
 // HistoryCount returns the number of play-history rows (including rows that
 // point at tracks no longer in the library).
 func (s *Store) HistoryCount() (int, error) {

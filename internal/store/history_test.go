@@ -449,6 +449,41 @@ func TestRemovePlayHistoryKeepsStats(t *testing.T) {
 	}
 }
 
+func TestRemovePlayStatsKeepsHistory(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if err := st.RecordPlayAt("a", time.Unix(100+int64(i), 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordPlayAt("b", time.Unix(300, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemovePlayStats("a"); err != nil {
+		t.Fatal(err)
+	}
+	if stat, _ := st.TrackPlayStats("a"); stat.PlayCount != 0 {
+		t.Fatalf("a stats after remove = %+v, want 0", stat)
+	}
+	if stat, _ := st.TrackPlayStats("b"); stat.PlayCount != 1 {
+		t.Fatalf("b stats after remove = %+v, want 1", stat)
+	}
+	if recent, _ := st.RecentTracks(0); len(recent) != 2 {
+		t.Fatalf("history changed by stats removal: %+v", recent)
+	}
+	if err := st.RemovePlayStats(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemovePlayStats("missing"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestRestorePlayHistoryPreservesOrderAndTimestamps(t *testing.T) {
 	st := openTestStore(t)
 	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One"}, 1); err != nil {

@@ -360,7 +360,8 @@ git tag v1.0.0 && git push origin v1.0.0
 | `e` | 加入队列末尾 |
 | `E` | 插到下一首播放 |
 | `C` | 清空播放统计 |
-| `u` | 撤销清空统计（5 秒内） |
+| `x` | 移除曲目播放统计 |
+| `u` | 撤销清空 / 移除统计（5 秒内） |
 | `o` | 排序最常播放 |
 
 ### 设置浏览 / Settings browse
@@ -630,6 +631,7 @@ pkill xbindkeys; xbindkeys
 | `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
 | `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
+| `--remove-stats <路径>…` | 从累计播放统计移除指定曲目（可重复；未知或无统计静默跳过；不改播放历史；支持 `--dry-run`） |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
 | `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |
 | `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），可配合 `--query <查询>` 过滤，只读 |
