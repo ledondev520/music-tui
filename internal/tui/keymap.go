@@ -141,6 +141,7 @@ const (
 	actionQueueMoveUp            ActionID = "queue.move_up"
 	actionQueuePlaySel           ActionID = "queue.play_selected"
 	actionQueueClose             ActionID = "queue.close"
+	actionQueueExport            ActionID = "queue.export_m3u"
 	actionReplayOpen             ActionID = "replay.open"
 	actionReplayClose            ActionID = "replay.close"
 	actionReplayPlaySel          ActionID = "replay.play_selected"
@@ -148,12 +149,14 @@ const (
 	actionReplayRemove           ActionID = "replay.remove"
 	actionReplayUndo             ActionID = "replay.undo"
 	actionReplaySort             ActionID = "replay.sort"
+	actionReplayExport           ActionID = "replay.export_m3u"
 	actionTopPlayedClose         ActionID = "top_played.close"
 	actionTopPlayedPlaySel       ActionID = "top_played.play_selected"
 	actionTopPlayedRemove        ActionID = "top_played.remove"
 	actionTopPlayedClear         ActionID = "top_played.clear"
 	actionTopPlayedUndoClear     ActionID = "top_played.undo_clear"
 	actionTopPlayedSort          ActionID = "top_played.sort"
+	actionTopPlayedExport        ActionID = "top_played.export_m3u"
 	actionTopPlayed              ActionID = "library.top_played"
 	actionPlaylistNew            ActionID = "playlist.new"
 	actionPlaylistRename         ActionID = "playlist.rename"
@@ -442,6 +445,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayQueue)),
 	b(actionQueuePrune, []string{"X"}, "X", "X", "hint_prune_missing", "action_queue_prune", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
+	b(actionQueueExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_queue_export", groupObject, 44,
+		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 45,
@@ -456,6 +461,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayUndo, []string{"u"}, "u", "u", "hint_undo", "action_replay_undo", groupObject, 45,
 		allScopes(scopeOverlayRecent)),
+	b(actionReplayExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_replay_export", groupObject, 39,
+		allScopes(scopeOverlayRecent)),
 	b(actionReplaySort, []string{"o"}, "o", "o", "hint_sort", "action_replay_sort", groupObject, 40,
 		allScopes(scopeOverlayRecent)),
 	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
@@ -465,6 +472,8 @@ var keyBindings = []Binding{
 	b(actionTopPlayedClear, []string{"C"}, "C", "C", "action_top_played_clear", "action_top_played_clear", groupObject, 47,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_top_played_undo_clear", groupObject, 46,
+		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_top_played_export", groupObject, 39,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedSort, []string{"o"}, "o", "o", "hint_sort", "action_top_played_sort", groupObject, 40,
 		allScopes(scopeOverlayTopPlayed)),

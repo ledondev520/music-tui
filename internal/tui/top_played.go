@@ -349,6 +349,12 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			}
 			a.keepTopPlayedCursorVisible()
 		}
+	case actionTopPlayedExport:
+		tracks := make([]library.Track, len(a.tpEntries))
+		for i := range a.tpEntries {
+			tracks[i] = a.tpEntries[i].Track
+		}
+		return a.cmdExportTracks(T("top_played_title"), tracks)
 	case actionTopPlayedPlaySel:
 		idx := a.topPlayedIndexOf(a.tpCursor)
 		if idx < 0 {

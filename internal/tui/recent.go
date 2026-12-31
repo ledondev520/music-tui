@@ -399,6 +399,8 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			}
 			a.keepRecentCursorVisible()
 		}
+	case actionReplayExport:
+		return a.cmdExportTracks(T("recent_title"), a.recentTracks)
 	case actionReplayPlaySel:
 		idx := a.recentIndexOf(a.recentCursor)
 		if idx < 0 {

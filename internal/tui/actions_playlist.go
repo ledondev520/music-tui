@@ -266,6 +266,21 @@ func (a *App) cmdExportPlaylist(playlistID, name string) tea.Cmd {
 	}
 }
 
+// cmdExportTracks writes tracks to the default M3U export path for name.
+func (a *App) cmdExportTracks(name string, tracks []library.Track) tea.Cmd {
+	copied := append([]library.Track(nil), tracks...)
+	return func() tea.Msg {
+		path, err := exportPlaylistPath(name)
+		if err != nil {
+			return playlistExportedMsg{err: err}
+		}
+		if err := library.WriteM3U(path, copied); err != nil {
+			return playlistExportedMsg{err: err}
+		}
+		return playlistExportedMsg{path: path}
+	}
+}
+
 // playlistBatchExportedMsg carries the result of exporting every playlist
 // in the current list filter (or the single cursor playlist without a filter).
 type playlistBatchExportedMsg struct {

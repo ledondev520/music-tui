@@ -383,6 +383,16 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.refreshQueueFilter()
 			a.keepQueueCursorVisible()
 		}
+	case actionQueueExport:
+		tracks := make([]library.Track, 0, len(a.ids))
+		for _, id := range a.ids {
+			t := a.findTrackByID(id)
+			if t == nil {
+				continue
+			}
+			tracks = append(tracks, *t)
+		}
+		return a.cmdExportTracks(T("queue_playlist_default"), tracks)
 	case actionQueuePlaySel:
 		return a.playSelectedQueueItem()
 	case actionQueueMoveDown:
