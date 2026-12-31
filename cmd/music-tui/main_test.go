@@ -1885,3 +1885,123 @@ func TestRunExportAllPlaylists(t *testing.T) {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }
+
+func TestParseArgsImportAllPlaylists(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--import-all-playlists", "/tmp/in"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.importAllPlaylists != "/tmp/in" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--import-all-playlists <dir>") {
+		t.Fatalf("help missing flag: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--import-all-playlists"},
+		{"--import-all-playlists", "  "},
+		{"--import-all-playlists", "/tmp/in", "--stats"},
+		{"--import-all-playlists", "/tmp/in", "--export-all-playlists"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunImportAllPlaylists(t *testing.T) {
+	src, road := seedPlaylistCLIStore(t)
+	if err := src.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.AddTrackToPlaylist(road.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runExportAllPlaylists(src, dir, &out, &errOut); code != 0 {
+		t.Fatalf("export code=%d stderr=%q", code, errOut.String())
+	}
+	// Non-m3u and directories are ignored.
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "nested.m3u"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dst := openTestStore(t)
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Y"},
+	} {
+		if err := dst.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runImportAllPlaylists(dst, dir, &out, &errOut); code != 0 {
+		t.Fatalf("import code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Imported 2 playlists (1 tracks)\n" {
+		t.Fatalf("stdout = %q", out.String())
+	}
+	pls, err := dst.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]store.Playlist{}
+	for _, pl := range pls {
+		byName[pl.Name] = pl
+	}
+	got, ok := byName["Road"]
+	if !ok {
+		t.Fatalf("missing Road playlist: %v", pls)
+	}
+	tracks, err := dst.GetPlaylistTracks(got.ID)
+	if err != nil || len(tracks) != 1 || tracks[0].Path != "/m/a.mp3" {
+		t.Fatalf("Road tracks = %v err=%v", tracks, err)
+	}
+	// Re-importing into the same store creates suffixed copies.
+	out.Reset()
+	if code := runImportAllPlaylists(dst, dir, &out, &errOut); code != 0 {
+		t.Fatalf("reimport code=%d stderr=%q", code, errOut.String())
+	}
+	pls, _ = dst.GetPlaylists()
+	found := false
+	for _, pl := range pls {
+		if strings.HasPrefix(pl.Name, "Road (2)") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("re-import did not suffix duplicate: %v", pls)
+	}
+	// Empty directory.
+	empty := t.TempDir()
+	out.Reset()
+	if code := runImportAllPlaylists(dst, empty, &out, &errOut); code != 0 || out.String() != "Imported 0 playlists (0 tracks)\n" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+	// Errors: missing dir, file path, bad m3u.
+	errOut.Reset()
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "nope"), &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing dir code=%d", code)
+	}
+	errOut.Reset()
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "notes.txt"), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not a directory") {
+		t.Fatalf("file path code=%d stderr=%q", code, errOut.String())
+	}
+	bad := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bad, "Broken.m3u"), []byte(strings.Repeat("x", 1024*1024+1)+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	if code := runImportAllPlaylists(dst, bad, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "read m3u Broken.m3u") {
+		t.Fatalf("bad m3u code=%d stderr=%q", code, errOut.String())
+	}
+}

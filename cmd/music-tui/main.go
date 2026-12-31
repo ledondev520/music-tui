@@ -174,6 +174,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.importAllPlaylists != "" {
+		code := runImportAllPlaylists(st, cli.importAllPlaylists, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -353,6 +358,7 @@ type cliArgs struct {
 	intoPlaylist       string   // destination playlist name for --merge-playlist
 	exportAllPlaylists bool     // export every playlist as M3U and exit
 	exportDir          string   // output directory for --export-all-playlists
+	importAllPlaylists string   // directory of M3U files to import as playlists
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -397,6 +403,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	intoPlaylist := fs.String("into-playlist", "", "destination playlist for --merge-playlist")
 	exportAllPlaylists := fs.Bool("export-all-playlists", false, "export every playlist to M3U files and exit")
 	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists")
+	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U file in a directory as playlists and exit")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -435,7 +442,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --merge-playlist <name>    append the named playlist's tracks into --into-playlist and exit\n" +
 			"  --into-playlist <name>     destination playlist for --merge-playlist\n" +
 			"  --export-all-playlists     export every playlist to M3U files and exit\n" +
-			"  --export-dir <dir>         output directory for --export-all-playlists\n"
+			"  --export-dir <dir>         output directory for --export-all-playlists\n" +
+			"  --import-all-playlists <dir> import every M3U file in a directory as playlists and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -523,6 +531,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-dir requires a non-empty path\n")
 		return cliArgs{code: 2}
 	}
+	importAllSet := flagProvided(fs, "import-all-playlists")
+	if importAllSet && strings.TrimSpace(*importAllPlaylists) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists requires a directory\n")
+		return cliArgs{code: 2}
+	}
 	if *importName != "" && *importPlaylist == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
 		return cliArgs{code: 2}
@@ -605,7 +618,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet} {
 		if set {
 			modeCount++
 		}
@@ -660,6 +673,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist cannot be combined with other modes\n")
 		case exportAllSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-all-playlists cannot be combined with other modes\n")
+		case importAllSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -674,7 +689,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1147,6 +1162,46 @@ func runExportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 		count++
 	}
 	_, _ = fmt.Fprintf(stdout, "Exported %d playlists to %s\n", count, dir)
+	return 0
+}
+
+// runImportAllPlaylists imports every .m3u file directly in dir (file-name
+// order, non-recursive) as a new playlist named after the file base name.
+func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer) int {
+	info, err := os.Stat(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import playlists: %v\n", err)
+		return 1
+	}
+	if !info.IsDir() {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import playlists: %s is not a directory\n", dir)
+		return 1
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import playlists: %v\n", err)
+		return 1
+	}
+	playlists, tracks := 0, 0
+	for _, e := range entries {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".m3u") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		paths, err := library.ParseM3U(path)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: read m3u %s: %v\n", e.Name(), err)
+			return 1
+		}
+		_, count, err := st.ImportPlaylist(library.M3UImportName(path), paths)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: import playlist %s: %v\n", e.Name(), err)
+			return 1
+		}
+		playlists++
+		tracks += count
+	}
+	_, _ = fmt.Fprintf(stdout, "Imported %d playlists (%d tracks)\n", playlists, tracks)
 	return 0
 }
 
