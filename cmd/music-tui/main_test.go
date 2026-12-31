@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4749,6 +4749,76 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	if len(tv) != 2 || tv[0].Title != "Alpha" || tv[1].Title != "Beta" {
 		t.Fatalf("top json limit = %+v", tv)
+	}
+}
+
+func TestParseArgsCheckDB(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--check-db"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.checkDB || cli.checkDBJSON {
+		t.Fatalf("check cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--check-db-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.checkDBJSON || cli.checkDB {
+		t.Fatalf("check json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--check-db ", "--check-db-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--check-db", "--check-db-json"},
+		{"--check-db", "--stats"},
+		{"--check-db-json", "--export-backup", "/tmp/x.db"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunCheckDB(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSettings(map[string]string{store.KeyVolume: "0.8", store.KeyLanguage: "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runCheckDB(st, &out, &errOut); code != 0 {
+		t.Fatalf("check code=%d stderr=%q", code, errOut.String())
+	}
+	want := "Database OK\nTracks: 3\nPlaylists: 1\nHistory: 1\nSettings: 2\n"
+	if out.String() != want {
+		t.Fatalf("out = %q, want %q", out.String(), want)
+	}
+	out.Reset()
+	if code := runCheckDBJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got dbCheckResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if !got.OK || got.Messages == nil || len(got.Messages) != 0 || got.Tracks != 3 || got.Playlists != 1 || got.History != 1 || got.Settings != 2 {
+		t.Fatalf("json = %+v", got)
+	}
+	// Corrupt result rendering: Messages present -> text prints Corrupt lines
+	// and exits 1; JSON keeps ok=false.  Exercise the pure renderer paths by
+	// asserting the JSON shape of a corrupt result directly.
+	corrupt := dbCheckResult{OK: false, Messages: []string{"page 1: bad"}, Tracks: 3}
+	raw, err := json.Marshal(corrupt)
+	if err != nil || !strings.Contains(string(raw), `"ok":false`) || !strings.Contains(string(raw), `"page 1: bad"`) {
+		t.Fatalf("corrupt JSON = %s err=%v", raw, err)
 	}
 }
 

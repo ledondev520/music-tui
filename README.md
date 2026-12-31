@@ -626,6 +626,7 @@ pkill xbindkeys; xbindkeys
 | `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
 | `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |
+| `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |
 
 ---
 

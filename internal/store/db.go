@@ -845,3 +845,29 @@ func LyricsCacheDir() (string, error) {
 	}
 	return dir, nil
 }
+
+// IntegrityCheck runs SQLite's PRAGMA integrity_check on the database.  It
+// returns nil messages when the database is healthy ("ok"), or every problem
+// row reported by SQLite otherwise.
+func (s *Store) IntegrityCheck() ([]string, error) {
+	rows, err := s.db.Query(`PRAGMA integrity_check`)
+	if err != nil {
+		return nil, fmt.Errorf("integrity check: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var msgs []string
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			return nil, fmt.Errorf("integrity check: %w", err)
+		}
+		msgs = append(msgs, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("integrity check: %w", err)
+	}
+	if len(msgs) == 1 && msgs[0] == "ok" {
+		return nil, nil
+	}
+	return msgs, nil
+}

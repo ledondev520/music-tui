@@ -291,6 +291,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.checkDB {
+		code := runCheckDB(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.checkDBJSON {
+		code := runCheckDBJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.setSettings) > 0 {
 		code := runSetSettings(st, cli.setSettings, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -651,6 +661,8 @@ type cliArgs struct {
 	listSettingsJSON      bool     // print all settings as a JSON object and exit
 	printPaths            bool     // print resolved data directories and exit
 	printPathsJSON        bool     // print resolved data directories as JSON and exit
+	checkDB               bool     // run database integrity check and exit
+	checkDBJSON           bool     // run database integrity check and print JSON and exit
 	unsetSettings         []string // setting keys to delete
 	setSettings           []string // key=value pairs to write
 	saveQueuePlaylist     string   // playlist name for saving the persisted queue
@@ -751,6 +763,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listSettingsJSON := fs.Bool("list-settings-json", false, "print all settings as a JSON object and exit")
 	printPaths := fs.Bool("paths", false, "print resolved data, database and cache paths and exit")
 	printPathsJSON := fs.Bool("paths-json", false, "print resolved data, database and cache paths as JSON and exit")
+	checkDB := fs.Bool("check-db", false, "check database integrity and exit")
+	checkDBJSON := fs.Bool("check-db-json", false, "check database integrity and print JSON and exit")
 	var unsetSettings stringListFlag
 	fs.Var(&unsetSettings, "unset-setting", "delete a setting key and exit (repeatable)")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
@@ -860,6 +874,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --list-settings-json           print all settings as a JSON object and exit\n" +
 			"    --unset-setting <key>          delete a setting and exit (repeatable)\n" +
 			"    --export-backup <path>         write a consistent database snapshot to a path and exit\n" +
+			"    --check-db                     run a SQLite integrity check and exit\n" +
+			"    --check-db-json                run a SQLite integrity check and print JSON and exit\n" +
 			"    --import-backup <path>         replace the database with a backup file and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
@@ -1080,6 +1096,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listSettingsJSONSet := flagProvided(fs, "list-settings-json")
 	printPathsSet := flagProvided(fs, "paths")
 	printPathsJSONSet := flagProvided(fs, "paths-json")
+	checkDBSet := flagProvided(fs, "check-db")
+	checkDBJSONSet := flagProvided(fs, "check-db-json")
 	unsetSettingsSet := flagProvided(fs, "unset-setting")
 	setSettingsSet := flagProvided(fs, "set-setting")
 	if getSettingSet && strings.TrimSpace(*getSetting) == "" {
@@ -1264,7 +1282,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1401,6 +1419,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --paths cannot be combined with other modes\n")
 		case printPathsJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --paths-json cannot be combined with other modes\n")
+		case checkDBSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --check-db cannot be combined with other modes\n")
+		case checkDBJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --check-db-json cannot be combined with other modes\n")
 		case unsetSettingsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting cannot be combined with other modes\n")
 		case setSettingsSet:
@@ -1427,7 +1449,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2411,6 +2433,89 @@ func runImportBackup(dbPath, backupPath string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Restored database from %s (%d tracks)\n", backupPath, tracks)
+	return 0
+}
+
+// dbCheckResult holds the outcome of --check-db / --check-db-json.
+type dbCheckResult struct {
+	OK        bool     `json:"ok"`
+	Messages  []string `json:"messages"`
+	Tracks    int      `json:"tracks"`
+	Playlists int      `json:"playlists"`
+	History   int      `json:"history"`
+	Settings  int      `json:"settings"`
+}
+
+// checkDatabase runs PRAGMA integrity_check and gathers the table counters.
+func checkDatabase(st *store.Store) (dbCheckResult, error) {
+	msgs, err := st.IntegrityCheck()
+	if err != nil {
+		return dbCheckResult{}, err
+	}
+	res := dbCheckResult{OK: len(msgs) == 0, Messages: msgs}
+	if res.Messages == nil {
+		res.Messages = []string{}
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return res, err
+	}
+	res.Tracks = len(tracks)
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		return res, err
+	}
+	for i := range pls {
+		if pls[i].ID != store.FavoritesPlaylistID {
+			res.Playlists++
+		}
+	}
+	if res.History, err = st.HistoryCount(); err != nil {
+		return res, err
+	}
+	settings, err := st.AllSettings()
+	if err != nil {
+		return res, err
+	}
+	res.Settings = len(settings)
+	return res, nil
+}
+
+// runCheckDB prints the integrity check result and summary counts; a corrupt
+// database prints "Corrupt: ..." lines and exits 1.
+func runCheckDB(st *store.Store, stdout, stderr io.Writer) int {
+	res, err := checkDatabase(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: check db: %v\n", err)
+		return 1
+	}
+	if !res.OK {
+		for _, m := range res.Messages {
+			_, _ = fmt.Fprintf(stdout, "Corrupt: %s\n", m)
+		}
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Database OK\nTracks: %d\nPlaylists: %d\nHistory: %d\nSettings: %d\n", res.Tracks, res.Playlists, res.History, res.Settings)
+	return 0
+}
+
+// runCheckDBJSON prints the integrity check result as one JSON object; a
+// corrupt database still prints the object and exits 1.
+func runCheckDBJSON(st *store.Store, stdout, stderr io.Writer) int {
+	res, err := checkDatabase(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: check db: %v\n", err)
+		return 1
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: check db: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	if !res.OK {
+		return 1
+	}
 	return 0
 }
 

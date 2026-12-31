@@ -240,3 +240,17 @@ func TestSettingsWithPrefix(t *testing.T) {
 		t.Fatalf("escaped prefix result = %v", got)
 	}
 }
+
+func TestStoreIntegrityCheckHealthy(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := st.IntegrityCheck()
+	if err != nil {
+		t.Fatalf("IntegrityCheck: %v", err)
+	}
+	if len(msgs) != 0 {
+		t.Fatalf("healthy database reported problems: %v", msgs)
+	}
+}
