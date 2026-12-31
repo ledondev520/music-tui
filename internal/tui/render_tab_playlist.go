@@ -243,7 +243,9 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			if !plain {
 				writeOpenFgHex(dst, overlay0)
 			}
-			if countSimple {
+			if durSuffix := playlistListDurationSuffix(pl); durSuffix != "" {
+				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)+durSuffix, rightColW))
+			} else if countSimple {
 				writeFitWidthLeftRow(dst, countPre, pl.TrackCount, countSuf, rightColW)
 			} else {
 				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount), rightColW))
@@ -459,6 +461,20 @@ func (a *App) applyAddFilter() {
 	if a.addCursor < 0 {
 		a.addCursor = 0
 	}
+}
+
+// playlistListDurationSuffix returns the " · mm:ss" suffix shown after the
+// track count in the playlist list, or "" when the playlist has no known
+// total duration.
+func playlistListDurationSuffix(pl store.Playlist) string {
+	if pl.TotalDuration <= 0 {
+		return ""
+	}
+	label := formatQueueTotalDuration(pl.TotalDuration)
+	if label == "" {
+		return ""
+	}
+	return " · " + label
 }
 
 // playlistListCols returns the middle-column and right-count-column widths

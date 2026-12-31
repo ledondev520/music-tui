@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/bubbles/progress"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -149,10 +150,10 @@ var goldenCases = []goldenCase{
 		a.activeTab = tabPlaylist
 		a.depth = playlistDepthList
 		a.playlists = []store.Playlist{
-			{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 3},
-			{ID: "p2", Name: "Late Night", TrackCount: 2},
+			{ID: store.FavoritesPlaylistID, Name: "Favorites", TrackCount: 3, TotalDuration: 12*time.Minute + 34*time.Second},
+			{ID: "p2", Name: "Late Night", TrackCount: 2, TotalDuration: 45 * time.Minute},
 		}
-		a.plListMaxColW = 2
+		a.refreshPlListMaxColW()
 	}},
 	{"add-to-playlist", func(a *App) {
 		a.activeOvl = overlayAddToPlaylist

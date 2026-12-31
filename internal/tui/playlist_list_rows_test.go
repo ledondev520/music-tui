@@ -72,7 +72,7 @@ func legacyRenderPlaylistListLevel(a *App, innerW, innerH int) string {
 					leftIcon = fgColorBold(iconHeartFilled(), mauve) + " "
 				}
 			}
-			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)
+			countStr := fmt.Sprintf(T("playlist_track_count"), pl.TrackCount) + playlistListDurationSuffix(pl)
 			rightStr := fitWidthLeft(countStr, rightColW)
 			if !plainProfile() {
 				rightStr = fgColor(rightStr, overlay0)

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
 )
@@ -1481,5 +1482,71 @@ func TestRestorePlaylistEdgeCases(t *testing.T) {
 	}
 	if len(pls) != 2 || pls[1].ID != pl.ID {
 		t.Fatalf("clamped restore order = %+v", pls)
+	}
+}
+
+func TestGetPlaylistsIncludesTotalDuration(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "dur.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "A", Duration: 90 * time.Second},
+		{ID: "b", Path: "/m/b.mp3", Title: "B", Duration: 300 * time.Second},
+		{ID: "c", Path: "/m/c.mp3", Title: "C", Duration: 60 * time.Second},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := st.CreatePlaylist("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "missing"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.AddTrackToPlaylist(FavoritesPlaylistID, "c", 0); err != nil {
+		t.Fatal(err)
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]Playlist{}
+	for _, p := range pls {
+		byID[p.ID] = p
+	}
+	if got := byID[pl.ID].TotalDuration; got != 390*time.Second {
+		t.Fatalf("Road total duration = %v, want 390s", got)
+	}
+	if got := byID[empty.ID].TotalDuration; got != 0 {
+		t.Fatalf("Empty total duration = %v, want 0", got)
+	}
+	if got := byID[FavoritesPlaylistID].TotalDuration; got != 60*time.Second {
+		t.Fatalf("Favorites total duration = %v, want 60s", got)
+	}
+	// Deleting the linked track removes its duration from the aggregate.
+	if _, err := st.PruneMissing(map[string]struct{}{"/m/b.mp3": {}, "/m/c.mp3": {}}); err != nil {
+		t.Fatal(err)
+	}
+	pls, err = st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pls {
+		if p.ID == pl.ID && p.TotalDuration != 300*time.Second {
+			t.Fatalf("Road total after prune = %v, want 300s", p.TotalDuration)
+		}
 	}
 }

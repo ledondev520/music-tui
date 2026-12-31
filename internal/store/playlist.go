@@ -24,6 +24,9 @@ type Playlist struct {
 	// TrackCount is the number of tracks currently in the playlist.  It is
 	// loaded with the playlist list so render code never queries per row.
 	TrackCount int
+	// TotalDuration is the summed duration of the tracks still in the library
+	// that belong to this playlist; loaded with the playlist list.
+	TotalDuration time.Duration
 }
 
 // FavoritesPlaylistID is the fixed ID of the built-in "Favorites" playlist.
@@ -98,7 +101,7 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 	// GetPlaylistTracks (INNER JOIN tracks) so the displayed count never
 	// includes orphaned playlist_tracks rows.
 	rows, err := s.db.Query(`
-		SELECT p.id, p.name, p.created_at, COUNT(t.id)
+		SELECT p.id, p.name, p.created_at, COUNT(t.id), COALESCE(SUM(t.duration_ms), 0)
 		FROM playlists p
 		LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
 		LEFT JOIN tracks t ON t.id = pt.track_id
@@ -114,11 +117,14 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 	var pls []Playlist
 	for rows.Next() {
 		var p Playlist
-		var ts int64
-		if err := rows.Scan(&p.ID, &p.Name, &ts, &p.TrackCount); err != nil {
+		var ts, durationMs int64
+		if err := rows.Scan(&p.ID, &p.Name, &ts, &p.TrackCount, &durationMs); err != nil {
 			return nil, fmt.Errorf("scan playlist row: %w", err)
 		}
 		p.CreatedAt = time.Unix(ts, 0)
+		if durationMs > 0 {
+			p.TotalDuration = time.Duration(durationMs) * time.Millisecond
+		}
 		pls = append(pls, p)
 	}
 	return pls, rows.Err()
