@@ -134,6 +134,7 @@ const (
 	actionQueueSavePlaylist      ActionID = "queue.save_playlist"
 	actionQueueShuffle           ActionID = "queue.shuffle"
 	actionQueueSort              ActionID = "queue.sort"
+	actionQueueDedupe            ActionID = "queue.dedupe"
 	actionQueueMoveDown          ActionID = "queue.move_down"
 	actionQueueMoveUp            ActionID = "queue.move_up"
 	actionQueuePlaySel           ActionID = "queue.play_selected"
@@ -427,6 +428,8 @@ var keyBindings = []Binding{
 	b(actionQueueShuffle, []string{"S"}, "S", "S", "hint_shuffle", "action_queue_shuffle", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueSort, []string{"o"}, "o", "o", "hint_sort", "action_queue_sort", groupObject, 46,
+		allScopes(scopeOverlayQueue)),
+	b(actionQueueDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_queue_dedupe", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),

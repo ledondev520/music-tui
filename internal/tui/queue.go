@@ -420,6 +420,46 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 		a.statusMsg = fmt.Sprintf(T("queue_shuffled"), len(a.ids))
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	case actionQueueDedupe:
+		if len(a.ids) <= 1 {
+			return nil
+		}
+		seen := make(map[string]struct{}, len(a.ids))
+		deduped := make([]string, 0, len(a.ids))
+		for _, id := range a.ids {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			deduped = append(deduped, id)
+		}
+		removed := len(a.ids) - len(deduped)
+		if removed == 0 {
+			return nil
+		}
+		realCursor := a.queueIndexOf(a.cursor)
+		if realCursor < 0 {
+			realCursor = 0
+		}
+		snap := &undoQueueClear{
+			kind:      undoQueueDedupeOp,
+			ids:       append([]string(nil), a.ids...),
+			expected:  append([]string(nil), deduped...),
+			cursor:    realCursor,
+			expiresAt: time.Now().Add(queueUndoWindow),
+		}
+		a.undoClear = snap
+		a.ids = deduped
+		if a.qQuery != "" {
+			a.qFiltered = nil
+			a.qQuery = ""
+			a.searchInput.SetValue("")
+			a.searchInput.Blur()
+		}
+		a.cursor = 0
+		a.ovlScrollRow = 0
+		a.statusMsg = fmt.Sprintf(T("queue_deduped"), removed)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionQueueClear:
 		if len(a.ids) > 0 {
 			realCursor := a.queueIndexOf(a.cursor)
@@ -547,7 +587,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp, undoQueueDedupeOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0

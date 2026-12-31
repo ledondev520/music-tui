@@ -349,6 +349,8 @@ const (
 	// undoQueueEnqueueOp restores the queue before an enqueue (single track,
 	// playlist or group) so u can take back a mistaken e/E press.
 	undoQueueEnqueueOp
+	// undoQueueDedupeOp restores the queue before a duplicate-ID removal.
+	undoQueueDedupeOp
 )
 
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full
