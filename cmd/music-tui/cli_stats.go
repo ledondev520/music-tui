@@ -470,126 +470,14 @@ func runStatsJSON(st *store.Store, stdout, stderr io.Writer) int {
 // runExportQueue writes the persisted play queue as an extended M3U file in
 // queue order (missing tracks skipped) and prints a one-line summary.
 
-// listeningStatsDay is one UTC day bucket of the listening statistics.
-type listeningStatsDay struct {
-	Date       string `json:"date"`
-	Plays      int    `json:"plays"`
-	DurationMs int64  `json:"duration_ms"`
-}
+// listeningStatsResult aliases the store type so the CLI output and tests
+// share one definition with the TUI overlay.
+type listeningStatsResult = store.ListeningStats
 
-// listeningStatsTopTrack is one entry of the top-tracks list.
-type listeningStatsTopTrack struct {
-	ID     string `json:"id"`
-	Artist string `json:"artist"`
-	Title  string `json:"title"`
-	Plays  int    `json:"plays"`
-}
-
-// listeningStatsResult is the JSON / text payload printed by
-// --listening-stats and --listening-stats-json.
-type listeningStatsResult struct {
-	TotalPlays      int                      `json:"total_plays"`
-	TotalDurationMs int64                    `json:"total_duration_ms"`
-	BusiestDay      *string                  `json:"busiest_day"`
-	Days            []listeningStatsDay      `json:"days"`
-	TopTracks       []listeningStatsTopTrack `json:"top_tracks"`
-}
-
-// computeListeningStats aggregates the append-only play log by UTC date,
-// optionally restricted to tracks matching query.  limit > 0 truncates the
-// days slice (newest dates first); top_tracks is always capped at 5.
+// computeListeningStats delegates to Store.ListeningStats (UTC day buckets,
+// newest first, top 5 tracks, optional query and day limit).
 func computeListeningStats(st *store.Store, query string, limit int) (listeningStatsResult, error) {
-	res := listeningStatsResult{Days: []listeningStatsDay{}, TopTracks: []listeningStatsTopTrack{}}
-	rows, err := st.PlayLogRows()
-	if err != nil {
-		return res, err
-	}
-	tracks, err := st.AllTracks()
-	if err != nil {
-		return res, err
-	}
-	byID := make(map[string]*library.Track, len(tracks))
-	for i := range tracks {
-		byID[tracks[i].ID] = &tracks[i]
-	}
-	tokens := library.TokenizeSearch(query)
-	flags := library.TokenASCIIFlags(tokens)
-	match := func(id string) (*library.Track, bool) {
-		tr, ok := byID[id]
-		if !ok {
-			return nil, false
-		}
-		if len(tokens) > 0 && !library.TrackMatchesTokens(*tr, tokens, flags) {
-			return nil, false
-		}
-		return tr, true
-	}
-	dayStats := make(map[string]*listeningStatsDay)
-	dayOrder := make([]string, 0)
-	counts := make(map[string]int)
-	for _, r := range rows {
-		tr, ok := match(r.TrackID)
-		if !ok {
-			continue
-		}
-		date := "unknown"
-		if !r.PlayedAt.IsZero() {
-			date = r.PlayedAt.UTC().Format("2006-01-02")
-		}
-		d, ok := dayStats[date]
-		if !ok {
-			d = &listeningStatsDay{Date: date}
-			dayStats[date] = d
-			dayOrder = append(dayOrder, date)
-		}
-		d.Plays++
-		d.DurationMs += tr.Duration.Milliseconds()
-		counts[r.TrackID]++
-		res.TotalPlays++
-		res.TotalDurationMs += tr.Duration.Milliseconds()
-	}
-	sort.SliceStable(dayOrder, func(i, j int) bool { return dayOrder[i] > dayOrder[j] })
-	for _, date := range dayOrder {
-		res.Days = append(res.Days, *dayStats[date])
-	}
-	busiest := ""
-	for i := range res.Days {
-		d := res.Days[i]
-		if busiest == "" || d.Plays > dayStats[busiest].Plays || (d.Plays == dayStats[busiest].Plays && d.Date > busiest) {
-			busiest = d.Date
-		}
-	}
-	if busiest != "" {
-		b := busiest
-		res.BusiestDay = &b
-	}
-	top := make([]listeningStatsTopTrack, 0, len(counts))
-	for id, n := range counts {
-		tr := byID[id]
-		top = append(top, listeningStatsTopTrack{
-			ID:     id,
-			Artist: cliTrackArtist(tr),
-			Title:  tr.DisplayTitle(),
-			Plays:  n,
-		})
-	}
-	sort.SliceStable(top, func(i, j int) bool {
-		if top[i].Plays != top[j].Plays {
-			return top[i].Plays > top[j].Plays
-		}
-		if top[i].Title != top[j].Title {
-			return top[i].Title < top[j].Title
-		}
-		return top[i].ID < top[j].ID
-	})
-	if len(top) > 5 {
-		top = top[:5]
-	}
-	res.TopTracks = top
-	if limit > 0 && limit < len(res.Days) {
-		res.Days = res.Days[:limit]
-	}
-	return res, nil
+	return st.ListeningStats(query, limit)
 }
 
 // runListeningStats prints the aggregated listening statistics as text.

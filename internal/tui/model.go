@@ -254,6 +254,7 @@ const (
 	overlayTopPlayedSearch          // / inside the top-played overlay — filter stats
 	overlayDuplicates               // 7 key — duplicate report
 	overlayDuplicatesSearch         // / inside the duplicate report — filter groups
+	overlayListeningStats           // 8 key — listening statistics
 )
 
 // ── Tab ───────────────────────────────────────────────────────────────────────

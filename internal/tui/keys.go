@@ -367,6 +367,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionDuplicatesOpen:
 		a.openDuplicatesOverlay()
 		return nil, true
+	case actionListeningStatsOpen:
+		a.openListeningStatsOverlay()
+		return a.cmdLoadListeningStats(), true
 	case actionSettingsOpen:
 		a.openSettings()
 		return nil, true
@@ -582,6 +585,8 @@ func (a *App) dispatchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.handleTopPlayedAction(action, msg)
 	case top == scopeOverlayDuplicates:
 		return a.handleDuplicatesAction(action, msg)
+	case top == scopeOverlayListeningStats:
+		return a.handleListeningStatsAction(action, msg)
 	case top == scopeOverlayHelp, top == scopeOverlayInfo:
 		return a.handleOverlayScrollAction(action, msg)
 	case top == scopeOverlayAddList, top == scopeOverlayAddCreate:

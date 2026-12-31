@@ -512,6 +512,14 @@ type DuplicatesState struct {
 	dupQuery    string
 }
 
+// ListeningStatsState holds the aggregated play-log statistics shown by the
+// listening-statistics overlay (8 key).
+type ListeningStatsState struct {
+	lsStats  store.ListeningStats
+	lsLoaded bool
+	lsCursor int // index into lsStats.TopTracks
+}
+
 // undoOverlaySort snapshots a recent/top-played overlay sort so u can put
 // the previous display order back within the undo window.
 type undoOverlaySort struct {

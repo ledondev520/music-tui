@@ -41,6 +41,7 @@ var footerSlots = map[Scope][]ActionID{
 	scopeOverlayRecent:         {actionReplayPlaySel, actionQueueAppend, actionReplayRemove, actionReplayClear, actionReplayClose},
 	scopeOverlayTopPlayed:      {actionTopPlayedPlaySel, actionQueueAppend, actionLike, actionTopPlayedClear, actionTopPlayedClose},
 	scopeOverlayDuplicates:     {actionDuplicatesPlaySel, actionDuplicatesQueueAppend, actionDuplicatesClose},
+	scopeOverlayListeningStats: {actionListeningStatsPlaySel, actionListeningStatsQAppend, actionListeningStatsClose},
 	scopeOverlayAddList:        {actionConfirm, actionPlaylistNew, actionCancel},
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},
 	scopeConfirm:               {actionDeleteConfirm, actionCancel},
@@ -141,6 +142,9 @@ func (a *App) footerHints(s Scope) []keyHint {
 	}
 	if s == scopeOverlayDuplicates && len(a.dupGroups) == 0 {
 		actions = []ActionID{actionDuplicatesClose}
+	}
+	if s == scopeOverlayListeningStats && len(a.lsStats.TopTracks) == 0 {
+		actions = []ActionID{actionListeningStatsClose}
 	}
 	out := a.footerScratch[:0]
 	for i, action := range actions {
@@ -276,6 +280,7 @@ func ReadmeKeyTables() string {
 		{"最近播放 / Recent", []Scope{scopeOverlayRecent}},
 		{"最常播放 / Top played", []Scope{scopeOverlayTopPlayed}},
 		{"重复曲目 / Duplicates", []Scope{scopeOverlayDuplicates}},
+		{"收听统计 / Listening stats", []Scope{scopeOverlayListeningStats}},
 		{"设置浏览 / Settings browse", []Scope{scopeOverlaySettingsBrowse}},
 		{"设置编辑 / Settings edit", []Scope{scopeOverlaySettingsEdit}},
 	}

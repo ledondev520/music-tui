@@ -41,6 +41,7 @@ type App struct {
 	RecentState
 	TopPlayedState
 	DuplicatesState
+	ListeningStatsState
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model

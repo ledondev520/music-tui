@@ -1,0 +1,152 @@
+package store
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/lonsty/music-tui/internal/library"
+)
+
+// ListeningStatsDay is one UTC day bucket of the listening statistics.
+type ListeningStatsDay struct {
+	Date       string `json:"date"`
+	Plays      int    `json:"plays"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+// ListeningStatsTopTrack is one entry of the top-tracks list.
+type ListeningStatsTopTrack struct {
+	ID     string `json:"id"`
+	Artist string `json:"artist"`
+	Title  string `json:"title"`
+	Plays  int    `json:"plays"`
+}
+
+// ListeningStats is the aggregated play-log payload shared by the CLI
+// --listening-stats output and the TUI listening-statistics overlay.
+type ListeningStats struct {
+	TotalPlays      int                      `json:"total_plays"`
+	TotalDurationMs int64                    `json:"total_duration_ms"`
+	BusiestDay      *string                  `json:"busiest_day"`
+	Days            []ListeningStatsDay      `json:"days"`
+	TopTracks       []ListeningStatsTopTrack `json:"top_tracks"`
+}
+
+// ListeningStatsTopLimit is the number of top tracks reported.
+const ListeningStatsTopLimit = 5
+
+// ListeningStats aggregates the append-only play log by UTC date, optionally
+// restricted to tracks matching query (library search semantics).  limit > 0
+// truncates the days slice (newest dates first); top_tracks is always capped
+// at ListeningStatsTopLimit.
+func (s *Store) ListeningStats(query string, limit int) (ListeningStats, error) {
+	res := ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}
+	rows, err := s.PlayLogRows()
+	if err != nil {
+		return res, err
+	}
+	tracks, err := s.AllTracks()
+	if err != nil {
+		return res, err
+	}
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	match := func(id string) (*library.Track, bool) {
+		tr, ok := byID[id]
+		if !ok {
+			return nil, false
+		}
+		if len(tokens) > 0 && !library.TrackMatchesTokens(*tr, tokens, flags) {
+			return nil, false
+		}
+		return tr, true
+	}
+	dayStats := make(map[string]*ListeningStatsDay)
+	dayOrder := make([]string, 0)
+	counts := make(map[string]int)
+	for _, r := range rows {
+		tr, ok := match(r.TrackID)
+		if !ok {
+			continue
+		}
+		date := "unknown"
+		if !r.PlayedAt.IsZero() {
+			date = r.PlayedAt.UTC().Format("2006-01-02")
+		}
+		d, ok := dayStats[date]
+		if !ok {
+			d = &ListeningStatsDay{Date: date}
+			dayStats[date] = d
+			dayOrder = append(dayOrder, date)
+		}
+		d.Plays++
+		d.DurationMs += tr.Duration.Milliseconds()
+		counts[r.TrackID]++
+		res.TotalPlays++
+		res.TotalDurationMs += tr.Duration.Milliseconds()
+	}
+	sort.SliceStable(dayOrder, func(i, j int) bool { return dayOrder[i] > dayOrder[j] })
+	for _, date := range dayOrder {
+		res.Days = append(res.Days, *dayStats[date])
+	}
+	busiest := ""
+	for i := range res.Days {
+		d := res.Days[i]
+		if busiest == "" || d.Plays > dayStats[busiest].Plays || (d.Plays == dayStats[busiest].Plays && d.Date > busiest) {
+			busiest = d.Date
+		}
+	}
+	if busiest != "" {
+		b := busiest
+		res.BusiestDay = &b
+	}
+	top := make([]ListeningStatsTopTrack, 0, len(counts))
+	for id, n := range counts {
+		tr := byID[id]
+		artist := ""
+		if tr.Artist != "" {
+			artist = library.SanitizeDisplayText(tr.Artist)
+		} else if tr.AlbumArtist != "" {
+			artist = library.SanitizeDisplayText(tr.AlbumArtist)
+		}
+		top = append(top, ListeningStatsTopTrack{
+			ID:     id,
+			Artist: artist,
+			Title:  tr.DisplayTitle(),
+			Plays:  n,
+		})
+	}
+	sort.SliceStable(top, func(i, j int) bool {
+		if top[i].Plays != top[j].Plays {
+			return top[i].Plays > top[j].Plays
+		}
+		if top[i].Title != top[j].Title {
+			return top[i].Title < top[j].Title
+		}
+		return top[i].ID < top[j].ID
+	})
+	if len(top) > ListeningStatsTopLimit {
+		top = top[:ListeningStatsTopLimit]
+	}
+	res.TopTracks = top
+	if limit > 0 && limit < len(res.Days) {
+		res.Days = res.Days[:limit]
+	}
+	return res, nil
+}
+
+// FormatListeningStatsDuration formats a millisecond total as H:MM:SS.
+func FormatListeningStatsDuration(ms int64) string {
+	if ms < 0 {
+		ms = 0
+	}
+	total := ms / 1000
+	h := total / 3600
+	m := (total % 3600) / 60
+	s := total % 60
+	return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+}

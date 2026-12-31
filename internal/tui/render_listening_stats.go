@@ -1,0 +1,203 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+// renderListeningStatsOverlay renders the listening-statistics overlay (8 key):
+// summary totals, per-day play buckets and the top 5 most-played tracks.
+func (a *App) renderListeningStatsOverlay() string {
+	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
+	div := dividerRow(innerW, overlay0)
+
+	var title string
+	{
+		var tb strings.Builder
+		if writeOverlayTitleRow(&tb, iconWithSpace(iconHistory()), T("listening_title")) {
+			title = tb.String()
+		} else {
+			title = ansiStyled(iconWithSpace(iconHistory())+T("listening_title"), mauve, "", true)
+		}
+	}
+	titleRows := []string{title, div}
+
+	stats := a.lsStats
+	profile := lipgloss.ColorProfile().Name()
+	tc := profile == "TrueColor"
+	fast := tc || profile == "Ascii"
+
+	// Header rows (summary + day section) are built once per frame; the top
+	// track rows are produced lazily by rowAt so selection styling only pays
+	// for the visible window.
+	var header []string
+	if stats.TotalPlays > 0 {
+		header = make([]string, 0, 4+len(stats.Days)+1)
+		header = append(header,
+			renderListeningStatsPair(T("listening_total_plays"), fmt.Sprintf("%d", stats.TotalPlays), "", innerW, fast, tc),
+			renderListeningStatsPair(T("listening_total_time"), store.FormatListeningStatsDuration(stats.TotalDurationMs), "", innerW, fast, tc),
+			renderListeningStatsPair(T("listening_busiest_day"), listeningBusiestDay(stats), "", innerW, fast, tc),
+			renderListeningStatsSection(T("listening_by_day"), fast, tc),
+		)
+		for _, d := range stats.Days {
+			header = append(header, renderListeningStatsPair(d.Date, fmt.Sprintf("%d", d.Plays),
+				store.FormatListeningStatsDuration(d.DurationMs), innerW, fast, tc))
+		}
+		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
+	}
+
+	total := len(header) + len(stats.TopTracks)
+	if stats.TotalPlays == 0 {
+		total = 0
+	}
+	rowAt := func(i int) string {
+		if stats.TotalPlays == 0 {
+			return centerEmptyLines([]string{T("listening_empty")}, innerW, 1)
+		}
+		if i < len(header) {
+			return header[i]
+		}
+		ti := i - len(header)
+		if ti < 0 || ti >= len(stats.TopTracks) {
+			return ""
+		}
+		tr := stats.TopTracks[ti]
+		label := tr.Title
+		if tr.Artist != "" {
+			label += " · " + tr.Artist
+		}
+		playsLabel := fmt.Sprintf(T("listening_plays"), tr.Plays)
+		if tr.Plays == 1 {
+			playsLabel = fmt.Sprintf(T("listening_plays_one"), tr.Plays)
+		}
+		selected := ti == a.lsCursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		return renderListeningStatsTopRow(ti+1, label, playsLabel, innerW, profile, fg, bg, selected)
+	}
+
+	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
+	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// listeningBusiestDay returns the busiest UTC day label or "-".
+func listeningBusiestDay(stats store.ListeningStats) string {
+	if stats.BusiestDay == nil || *stats.BusiestDay == "" {
+		return "-"
+	}
+	return *stats.BusiestDay
+}
+
+// renderListeningStatsSection renders a bold section heading row.
+func renderListeningStatsSection(title string, fast, tc bool) string {
+	text := "  " + title
+	if tc {
+		var b strings.Builder
+		writeStyledOpen(&b, lavender, "", true)
+		b.WriteString(text)
+		b.WriteString("\x1b[0m")
+		return b.String()
+	}
+	if fast {
+		return text
+	}
+	return ansiStyled(text, lavender, "", true)
+}
+
+// renderListeningStatsPair renders a row of up to three columns inside
+// innerW: "  <label>   <value>  <trailing>", with the value bottom-left
+// aligned after the label and trailing flushed to the right edge.
+func renderListeningStatsPair(label, value, trailing string, innerW int, fast, tc bool) string {
+	valueW := strWidth(value)
+	trailW := 0
+	if trailing != "" {
+		trailW = 2 + strWidth(trailing)
+	}
+	gap := innerW - (2 + strWidth(label)) - valueW - trailW - 2
+	if gap < 0 {
+		gap = 0
+	}
+	var b strings.Builder
+	b.Grow(innerW + 64)
+	if tc {
+		writeStyledOpen(&b, text, "", false)
+	}
+	b.WriteString("  ")
+	b.WriteString(label)
+	writeSpaces(&b, gap+2)
+	if tc {
+		writeSpaces(&b, valueW)
+		b.WriteString("\x1b[0m")
+		writeStyledOpen(&b, text, "", true)
+		b.WriteString(value)
+		b.WriteString("\x1b[0m")
+		if trailing != "" {
+			b.WriteString("  ")
+			writeSpaces(&b, trailW-2-strWidth(trailing))
+			writeStyledOpen(&b, subtext0, "", false)
+			b.WriteString(trailing)
+			b.WriteString("\x1b[0m")
+		}
+		return b.String()
+	}
+	if fast {
+		b.WriteString(value)
+		if trailing != "" {
+			b.WriteString("  ")
+			b.WriteString(trailing)
+		}
+		return b.String()
+	}
+	b.WriteString(ansiStyled(label, text, "", false))
+	writeSpaces(&b, gap)
+	b.WriteString(ansiStyled(value, text, "", true))
+	if trailing != "" {
+		b.WriteString("  ")
+		b.WriteString(ansiStyled(trailing, subtext0, "", false))
+	}
+	return b.String()
+}
+
+// renderListeningStatsTopRow renders one numbered top-track row with a
+// right-aligned play count, matching the highlight style of other overlays.
+func renderListeningStatsTopRow(num int, label, playsLabel string, innerW int, profile, fg, bg string, selected bool) string {
+	numW := digitsWidth(num)
+	if numW < 2 {
+		numW = 2
+	}
+	labelW := strWidth(label)
+	playsW := strWidth(playsLabel)
+	rowW := numW + 2 + labelW + 2 + playsW
+	var row strings.Builder
+	row.Grow(innerW + 64)
+	if profile == "TrueColor" {
+		writeStyledOpen(&row, fg, bg, selected)
+	}
+	row.WriteByte(' ')
+	if numW > 2 {
+		writeSpaces(&row, numW-2)
+	}
+	writeQueueNum(&row, num)
+	row.WriteString("  ")
+	row.WriteString(label)
+	if pad := innerW - (rowW + 1); pad > 0 {
+		writeSpaces(&row, pad)
+	} else {
+		row.WriteString("  ")
+	}
+	row.WriteString(playsLabel)
+	switch profile {
+	case "TrueColor":
+		row.WriteString("\x1b[0m")
+		return row.String()
+	case "Ascii":
+		return clipOverlayRow(row.String(), innerW, lipgloss.NewStyle().MaxWidth(innerW))
+	}
+	return ansiStyled(row.String(), fg, bg, selected)
+}

@@ -360,6 +360,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case listeningStatsLoadedMsg:
+		if msg.err != nil {
+			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return a, nil
+		}
+		a.lsStats = msg.stats
+		a.lsLoaded = true
+		a.clampListeningStatsCursor()
+		if a.activeOvl == overlayListeningStats {
+			a.keepListeningStatsCursorVisible()
+		}
+		return a, nil
+
 	case topPlayedLoadedMsg:
 		if msg.err != nil {
 			a.statusMsg = T("playlist_load_error") + ": " + msg.err.Error()

@@ -1,0 +1,257 @@
+package tui
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func newListeningStatsApp(t *testing.T) (*App, *store.Store) {
+	t.Helper()
+	oldProf := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(oldProf) })
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() { SetLang(oldLang); setIconSet(oldIcons) })
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+	lipgloss.SetColorProfile(termenv.Ascii)
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "listen.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	tracks := []library.Track{
+		{ID: "t1", Path: "/m/1.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", FileFormat: "MP3", Duration: 3 * time.Minute},
+		{ID: "t2", Path: "/m/2.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", FileFormat: "MP3", Duration: 2 * time.Minute},
+		{ID: "t3", Path: "/m/3.flac", Title: "Gamma", Artist: "Cannonball", Album: "Else", FileFormat: "FLAC", Duration: time.Minute},
+	}
+	for i, tr := range tracks {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t1 := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	for _, call := range []struct {
+		id string
+		at time.Time
+	}{{"t1", t1}, {"t1", t1.Add(time.Hour)}, {"t2", t2}} {
+		if err := st.RecordPlayAt(call.id, call.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := testApp(tracks...)
+	a.st = st
+	a.W, a.H = 100, 30
+	a.activeTab = tabLocal
+	a.searchInput = textinput.New()
+	a.mqRow = NewMarquee("", marqueeSep)
+	return a, st
+}
+
+func openListeningStats(t *testing.T, a *App) {
+	t.Helper()
+	cmd := a.handleKey(runeMsg("8"))
+	if a.activeOvl != overlayListeningStats {
+		t.Fatalf("activeOvl = %v, want listening stats (scopes=%v)", a.activeOvl, a.activeScopes())
+	}
+	if cmd == nil {
+		t.Fatal("8 returned nil load command")
+	}
+	a.Update(cmd())
+}
+
+func TestListeningStatsOpenRendersSummaryDaysAndTop(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	if a.lsStats.TotalPlays != 3 || a.lsStats.TotalDurationMs != int64(8*time.Minute/time.Millisecond) {
+		t.Fatalf("stats = %+v", a.lsStats)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	for _, want := range []string{
+		"Listening stats", "Total plays", "3", "Total listening time", "0:08:00",
+		"Busiest day", "2026-12-30", "By day", "2026-12-31", "0:02:00",
+		"Top tracks", "Alpha · Miles", "2 plays", "Beta · Bill", "1 play",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("overlay output missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(a.renderListeningStatsOverlay(), "\x1b[") {
+		t.Fatal("Ascii listening stats output contains SGR")
+	}
+	first := a.renderListeningStatsOverlay()
+	if second := a.renderListeningStatsOverlay(); first != second {
+		t.Fatal("render not deterministic")
+	}
+}
+
+func TestListeningStatsEmptyLogShowsHintAndCloseOnly(t *testing.T) {
+	a := testApp(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Solo"})
+	a.W, a.H = 100, 30
+	a.searchInput = textinput.New()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.handleKey(runeMsg("8"))
+	if a.activeOvl != overlayListeningStats {
+		t.Fatalf("activeOvl = %v", a.activeOvl)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "No listening history yet") {
+		t.Fatalf("empty overlay missing message:\n%s", out)
+	}
+	if strings.Contains(out, "Top tracks") || strings.Contains(out, "Total plays") {
+		t.Fatalf("empty overlay rendered sections:\n%s", out)
+	}
+	hints := a.footerHints(scopeOverlayListeningStats)
+	if len(hints) != 1 || hints[0].action != actionListeningStatsClose {
+		t.Fatalf("empty footer hints = %+v, want close only", hints)
+	}
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("esc did not close overlay: %v", a.activeOvl)
+	}
+}
+
+func TestListeningStatsNavigatesAndClamps(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	if a.lsCursor != 0 {
+		t.Fatalf("initial cursor = %d", a.lsCursor)
+	}
+	// Only the two played tracks appear in top tracks (t3 has no plays).
+	if n := a.listeningStatsTopLen(); n != 2 {
+		t.Fatalf("top len = %d, want 2", n)
+	}
+	a.handleListeningStatsKey(runeMsg("G"))
+	if a.lsCursor != 1 {
+		t.Fatalf("cursor after G = %d, want 1", a.lsCursor)
+	}
+	a.handleKey(runeMsg("j"))
+	if a.lsCursor != 1 {
+		t.Fatalf("cursor past end = %d, want 1", a.lsCursor)
+	}
+	a.handleKey(runeMsg("g"))
+	a.handleKey(runeMsg("k"))
+	if a.lsCursor != 0 {
+		t.Fatalf("cursor after g/k = %d, want 0", a.lsCursor)
+	}
+	if hints := a.footerHints(scopeOverlayListeningStats); len(hints) == 0 || hints[len(hints)-1].key != "Esc" {
+		t.Fatalf("footer hints = %+v", hints)
+	}
+}
+
+func TestListeningStatsPlaySelectedClosesAndPlays(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	if a.lsStats.TopTracks[0].ID != "t1" || a.lsStats.TopTracks[1].ID != "t2" {
+		t.Fatalf("top order = %+v", a.lsStats.TopTracks)
+	}
+	cmd := a.handleKey(runeMsg("enter"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("enter did not close overlay: %v", a.activeOvl)
+	}
+	if cmd == nil {
+		t.Fatal("enter returned nil command")
+	}
+	// The test app has no audio player, so the play command resolves to
+	// noopMsg; the overlay closes and the command is issued.
+	if _, ok := cmd().(noopMsg); !ok {
+		t.Fatalf("play command did not return noopMsg on a nil player")
+	}
+	// With the cursor on the second entry, Enter targets t2.
+	openListeningStats(t, a)
+	a.handleKey(runeMsg("j"))
+	if tr, ok := a.listeningStatsTopAt(a.lsCursor); !ok || tr.ID != "t2" {
+		t.Fatalf("selected = %+v, want t2", tr)
+	}
+	if cmd := a.handleKey(runeMsg("enter")); cmd == nil || a.activeOvl != overlayNone {
+		t.Fatalf("second enter: cmd=%v ovl=%v", cmd, a.activeOvl)
+	}
+}
+
+func TestListeningStatsQueueAppendAndInsert(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	a.handleKey(runeMsg("e"))
+	if got := strings.Join(a.ids, ","); got != "t1" {
+		t.Fatalf("queue after e = %q, want t1", got)
+	}
+	a.handleKey(runeMsg("E"))
+	if got := strings.Join(a.ids, ","); got != "t1" {
+		t.Fatalf("queue after duplicate E = %q, want t1", got)
+	}
+	a.handleKey(runeMsg("j"))
+	if a.lsCursor != 1 {
+		t.Fatalf("cursor after j = %d, want 1", a.lsCursor)
+	}
+	// e appends the second top track to the back; E would insert at the front.
+	a.handleKey(runeMsg("e"))
+	if got := strings.Join(a.ids, ","); got != "t1,t2" {
+		t.Fatalf("queue after e on t2 = %q, want t1,t2", got)
+	}
+	if a.statusMsg != T("queue_added_back") {
+		t.Fatalf("status after e = %q", a.statusMsg)
+	}
+	a.handleKey(runeMsg("g"))
+	a.handleKey(runeMsg("E"))
+	if got := strings.Join(a.ids, ","); got != "t1,t2" {
+		t.Fatalf("queue after duplicate E = %q, want t1,t2", got)
+	}
+	if a.activeOvl != overlayListeningStats {
+		t.Fatalf("queue action closed the overlay: %v", a.activeOvl)
+	}
+}
+
+func TestListeningStatsKeymapAndReadme(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	got, ok := registry.Resolve(a.activeScopes(), runeMsg("8"), a)
+	if !ok || got != actionListeningStatsOpen {
+		t.Fatalf("8 resolved to %q, want %s", got, actionListeningStatsOpen)
+	}
+	a.handleKey(runeMsg("8"))
+	for key, want := range map[string]ActionID{
+		"enter": actionListeningStatsPlaySel,
+		"e":     actionListeningStatsQAppend,
+		"E":     actionListeningStatsQInsert,
+		"esc":   actionListeningStatsClose,
+		"j":     actionNavDown,
+		"k":     actionNavUp,
+	} {
+		got, ok := registry.Resolve(a.activeScopes(), runeMsg(key), a)
+		if !ok || got != want {
+			t.Fatalf("overlay %s resolved to %q, want %s", key, got, want)
+		}
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Listening statistics") {
+		t.Fatal("README key table missing Listening statistics")
+	}
+	old := ActiveLang()
+	defer SetLang(old)
+	SetLang(LangZH)
+	if table := ReadmeKeyTables(); !strings.Contains(table, "收听统计") {
+		t.Fatal("Chinese README key table missing 收听统计")
+	}
+}
+
+func TestListeningStatsLoadErrorShowsStatus(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	a.Update(listeningStatsLoadedMsg{err: errForTest("boom")})
+	if !strings.Contains(a.statusMsg, "boom") {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+}
+
+type errForTest string
+
+func (e errForTest) Error() string { return string(e) }
