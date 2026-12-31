@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -2569,5 +2570,89 @@ func TestRunCreatePlaylist(t *testing.T) {
 	errOut.Reset()
 	if code := runCreatePlaylist(st, "Favorites", &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("reserved code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestParseArgsStatsJSON(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--stats-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.statsJSON {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--stats-json") {
+		t.Fatalf("help missing --stats-json: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--stats-json", "--stats"},
+		{"--stats-json", "--list-playlists"},
+		{"--stats-json", "--clear-queue"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunStatsJSON(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "stats.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "A", FileFormat: "MP3", Duration: 100 * time.Second, Size: 1000},
+		{ID: "b", Path: "/m/b.mp3", Title: "B", FileFormat: "MP3", Duration: 200 * time.Second, Size: 2000},
+		{ID: "c", Path: "/m/c.flac", Title: "C", FileFormat: "FLAC", Duration: 300 * time.Second, Size: 3000},
+		{ID: "d", Path: "/m/d", Title: "D", FileFormat: "", Duration: time.Second, Size: 5},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.CreatePlaylist("Road"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("a"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runStatsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got statsJSONResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.Tracks != 4 || got.TotalDurationMs != 601000 || got.TotalSizeBytes != 6005 ||
+		got.Playlists != 1 || got.HistoryEntries != 1 ||
+		len(got.Formats) != 3 || got.Formats["MP3"] != 2 || got.Formats["FLAC"] != 1 || got.Formats["Unknown"] != 1 {
+		t.Fatalf("stats = %+v", got)
+	}
+	if !strings.Contains(out.String(), `"FLAC": 1`) {
+		t.Fatalf("formats not sorted/indented as expected: %s", out.String())
+	}
+	// Empty library.
+	empty := openTestStore(t)
+	out.Reset()
+	if code := runStatsJSON(empty, &out, &errOut); code != 0 {
+		t.Fatalf("empty code=%d", code)
+	}
+	var emptyRes statsJSONResult
+	if err := json.Unmarshal(out.Bytes(), &emptyRes); err != nil {
+		t.Fatalf("invalid empty JSON: %v", err)
+	}
+	if emptyRes.Tracks != 0 || emptyRes.Formats == nil || len(emptyRes.Formats) != 0 || emptyRes.TotalDurationMs != 0 || emptyRes.Playlists != 0 || emptyRes.HistoryEntries != 0 {
+		t.Fatalf("empty stats = %+v", emptyRes)
+	}
+	if !strings.Contains(out.String(), `"formats": {}`) {
+		t.Fatalf("empty formats not an empty object: %s", out.String())
 	}
 }
