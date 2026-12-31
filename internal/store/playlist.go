@@ -1037,6 +1037,59 @@ func (s *Store) ReorderPlaylist(playlistID string, ids []string) error {
 	return nil
 }
 
+// RewritePlaylistTracks replaces the playlist's track membership with ids in
+// the given order (positions 0..len(ids)-1).  Every id must belong to the
+// playlist's current valid tracks; duplicates in ids are rejected.  Used to
+// remove duplicate entries or rebuild a subset; unlike ReorderPlaylist it does
+// not require ids to cover every existing track.
+func (s *Store) RewritePlaylistTracks(playlistID string, ids []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("rewrite playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	valid, err := orderedValidTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	validSet := make(map[string]bool, len(valid))
+	for _, id := range valid {
+		validSet[id] = true
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !validSet[id] {
+			return fmt.Errorf("rewrite playlist: track %q not in playlist", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("rewrite playlist: duplicate track %q", id)
+		}
+		seen[id] = true
+	}
+	if _, err := tx.Exec(`DELETE FROM playlist_tracks WHERE playlist_id = ?`, playlistID); err != nil {
+		return fmt.Errorf("rewrite playlist delete: %w", err)
+	}
+	if len(ids) == 0 {
+		return tx.Commit()
+	}
+	stmt, err := tx.Prepare(
+		`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+	)
+	if err != nil {
+		return fmt.Errorf("rewrite playlist prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(playlistID, id, i); err != nil {
+			return fmt.Errorf("rewrite playlist insert: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("rewrite playlist commit: %w", err)
+	}
+	return nil
+}
+
 // orderedValidTrackIDs returns the playlist's track IDs that still exist in
 // the library in position order.
 func orderedValidTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {

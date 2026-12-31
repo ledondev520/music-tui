@@ -1550,3 +1550,41 @@ func TestGetPlaylistsIncludesTotalDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestRewritePlaylistTracks(t *testing.T) {
+	st := openTestStore(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := st.UpsertTrack(library.Track{ID: id, Path: "/m/" + id + ".mp3", Title: id}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RewritePlaylistTracks(pl.ID, []string{"c", "a"}); err != nil {
+		t.Fatalf("RewritePlaylistTracks: %v", err)
+	}
+	got, _ := st.GetPlaylistTracks(pl.ID)
+	if len(got) != 2 || got[0].ID != "c" || got[1].ID != "a" {
+		t.Fatalf("rewritten tracks = %v", got)
+	}
+	if err := st.RewritePlaylistTracks(pl.ID, []string{"a", "a"}); err == nil {
+		t.Fatal("duplicate id accepted")
+	}
+	if err := st.RewritePlaylistTracks(pl.ID, []string{"b"}); err == nil {
+		t.Fatal("removed track accepted")
+	}
+	if err := st.RewritePlaylistTracks(pl.ID, []string{"nope"}); err == nil {
+		t.Fatal("unknown track accepted")
+	}
+	// Failed rewrites leave the playlist untouched.
+	if got, _ := st.GetPlaylistTracks(pl.ID); len(got) != 2 {
+		t.Fatalf("failed rewrite changed playlist: %v", got)
+	}
+}

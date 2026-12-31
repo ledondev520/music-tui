@@ -2297,3 +2297,96 @@ func TestRunBackupRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("failed restore changed database: %d tracks", len(tracks))
 	}
 }
+
+func TestParseArgsDedupePlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--dedupe-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.dedupePlaylist != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--dedupe-playlist <name>") {
+		t.Fatalf("help missing flag: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--dedupe-playlist"},
+		{"--dedupe-playlist", "  "},
+		{"--dedupe-playlist", "Road", "--stats"},
+		{"--dedupe-playlist", "Road", "--sort-playlist", "Road", "--sort-by", "title"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunDedupePlaylist(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "dedupe.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	tracks := []library.Track{
+		{ID: "mp3", Path: "/m/a.mp3", Title: "Song", Artist: "Artist", Album: "Alb", FileFormat: "MP3"},
+		{ID: "flac", Path: "/m/a.flac", Title: "song", Artist: "ARTIST", Album: "alb", FileFormat: "FLAC"},
+		{ID: "other", Path: "/m/b.mp3", Title: "Other", Artist: "Artist", Album: "Alb", FileFormat: "MP3"},
+		{ID: "flac2", Path: "/m/a2.flac", Title: "Song", Artist: "Artist", Album: "Alb", FileFormat: "FLAC"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Order: mp3(Song), flac(Song), other, flac2(Song) -> keep flac (first
+	// FLAC of Song) and other; flac2 ties quality and is dropped.
+	for i, id := range []string{"mp3", "flac", "other", "flac2"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runDedupePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 2 tracks\n" {
+		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	got, _ := st.GetPlaylistTracks(pl.ID)
+	var ids []string
+	for _, tr := range got {
+		ids = append(ids, tr.ID)
+	}
+	if strings.Join(ids, ",") != "flac,other" {
+		t.Fatalf("deduped order = %v, want [flac other]", ids)
+	}
+	// Already unique: removed 0 and order unchanged.
+	out.Reset()
+	if code := runDedupePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 0 tracks\n" {
+		t.Fatalf("second code=%d out=%q", code, out.String())
+	}
+	// Favorites name.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"mp3", "flac"} {
+		if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runDedupePlaylist(st, "favorites", &out, &errOut); code != 0 || out.String() != "Deduplicated Favorites: removed 1 tracks\n" {
+		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if fav, _ := st.GetPlaylistTracks(store.FavoritesPlaylistID); len(fav) != 1 || fav[0].ID != "flac" {
+		t.Fatalf("favorites after dedupe = %v", fav)
+	}
+	// Missing playlist fails.
+	errOut.Reset()
+	if code := runDedupePlaylist(st, "Nope", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
+	}
+}
