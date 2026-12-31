@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Recent/top-played sort cycle returns to default order** — cycling `replay.sort` / `top_played.sort` past duration back to the default step now restores the default order (recent newest-first by played time; top-played by play count desc then last-played desc) instead of keeping the last field sort; `recentTimes` stays aligned. Tests cover all seven steps per overlay.
+
 ### Added
 - **CLI sort queue** — `--sort-queue --sort-by <field>` stably sorts the persisted play queue's library-present entries with the shared `library.SortTracks` semantics (artist_album, title, album, year, duration, format, added), keeping missing entries in their original slots exactly like the TUI `queue.sort`, and prints `Sorted N queued tracks`. `--sort-by` now pairs with `--sort-playlist` or `--sort-queue` (mutually exclusive; missing `--sort-by` or an unknown field exits 2). Help, README and tests updated.
 - **CLI docs and maintainer conventions** — README gains a grouped "命令行 / Command Line" section (six topic tables matching `--help`, modifier flags, JSON conventions) and the playlist feature row now links there instead of inlining dozens of flags; `ARCHITECTURE.md` documents that one-shot CLI modes bypass the TUI state machine and adds a "new CLI one-shot mode" checklist item; `CONTRIBUTING.md` lists the extra checks for new CLI flags (cli-launcher spec delta, grouped-help test, README table, `--dry-run` for destructive modes).

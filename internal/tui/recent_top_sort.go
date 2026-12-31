@@ -129,12 +129,14 @@ func compareTracksByField(field int, a, b library.Track) int {
 // keeping the parallel slices aligned.  It preserves the selected track under
 // the cursor and refreshes an active filter.
 func (a *App) applyRecentSort(order recentSortOrder) {
-	if order == recentSortRecent || recentSortFieldIndex(order) < 0 {
-		// The stored history is always recent-first; callers only pass
-		// non-default orders here.
+	if order == recentSortRecent {
+		a.restoreRecentDefaultOrder()
 		return
 	}
 	field := recentSortFieldIndex(order)
+	if field < 0 {
+		return
+	}
 	n := len(a.recentTracks)
 	idx := make([]int, n)
 	for i := range idx {
@@ -160,6 +162,46 @@ func (a *App) applyRecentSort(order recentSortOrder) {
 	selectedID := ""
 	if cur, ok := a.recentTrackAtCursor(); ok {
 		selectedID = cur.ID
+	}
+	a.recentTracks = tracks
+	a.recentTimes = times
+	a.refreshRecentFilter()
+	a.focusRecentTrackID(selectedID)
+}
+
+// restoreRecentDefaultOrder puts recentTracks back into the default
+// newest-first order (used when the sort cycle returns to the default step).
+// Ties keep their relative order.  When the parallel recentTimes slice is out
+// of sync (or all zero) the current order is kept as a safe fallback.
+func (a *App) restoreRecentDefaultOrder() {
+	n := len(a.recentTracks)
+	if n < 2 || len(a.recentTimes) != n {
+		return
+	}
+	idx := make([]int, n)
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(x, y int) int {
+		// Newer first; Do not assume times are monotonic (e.g. a sorted view
+		// followed by another sort) so compare timestamps directly.
+		if a.recentTimes[x].Equal(a.recentTimes[y]) {
+			return 0
+		}
+		if a.recentTimes[x].After(a.recentTimes[y]) {
+			return -1
+		}
+		return 1
+	})
+	selectedID := ""
+	if cur, ok := a.recentTrackAtCursor(); ok {
+		selectedID = cur.ID
+	}
+	tracks := make([]library.Track, n)
+	times := make([]time.Time, n)
+	for i, src := range idx {
+		tracks[i] = a.recentTracks[src]
+		times[i] = a.recentTimes[src]
 	}
 	a.recentTracks = tracks
 	a.recentTimes = times
@@ -241,7 +283,7 @@ func (a *App) focusRecentTrackID(id string) {
 // selected track under the cursor and refreshing an active filter.
 func (a *App) applyTopPlayedSort(order topPlayedSortOrder) {
 	field := topPlayedSortFieldIndex(order)
-	if field < 0 {
+	if field < 0 && order != topPlayedSortCount {
 		return
 	}
 	selectedID := ""
@@ -252,9 +294,30 @@ func (a *App) applyTopPlayedSort(order topPlayedSortOrder) {
 	for i := range idx {
 		idx[i] = i
 	}
-	slices.SortStableFunc(idx, func(x, y int) int {
-		return compareTracksByField(field, a.tpEntries[x].Track, a.tpEntries[y].Track)
-	})
+	if order == topPlayedSortCount {
+		// Default order: play count descending, ties by last played
+		// descending, matching Store.TopPlayedTracks.
+		slices.SortStableFunc(idx, func(x, y int) int {
+			ex, ey := &a.tpEntries[x], &a.tpEntries[y]
+			if ex.PlayCount != ey.PlayCount {
+				if ex.PlayCount > ey.PlayCount {
+					return -1
+				}
+				return 1
+			}
+			if ex.LastPlayedAt.After(ey.LastPlayedAt) {
+				return -1
+			}
+			if ex.LastPlayedAt.Before(ey.LastPlayedAt) {
+				return 1
+			}
+			return 0
+		})
+	} else {
+		slices.SortStableFunc(idx, func(x, y int) int {
+			return compareTracksByField(field, a.tpEntries[x].Track, a.tpEntries[y].Track)
+		})
+	}
 	sorted := make([]store.PlayStatEntry, len(a.tpEntries))
 	for i, src := range idx {
 		sorted[i] = a.tpEntries[src]
