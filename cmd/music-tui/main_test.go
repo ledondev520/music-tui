@@ -2390,3 +2390,65 @@ func TestRunDedupePlaylist(t *testing.T) {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestParseArgsSettingCommands(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--get-setting", "volume"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.getSetting != "volume" {
+		t.Fatalf("get cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--set-setting", "a=1", "--set-setting", "b=x=y"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || len(cli.setSettings) != 2 || cli.setSettings[1] != "b=x=y" {
+		t.Fatalf("set cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--get-setting <key>", "--set-setting <key>=<val>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--get-setting"},
+		{"--get-setting", "  "},
+		{"--set-setting"},
+		{"--set-setting", "noequals"},
+		{"--set-setting", "=v"},
+		{"--set-setting", " =v"},
+		{"--get-setting", "a", "--set-setting", "a=1"},
+		{"--get-setting", "a", "--stats"},
+		{"--set-setting", "a=1", "--sync"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSettingCommands(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runGetSetting(st, "missing", &out, &errOut); code != 0 || out.String() != "\n" {
+		t.Fatalf("missing get code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runSetSettings(st, []string{"volume=0.8", "a=1", "a=2", "b=x=y", "empty="}, &out, &errOut); code != 0 || out.String() != "Set 4 settings\n" {
+		t.Fatalf("set code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	for key, want := range map[string]string{"volume": "0.8", "a": "2", "b": "x=y", "empty": ""} {
+		out.Reset()
+		if code := runGetSetting(st, key, &out, &errOut); code != 0 || out.String() != want+"\n" {
+			t.Fatalf("get %s code=%d out=%q want %q", key, code, out.String(), want+"\n")
+		}
+	}
+	// Existing settings are preserved by later writes.
+	out.Reset()
+	if code := runSetSettings(st, []string{"c=3"}, &out, &errOut); code != 0 || out.String() != "Set 1 settings\n" {
+		t.Fatalf("single set code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting("volume"); raw != "0.8" {
+		t.Fatalf("volume lost: %q", raw)
+	}
+}
