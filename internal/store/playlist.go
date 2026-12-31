@@ -1140,6 +1140,49 @@ func (s *Store) ShufflePlaylistWithRand(playlistID string, intn func(int) int) e
 	return nil
 }
 
+// MoveTrackToPosition moves trackID to the zero-based target position among
+// playlistID's valid tracks (clamped to the valid range), rewriting positions
+// contiguously.  Unknown playlists/tracks and tracks already at the target
+// position are no-ops.
+func (s *Store) MoveTrackToPosition(playlistID, trackID string, to int) error {
+	if playlistID == "" || trackID == "" {
+		return nil
+	}
+	ids, err := s.GetPlaylistTracks(playlistID)
+	if err != nil {
+		return err
+	}
+	order := make([]string, 0, len(ids))
+	from := -1
+	for i := range ids {
+		order = append(order, ids[i].ID)
+		if ids[i].ID == trackID {
+			from = i
+		}
+	}
+	if from < 0 {
+		return nil
+	}
+	if to < 0 {
+		to = 0
+	}
+	if to >= len(order) {
+		to = len(order) - 1
+	}
+	if to == from {
+		return nil
+	}
+	moved := order[from]
+	rest := make([]string, 0, len(order)-1)
+	rest = append(rest, order[:from]...)
+	rest = append(rest, order[from+1:]...)
+	reordered := make([]string, 0, len(order))
+	reordered = append(reordered, rest[:to]...)
+	reordered = append(reordered, moved)
+	reordered = append(reordered, rest[to:]...)
+	return s.ReorderPlaylist(playlistID, reordered)
+}
+
 // ReorderPlaylist rewrites the positions of playlistID's valid tracks so they
 // follow ids.  ids must be exactly the set of tracks in the playlist that
 // still exist in the library, with no duplicates and no unknown IDs; anything

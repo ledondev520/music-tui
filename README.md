@@ -582,6 +582,7 @@ pkill xbindkeys; xbindkeys
 | `--query <查询>` | 配合 `--export-playlist` 筛选导出曲目，或配合 `--playlist-add-search` / `--playlist-remove-search` |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
 | `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
+| `--move-playlist-track <名称> --track <路径> --to-position <下标>` | 把歌单中指定曲目移动到 0 起始位置（越界夹紧；支持 `--dry-run`） |
 | `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
 | `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单（支持 `--dry-run`） |
 | `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复；支持 `--dry-run`） |

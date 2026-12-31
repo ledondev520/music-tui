@@ -266,6 +266,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.movePlaylistTrack != "" {
+		code := runMovePlaylistTrack(st, cli.movePlaylistTrack, cli.playlistTrackPaths, cli.toPosition, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.movePlaylist != "" {
 		code := runMovePlaylist(st, cli.movePlaylist, cli.toPosition, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

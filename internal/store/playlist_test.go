@@ -1903,3 +1903,78 @@ func TestMovePlaylistToPosition(t *testing.T) {
 		t.Fatalf("after no-ops = %v", got)
 	}
 }
+
+func TestMoveTrackToPosition(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "movetrack.db")
+	st, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"a", "b", "c", "d"}
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta"},
+		{ID: "c", Path: "/m/c.mp3", Title: "Gamma"},
+		{ID: "d", Path: "/m/d.mp3", Title: "Delta"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range ids {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trackIDs := func() string {
+		got, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for i := range got {
+			if i > 0 {
+				out += ","
+			}
+			out += got[i].ID
+		}
+		return out
+	}
+	// Move d to the front.
+	if err := st.MoveTrackToPosition(pl.ID, "d", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := trackIDs(); got != "d,a,b,c" {
+		t.Fatalf("after front move = %s", got)
+	}
+	// Clamp to the end.
+	if err := st.MoveTrackToPosition(pl.ID, "d", 99); err != nil {
+		t.Fatal(err)
+	}
+	if got := trackIDs(); got != "a,b,c,d" {
+		t.Fatalf("after clamped end move = %s", got)
+	}
+	// Negative clamps to the front.
+	if err := st.MoveTrackToPosition(pl.ID, "c", -3); err != nil {
+		t.Fatal(err)
+	}
+	if got := trackIDs(); got != "c,a,b,d" {
+		t.Fatalf("after clamped front move = %s", got)
+	}
+	// Same position, unknown track, unknown playlist are no-ops.
+	for _, tc := range []struct{ pl, id string }{
+		{pl.ID, "b"}, {pl.ID, "missing"}, {"nope", "a"}, {pl.ID, ""}, {"", "a"},
+	} {
+		if err := st.MoveTrackToPosition(tc.pl, tc.id, 2); err != nil {
+			t.Fatalf("no-op %+v: %v", tc, err)
+		}
+	}
+	if got := trackIDs(); got != "c,a,b,d" {
+		t.Fatalf("after no-ops = %s", got)
+	}
+}

@@ -956,6 +956,56 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, dryRun bool, st
 	return 0
 }
 
+// runMovePlaylistTrack moves the single --track track within the named
+// playlist to the zero-based target position (clamped) and prints the 1-based
+// resulting position.  The track must exist in the library and in the playlist.
+func runMovePlaylistTrack(st *store.Store, name string, paths []string, to int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	trackID := ids[0]
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: move playlist track: %v\n", err)
+		return 1
+	}
+	from := -1
+	title := ""
+	for i := range tracks {
+		if tracks[i].ID == trackID {
+			from = i
+			title = tracks[i].DisplayTitle()
+			break
+		}
+	}
+	if from < 0 {
+		_, _ = fmt.Fprintf(stderr, "music-tui: track not in playlist: %s\n", paths[0])
+		return 1
+	}
+	target := to
+	if target < 0 {
+		target = 0
+	}
+	if target > len(tracks)-1 {
+		target = len(tracks) - 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would move %s to position %d\n", title, target+1)
+		return 0
+	}
+	if err := st.MoveTrackToPosition(pl.ID, trackID, target); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: move playlist track: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Moved %s to position %d\n", title, target+1)
+	return 0
+}
+
 // runMovePlaylist moves a user playlist to the zero-based target position
 // among the non-Favorites playlists (clamped to the valid range) and prints
 // the 1-based resulting position.  The built-in favorites playlist is
