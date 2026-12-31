@@ -403,7 +403,7 @@ var keyBindings = []Binding{
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
 		allScopes(scopeLocalTracks, scopePlaylistTracks, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionLike, []string{"L"}, "L", "L", "hint_like_toggle", "action_like", groupObject, 51,
-		allScopes(scopeTracklist, scopeGroup, scopeOverlayRecent, scopeOverlayTopPlayed)),
+		allScopes(scopeTracklist, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionQueueAppend, []string{"e"}, "e", "e", "hint_queue", "action_queue_append", groupObject, 50,
 		allScopes(scopeTracklist, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionQueueInsert, []string{"E"}, "E", "E", "hint_queue", "action_queue_insert_next", groupObject, 49,

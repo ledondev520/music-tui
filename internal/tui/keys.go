@@ -141,6 +141,9 @@ func (a *App) trackByID(id string) *library.Track {
 // the first track of the selected group; the recently-played overlay uses its
 // selected history row; track lists use the cursor row.
 func (a *App) likeTarget() *library.Track {
+	if a.activeOvl == overlayQueue {
+		return a.queueCursorTrack()
+	}
 	if a.activeOvl == overlayRecent {
 		return a.recentCursorTrack()
 	}

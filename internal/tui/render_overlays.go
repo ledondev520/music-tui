@@ -1030,11 +1030,16 @@ func (a *App) renderQueueOverlay() string {
 		if numW < 2 {
 			numW = 2
 		}
+		favMark, favOK := a.favoriteMark(id)
+		favW := 0
+		if favOK {
+			favW = 2
+		}
 		textW := strWidth(missingText)
 		if !missing {
 			textW = strWidth(title) + 3 + strWidth(artist)
 		}
-		rowW := numW + 2 + textW
+		rowW := favW + numW + 2 + textW
 		// Duration cell for this row: written from a stack buffer on the
 		// visible-row pass, or empty when the track is missing/unknown.
 		var tbuf [16]byte
@@ -1050,7 +1055,7 @@ func (a *App) renderQueueOverlay() string {
 			timeW = timeColW + 2
 			// Drop the duration cell when the row would no longer fit its
 			// title and the aligned time column: the title must stay intact.
-			if numW+2+textW+timeW > innerW {
+			if favW+numW+2+textW+timeW > innerW {
 				timeLen = 0
 				timeW = 0
 			}
@@ -1064,6 +1069,9 @@ func (a *App) renderQueueOverlay() string {
 			fg, bg = text, surface0
 		}
 		writeRow := func(b *strings.Builder) {
+			if favOK {
+				b.WriteString(favMark)
+			}
 			writeQueueNum(b, num)
 			b.WriteString("  ")
 			if missing {
@@ -1263,12 +1271,17 @@ func (a *App) renderRecentOverlay() string {
 		if i < len(timeLabels) {
 			timeLabel = timeLabels[i]
 		}
+		favMark, favOK := a.favoriteMark(t.ID)
+		favW := 0
+		if favOK {
+			favW = 2
+		}
 		timeW := 0
 		if timeColW > 0 {
 			// Reserve the aligned column plus a two-space gap, but never let
 			// it squeeze the title/artist below a minimal readable width.
 			timeW = timeColW + 2
-			if numW+2+timeW+4 > innerW {
+			if favW+numW+2+timeW+4 > innerW {
 				timeLabel = ""
 				timeW = 0
 			}
@@ -1279,7 +1292,7 @@ func (a *App) renderRecentOverlay() string {
 		if artistW > 0 {
 			textW += 3 + artistW
 		}
-		rowW := numW + 2 + textW
+		rowW := favW + numW + 2 + textW
 		if timeW > 0 {
 			rowW += timeW
 		}
@@ -1289,6 +1302,9 @@ func (a *App) renderRecentOverlay() string {
 			fg, bg = text, surface0
 		}
 		writeRow := func(b *strings.Builder) {
+			if favOK {
+				b.WriteString(favMark)
+			}
 			if playing {
 				// Keep the playing icon inside the number column so the
 				// title/artist column aligns with numbered rows.
@@ -1647,11 +1663,16 @@ func (a *App) renderTopPlayedOverlay() string {
 		if timeColW > 0 {
 			timeW = timeColW + 2
 		}
-		if numW+2+countW+timeW+4 > innerW {
+		favMark, favOK := a.favoriteMark(a.tpEntries[realIdx].Track.ID)
+		favW := 0
+		if favOK {
+			favW = 2
+		}
+		if favW+numW+2+countW+timeW+4 > innerW {
 			timeLabel = ""
 			timeW = 0
 		}
-		if countW > 0 && numW+2+countW+4 > innerW {
+		if countW > 0 && favW+numW+2+countW+4 > innerW {
 			countLabel = ""
 			countW = 0
 		}
@@ -1662,7 +1683,7 @@ func (a *App) renderTopPlayedOverlay() string {
 		if artistW > 0 {
 			textW += 3 + artistW
 		}
-		rowW := numW + 2 + textW
+		rowW := favW + numW + 2 + textW
 		if statsW > 0 {
 			rowW += statsW
 		}
@@ -1672,6 +1693,9 @@ func (a *App) renderTopPlayedOverlay() string {
 			fg, bg = text, surface0
 		}
 		writeRow := func(b *strings.Builder) {
+			if favOK {
+				b.WriteString(favMark)
+			}
 			if playing {
 				if pad := numW - strWidth(iconPlaying()); pad > 0 {
 					writeSpaces(b, pad)
