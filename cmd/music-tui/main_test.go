@@ -2878,3 +2878,101 @@ func TestRunTopPlayedJSON(t *testing.T) {
 		t.Fatalf("entries = %+v", got)
 	}
 }
+
+func TestParseArgsPlaylistTracksJSON(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--playlist-tracks-json", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistTracksJSON != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--playlist-tracks-json") {
+		t.Fatalf("help missing --playlist-tracks-json: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--playlist-tracks-json", ""},
+		{"--playlist-tracks-json", "Road", "--playlist-tracks", "Road"},
+		{"--playlist-tracks-json", "Road", "--list-playlists"},
+		{"--playlist-tracks-json", "Road", "--export-out", "/tmp/x.m3u"},
+		{"--playlist-tracks-json", "Road", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunPlaylistTracksJSON(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runPlaylistTracksJSON(st, "Road", &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Duration: 125 * time.Second, FileFormat: "MP3"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "Road", &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("entries = %+v", got)
+	}
+	if got[0].ID != "a" || got[0].Artist != "X" || got[0].Title != "Alpha" || got[0].Path != "/m/a.mp3" ||
+		got[0].Duration != 125000 || got[0].Format != "MP3" {
+		t.Fatalf("first = %+v", got[0])
+	}
+	if got[1].ID != "c" || got[1].Artist != "Comp Artist" || got[1].Title != "Gamma" || got[1].Format != "MP3" {
+		t.Fatalf("second = %+v", got[1])
+	}
+	// Unknown format: track whose path has no known audio extension.
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d", Title: "Delta"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(pl.ID, "d", 2); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "Road", &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 3 || got[2].ID != "d" || got[2].Format != "Unknown" {
+		t.Fatalf("entries = %+v", got)
+	}
+	// Built-in favorites is matched case-insensitively.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "FAVORITES", &out, &errOut); code != 0 {
+		t.Fatalf("favorites code=%d stderr=%q", code, errOut.String())
+	}
+	var favs []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &favs); err != nil {
+		t.Fatalf("invalid favorites JSON %q: %v", out.String(), err)
+	}
+	if len(favs) != 0 {
+		t.Fatalf("favorites = %+v", favs)
+	}
+	// Missing playlist fails with exit 1 and a readable error.
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "Missing", &out, &errOut); code != 1 || errOut.Len() == 0 || out.Len() != 0 {
+		t.Fatalf("missing code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+}
