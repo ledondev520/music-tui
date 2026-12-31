@@ -3235,11 +3235,11 @@ func TestParseArgsQueueListing(t *testing.T) {
 func TestRunQueueListing(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runQueueTracksList(st, 0, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+	if code := runQueueTracksList(st, "", "", 0, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
 		t.Fatalf("empty list code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runQueueJSON(st, 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runQueueJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Duration: 90 * time.Second, FileFormat: "MP3"}, 1); err != nil {
@@ -3249,7 +3249,7 @@ func TestRunQueueListing(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueTracksList(st, 0, &out, &errOut); code != 0 {
+	if code := runQueueTracksList(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("list code=%d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\n2 tracks\n"
@@ -3257,7 +3257,7 @@ func TestRunQueueListing(t *testing.T) {
 		t.Fatalf("list stdout = %q, want %q", out.String(), want)
 	}
 	out.Reset()
-	if code := runQueueJSON(st, 0, &out, &errOut); code != 0 {
+	if code := runQueueJSON(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var raw []map[string]any

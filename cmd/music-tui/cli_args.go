@@ -156,7 +156,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
-	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist")
+	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks / --queue-tracks")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
@@ -204,7 +204,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	movePlaylistTrack := fs.String("move-playlist-track", "", "move a track within the named playlist to --to-position and exit")
 	toPosition := fs.Int("to-position", 0, "zero-based target position for --move-playlist")
 	shufflePlaylist := fs.String("shuffle-playlist", "", "shuffle the named playlist's tracks and exit")
-	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist / --sort-queue / --list-tracks[-json] / --search[-json] / --playlist-tracks[-json]")
+	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist / --sort-queue / --list-tracks[-json] / --search[-json] / --playlist-tracks[-json] / --queue-tracks[-json]")
 	sortQueue := fs.Bool("sort-queue", false, "sort the saved play queue and exit (with --sort-by)")
 	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
 	copyTo := fs.String("copy-to", "", "new name for --copy-playlist")
@@ -315,7 +315,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --export-playlist / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist\n" +
+			"    --query <query>                search query for --export-playlist / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json]\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"                                   (also --move-playlist-track)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
@@ -323,7 +323,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --move-playlist-track <name>   move a track in the named playlist to --to-position (with --track)\n" +
 			"    --to-position <n>              zero-based target position for --move-playlist\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
-			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists (title, album, year, duration, format, added, artist_album)\n" +
+			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue and read-only lists incl. --queue-tracks[-json] (title, album, year, duration, format, added, artist_album)\n" +
 			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
 			"    --copy-to <name>               new name for --copy-playlist\n" +
 			"    --merge-playlist <name>        append the named playlist's tracks into --into-playlist and exit\n" +
@@ -820,8 +820,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	playlistQuerySet := flagProvided(fs, "query")
 	trackSet := flagProvided(fs, "track")
 	if sortBySet && !sortPlaylistSet && !sortQueueSet && !listTracksSet && !listTracksJSONSet &&
-		!searchSet && !searchJSONSet && !playlistTracksSet && !playlistTracksJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search or --playlist-tracks (or their -json forms)\n")
+		!searchSet && !searchJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
+		!queueTracksSet && !queueJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks or --queue-tracks (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	listLimitSet := flagProvided(fs, "limit")
@@ -869,8 +870,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search and --playlist-remove-search require --query\n")
 		return cliArgs{code: 2}
 	}
-	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet && !createPlaylistSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search or --create-playlist\n")
+	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet && !createPlaylistSet &&
+		!listTracksSet && !listTracksJSONSet && !queueTracksSet && !queueJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks or --queue-tracks (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	if createPlaylistSet && playlistQuerySet && trackSet {

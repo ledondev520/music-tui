@@ -151,12 +151,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listTracks {
-		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listTracksJSON {
-		code := runListTracksJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListTracksJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -221,12 +221,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.queueTracks {
-		code := runQueueTracksList(st, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runQueueTracksList(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queueJSON {
-		code := runQueueJSON(st, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runQueueJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

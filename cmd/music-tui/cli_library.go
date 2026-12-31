@@ -130,12 +130,13 @@ func writeM3U(e trackExporter, path string, tracks []library.Track) error {
 // runListTracks prints every library track in library order as
 // "artist<TAB>title<TAB>path" lines followed by "<N> tracks".  With a non-empty
 // outPath it writes the full library as an extended M3U file instead.
-func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runListTracks(st *store.Store, outPath string, absolute bool, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	tracks = filterTracksByQuery(tracks, query)
 	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
 	if outPath != "" {
@@ -156,12 +157,13 @@ func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string
 
 // runListTracksJSON prints every library track in library order as a JSON
 // array ([] when empty) using the shared playlist track shape.
-func runListTracksJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runListTracksJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	tracks = filterTracksByQuery(tracks, query)
 	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
 	out := make([]playlistTrackJSON, 0, len(tracks))

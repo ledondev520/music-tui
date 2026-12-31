@@ -773,26 +773,88 @@ func queueTrackEntries(st *store.Store) ([]string, map[string]library.Track, err
 
 // runQueueTracksList prints the persisted queue's library-present tracks in
 // queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
-func runQueueTracksList(st *store.Store, limit int, stdout, stderr io.Writer) int {
+func runQueueTracksList(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue tracks: %v\n", err)
 		return 1
 	}
+	entries := queueListEntries(ids, byID, query, sortBy)
 	n := 0
-	for _, id := range ids {
+	for i := range entries {
 		if limit > 0 && n >= limit {
 			break
 		}
-		tr, ok := byID[id]
-		if !ok {
+		e := &entries[i]
+		if !e.present {
 			continue
 		}
-		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(&tr), tr.DisplayTitle(), tr.Path)
+		tr := &e.track
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path)
 		n++
 	}
 	_, _ = fmt.Fprintf(stdout, "%d tracks\n", n)
 	return 0
+}
+
+// queueListEntry is one slot of the persisted queue for the read-only
+// --queue-tracks / --queue-json listings after optional query filtering and
+// field sorting.  Missing slots (ID not in the library) have present=false.
+type queueListEntry struct {
+	id      string
+	track   library.Track
+	present bool
+}
+
+// queueListEntries resolves the persisted queue IDs against the library and
+// applies the optional query filter and sort field for the read-only queue
+// listings.  With a query only library-present matching entries are kept
+// (in queue order) and sorted by field.  Without a query the full queue order
+// is kept; a non-empty sort field reorders only the library-present entries
+// within their original slots, matching --sort-queue.
+func queueListEntries(ids []string, byID map[string]library.Track, query, sortBy string) []queueListEntry {
+	tokens := library.TokenizeSearch(query)
+	field := strings.TrimSpace(sortBy)
+	if len(tokens) > 0 {
+		flags := library.TokenASCIIFlags(tokens)
+		out := make([]queueListEntry, 0, len(ids))
+		for _, id := range ids {
+			tr, ok := byID[id]
+			if !ok || !library.TrackMatchesTokens(tr, tokens, flags) {
+				continue
+			}
+			out = append(out, queueListEntry{id: id, track: tr, present: true})
+		}
+		if field != "" && len(out) > 1 {
+			tracks := make([]library.Track, len(out))
+			for i := range out {
+				tracks[i] = out[i].track
+			}
+			library.SortTracks(tracks, library.ParseSortOrder(field))
+			for i := range out {
+				out[i] = queueListEntry{id: tracks[i].ID, track: tracks[i], present: true}
+			}
+		}
+		return out
+	}
+	out := make([]queueListEntry, len(ids))
+	slots := make([]int, 0, len(ids))
+	present := make([]library.Track, 0, len(ids))
+	for i, id := range ids {
+		tr, ok := byID[id]
+		out[i] = queueListEntry{id: id, track: tr, present: ok}
+		if ok {
+			slots = append(slots, i)
+			present = append(present, tr)
+		}
+	}
+	if field != "" && len(present) > 1 {
+		library.SortTracks(present, library.ParseSortOrder(field))
+		for k, slot := range slots {
+			out[slot] = queueListEntry{id: present[k].ID, track: present[k], present: true}
+		}
+	}
+	return out
 }
 
 // queueJSONTrack is a library-present queue slot printed by --queue-json.
@@ -814,29 +876,31 @@ type queueJSONMissing struct {
 
 // runQueueJSON prints the persisted queue as a JSON array in queue order.
 // Dangling IDs are kept with only id and missing=true.
-func runQueueJSON(st *store.Store, limit int, stdout, stderr io.Writer) int {
+func runQueueJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue json: %v\n", err)
 		return 1
 	}
-	if limit > 0 && limit < len(ids) {
-		ids = ids[:limit]
+	entries := queueListEntries(ids, byID, query, sortBy)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
 	}
-	out := make([]any, 0, len(ids))
-	for _, id := range ids {
-		tr, ok := byID[id]
-		if !ok {
-			out = append(out, queueJSONMissing{ID: id, Missing: true})
+	out := make([]any, 0, len(entries))
+	for i := range entries {
+		e := &entries[i]
+		if !e.present {
+			out = append(out, queueJSONMissing{ID: e.id, Missing: true})
 			continue
 		}
+		tr := &e.track
 		out = append(out, queueJSONTrack{
-			ID:       id,
-			Artist:   cliTrackArtist(&tr),
+			ID:       e.id,
+			Artist:   cliTrackArtist(tr),
 			Title:    tr.DisplayTitle(),
 			Path:     tr.Path,
 			Duration: tr.Duration.Milliseconds(),
-			Format:   jsonTrackFormat(&tr),
+			Format:   jsonTrackFormat(tr),
 		})
 	}
 	data, err := json.MarshalIndent(out, "", "  ")

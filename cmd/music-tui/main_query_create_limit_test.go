@@ -133,11 +133,11 @@ func TestRunListModesLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runListTracks(st, "", false, "", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || len(strings.Split(strings.TrimRight(out.String(), "\n"), "\n")) != 2 {
+	if code := runListTracks(st, "", false, "", "", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || len(strings.Split(strings.TrimRight(out.String(), "\n"), "\n")) != 2 {
 		t.Fatalf("list limit code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runListTracksJSON(st, "", 2, &out, &errOut); code != 0 {
+	if code := runListTracksJSON(st, "", "", 2, &out, &errOut); code != 0 {
 		t.Fatalf("list json code=%d", code)
 	}
 	var arr []playlistTrackJSON
@@ -148,7 +148,7 @@ func TestRunListModesLimit(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "one.m3u")
 	out.Reset()
-	if code := runListTracks(st, m3u, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+	if code := runListTracks(st, m3u, false, "", "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
 		t.Fatalf("export code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(m3u)
@@ -173,11 +173,11 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Queue text and JSON.
 	out.Reset()
-	if code := runQueueTracksList(st, 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+	if code := runQueueTracksList(st, "", "", 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
 		t.Fatalf("queue text code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runQueueJSON(st, 1, &out, &errOut); code != 0 {
+	if code := runQueueJSON(st, "", "", 1, &out, &errOut); code != 0 {
 		t.Fatalf("queue json code=%d", code)
 	}
 	var qarr []map[string]any
@@ -223,7 +223,7 @@ func TestParseArgsSortReadLists(t *testing.T) {
 		{"--search", "x", "--sort-by", "nope"},
 		{"--search-queue", "x", "--sort-by", "title"},
 		{"--playlist-tracks", "Road", "--sort-by", "nope"},
-		{"--queue-tracks", "--sort-by", "title"},
+		{"--export-queue", "/tmp/q.m3u", "--sort-by", "title"},
 	} {
 		var o, e bytes.Buffer
 		got := parseArgsFull(args, &o, &e)
@@ -301,5 +301,111 @@ func TestRunSortReadLists(t *testing.T) {
 	tracks, _ := st.GetPlaylistTracks(roadID)
 	if len(tracks) != 3 || tracks[0].ID != "c" {
 		t.Fatalf("playlist order modified: %+v", tracks)
+	}
+}
+
+func TestParseArgsListQueueQuerySort(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--list-tracks", "--query", "t:alp"},
+		{"--list-tracks-json", "--query", "t:alp", "--sort-by", "title", "--limit", "1"},
+		{"--list-tracks", "--query", "t:alp", "--export-out", "/tmp/one.m3u"},
+		{"--queue-tracks", "--query", "s:X"},
+		{"--queue-json", "--query", "s:X", "--sort-by", "title", "--limit", "2"},
+		{"--queue-tracks", "--sort-by", "title"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--list-tracks", "--query", " "},
+		{"--list-tracks-json", "--query", ""},
+		{"--queue-tracks", "--query", " "},
+		{"--queue-tracks", "--sort-by", "nope"},
+		{"--queue-json", "--query", "x", "--stats"},
+		{"--queue-json", "--query", "x", "--sort-by", "title", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListQueueQuerySort(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	// Queue: Beta (library), ghost (missing), Alpha (library).
+	if err := st.SetSetting(store.KeyQueueIDs, `["b","ghost","a"]`); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// --list-tracks --query filters by shared semantics.
+	if code := runListTracks(st, "", false, "t:alp", "", 0, &out, &errOut); code != 0 || out.String() != "X\tAlpha\t/m/a.mp3\n1 tracks\n" {
+		t.Fatalf("list query out=%q err=%q", out.String(), errOut.String())
+	}
+	// --list-tracks-json query + sort + limit.
+	out.Reset()
+	if code := runListTracksJSON(st, "s:", "title", 2, &out, &errOut); code != 0 {
+		t.Fatalf("list json code=%d", code)
+	}
+	var arr []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &arr); err != nil || len(arr) != 2 || arr[0].ID != "a" || arr[1].ID != "b" {
+		t.Fatalf("list json=%+v err=%v", arr, err)
+	}
+	// --list-tracks --query with export writes only matches.
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "one.m3u")
+	out.Reset()
+	if code := runListTracks(st, m3u, false, "t:alp", "", 0, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+		t.Fatalf("export out=%q err=%q", out.String(), errOut.String())
+	}
+	data, _ := os.ReadFile(m3u)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("m3u=%q", string(data))
+	}
+	// Queue text filtered: only Beta (b) matches s:Y; ghost dropped.
+	out.Reset()
+	if code := runQueueTracksList(st, "s:y", "", 0, &out, &errOut); code != 0 || out.String() != "Y\tBeta\t/m/b.mp3\n1 tracks\n" {
+		t.Fatalf("queue query out=%q err=%q", out.String(), errOut.String())
+	}
+	// Queue JSON filtered: ghost excluded.
+	out.Reset()
+	if code := runQueueJSON(st, "a", "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("queue json code=%d", code)
+	}
+	var qarr []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &qarr); err != nil || len(qarr) != 2 {
+		t.Fatalf("queue json=%+v err=%v", qarr, err)
+	}
+	for _, item := range qarr {
+		if m, _ := item["missing"].(bool); m {
+			t.Fatalf("filtered queue json contains missing entry: %+v", qarr)
+		}
+	}
+	// Queue sorted by title: present entries reorder within their original slots,
+	// missing entry keeps its slot: [a, ghost, b].
+	out.Reset()
+	if code := runQueueTracksList(st, "", "title", 0, &out, &errOut); code != 0 {
+		t.Fatalf("queue sort code=%d", code)
+	}
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[0], "\tAlpha\t") || !strings.Contains(lines[1], "\tBeta\t") {
+		t.Fatalf("queue sorted lines=%q", lines)
+	}
+	out.Reset()
+	if code := runQueueJSON(st, "", "title", 2, &out, &errOut); code != 0 {
+		t.Fatalf("queue json sort code=%d", code)
+	}
+	var sorted []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &sorted); err != nil || len(sorted) != 2 || sorted[0]["id"] != "a" || sorted[1]["missing"] != true {
+		t.Fatalf("queue json sorted=%+v err=%v", sorted, err)
+	}
+	// Persisted queue unchanged (read-only).
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if !strings.Contains(raw, `"b"`) || strings.Index(raw, `"b"`) > strings.Index(raw, `"a"`) {
+		t.Fatalf("queue modified: %s", raw)
 	}
 }

@@ -1,0 +1,4 @@
+# Design
+- `runListTracks(st, outPath string, absolute bool, query, sortBy string, limit int, ...)` 与 `runListTracksJSON(st, query, sortBy string, limit int, ...)`：`st.AllTracks()` → `filterTracksByQuery(tracks, query)` → `sortTracksByField(tracks, sortBy)` → `applyLimit(tracks, limit)`（与 `--search` 的过滤排序顺序一致），导出 M3U 使用截断后的结果。
+- `runQueueTracksList(st, query, sortBy string, limit int, ...)` 与 `runQueueJSON(st, query, sortBy string, limit int, ...)`：复用 `queueTrackEntries`。`query` 非空时先只保留仍在曲库（`ok`）且匹配查询的曲目；`sortBy` 非空时把仍在曲库的条目（或过滤后的条目）按 `library.SortTracks` 重排，未过滤时缺失条目保持原索引位置（与 `runSortQueue` 一致），过滤后无缺失条目。`limit` 作用于最终输出条目（文本模式按库内条目计数，与现有行为一致）。
+- 校验：`playlistQuerySet` 配对集合增加 `listTracksSet`、`listTracksJSONSet`、`queueTracksSet`、`queueJSONSet`；`sortBySet` 配对集合增加 `queueTracksSet`、`queueJSONSet`；帮助与 README 行同步更新。
