@@ -86,6 +86,12 @@ func parseTrack(path string) (Track, error) {
 		}
 	}
 
+	// Fall back to a cover image in the same directory when the file has no
+	// embedded picture (cover.jpg / folder.png / front.jpg, case-insensitive).
+	if len(coverArt) == 0 {
+		coverArt = findSidecarCover(path)
+	}
+
 	// Derive the format from the file extension and store it explicitly so
 	// the database can filter by format without parsing paths.
 	ext := strings.ToLower(filepath.Ext(path))
@@ -111,6 +117,47 @@ func parseTrack(path string) (Track, error) {
 		Path:          path,
 		CoverArt:      coverArt,
 	}, nil
+}
+
+// sidecarCoverNames lists the accepted directory cover file names in
+// priority order; matching is case-insensitive.
+var sidecarCoverNames = []string{
+	"cover.jpg", "cover.jpeg", "cover.png",
+	"folder.jpg", "folder.jpeg", "folder.png",
+	"front.jpg", "front.jpeg", "front.png",
+}
+
+// findSidecarCover returns the bytes of the highest-priority cover image file
+// in the directory containing audioPath, or nil when none exists or cannot be
+// read.  Only the audio file's own directory is inspected.
+func findSidecarCover(audioPath string) []byte {
+	dir := filepath.Dir(audioPath)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	best := ""
+	bestRank := len(sidecarCoverNames)
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := strings.ToLower(e.Name())
+		for rank, cand := range sidecarCoverNames {
+			if name == cand && rank < bestRank {
+				best, bestRank = e.Name(), rank
+				break
+			}
+		}
+	}
+	if best == "" {
+		return nil
+	}
+	data, err := os.ReadFile(filepath.Join(dir, best))
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	return data
 }
 
 // readTags opens path and reads audio tags using github.com/dhowden/tag.

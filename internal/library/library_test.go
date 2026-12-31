@@ -374,6 +374,74 @@ func TestParseTrackWithCoverWritesCoverCache(t *testing.T) {
 	}
 }
 
+func TestSidecarCoverFallback(t *testing.T) {
+	dir := t.TempDir()
+	coverDir := filepath.Join(dir, "covers")
+	if err := os.MkdirAll(coverDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Embedded cover still wins over a directory cover file.
+	withEmbedded := writeTaggedMP3(t, dir, "embedded.mp3", true)
+	if err := os.WriteFile(filepath.Join(dir, "cover.jpg"), []byte("sidecar"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := ParseTrackWithCover(withEmbedded, coverDir)
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(embedded): %v", err)
+	}
+	if data, err := os.ReadFile(tr.CoverPath); err != nil || string(data) != "\xff\xd8\xff\xe0fake-jpeg" {
+		t.Fatalf("embedded cover data = %q, %v", data, err)
+	}
+	// A track without embedded art picks up folder.jpg (case-insensitive match
+	// and priority: cover.jpg outranks folder.jpg).
+	plain := filepath.Join(dir, "plain.mp3")
+	if err := os.WriteFile(plain, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr, err = ParseTrackWithCover(plain, coverDir)
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(plain): %v", err)
+	}
+	if tr.CoverPath == "" {
+		t.Fatal("expected sidecar cover to be cached")
+	}
+	if data, _ := os.ReadFile(tr.CoverPath); string(data) != "sidecar" {
+		t.Fatalf("sidecar cover data = %q, want cover.jpg", data)
+	}
+	// Only Cover.PNG and folder.jpg present: cover outranks folder regardless of case.
+	dir2 := t.TempDir()
+	other := filepath.Join(dir2, "song.mp3")
+	if err := os.WriteFile(other, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir2, "Cover.PNG"), []byte("png-cover"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir2, "folder.jpg"), []byte("folder"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr, err = ParseTrackWithCover(other, coverDir)
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(priority): %v", err)
+	}
+	if data, _ := os.ReadFile(tr.CoverPath); string(data) != "png-cover" {
+		t.Fatalf("priority cover data = %q, want Cover.PNG", data)
+	}
+	// No cover at all: path stays empty.
+	dir3 := t.TempDir()
+	none := filepath.Join(dir3, "bare.flac")
+	if err := os.WriteFile(none, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr, err = ParseTrackWithCover(none, coverDir)
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(none): %v", err)
+	}
+	if tr.CoverPath != "" {
+		t.Fatalf("CoverPath = %q, want empty without any cover", tr.CoverPath)
+	}
+}
+
 // writeTestWAV writes a minimal valid 16-bit mono PCM WAV file with the given
 // number of samples at sampleRate Hz.
 func writeTestWAV(t *testing.T, path string, samples, sampleRate int) {
