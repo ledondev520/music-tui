@@ -139,6 +139,21 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistTracks != "" {
+		code := runPlaylistTracks(st, cli.playlistTracks, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.playlistAdd != "" {
+		code := runPlaylistAddTracks(st, cli.playlistAdd, cli.playlistTrackPaths, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.playlistRemove != "" {
+		code := runPlaylistRemoveTracks(st, cli.playlistRemove, cli.playlistTrackPaths, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.syncLibrary {
 		dir, _ := st.GetSetting(store.KeyMusicDir)
 		if dir == "" {
@@ -276,24 +291,28 @@ func parseQueueIDs(raw string) []string {
 // or an invalid option). On success musicDir is the optional positional
 // music directory argument (empty when absent).
 type cliArgs struct {
-	run            bool
-	musicDir       string
-	code           int
-	exportPlaylist string   // playlist name for --export-playlist mode
-	exportOut      string   // output path for --export-out
-	importPlaylist string   // M3U path for --import-playlist mode
-	importName     string   // optional playlist name for --import-name
-	listPlaylists  bool     // print playlists and exit
-	queuePaths     []string // audio paths to append to the persisted queue
-	searchQuery    string   // print matching tracks and exit
-	searchQueue    string   // append matching tracks to the queue and exit
-	stats          bool     // print library statistics and exit
-	exportQueue    string   // write the saved queue as M3U and exit
-	renamePlaylist string   // playlist name to rename
-	renameTo       string   // new name for --rename-playlist
-	deletePlaylist string   // playlist name to delete
-	importQueue    string   // M3U path whose tracks are appended to the saved queue
-	syncLibrary    bool     // run an incremental library sync and exit
+	run                bool
+	musicDir           string
+	code               int
+	exportPlaylist     string   // playlist name for --export-playlist mode
+	exportOut          string   // output path for --export-out
+	importPlaylist     string   // M3U path for --import-playlist mode
+	importName         string   // optional playlist name for --import-name
+	listPlaylists      bool     // print playlists and exit
+	queuePaths         []string // audio paths to append to the persisted queue
+	searchQuery        string   // print matching tracks and exit
+	searchQueue        string   // append matching tracks to the queue and exit
+	stats              bool     // print library statistics and exit
+	exportQueue        string   // write the saved queue as M3U and exit
+	renamePlaylist     string   // playlist name to rename
+	renameTo           string   // new name for --rename-playlist
+	deletePlaylist     string   // playlist name to delete
+	importQueue        string   // M3U path whose tracks are appended to the saved queue
+	syncLibrary        bool     // run an incremental library sync and exit
+	playlistTracks     string   // print the named playlist's tracks and exit
+	playlistAdd        string   // playlist name to append --track paths to
+	playlistRemove     string   // playlist name to remove --track paths from
+	playlistTrackPaths []string // audio paths for --playlist-add / --playlist-remove
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -328,6 +347,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
 	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
+	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
+	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
+	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
+	var playlistTrackPaths stringListFlag
+	fs.Var(&playlistTrackPaths, "track", "audio file for --playlist-add / --playlist-remove (repeatable)")
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
@@ -347,7 +371,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --rename-to <name>         new name for --rename-playlist\n" +
 			"  --delete-playlist <name>   delete the named playlist and exit\n" +
 			"  --import-queue <path>      append the tracks of an M3U file to the saved queue and exit\n" +
-			"  --sync                     sync the music library and exit\n"
+			"  --sync                     sync the music library and exit\n" +
+			"  --playlist-tracks <name>   print the named playlist's tracks and exit\n" +
+			"  --playlist-add <name>      append --track paths to the named playlist and exit\n" +
+			"  --playlist-remove <name>   remove --track paths from the named playlist and exit\n" +
+			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -394,6 +422,38 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	deleteSet := flagProvided(fs, "delete-playlist")
 	importQueueSet := flagProvided(fs, "import-queue")
 	syncSet := flagProvided(fs, "sync")
+	playlistTracksSet := flagProvided(fs, "playlist-tracks")
+	playlistAddSet := flagProvided(fs, "playlist-add")
+	playlistRemoveSet := flagProvided(fs, "playlist-remove")
+	trackSet := flagProvided(fs, "track")
+	if playlistTracksSet && strings.TrimSpace(*playlistTracks) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistTracksSet && (playlistAddSet || playlistRemoveSet || trackSet) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSet && playlistRemoveSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with --playlist-remove\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSet && strings.TrimSpace(*playlistAdd) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistRemoveSet && strings.TrimSpace(*playlistRemove) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if (playlistAddSet || playlistRemoveSet) && len(playlistTrackPaths) == 0 {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add/--playlist-remove require at least one --track\n")
+		return cliArgs{code: 2}
+	}
+	if trackSet && !playlistAddSet && !playlistRemoveSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --track requires --playlist-add or --playlist-remove\n")
+		return cliArgs{code: 2}
+	}
 	if importQueueSet && strings.TrimSpace(*importQueue) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue requires a path\n")
 		return cliArgs{code: 2}
@@ -423,7 +483,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet} {
 		if set {
 			modeCount++
 		}
@@ -460,6 +520,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue cannot be combined with other modes\n")
 		case syncSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --sync cannot be combined with other modes\n")
+		case playlistTracksSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks cannot be combined with other modes\n")
+		case playlistAddSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with other modes\n")
+		case playlistRemoveSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -474,7 +540,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -912,6 +978,136 @@ func runDeletePlaylist(st *store.Store, name string, stdout, stderr io.Writer) i
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Deleted playlist %s\n", pl.Name)
+	return 0
+}
+
+// resolveCLITrackIDs maps the --track paths to library track IDs in parameter
+// order using the same path rules as --queue.  Any invalid, unsupported or
+// unknown path aborts the whole command (reported on stderr) before anything
+// is written.
+func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]string, bool) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return nil, false
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	ids := make([]string, 0, len(paths))
+	for _, raw := range paths {
+		p := filepath.Clean(strings.TrimSpace(raw))
+		if p == "" || p == "." || !library.IsSupportedAudio(p) {
+			_, _ = fmt.Fprintf(stderr, "music-tui: not an audio file: %s\n", raw)
+			return nil, false
+		}
+		id, ok := byPath[p]
+		if !ok {
+			_, _ = fmt.Fprintf(stderr, "music-tui: track not in library: %s\n", raw)
+			return nil, false
+		}
+		ids = append(ids, id)
+	}
+	return ids, true
+}
+
+// runPlaylistTracks prints the tracks of the named playlist one
+// "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
+func runPlaylistTracks(st *store.Store, name string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	for i := range tracks {
+		tr := &tracks[i]
+		artist := ""
+		if tr.Artist != "" {
+			artist = library.SanitizeDisplayText(tr.Artist)
+		} else if tr.AlbumArtist != "" {
+			artist = library.SanitizeDisplayText(tr.AlbumArtist)
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", artist, tr.DisplayTitle(), tr.Path)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d tracks\n", len(tracks))
+	return 0
+}
+
+// runPlaylistAddTracks appends the tracks matching paths to the named
+// playlist in parameter order, skipping tracks already in the playlist.
+func runPlaylistAddTracks(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	added := 0
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		in, err := st.IsTrackInPlaylist(pl.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist add: %v\n", err)
+			return 1
+		}
+		if in {
+			continue
+		}
+		count, _ := st.PlaylistTrackCount(pl.ID)
+		if err := st.AddTrackToPlaylist(pl.ID, id, count); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist add: %v\n", err)
+			return 1
+		}
+		added++
+	}
+	_, _ = fmt.Fprintf(stdout, "Added %d tracks to %s\n", added, pl.Name)
+	return 0
+}
+
+// runPlaylistRemoveTracks removes the tracks matching paths from the named
+// playlist, skipping tracks that are not in it.
+func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	removed := 0
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		in, err := st.IsTrackInPlaylist(pl.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist remove: %v\n", err)
+			return 1
+		}
+		if !in {
+			continue
+		}
+		if err := st.RemoveTrackFromPlaylist(pl.ID, id); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist remove: %v\n", err)
+			return 1
+		}
+		removed++
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d tracks from %s\n", removed, pl.Name)
 	return 0
 }
 

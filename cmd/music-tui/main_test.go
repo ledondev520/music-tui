@@ -1238,3 +1238,161 @@ func TestRunSyncSummarisesAndPrunes(t *testing.T) {
 		t.Fatalf("file root code=%d", code)
 	}
 }
+
+func TestParseArgsPlaylistTracks(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--playlist-tracks", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistTracks != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--playlist-add", "Road", "--track", "/m/a.mp3", "--track", "/m/b.mp3"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistAdd != "Road" || len(cli.playlistTrackPaths) != 2 {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--playlist-remove", "Road", "--track", "/m/a.mp3"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistRemove != "Road" || len(cli.playlistTrackPaths) != 1 {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--playlist-tracks <name>", "--playlist-add <name>", "--playlist-remove <name>", "--track <path>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--playlist-tracks", "  "},
+		{"--playlist-tracks", "Road", "--list-playlists"},
+		{"--playlist-tracks", "Road", "--playlist-add", "Other", "--track", "/m/a.mp3"},
+		{"--playlist-add", "Road"},
+		{"--playlist-add", "  ", "--track", "/m/a.mp3"},
+		{"--playlist-remove", "Road"},
+		{"--playlist-remove", "  ", "--track", "/m/a.mp3"},
+		{"--playlist-add", "Road", "--playlist-remove", "Other", "--track", "/m/a.mp3"},
+		{"--track", "/m/a.mp3"},
+		{"--playlist-add", "Road", "--track", "/m/a.mp3", "--search", "x"},
+		{"--playlist-remove", "Road", "--track", "/m/a.mp3", "--sync"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func seedPlaylistCLIStore(t *testing.T) (*store.Store, store.Playlist) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "pl.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Y"},
+		{ID: "c", Path: "/m/c.mp3", Title: "Gamma", AlbumArtist: "Comp Artist"},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pl, err := st.CreatePlaylist("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, pl
+}
+
+func TestRunPlaylistTracksPrintsRows(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runPlaylistTracks(st, "Road", &out, &errOut); code != 0 {
+		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "0 tracks\n" {
+		t.Fatalf("empty stdout = %q", out.String())
+	}
+	for _, id := range []string{"a", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runPlaylistTracks(st, "Road", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	want := "X\tAlpha\t/m/a.mp3\nComp Artist\tGamma\t/m/c.mp3\n2 tracks\n"
+	if out.String() != want {
+		t.Fatalf("stdout = %q, want %q", out.String(), want)
+	}
+	// Missing playlist fails with a readable error.
+	errOut.Reset()
+	if code := runPlaylistTracks(st, "Nope", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestRunPlaylistAddRemoveTracks(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, &out, &errOut); code != 0 {
+		t.Fatalf("add code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Added 2 tracks to Road\n" {
+		t.Fatalf("add stdout = %q", out.String())
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 2 || tracks[0].ID != "a" || tracks[1].ID != "b" {
+		t.Fatalf("playlist after add = %v", tracks)
+	}
+	out.Reset()
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3"}, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+		t.Fatalf("readd code=%d out=%q", code, out.String())
+	}
+	// Invalid path aborts before any write.
+	out.Reset()
+	errOut.Reset()
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/c.mp3", "/m/unknown.mp3"}, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("unknown code=%d stderr=%q", code, errOut.String())
+	}
+	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 2 {
+		t.Fatalf("playlist modified by failed add: %v", tracks)
+	}
+	errOut.Reset()
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/notes.txt"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not an audio file") {
+		t.Fatalf("non-audio code=%d stderr=%q", code, errOut.String())
+	}
+	// Remove existing and an existing-library track that is not in the playlist.
+	out.Reset()
+	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/a.mp3", "/m/c.mp3"}, &out, &errOut); code != 0 {
+		t.Fatalf("remove code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Removed 1 tracks from Road\n" {
+		t.Fatalf("remove stdout = %q", out.String())
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 1 || tracks[0].ID != "b" {
+		t.Fatalf("playlist after remove = %v", tracks)
+	}
+	// Failed removal leaves the playlist unchanged.
+	errOut.Reset()
+	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/b.mp3", "/m/unknown.mp3"}, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("remove unknown code=%d", code)
+	}
+	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 1 || tracks[0].ID != "b" {
+		t.Fatalf("playlist modified by failed remove: %v", tracks)
+	}
+	// Favorites is addressable and adding/removing works on it too.
+	out.Reset()
+	if code := runPlaylistAddTracks(st, "favorites", []string{"/m/c.mp3"}, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to favorites\n" {
+		t.Fatalf("favorites add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runPlaylistRemoveTracks(st, "Favorites", []string{"/m/c.mp3"}, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from favorites\n" {
+		t.Fatalf("favorites remove code=%d out=%q", code, out.String())
+	}
+}
