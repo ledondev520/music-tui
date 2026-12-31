@@ -2,9 +2,10 @@ package main
 
 import (
 	"fmt"
+	"time"
+
 	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
-	"time"
 )
 
 // formatTotalDuration renders a duration as H:MM:SS with the hours
@@ -34,8 +35,6 @@ func cliTrackArtist(tr *library.Track) string {
 	}
 	return ""
 }
-
-// validSortByField reports whether field is one of the library sort order keys.
 
 // validSortByField reports whether field is one of the library sort order keys.
 func validSortByField(field string) bool {
@@ -71,8 +70,6 @@ func jsonTrackFormat(tr *library.Track) string {
 	}
 	return "Unknown"
 }
-
-// jsonTimePtr renders a non-zero time as UTC RFC3339, or nil for zero times.
 
 // jsonTimePtr renders a non-zero time as UTC RFC3339, or nil for zero times.
 func jsonTimePtr(t time.Time) *string {

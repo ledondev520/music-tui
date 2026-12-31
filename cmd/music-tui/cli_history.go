@@ -3,14 +3,15 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
-	"github.com/lonsty/music-tui/internal/tui"
 	"io"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+	"github.com/lonsty/music-tui/internal/tui"
 )
 
 // runClearHistory removes every play-history row and prints how many entries
@@ -128,8 +129,6 @@ func sortHistoryEntries(entries []store.RecentEntry, field string) {
 }
 
 // sortTopPlayedEntries stably sorts entries by field in place.
-
-// sortTopPlayedEntries stably sorts entries by field in place.
 func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
 	if strings.TrimSpace(field) == "" {
 		return
@@ -216,8 +215,6 @@ func runTopPlayed(st *store.Store, outPath, sortField string, limit int, absolut
 }
 
 // historyJSONEntry is the per-track object printed by --history-json.
-
-// historyJSONEntry is the per-track object printed by --history-json.
 type historyJSONEntry struct {
 	ID       string  `json:"id"`
 	Artist   string  `json:"artist"`
@@ -227,8 +224,6 @@ type historyJSONEntry struct {
 	Format   string  `json:"format"`
 	PlayedAt *string `json:"played_at"`
 }
-
-// topPlayedJSONEntry is the per-track object printed by --top-played-json.
 
 // topPlayedJSONEntry is the per-track object printed by --top-played-json.
 type topPlayedJSONEntry struct {
@@ -318,8 +313,6 @@ func runTopPlayedJSON(st *store.Store, sortField string, limit int, stdout, stde
 }
 
 // scrobbleEntries returns the play history ordered oldest-first.
-
-// scrobbleEntries returns the play history ordered oldest-first.
 func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
@@ -353,8 +346,6 @@ func runScrobbleExport(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "%d plays\n", len(entries))
 	return 0
 }
-
-// scrobbleJSONEntry is one history entry printed by --scrobble-export-json.
 
 // scrobbleJSONEntry is one history entry printed by --scrobble-export-json.
 type scrobbleJSONEntry struct {
@@ -393,8 +384,6 @@ func runScrobbleExportJSON(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
-
-// sessionJSONTrack is the resolved last-played track object in --session-json.
 
 // sessionJSONTrack is the resolved last-played track object in --session-json.
 type sessionJSONTrack struct {
@@ -443,8 +432,6 @@ func resolveSession(st *store.Store) (sessionSummary, error) {
 }
 
 // runSessionInfo prints the saved playback session summary.
-
-// runSessionInfo prints the saved playback session summary.
 func runSessionInfo(st *store.Store, stdout, stderr io.Writer) int {
 	sum, err := resolveSession(st)
 	if err != nil {
@@ -479,8 +466,6 @@ func runSessionInfo(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // sessionJSON is the JSON shape printed by --session-json.
-
-// sessionJSON is the JSON shape printed by --session-json.
 type sessionJSON struct {
 	LastTrackID  string            `json:"last_track_id"`
 	LastTrack    *sessionJSONTrack `json:"last_track"`
@@ -492,8 +477,6 @@ type sessionJSON struct {
 	Chip8Options string            `json:"chip8_options"`
 	QueueCount   int               `json:"queue_count"`
 }
-
-// runSessionInfoJSON prints the saved playback session as one JSON object.
 
 // runSessionInfoJSON prints the saved playback session as one JSON object.
 func runSessionInfoJSON(st *store.Store, stdout, stderr io.Writer) int {

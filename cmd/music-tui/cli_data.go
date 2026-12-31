@@ -3,13 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // runExportBackup writes a consistent snapshot of st to path.
@@ -74,8 +75,6 @@ func resolvePaths(st *store.Store) (pathsInfo, error) {
 }
 
 // runPaths prints the resolved paths as "name<TAB>value" lines.
-
-// runPaths prints the resolved paths as "name<TAB>value" lines.
 func runPaths(st *store.Store, stdout, stderr io.Writer) int {
 	info, err := resolvePaths(st)
 	if err != nil {
@@ -94,8 +93,6 @@ func runPaths(st *store.Store, stdout, stderr io.Writer) int {
 	}
 	return 0
 }
-
-// runPathsJSON prints the resolved paths as one JSON object.
 
 // runPathsJSON prints the resolved paths as one JSON object.
 func runPathsJSON(st *store.Store, stdout, stderr io.Writer) int {
@@ -149,8 +146,6 @@ func runSetSettings(st *store.Store, pairs []string, stdout, stderr io.Writer) i
 }
 
 // runListSettings prints every setting as "key<TAB>value" lines sorted by key.
-
-// runListSettings prints every setting as "key<TAB>value" lines sorted by key.
 func runListSettings(st *store.Store, stdout, stderr io.Writer) int {
 	all, err := st.AllSettings()
 	if err != nil {
@@ -167,8 +162,6 @@ func runListSettings(st *store.Store, stdout, stderr io.Writer) int {
 	}
 	return 0
 }
-
-// runListSettingsJSON prints every setting as a JSON object ({} when empty).
 
 // runListSettingsJSON prints every setting as a JSON object ({} when empty).
 func runListSettingsJSON(st *store.Store, stdout, stderr io.Writer) int {
@@ -249,8 +242,6 @@ func coverCacheFiles(dir string) ([]os.DirEntry, error) {
 	}
 	return out, nil
 }
-
-// runCoverCacheInfo prints "Cover cache: N files, X" for the cover cache dir.
 
 // runCoverCacheInfo prints "Cover cache: N files, X" for the cover cache dir.
 func runCoverCacheInfo(_ *store.Store, stdout, stderr io.Writer) int {

@@ -3,12 +3,13 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"math/rand"
 	"path/filepath"
 	"strings"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // parseQueueIDs decodes the persisted play-queue JSON array.  Malformed or
@@ -665,8 +666,6 @@ func runQueueTracksList(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // queueJSONTrack is a library-present queue slot printed by --queue-json.
-
-// queueJSONTrack is a library-present queue slot printed by --queue-json.
 type queueJSONTrack struct {
 	ID       string `json:"id"`
 	Artist   string `json:"artist"`
@@ -676,8 +675,6 @@ type queueJSONTrack struct {
 	Format   string `json:"format"`
 	Missing  bool   `json:"missing"`
 }
-
-// queueJSONMissing is a dangling queue ID: only id and missing=true are kept.
 
 // queueJSONMissing is a dangling queue ID: only id and missing=true are kept.
 type queueJSONMissing struct {

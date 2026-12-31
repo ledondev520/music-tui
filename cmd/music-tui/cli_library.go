@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // matchLibraryTracks returns the library tracks matching query in library
@@ -31,8 +32,6 @@ func matchLibraryTracks(st *store.Store, query string) ([]library.Track, error) 
 	}
 	return matched, nil
 }
-
-// searchJSONTrack is the per-track object printed by --search-json.
 
 // searchJSONTrack is the per-track object printed by --search-json.
 type searchJSONTrack struct {
@@ -131,8 +130,6 @@ type trackExporter struct {
 	label    string
 	absolute bool
 }
-
-// writeM3U writes tracks to path, applying --absolute path resolution first.
 
 // writeM3U writes tracks to path, applying --absolute path resolution first.
 func writeM3U(e trackExporter, path string, tracks []library.Track) error {
@@ -245,8 +242,6 @@ func lookupTrackByPath(st *store.Store, path string, stderr io.Writer) (library.
 }
 
 // runTrackInfo prints a track's metadata as "Label: value" lines.
-
-// runTrackInfo prints a track's metadata as "Label: value" lines.
 func runTrackInfo(st *store.Store, path string, stdout, stderr io.Writer) int {
 	t, ok := lookupTrackByPath(st, path, stderr)
 	if !ok {
@@ -286,8 +281,6 @@ func runTrackInfo(st *store.Store, path string, stdout, stderr io.Writer) int {
 }
 
 // trackInfoJSON is the object printed by --track-info-json.
-
-// trackInfoJSON is the object printed by --track-info-json.
 type trackInfoJSON struct {
 	ID            string  `json:"id"`
 	Artist        string  `json:"artist"`
@@ -308,8 +301,6 @@ type trackInfoJSON struct {
 	PlayCount     int     `json:"play_count"`
 	LastPlayedAt  *string `json:"last_played_at"`
 }
-
-// runTrackInfoJSON prints a track's metadata as a single JSON object.
 
 // runTrackInfoJSON prints a track's metadata as a single JSON object.
 func runTrackInfoJSON(st *store.Store, path string, stdout, stderr io.Writer) int {
@@ -395,8 +386,6 @@ func syncLibraryCore(st *store.Store, dir string, stderr io.Writer) (added, upda
 	added, updated, deleted, syncErr = store.SyncDir(context.Background(), dir, st, coverDir, nil)
 	return added, updated, deleted, syncErr, true
 }
-
-// syncJSONResult is the JSON shape printed by --sync-json.
 
 // syncJSONResult is the JSON shape printed by --sync-json.
 type syncJSONResult struct {

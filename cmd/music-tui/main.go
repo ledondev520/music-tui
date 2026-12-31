@@ -3,15 +3,15 @@ package main
 
 import (
 	"fmt"
-	"github.com/lonsty/music-tui/internal/audio"
-	"github.com/lonsty/music-tui/internal/store"
-	"github.com/lonsty/music-tui/internal/tui"
 	"os"
 	"path/filepath"
 	"runtime/debug"
 	"strconv"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/lonsty/music-tui/internal/audio"
+	"github.com/lonsty/music-tui/internal/store"
+	"github.com/lonsty/music-tui/internal/tui"
 )
 
 // version is the program version, injected at build time via

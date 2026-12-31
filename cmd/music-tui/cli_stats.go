@@ -3,13 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"os"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // dbCheckResult holds the outcome of --check-db / --check-db-json.
@@ -21,8 +22,6 @@ type dbCheckResult struct {
 	History   int      `json:"history"`
 	Settings  int      `json:"settings"`
 }
-
-// checkDatabase runs PRAGMA integrity_check and gathers the table counters.
 
 // checkDatabase runs PRAGMA integrity_check and gathers the table counters.
 func checkDatabase(st *store.Store) (dbCheckResult, error) {
@@ -215,8 +214,6 @@ func runMissingFiles(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // missingFileJSON is the per-track object printed by --missing-files-json.
-
-// missingFileJSON is the per-track object printed by --missing-files-json.
 type missingFileJSON struct {
 	ID       string `json:"id"`
 	Artist   string `json:"artist"`
@@ -226,8 +223,6 @@ type missingFileJSON struct {
 	Format   string `json:"format"`
 	Duration int64  `json:"duration_ms"`
 }
-
-// runMissingFilesJSON prints the missing files as a JSON array ([] when none).
 
 // runMissingFilesJSON prints the missing files as a JSON array ([] when none).
 func runMissingFilesJSON(st *store.Store, stdout, stderr io.Writer) int {
@@ -320,8 +315,6 @@ func runDuplicateReport(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // duplicateReportJSONTrack is one member of a duplicate group in JSON output.
-
-// duplicateReportJSONTrack is one member of a duplicate group in JSON output.
 type duplicateReportJSONTrack struct {
 	ID       string `json:"id"`
 	Artist   string `json:"artist"`
@@ -334,8 +327,6 @@ type duplicateReportJSONTrack struct {
 }
 
 // duplicateReportJSONGroup is one duplicate group in JSON output.
-
-// duplicateReportJSONGroup is one duplicate group in JSON output.
 type duplicateReportJSONGroup struct {
 	Artist     string                     `json:"artist"`
 	Album      string                     `json:"album"`
@@ -343,8 +334,6 @@ type duplicateReportJSONGroup struct {
 	BestFormat string                     `json:"best_format"`
 	Tracks     []duplicateReportJSONTrack `json:"tracks"`
 }
-
-// runDuplicateReportJSON prints the duplicate groups as a JSON array.
 
 // runDuplicateReportJSON prints the duplicate groups as a JSON array.
 func runDuplicateReportJSON(st *store.Store, stdout, stderr io.Writer) int {
@@ -386,8 +375,6 @@ func runDuplicateReportJSON(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
-
-// runStats prints library statistics and returns the exit code.
 
 // runStats prints library statistics and returns the exit code.
 func runStats(st *store.Store, stdout, stderr io.Writer) int {
@@ -444,8 +431,6 @@ func runStats(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // statsJSONResult is the machine-readable shape printed by --stats-json.
-
-// statsJSONResult is the machine-readable shape printed by --stats-json.
 type statsJSONResult struct {
 	Tracks          int            `json:"tracks"`
 	TotalDurationMs int64          `json:"total_duration_ms"`
@@ -454,8 +439,6 @@ type statsJSONResult struct {
 	Playlists       int            `json:"playlists"`
 	HistoryEntries  int            `json:"history_entries"`
 }
-
-// runStatsJSON prints library statistics as a single JSON object.
 
 // runStatsJSON prints library statistics as a single JSON object.
 func runStatsJSON(st *store.Store, stdout, stderr io.Writer) int {

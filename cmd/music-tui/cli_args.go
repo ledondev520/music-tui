@@ -3,13 +3,14 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // parseArgs parses command-line arguments. It returns run=false with an exit
@@ -125,8 +126,6 @@ type cliArgs struct {
 	queuePlaylistNext     string   // playlist name to insert at the front of the saved queue
 	createPlaylist        string   // name of a new empty playlist to create
 }
-
-// stringListFlag collects repeated string flag values in order.
 
 // stringListFlag collects repeated string flag values in order.
 type stringListFlag []string

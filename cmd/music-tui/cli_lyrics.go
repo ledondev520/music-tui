@@ -4,15 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/lyrics"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/lyrics"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // runLyricsOffset sets (or overwrites) the saved lyrics offset for the track
@@ -60,8 +61,6 @@ func formatLyricsTimestamp(d time.Duration) string {
 }
 
 // lyricsExportJSON is the object printed by --lyrics-export-json.
-
-// lyricsExportJSON is the object printed by --lyrics-export-json.
 type lyricsExportJSON struct {
 	ID     string             `json:"id"`
 	Title  string             `json:"title"`
@@ -70,8 +69,6 @@ type lyricsExportJSON struct {
 	Synced bool               `json:"synced"`
 	Lines  []lyricsExportLine `json:"lines"`
 }
-
-// lyricsExportLine is one lyric line in --lyrics-export-json.
 
 // lyricsExportLine is one lyric line in --lyrics-export-json.
 type lyricsExportLine struct {
@@ -255,8 +252,6 @@ func runListLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "%d lyrics offsets\n", shown)
 	return 0
 }
-
-// lyricsOffsetJSON is the per-entry object printed by --list-lyrics-offsets-json.
 
 // lyricsOffsetJSON is the per-entry object printed by --list-lyrics-offsets-json.
 type lyricsOffsetJSON struct {

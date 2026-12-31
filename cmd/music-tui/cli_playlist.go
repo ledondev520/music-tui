@@ -3,12 +3,13 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/lonsty/music-tui/internal/library"
-	"github.com/lonsty/music-tui/internal/store"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // runSortPlaylist reorders the named playlist's tracks with the shared
@@ -228,8 +229,6 @@ func runDedupeAllPlaylists(st *store.Store, dryRun bool, stdout, stderr io.Write
 }
 
 // runCopyPlaylist duplicates the named playlist, optionally under copyTo.
-
-// runCopyPlaylist duplicates the named playlist, optionally under copyTo.
 func runCopyPlaylist(st *store.Store, name, copyTo string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
@@ -279,8 +278,6 @@ func runCopyPlaylist(st *store.Store, name, copyTo string, dryRun bool, stdout, 
 	_, _ = fmt.Fprintf(stdout, "Copied %s to %s\n", pl.Name, cp.Name)
 	return 0
 }
-
-// playlistDiffResult is the computed comparison of two playlists.
 
 // playlistDiffResult is the computed comparison of two playlists.
 type playlistDiffResult struct {
@@ -383,8 +380,6 @@ func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyIn
 	_, _ = fmt.Fprintf(stdout, "%s\n", summary)
 	return 0
 }
-
-// playlistDiffJSONResult is the JSON shape printed by --playlist-diff-json.
 
 // playlistDiffJSONResult is the JSON shape printed by --playlist-diff-json.
 type playlistDiffJSONResult struct {
@@ -755,8 +750,6 @@ func runListPlaylists(st *store.Store, stdout, stderr io.Writer) int {
 }
 
 // playlistJSON is the per-playlist object printed by --list-playlists-json.
-
-// playlistJSON is the per-playlist object printed by --list-playlists-json.
 type playlistJSON struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -764,8 +757,6 @@ type playlistJSON struct {
 	Duration  int64  `json:"duration_ms"`
 	Favorites bool   `json:"favorites"`
 }
-
-// runListPlaylistsJSON prints every playlist (Favorites first) as a JSON array.
 
 // runListPlaylistsJSON prints every playlist (Favorites first) as a JSON array.
 func runListPlaylistsJSON(st *store.Store, stdout, stderr io.Writer) int {
@@ -966,8 +957,6 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, dryRun bool, st
 }
 
 // runDeletePlaylist deletes a user playlist and prints a one-line summary.
-
-// runDeletePlaylist deletes a user playlist and prints a one-line summary.
 func runDeletePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
@@ -1058,8 +1047,6 @@ func runPlaylistTracks(st *store.Store, name string, stdout, stderr io.Writer) i
 	_, _ = fmt.Fprintf(stdout, "%d tracks\n", len(tracks))
 	return 0
 }
-
-// playlistTrackJSON is the per-track object printed by --playlist-tracks-json.
 
 // playlistTrackJSON is the per-track object printed by --playlist-tracks-json.
 type playlistTrackJSON struct {
