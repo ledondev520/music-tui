@@ -668,3 +668,44 @@ func TestTracksExposeFileSize(t *testing.T) {
 	}
 	check("TopPlayedTracks", top[0].Track)
 }
+
+func TestPreviewSyncDirCountsWithoutWriting(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.mp3")
+	if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(dir, "gone.mp3")
+	st, err := Open(filepath.Join(t.TempDir(), "music.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if _, err := st.db.Exec(`INSERT INTO tracks (id, path, title, mtime) VALUES (?, ?, ?, ?)`, "changed", path, "Song", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`INSERT INTO tracks (id, path, title, mtime) VALUES (?, ?, ?, ?)`, "gone", gone, "Gone", 1); err != nil {
+		t.Fatal(err)
+	}
+	added, updated, removed, err := PreviewSyncDir(context.Background(), dir, st)
+	if err != nil {
+		t.Fatalf("PreviewSyncDir: %v", err)
+	}
+	if added != 0 || updated != 1 || removed != 1 {
+		t.Fatalf("preview = (%d,%d,%d), want (0,1,1)", added, updated, removed)
+	}
+	if tracks, _ := st.AllTracks(); len(tracks) != 2 {
+		t.Fatalf("preview changed database: %d tracks", len(tracks))
+	}
+	extra := filepath.Join(dir, "extra.mp3")
+	if err := os.WriteFile(extra, []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	added, updated, removed, err = PreviewSyncDir(context.Background(), dir, st)
+	if err != nil || added != 1 || updated != 1 || removed != 1 {
+		t.Fatalf("after add = (%d,%d,%d) err=%v, want (1,1,1)", added, updated, removed, err)
+	}
+	if _, _, _, err := PreviewSyncDir(context.Background(), filepath.Join(dir, "nope"), st); err == nil {
+		t.Fatal("missing root directory should fail")
+	}
+}

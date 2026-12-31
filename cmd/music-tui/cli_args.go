@@ -284,7 +284,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    -v, --version                  print version and exit\n" +
 			"    --paths                        print resolved data, database and cache paths and exit\n" +
 			"    --paths-json                   print resolved data, database and cache paths as JSON and exit\n" +
-			"    --dry-run                      with a write or export mode print what would change and exit\n" +
+			"    --dry-run                      with a write, export, sync or backup mode print what would change and exit\n" +
 			"    --completion <shell>           print a shell completion script (bash, zsh or fish) and exit\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
@@ -1008,7 +1008,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!dedupePlaylistSet && !dedupeAllPlaylistsSet && !queuePlaylistSet && !queuePlaylistNextSet &&
 		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !dedupeQueueSet && !historyRemoveSet && !statsRemoveSet && !movePlaylistSet && !movePlaylistTrackSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet && !queueNextSet && !importQueueNextSet && len(queuePaths) == 0 && !importQueueSet && !searchQueueSet &&
 		!createPlaylistSet && *importPlaylist == "" && !importAllSet && !saveQueuePlaylistSet && !setSettingsSet && !lyricsOffsetSet &&
-		!exportPlaylistSet && !exportQueueSet && !exportAllSet &&
+		!exportPlaylistSet && !exportQueueSet && !exportAllSet && !syncSet && !exportBackupSet && !importBackupSet &&
 		((!searchProvided && !listTracksSet && !historySet && !topPlayedSet) || strings.TrimSpace(*exportOut) == "") {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
 		return cliArgs{code: 2}

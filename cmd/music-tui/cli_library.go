@@ -395,7 +395,18 @@ func runTrackInfoJSON(st *store.Store, path string, stdout, stderr io.Writer) in
 // summary.  A missing or non-directory root fails without touching the
 // database.  Non-fatal parse errors are reported as warnings and the sync
 // still exits 0.
-func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
+func runSync(st *store.Store, dir string, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		added, updated, removed, syncErr, ok := previewSyncLibraryCore(st, dir, stderr)
+		if !ok {
+			return 1
+		}
+		if syncErr != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: sync warning: %v\n", syncErr)
+		}
+		_, _ = fmt.Fprintf(stdout, "Would sync: %d added, %d updated, %d removed\n", added, updated, removed)
+		return 0
+	}
 	added, updated, removed, syncErr, ok := syncLibraryCore(st, dir, stderr)
 	if !ok {
 		return 1
@@ -427,6 +438,22 @@ func syncLibraryCore(st *store.Store, dir string, stderr io.Writer) (added, upda
 	}
 	coverDir, _ := store.CoverCacheDir()
 	added, updated, deleted, syncErr = store.SyncDir(context.Background(), dir, st, coverDir, nil)
+	return added, updated, deleted, syncErr, true
+}
+
+// previewSyncLibraryCore validates dir and reports what a sync would change
+// without parsing audio files or writing to the database.
+func previewSyncLibraryCore(st *store.Store, dir string, stderr io.Writer) (added, updated, deleted int, syncErr error, ok bool) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 0, 0, 0, nil, false
+	}
+	if !info.IsDir() {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %s is not a directory\n", dir)
+		return 0, 0, 0, nil, false
+	}
+	added, updated, deleted, syncErr = store.PreviewSyncDir(context.Background(), dir, st)
 	return added, updated, deleted, syncErr, true
 }
 

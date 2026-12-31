@@ -1290,7 +1290,7 @@ func TestRunSyncSummarisesAndPrunes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runSync(st, dir, &out, &errOut); code != 0 {
+	if code := runSync(st, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), "Synced 0 tracks (0 added, 0 updated, 1 removed)") {
@@ -1301,7 +1301,7 @@ func TestRunSyncSummarisesAndPrunes(t *testing.T) {
 	}
 	// Missing directory and non-directory root fail without touching data.
 	errOut.Reset()
-	if code := runSync(st, filepath.Join(dir, "nope"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runSync(st, filepath.Join(dir, "nope"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("missing dir code=%d", code)
 	}
 	fileRoot := filepath.Join(dir, "file.mp3")
@@ -1309,7 +1309,7 @@ func TestRunSyncSummarisesAndPrunes(t *testing.T) {
 		t.Fatal(err)
 	}
 	errOut.Reset()
-	if code := runSync(st, fileRoot, &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runSync(st, fileRoot, false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("file root code=%d", code)
 	}
 }
@@ -2308,7 +2308,7 @@ func TestRunBackupRestoreRoundTrip(t *testing.T) {
 	}
 	backup := filepath.Join(t.TempDir(), "backup.db")
 	var out, errOut bytes.Buffer
-	if code := runExportBackup(src, backup, &out, &errOut); code != 0 || out.String() != "Backed up database to "+backup+"\n" {
+	if code := runExportBackup(src, backup, false, &out, &errOut); code != 0 || out.String() != "Backed up database to "+backup+"\n" {
 		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if n, err := store.CheckBackupFile(backup); err != nil || n != 3 {
@@ -2316,7 +2316,7 @@ func TestRunBackupRestoreRoundTrip(t *testing.T) {
 	}
 	// Exporting onto an existing file fails without touching it.
 	out.Reset()
-	if code := runExportBackup(src, backup, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runExportBackup(src, backup, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("overwrite code=%d stderr=%q", code, errOut.String())
 	}
 
@@ -2331,7 +2331,7 @@ func TestRunBackupRestoreRoundTrip(t *testing.T) {
 	}
 	_ = dst.Close()
 	out.Reset()
-	if code := runImportBackup(dstPath, backup, &out, &errOut); code != 0 || out.String() != "Restored database from "+backup+" (3 tracks)\n" {
+	if code := runImportBackup(dstPath, backup, false, &out, &errOut); code != 0 || out.String() != "Restored database from "+backup+" (3 tracks)\n" {
 		t.Fatalf("import code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	restored, err := store.Open(dstPath)
@@ -2359,7 +2359,7 @@ func TestRunBackupRestoreRoundTrip(t *testing.T) {
 	}
 	for _, path := range []string{filepath.Join(t.TempDir(), "missing.db"), bad, t.TempDir()} {
 		errOut.Reset()
-		if code := runImportBackup(dstPath, path, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		if code := runImportBackup(dstPath, path, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 			t.Fatalf("%s: code=%d stderr=%q", path, code, errOut.String())
 		}
 	}

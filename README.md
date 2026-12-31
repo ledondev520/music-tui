@@ -559,7 +559,7 @@ pkill xbindkeys; xbindkeys
 
 | 选项 | 说明 |
 |------|------|
-| `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量 |
+| `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量；`--dry-run` 只比较 mtime 并打印 `Would sync: A added, U updated, R removed` |
 | `--sync-json [目录]` | 同上，输出 `{added, updated, deleted, error}` JSON |
 | `--search <查询>` / `--search-json <查询>` | 按与 TUI 相同的搜索语义匹配曲库，打印 `艺术家<TAB>标题<TAB>路径` 与 `Matched N tracks` / JSON 数组；配合 `--export-out` 导出 M3U（支持 `--dry-run`）；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断 |
 | `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks`；支持 `--dry-run`；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断后再入队 |
@@ -652,7 +652,7 @@ pkill xbindkeys; xbindkeys
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |
 | `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象；可用 `--query <查询>` 按键或值过滤、`--sort-by key|value` 排序、`--limit <N>` 截断） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
-| `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |
+| `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库（均支持 `--dry-run` 预览） |
 | `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |
 
 ---
@@ -1301,7 +1301,7 @@ pkill xbindkeys; xbindkeys
 
 | 选项 | 说明 |
 |------|------|
-| `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量 |
+| `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量；`--dry-run` 只比较 mtime 并打印 `Would sync: A added, U updated, R removed` |
 | `--sync-json [目录]` | 同上，输出 `{added, updated, deleted, error}` JSON |
 | `--search <查询>` / `--search-json <查询>` | 按与 TUI 相同的搜索语义匹配曲库，打印 `艺术家<TAB>标题<TAB>路径` 与 `Matched N tracks` / JSON 数组；配合 `--export-out` 导出 M3U（支持 `--dry-run`）；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断 |
 | `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks`；支持 `--dry-run`；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断后再入队 |
@@ -1394,7 +1394,7 @@ pkill xbindkeys; xbindkeys
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |
 | `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象；可用 `--query <查询>` 按键或值过滤、`--sort-by key|value` 排序、`--limit <N>` 截断） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
-| `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |
+| `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库（均支持 `--dry-run` 预览） |
 | `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |
 
 ---

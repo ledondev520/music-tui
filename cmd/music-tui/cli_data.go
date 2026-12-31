@@ -13,7 +13,19 @@ import (
 )
 
 // runExportBackup writes a consistent snapshot of st to path.
-func runExportBackup(st *store.Store, path string, stdout, stderr io.Writer) int {
+func runExportBackup(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		if strings.TrimSpace(path) == "" {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export backup: empty destination\n")
+			return 1
+		}
+		if _, err := os.Stat(path); err == nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export backup: %s already exists\n", path)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would back up database to %s\n", path)
+		return 0
+	}
 	if err := st.VacuumInto(path); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export backup: %v\n", err)
 		return 1
@@ -24,11 +36,15 @@ func runExportBackup(st *store.Store, path string, stdout, stderr io.Writer) int
 
 // runImportBackup validates backupPath and atomically replaces the database
 // file at dbPath with it, printing the restored track count.
-func runImportBackup(dbPath, backupPath string, stdout, stderr io.Writer) int {
+func runImportBackup(dbPath, backupPath string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := store.CheckBackupFile(backupPath)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: import backup: %v\n", err)
 		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would restore database from %s (%d tracks)\n", backupPath, tracks)
+		return 0
 	}
 	if err := store.ReplaceDatabase(dbPath, backupPath); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: import backup: %v\n", err)

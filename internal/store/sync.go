@@ -275,3 +275,74 @@ func SyncDir(
 
 	return added, updated, deleted, firstErr
 }
+
+// PreviewSyncDir reports what SyncDir would do for dir without parsing audio
+// files, writing cover art or changing the database.  The root directory is
+// validated exactly like SyncDir; added counts files missing from the database,
+// updated counts stored files whose mtime changed, and removed counts stored
+// paths absent from a complete walk.
+func PreviewSyncDir(ctx context.Context, dir string, s *Store) (added, updated, removed int, firstErr error) {
+	if info, statErr := os.Stat(dir); statErr != nil {
+		return 0, 0, 0, statErr
+	} else if !info.IsDir() {
+		return 0, 0, 0, fmt.Errorf("sync dir %q: not a directory", dir)
+	}
+	type previewFile struct {
+		path  string
+		mtime int64
+	}
+	files := make([]previewFile, 0)
+	existingPaths := make(map[string]struct{})
+	walkComplete := true
+	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			walkComplete = false
+			if firstErr == nil {
+				firstErr = err
+			}
+			return nil
+		}
+		if d.IsDir() || !library.IsSupportedAudio(path) {
+			return nil
+		}
+		existingPaths[path] = struct{}{}
+		info, statErr := d.Info()
+		if statErr != nil {
+			if firstErr == nil {
+				firstErr = statErr
+			}
+			return nil
+		}
+		files = append(files, previewFile{path: path, mtime: info.ModTime().Unix()})
+		return nil
+	})
+	if walkErr != nil && firstErr == nil {
+		firstErr = walkErr
+	}
+	storedMtimes, err := s.AllTrackMtimes()
+	if err != nil {
+		if firstErr == nil {
+			firstErr = err
+		}
+		storedMtimes = make(map[string]int64)
+	}
+	for _, f := range files {
+		storedMtime, exists := storedMtimes[f.path]
+		if !exists {
+			added++
+		} else if storedMtime != f.mtime {
+			updated++
+		}
+	}
+	if walkComplete && ctx.Err() == nil {
+		for path := range storedMtimes {
+			if _, ok := existingPaths[path]; !ok {
+				removed++
+			}
+		}
+	}
+	return added, updated, removed, firstErr
+}

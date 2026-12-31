@@ -67,7 +67,7 @@ func main() {
 	}
 	dbPath := filepath.Join(dataDir, "music-tui.db")
 	if cli.importBackup != "" {
-		code := runImportBackup(dbPath, cli.importBackup, os.Stdout, os.Stderr)
+		code := runImportBackup(dbPath, cli.importBackup, cli.dryRun, os.Stdout, os.Stderr)
 		os.Exit(code)
 	}
 	st, err := store.Open(dbPath)
@@ -78,7 +78,7 @@ func main() {
 	defer func() { _ = st.Close() }()
 
 	if cli.exportBackup != "" {
-		code := runExportBackup(st, cli.exportBackup, os.Stdout, os.Stderr)
+		code := runExportBackup(st, cli.exportBackup, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -531,7 +531,7 @@ func main() {
 			dir = resolveMusicDir(musicDirArg)
 			_ = st.SetSetting(store.KeyMusicDir, dir)
 		}
-		code := runSync(st, dir, os.Stdout, os.Stderr)
+		code := runSync(st, dir, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
