@@ -1629,3 +1629,60 @@ func TestStoreGetPlaylistByNameCaseSensitive(t *testing.T) {
 		t.Fatal("missing lookup succeeded, want error")
 	}
 }
+
+func TestDuplicatePlaylistNamedExplicitName(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/music/t1.mp3", Title: "One"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	src, err := st.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(src.ID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	// Explicit copy name (trimmed) is used as-is on the first copy.
+	cp1, err := st.DuplicatePlaylistNamed(src.ID, "  Road Trip  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp1.Name != "Road Trip" {
+		t.Fatalf("copy1 name = %q, want Road Trip", cp1.Name)
+	}
+	tracks, err := st.GetPlaylistTracks(cp1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].ID != "t1" {
+		t.Fatalf("copy1 tracks = %+v, want t1", tracks)
+	}
+	// The same name again gets a plain numeric suffix "(2)", then "(3)",
+	// while explicit names never collide with the implicit "(copy)" suffix.
+	cp2, err := st.DuplicatePlaylistNamed(src.ID, "Road Trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp2.Name != "Road Trip (2)" {
+		t.Fatalf("copy2 name = %q, want Road Trip (2)", cp2.Name)
+	}
+	cp3, err := st.DuplicatePlaylistNamed(src.ID, "Road Trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp3.Name != "Road Trip (3)" {
+		t.Fatalf("copy3 name = %q, want Road Trip (3)", cp3.Name)
+	}
+	// Blank explicit name falls back to the default "(copy)" naming.
+	cp4, err := st.DuplicatePlaylistNamed(src.ID, "   ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cp4.Name != "Mix (copy)" {
+		t.Fatalf("blank copy name = %q, want Mix (copy)", cp4.Name)
+	}
+	// Missing source ID reports an error.
+	if _, err := st.DuplicatePlaylistNamed("missing", "Any"); err == nil {
+		t.Fatal("duplicating a missing playlist should error")
+	}
+}

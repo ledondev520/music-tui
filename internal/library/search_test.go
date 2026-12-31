@@ -100,3 +100,47 @@ func TestContainsFoldAndTrackMatchesQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestTrackMatchesTokensWithAndWithoutFlags(t *testing.T) {
+	tr := Track{Title: "Blue in Green", Artist: "Miles Davis", Album: "Kind of Blue", Path: "/m/a.flac"}
+	tokens := TokenizeSearch("miles blue")
+	if len(tokens) != 2 {
+		t.Fatalf("tokens = %+v, want 2", tokens)
+	}
+	flags := TokenASCIIFlags(tokens)
+	if len(flags) != 2 || !flags[0] || !flags[1] {
+		t.Fatalf("ASCII flags = %v, want [true true]", flags)
+	}
+	if !TrackMatchesTokens(tr, tokens, flags) {
+		t.Fatal("match failed with precomputed flags")
+	}
+	if !TrackMatchesTokens(tr, tokens, nil) {
+		t.Fatal("match failed without flags")
+	}
+	// Mismatched flag slice length falls back to per-token ASCII detection.
+	if !TrackMatchesTokens(tr, tokens, []bool{true}) {
+		t.Fatal("match failed with mismatched flag length")
+	}
+	miss := TokenizeSearch("miles coltrane")
+	if TrackMatchesTokens(tr, miss, TokenASCIIFlags(miss)) {
+		t.Fatal("non-matching tokens matched with flags")
+	}
+	if TrackMatchesTokens(tr, miss, nil) {
+		t.Fatal("non-matching tokens matched without flags")
+	}
+	// Non-ASCII token uses the folded path in both flag layouts.
+	uni := Track{Title: "Über Song", Artist: "Ärtist", Path: "/m/u.flac"}
+	utok := TokenizeSearch("über ärtist")
+	if uflags := TokenASCIIFlags(utok); uflags[0] || uflags[1] {
+		t.Fatalf("non-ASCII flags = %v, want both false", uflags)
+	}
+	if !TrackMatchesTokens(uni, utok, TokenASCIIFlags(utok)) {
+		t.Fatal("non-ASCII match failed with flags")
+	}
+	if !TrackMatchesTokens(uni, utok, nil) {
+		t.Fatal("non-ASCII match failed without flags")
+	}
+	if TokenASCIIFlags(nil) != nil {
+		t.Fatal("empty tokens should yield nil flags")
+	}
+}
