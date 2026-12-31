@@ -1524,11 +1524,12 @@ func renderPanelBorderBlock(content string, innerW, innerH int) panelBlock {
 	if innerW <= 0 || innerH <= 0 {
 		return panelBlock{text: stylePanelBorder.Width(innerW).Height(innerH).Render(content)}
 	}
-	var wbuf [64]int
-	widths, ok := measurePanelLinesInto(content, innerW, wbuf[:0])
-	if !ok {
+	var lb panelLayoutBuf
+	layout := layoutPanelLines(content, innerW, &lb)
+	if !layout.ok {
 		return panelBlock{text: stylePanelBorder.Width(innerW).Height(innerH).Render(content)}
 	}
+	widths := layout.widths
 	rows := len(widths)
 	if innerH > rows {
 		rows = innerH
@@ -1551,23 +1552,19 @@ func renderPanelBorderBlock(content string, innerW, innerH int) panelBlock {
 		padBytes += extra * innerW
 	}
 	sideBytes := len(edges.left) * rows
-	sb.Grow(len(edges.top) + len(edges.bottom) + len(content) + padBytes + 2*sideBytes + rows + 8)
+	// Only line bytes are written (the newline separators are replaced by
+	// "\n" + edge writes), so size the buffer from the measured line spans.
+	lineBytes := 0
+	for i := 0; i < contentRows; i++ {
+		lineBytes += layout.ends[i] - layout.starts[i]
+	}
+	sb.Grow(len(edges.top) + len(edges.bottom) + lineBytes + padBytes + 2*sideBytes + rows + 8)
 	sb.WriteString(edges.top)
-	pos := 0
 	for i := 0; i < rows; i++ {
 		sb.WriteByte('\n')
 		sb.WriteString(edges.left)
 		if i < len(widths) {
-			end := strings.IndexByte(content[pos:], '\n')
-			var line string
-			if end < 0 {
-				line = content[pos:]
-				pos = len(content)
-			} else {
-				line = content[pos : pos+end]
-				pos += end + 1
-			}
-			sb.WriteString(line)
+			sb.WriteString(content[layout.starts[i]:layout.ends[i]])
 			if w := widths[i]; w < innerW {
 				writeSpaces(&sb, innerW-w)
 			}
@@ -1591,61 +1588,14 @@ func renderCenteredPanelBorder(content string, innerW, innerH int) panelBlock {
 	if innerW <= 0 || innerH <= 0 {
 		return panelBlock{}
 	}
-	var wbuf [128]int
-	widths := wbuf[:0]
-	lineW := 0
-	styleActive := false
-	for i := 0; i < len(content); {
-		b := content[i]
-		switch {
-		case b == '\n':
-			if styleActive || lineW > innerW {
-				return panelBlock{}
-			}
-			widths = append(widths, lineW)
-			lineW = 0
-			styleActive = false
-			i++
-		case b == 0x1b:
-			if i+1 >= len(content) || content[i+1] != '[' {
-				return panelBlock{}
-			}
-			j := i + 2
-			for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
-				j++
-			}
-			if j >= len(content) || content[j] != 'm' {
-				return panelBlock{}
-			}
-			styleActive = sgrLeavesStyle(content[i+2 : j])
-			i = j + 1
-		case b >= 0x20 && b < 0x7f:
-			start := i
-			for i < len(content) && content[i] >= 0x20 && content[i] < 0x7f {
-				i++
-			}
-			lineW += i - start
-		case b >= 0x80:
-			start := i
-			for i < len(content) && content[i] >= 0x80 {
-				i++
-			}
-			lineW += strWidth(content[start:i])
-		default:
-			return panelBlock{}
-		}
-	}
-	if styleActive || lineW > innerW {
+	var lb panelLayoutBuf
+	layout := layoutPanelLines(content, innerW, &lb)
+	if !layout.ok {
 		return panelBlock{}
 	}
-	widths = append(widths, lineW)
+	widths := layout.widths
 	nLines := len(widths)
-	widest := 0
-	for _, w := range widths {
-		if w > widest {
-			widest = w
-		}
-	}
+	widest := layout.widest
 	horiz := innerW > widest
 	gap, top, bottom := 0, 0, 0
 	if innerH > nLines {
@@ -1659,8 +1609,12 @@ func renderCenteredPanelBorder(content string, innerW, innerH int) panelBlock {
 		rows = innerH
 	}
 	edges := borderEdgesFor(innerW)
+	lineBytes := 0
+	for i := 0; i < nLines; i++ {
+		lineBytes += layout.ends[i] - layout.starts[i]
+	}
 	var sb strings.Builder
-	sb.Grow(len(edges.top) + len(edges.bottom) + len(content) + (rows+1)*(2*len(edges.left)+innerW+1) + 8)
+	sb.Grow(len(edges.top) + len(edges.bottom) + lineBytes + (rows+1)*(2*len(edges.left)+innerW+1) + 8)
 	sb.WriteString(edges.top)
 	writeRow := func(line string, lw int) {
 		sb.WriteByte('\n')
@@ -1689,18 +1643,8 @@ func renderCenteredPanelBorder(content string, innerW, innerH int) panelBlock {
 	for i := 0; i < top; i++ {
 		blankRow()
 	}
-	pos := 0
 	for idx := 0; idx < nLines; idx++ {
-		end := strings.IndexByte(content[pos:], '\n')
-		var line string
-		if end < 0 {
-			line = content[pos:]
-			pos = len(content)
-		} else {
-			line = content[pos : pos+end]
-			pos += end + 1
-		}
-		writeRow(line, widths[idx])
+		writeRow(content[layout.starts[idx]:layout.ends[idx]], widths[idx])
 	}
 	for i := 0; i < bottom; i++ {
 		blankRow()
@@ -1837,6 +1781,100 @@ func writeSpaces(sb *strings.Builder, n int) {
 	}
 }
 
+// panelLineLayout is the single-pass measurement of panel content used by the
+// direct-border renderers: per-line display widths plus the byte offsets of
+// every "\n"-separated line inside the source string.
+type panelLineLayout struct {
+	widths []int
+	starts []int
+	ends   []int
+	widest int
+	ok     bool
+}
+
+// panelLayoutBuf holds the stack storage for a panelLineLayout so typical
+// panels do not allocate; taller content grows through append.
+type panelLayoutBuf struct {
+	widths [128]int
+	starts [128]int
+	ends   [128]int
+}
+
+// layoutPanelLines validates content for the direct-border fast path and, in
+// one pass, records each line's display width and byte range.  The validity
+// rules match the legacy renderers exactly: only plain SGR sequences (ESC [
+// params m) may carry ESC, tabs/carriage returns/other control bytes are
+// rejected, every line must fit innerW and no SGR style may still be active
+// at a newline or at the end of the content.  Non-ASCII runs are measured with
+// strWidth.
+func layoutPanelLines(content string, innerW int, buf *panelLayoutBuf) panelLineLayout {
+	layout := panelLineLayout{
+		widths: buf.widths[:0],
+		starts: buf.starts[:0],
+		ends:   buf.ends[:0],
+	}
+	lineW := 0
+	lineStart := 0
+	styleActive := false
+	for i := 0; i < len(content); {
+		b := content[i]
+		switch {
+		case b == '\n':
+			if styleActive || lineW > innerW {
+				return panelLineLayout{}
+			}
+			layout.widths = append(layout.widths, lineW)
+			layout.starts = append(layout.starts, lineStart)
+			layout.ends = append(layout.ends, i)
+			if lineW > layout.widest {
+				layout.widest = lineW
+			}
+			lineW = 0
+			styleActive = false
+			i++
+			lineStart = i
+		case b == 0x1b:
+			if i+1 >= len(content) || content[i+1] != '[' {
+				return panelLineLayout{}
+			}
+			j := i + 2
+			for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
+				j++
+			}
+			if j >= len(content) || content[j] != 'm' {
+				return panelLineLayout{}
+			}
+			styleActive = sgrLeavesStyle(content[i+2 : j])
+			i = j + 1
+		case b >= 0x20 && b < 0x7f:
+			start := i
+			for i < len(content) && content[i] >= 0x20 && content[i] < 0x7f {
+				i++
+			}
+			lineW += i - start
+		case b >= 0x80:
+			start := i
+			for i < len(content) && content[i] >= 0x80 {
+				i++
+			}
+			lineW += strWidth(content[start:i])
+		default:
+			return panelLineLayout{}
+		}
+	}
+	if styleActive || lineW > innerW {
+		return panelLineLayout{}
+	}
+	layout.widths = append(layout.widths, lineW)
+	layout.starts = append(layout.starts, lineStart)
+	layout.ends = append(layout.ends, len(content))
+	if lineW > layout.widest {
+		layout.widest = lineW
+	}
+	layout.ok = true
+	return layout
+}
+
 // measurePanelLines validates content for renderPanelBorder's direct path
 // and returns the display width of each "\n"-separated line in one pass.
 // Content must contain no tab, carriage return or control byte other than
@@ -1852,56 +1890,12 @@ func measurePanelLines(content string, innerW int) ([]int, bool) {
 // measurePanelLinesInto is measurePanelLines writing widths into buf (which
 // may be a caller stack array; append grows it for very tall content).
 func measurePanelLinesInto(content string, innerW int, buf []int) ([]int, bool) {
-	widths := buf[:0]
-	lineW := 0
-	styleActive := false
-	for i := 0; i < len(content); {
-		b := content[i]
-		switch {
-		case b == '\n':
-			if styleActive || lineW > innerW {
-				return nil, false
-			}
-			widths = append(widths, lineW)
-			lineW = 0
-			styleActive = false
-			i++
-		case b == 0x1b:
-			// Only plain SGR sequences are handled; anything else falls back.
-			if i+1 >= len(content) || content[i+1] != '[' {
-				return nil, false
-			}
-			j := i + 2
-			for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
-				j++
-			}
-			if j >= len(content) || content[j] != 'm' {
-				return nil, false
-			}
-			styleActive = sgrLeavesStyle(content[i+2 : j])
-			i = j + 1
-		case b >= 0x20 && b < 0x7f:
-			start := i
-			for i < len(content) && content[i] >= 0x20 && content[i] < 0x7f {
-				i++
-			}
-			lineW += i - start
-		case b >= 0x80:
-			// Non-ASCII run up to the next ESC/newline: width via strWidth.
-			start := i
-			for i < len(content) && content[i] >= 0x80 {
-				i++
-			}
-			lineW += strWidth(content[start:i])
-		default:
-			return nil, false
-		}
-	}
-	if styleActive || lineW > innerW {
+	var lb panelLayoutBuf
+	layout := layoutPanelLines(content, innerW, &lb)
+	if !layout.ok {
 		return nil, false
 	}
-	widths = append(widths, lineW)
-	return widths, true
+	return append(buf[:0], layout.widths...), true
 }
 
 // panelBorderFits reports whether content can take the direct border path.
