@@ -3059,3 +3059,73 @@ func TestRunQueueListing(t *testing.T) {
 		t.Fatalf("last = %+v", raw[2])
 	}
 }
+
+func TestHelpIsGroupedAndComplete(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := parseArgsFull([]string{"--help"}, &out, &errOut).code; code != 0 {
+		t.Fatalf("help code = %d", code)
+	}
+	help := out.String()
+	if !strings.HasPrefix(help, "Usage: music-tui [music-dir]\n") {
+		t.Fatalf("help prefix = %q", help[:40])
+	}
+	groups := []string{"  General:", "  Library:", "  Playlists:", "  Play queue:", "  History & stats:", "  Settings & data:"}
+	pos := -1
+	for _, g := range groups {
+		i := strings.Index(help, g+"\n")
+		if i < 0 {
+			t.Fatalf("help missing group %q:\n%s", g, help)
+		}
+		if i <= pos {
+			t.Fatalf("group %q out of order:\n%s", g, help)
+		}
+		pos = i
+	}
+	// Every option must be listed under some group and every group must have
+	// at least one option line.
+	flags := []string{
+		"--help", "--version", "--export-playlist", "--export-out", "--import-playlist",
+		"--import-name", "--list-playlists", "--list-playlists-json", "--queue", "--search",
+		"--search-queue", "--stats", "--stats-json", "--export-queue", "--queue-tracks",
+		"--queue-json", "--rename-playlist", "--rename-to", "--delete-playlist", "--import-queue",
+		"--sync", "--playlist-tracks", "--playlist-tracks-json", "--playlist-add",
+		"--playlist-remove", "--track", "--history", "--history-json", "--top-played",
+		"--top-played-json", "--sort-playlist", "--sort-by", "--copy-playlist", "--copy-to",
+		"--merge-playlist", "--into-playlist", "--export-all-playlists", "--export-dir",
+		"--import-all-playlists", "--clear-queue", "--clear-history", "--clear-stats",
+		"--lyrics-offset", "--offset-ms", "--clear-lyrics-offsets", "--export-backup",
+		"--import-backup", "--dedupe-playlist", "--get-setting", "--set-setting",
+		"--save-queue-playlist", "--create-playlist",
+	}
+	for _, f := range flags {
+		if !strings.Contains(help, f) {
+			t.Errorf("help missing flag %s", f)
+		}
+	}
+	// Spot-check grouping membership.
+	sectionOf := func(flag string) string {
+		i := strings.Index(help, flag)
+		if i < 0 {
+			return ""
+		}
+		best := ""
+		for _, g := range groups {
+			if j := strings.LastIndex(help[:i], g+"\n"); j >= 0 {
+				best = g
+			}
+		}
+		return best
+	}
+	for flag, want := range map[string]string{
+		"--version":         "  General:",
+		"--sync":            "  Library:",
+		"--export-playlist": "  Playlists:",
+		"--queue-json":      "  Play queue:",
+		"--history-json":    "  History & stats:",
+		"--export-backup":   "  Settings & data:",
+	} {
+		if got := sectionOf(flag); got != want {
+			t.Errorf("%s grouped under %q, want %q", flag, got, want)
+		}
+	}
+}

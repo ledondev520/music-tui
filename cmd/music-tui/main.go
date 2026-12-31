@@ -549,58 +549,64 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.Usage = func() {
 		usage := "Usage: music-tui [music-dir]\n\n" +
 			"Options:\n" +
-			"  -h, --help                 print this help and exit\n" +
-			"  -v, --version              print version and exit\n" +
-			"  --export-playlist <name>   export the named playlist to M3U and exit\n" +
-			"  --export-out <path>        output path for --export-playlist or --search\n" +
-			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
-			"  --import-name <name>       playlist name for --import-playlist\n" +
-			"  --list-playlists           print playlists (name and track count) and exit\n" +
-			"  --list-playlists-json      print playlists as JSON and exit\n" +
-			"  --queue <path>             append an audio file to the saved queue (repeatable)\n" +
-			"  --search <query>           print tracks matching the TUI search query and exit\n" +
-			"  --search-queue <query>     append matching tracks to the saved queue and exit\n" +
-			"  --stats                    print library statistics and exit\n" +
-			"  --stats-json               print library statistics as JSON and exit\n" +
-			"  --export-queue <path>      export the saved play queue to M3U and exit\n" +
-			"  --queue-tracks             print the saved play queue's tracks and exit\n" +
-			"  --queue-json               print the saved play queue as JSON and exit\n" +
-			"  --rename-playlist <name>   rename the named playlist and exit\n" +
-			"  --rename-to <name>         new name for --rename-playlist\n" +
-			"  --delete-playlist <name>   delete the named playlist and exit\n" +
-			"  --import-queue <path>      append the tracks of an M3U file to the saved queue and exit\n" +
-			"  --sync                     sync the music library and exit\n" +
-			"  --playlist-tracks <name>   print the named playlist's tracks and exit\n" +
-			"  --playlist-tracks-json <name> print the named playlist's tracks as JSON and exit\n" +
-			"  --playlist-add <name>      append --track paths to the named playlist and exit\n" +
-			"  --playlist-remove <name>   remove --track paths from the named playlist and exit\n" +
-			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n" +
-			"  --history                  print recently played tracks and exit\n" +
-			"  --history-json             print recently played tracks as JSON and exit\n" +
-			"  --top-played               print most played tracks and exit\n" +
-			"  --top-played-json          print most played tracks as JSON and exit\n" +
-			"  --sort-playlist <name>     sort the named playlist's tracks and exit\n" +
-			"  --sort-by <field>          sort field for --sort-playlist (title, album, year, duration, format, added, artist_album)\n" +
-			"  --copy-playlist <name>     duplicate the named playlist and exit\n" +
-			"  --copy-to <name>           new name for --copy-playlist\n" +
-			"  --merge-playlist <name>    append the named playlist's tracks into --into-playlist and exit\n" +
-			"  --into-playlist <name>     destination playlist for --merge-playlist\n" +
-			"  --export-all-playlists     export every playlist to M3U files and exit\n" +
-			"  --export-dir <dir>         output directory for --export-all-playlists\n" +
-			"  --import-all-playlists <dir> import every M3U file in a directory as playlists and exit\n" +
-			"  --clear-queue              clear the saved play queue and exit\n" +
-			"  --clear-history            clear the recently-played history and exit\n" +
-			"  --clear-stats              clear cumulative play statistics and exit\n" +
-			"  --lyrics-offset <path>     set the lyrics offset for a track path and exit\n" +
-			"  --offset-ms <ms>           lyrics offset in milliseconds for --lyrics-offset\n" +
-			"  --clear-lyrics-offsets     clear every saved lyrics offset and exit\n" +
-			"  --export-backup <path>     write a consistent database snapshot to a path and exit\n" +
-			"  --import-backup <path>     replace the database with a backup file and exit\n" +
-			"  --dedupe-playlist <name>   remove duplicate tracks from the named playlist and exit\n" +
-			"  --get-setting <key>        print the value of a setting and exit\n" +
-			"  --set-setting <key>=<val>  write a setting and exit (repeatable)\n" +
-			"  --save-queue-playlist <name> save the persisted queue as a new playlist and exit\n" +
-			"  --create-playlist <name>   create an empty playlist and exit\n"
+			"  General:\n" +
+			"    -h, --help                     print this help and exit\n" +
+			"    -v, --version                  print version and exit\n" +
+			"  Library:\n" +
+			"    --sync                         sync the music library and exit\n" +
+			"    --search <query>               print tracks matching the TUI search query and exit\n" +
+			"    --search-queue <query>         append matching tracks to the saved queue and exit\n" +
+			"    --stats                        print library statistics and exit\n" +
+			"    --stats-json                   print library statistics as JSON and exit\n" +
+			"  Playlists:\n" +
+			"    --export-playlist <name>       export the named playlist to M3U and exit\n" +
+			"    --export-out <path>            output path for --export-playlist or --search\n" +
+			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
+			"    --import-name <name>           playlist name for --import-playlist\n" +
+			"    --list-playlists               print playlists (name and track count) and exit\n" +
+			"    --list-playlists-json          print playlists as JSON and exit\n" +
+			"    --playlist-tracks <name>       print the named playlist's tracks and exit\n" +
+			"    --playlist-tracks-json <name>  print the named playlist's tracks as JSON and exit\n" +
+			"    --rename-playlist <name>       rename the named playlist and exit\n" +
+			"    --rename-to <name>             new name for --rename-playlist\n" +
+			"    --delete-playlist <name>       delete the named playlist and exit\n" +
+			"    --playlist-add <name>          append --track paths to the named playlist and exit\n" +
+			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
+			"    --track <path>                 audio file for --playlist-add / --playlist-remove (repeatable)\n" +
+			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
+			"    --sort-by <field>              sort field for --sort-playlist (title, album, year, duration, format, added, artist_album)\n" +
+			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
+			"    --copy-to <name>               new name for --copy-playlist\n" +
+			"    --merge-playlist <name>        append the named playlist's tracks into --into-playlist and exit\n" +
+			"    --into-playlist <name>         destination playlist for --merge-playlist\n" +
+			"    --export-all-playlists         export every playlist to M3U files and exit\n" +
+			"    --export-dir <dir>             output directory for --export-all-playlists\n" +
+			"    --import-all-playlists <dir>   import every M3U file in a directory as playlists and exit\n" +
+			"    --dedupe-playlist <name>       remove duplicate tracks from the named playlist and exit\n" +
+			"    --create-playlist <name>       create an empty playlist and exit\n" +
+			"    --save-queue-playlist <name>   save the persisted queue as a new playlist and exit\n" +
+			"  Play queue:\n" +
+			"    --queue <path>                 append an audio file to the saved queue (repeatable)\n" +
+			"    --export-queue <path>          export the saved play queue to M3U and exit\n" +
+			"    --queue-tracks                 print the saved play queue's tracks and exit\n" +
+			"    --queue-json                   print the saved play queue as JSON and exit\n" +
+			"    --import-queue <path>          append the tracks of an M3U file to the saved queue and exit\n" +
+			"    --clear-queue                  clear the saved play queue and exit\n" +
+			"  History & stats:\n" +
+			"    --history                      print recently played tracks and exit\n" +
+			"    --history-json                 print recently played tracks as JSON and exit\n" +
+			"    --top-played                   print most played tracks and exit\n" +
+			"    --top-played-json              print most played tracks as JSON and exit\n" +
+			"    --clear-history                clear the recently-played history and exit\n" +
+			"    --clear-stats                  clear cumulative play statistics and exit\n" +
+			"  Settings & data:\n" +
+			"    --lyrics-offset <path>         set the lyrics offset for a track path and exit\n" +
+			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
+			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
+			"    --get-setting <key>            print the value of a setting and exit\n" +
+			"    --set-setting <key>=<val>      write a setting and exit (repeatable)\n" +
+			"    --export-backup <path>         write a consistent database snapshot to a path and exit\n" +
+			"    --import-backup <path>         replace the database with a backup file and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
