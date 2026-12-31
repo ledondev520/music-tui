@@ -86,7 +86,7 @@ func main() {
 	// ── One-shot M3U export mode: write the file and exit before any audio
 	// or session work starts.
 	if cli.exportPlaylist != "" {
-		code := runExportPlaylist(st, cli.exportPlaylist, cli.exportOut, cli.exportQuery, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runExportPlaylist(st, cli.exportPlaylist, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -123,7 +123,7 @@ func main() {
 	if cli.searchQuery != "" {
 		var code int
 		if cli.exportOut != "" {
-			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, cli.sortBy, os.Stdout, os.Stderr)
+			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		} else {
 			code = runSearchTracks(st, cli.searchQuery, false, false, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		}
@@ -216,7 +216,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportQueue != "" {
-		code := runExportQueue(st, cli.exportQueue, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runExportQueue(st, cli.exportQueue, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

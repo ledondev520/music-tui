@@ -334,7 +334,7 @@ func TestRunExportPlaylistWritesM3U(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "road.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "Road / Trip", outPath, "", false, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "Road / Trip", outPath, "", "", 0, false, &stdout, &stderr); code != 0 {
 		t.Fatalf("export code = %d, stderr = %q", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "Exported 2 tracks to "+outPath) {
@@ -363,7 +363,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "fav.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "favorites", outPath, "", false, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "favorites", outPath, "", "", 0, false, &stdout, &stderr); code != 0 {
 		t.Fatalf("favorites export code = %d stderr=%q", code, stderr.String())
 	}
 	data, _ := os.ReadFile(outPath)
@@ -372,7 +372,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := runExportPlaylist(st, "Missing", outPath, "", false, &stdout, &stderr); code == 0 {
+	if code := runExportPlaylist(st, "Missing", outPath, "", "", 0, false, &stdout, &stderr); code == 0 {
 		t.Fatal("missing playlist export should fail")
 	}
 	if !strings.Contains(stderr.String(), "playlist not found: Missing") {
@@ -898,7 +898,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "queue.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportQueue(st, path, false, &out, &errOut); code != 0 {
+	if code := runExportQueue(st, path, false, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -924,7 +924,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runExportQueue(st, empty, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+	if code := runExportQueue(st, empty, false, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
 		t.Fatalf("empty queue code=%d out=%q", code, out.String())
 	}
 	data, err = os.ReadFile(empty)
@@ -936,7 +936,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), false, "", 0, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable path code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -985,7 +985,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "night.m3u")
 	var out, errOut bytes.Buffer
-	if code := runSearchExport(st, "t:night", path, false, "", &out, &errOut); code != 0 {
+	if code := runSearchExport(st, "t:night", path, false, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1009,7 +1009,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	// No matches: header-only file, exit 0.
 	empty := filepath.Join(t.TempDir(), "none.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "zzz", empty, false, "", &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+	if code := runSearchExport(st, "zzz", empty, false, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
 		t.Fatalf("no-match code=%d out=%q", code, out.String())
 	}
 	data, err = os.ReadFile(empty)
@@ -1022,7 +1022,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), false, "", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), false, "", 0, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable code=%d stderr=%q", code, errOut.String())
 	}
 }

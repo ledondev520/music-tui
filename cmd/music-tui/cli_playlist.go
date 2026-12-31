@@ -1305,7 +1305,7 @@ func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRu
 	return 0
 }
 
-func runExportPlaylist(st *store.Store, name, outPath, query string, absolute bool, stdout, stderr io.Writer) int {
+func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1318,6 +1318,8 @@ func runExportPlaylist(st *store.Store, name, outPath, query string, absolute bo
 	if strings.TrimSpace(query) != "" {
 		tracks = filterTracksByQuery(tracks, query)
 	}
+	sortTracksByField(tracks, sortBy)
+	tracks = applyLimit(tracks, limit)
 	if outPath == "" {
 		outPath = defaultExportPath(name)
 	}

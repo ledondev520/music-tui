@@ -108,7 +108,7 @@ func TestParseArgsListLimit(t *testing.T) {
 	}
 	rejected := [][]string{
 		{"--search-queue", "x", "--limit", "2"},
-		{"--export-playlist", "Road", "--limit", "2"},
+		{"--export-playlist", "Road", "--limit", "2", "--stats"},
 		{"--list-tracks", "--limit", "0"},
 		{"--search", "x", "--limit", "-3"},
 		{"--list-tracks", "--limit", "1", "--stats"},
@@ -223,7 +223,7 @@ func TestParseArgsSortReadLists(t *testing.T) {
 		{"--search", "x", "--sort-by", "nope"},
 		{"--search-queue", "x", "--sort-by", "title"},
 		{"--playlist-tracks", "Road", "--sort-by", "nope"},
-		{"--export-queue", "/tmp/q.m3u", "--sort-by", "title"},
+		{"--export-queue", "/tmp/q.m3u", "--sort-by", "title", "--stats"},
 	} {
 		var o, e bytes.Buffer
 		got := parseArgsFull(args, &o, &e)
@@ -272,7 +272,7 @@ func TestRunSortReadLists(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "s.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "a", m3u, false, "title", &out, &errOut); code != 0 {
+	if code := runSearchExport(st, "a", m3u, false, "title", 0, &out, &errOut); code != 0 {
 		t.Fatalf("search export code=%d", code)
 	}
 	data, _ := os.ReadFile(m3u)
@@ -407,5 +407,97 @@ func TestRunListQueueQuerySort(t *testing.T) {
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
 	if !strings.Contains(raw, `"b"`) || strings.Index(raw, `"b"`) > strings.Index(raw, `"a"`) {
 		t.Fatalf("queue modified: %s", raw)
+	}
+}
+
+func TestParseArgsExportSortLimit(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--export-playlist", "Road", "--sort-by", "title"},
+		{"--export-playlist", "Road", "--limit", "2"},
+		{"--export-playlist", "Road", "--export-out", "/tmp/t.m3u", "--query", "t:alp", "--sort-by", "title", "--limit", "1"},
+		{"--export-queue", "/tmp/q.m3u", "--sort-by", "title", "--limit", "1"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--export-queue", "/tmp/q.m3u", "--sort-by", "nope"},
+		{"--export-playlist", "Road", "--limit", "0"},
+		{"--export-playlist", "Road", "--sort-by", "title", "--stats"},
+		{"--export-queue", "/tmp/q.m3u", "--limit", "0"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunExportSortLimit(t *testing.T) {
+	st := seedRoadQueryStore(t)
+	// Reorder Road to Gamma, Beta, Alpha (c, b, a).
+	pls, _ := st.GetPlaylists()
+	var roadID string
+	for _, pl := range pls {
+		if pl.Name == "Road" {
+			roadID = pl.ID
+		}
+	}
+	if err := st.ReorderPlaylist(roadID, []string{"c", "b", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "top.m3u")
+	var out, errOut bytes.Buffer
+	if code := runExportPlaylist(st, "Road", outPath, "", "title", 2, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, _ := os.ReadFile(outPath)
+	if strings.Count(string(data), "#EXTINF") != 2 || strings.Index(string(data), "Alpha") > strings.Index(string(data), "Beta") {
+		t.Fatalf("m3u=%q", string(data))
+	}
+	// Query + sort + limit.
+	out.Reset()
+	if code := runExportPlaylist(st, "Road", outPath, "t:alp", "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
+		t.Fatalf("query code=%d out=%q", code, out.String())
+	}
+	data, _ = os.ReadFile(outPath)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("m3u=%q", string(data))
+	}
+	// Queue export: [b, ghost, a] sorted by title -> Alpha, Beta; ghost skipped.
+	if err := st.SetSetting(store.KeyQueueIDs, `["b","ghost","a"]`); err != nil {
+		t.Fatal(err)
+	}
+	qPath := filepath.Join(dir, "q.m3u")
+	out.Reset()
+	if code := runExportQueue(st, qPath, false, "title", 0, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+qPath+"\n" {
+		t.Fatalf("queue code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, _ = os.ReadFile(qPath)
+	if strings.Count(string(data), "#EXTINF") != 2 || strings.Index(string(data), "Alpha") > strings.Index(string(data), "Beta") {
+		t.Fatalf("queue m3u=%q", string(data))
+	}
+	out.Reset()
+	if code := runExportQueue(st, qPath, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+		t.Fatalf("queue limit code=%d out=%q", code, out.String())
+	}
+	data, _ = os.ReadFile(qPath)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("queue limited m3u=%q", string(data))
+	}
+	// Search export limit.
+	sPath := filepath.Join(dir, "s.m3u")
+	out.Reset()
+	if code := runSearchExport(st, "a", sPath, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+sPath+"\n" {
+		t.Fatalf("search export code=%d out=%q", code, out.String())
+	}
+	data, _ = os.ReadFile(sPath)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("search m3u=%q", string(data))
 	}
 }

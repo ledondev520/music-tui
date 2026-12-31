@@ -181,13 +181,14 @@ func runListTracksJSON(st *store.Store, query, sortBy string, limit int, stdout,
 
 // runSearchExport writes the tracks matching query as an extended M3U file
 // at path and prints a one-line summary.
-func runSearchExport(st *store.Store, query, path string, absolute bool, sortBy string, stdout, stderr io.Writer) int {
+func runSearchExport(st *store.Store, query, path string, absolute bool, sortBy string, limit int, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
 	sortTracksByField(matched, sortBy)
+	matched = applyLimit(matched, limit)
 	if err := writeM3U(trackExporter{label: "search", absolute: absolute}, path, matched); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
 		return 1
