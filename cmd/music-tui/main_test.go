@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4264,6 +4264,114 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 	errOut.Reset()
 	if code := runQueueFromPlaylist(st, "Missing", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestParseArgsDuplicateReport(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--duplicate-report"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.duplicateReport || cli.duplicateReportJSON {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--duplicate-report-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.duplicateReportJSON || cli.duplicateReport {
+		t.Fatalf("json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--duplicate-report ", "--duplicate-report-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--duplicate-report", "--duplicate-report-json"},
+		{"--duplicate-report", "--stats"},
+		{"--duplicate-report-json", "--dedupe-playlist", "Road"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunDuplicateReport(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "dups.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	// No duplicates yet.
+	var out, errOut bytes.Buffer
+	if code := runDuplicateReport(st, &out, &errOut); code != 0 || out.String() != "0 duplicate groups\n" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runDuplicateReportJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json code=%d out=%q", code, out.String())
+	}
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Song", Artist: "Artist", Album: "Album", FileFormat: "MP3", Duration: time.Minute, Size: 100},
+		{ID: "b", Path: "/m/b.flac", Title: "SONG", Artist: "ARTIST", Album: "album", FileFormat: "FLAC", Duration: 2 * time.Minute, Size: 200},
+		{ID: "c", Path: "/m/c.mp3", Title: "Other", Artist: "Artist", Album: "Album", FileFormat: "MP3"},
+		{ID: "d", Path: "/m/d.mp3", Title: "Song", Artist: "Artist", Album: "Album", FileFormat: "MP3", Duration: 3 * time.Minute, Size: 300},
+		{ID: "e", Path: "/m/e.mp3", Title: "Zeta", Artist: "Zed", Album: "Z", FileFormat: "MP3"},
+		{ID: "f", Path: "/m/f.wav", Title: "Zeta", Artist: "Zed", Album: "Z", FileFormat: "WAV"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runDuplicateReport(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	// Groups sorted by artist then album then title: Artist/Album/Song (3 tracks, FLAC best), Zed/Z/Zeta (2, WAV best).
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 3 || lines[0] != "Artist\tAlbum\tSong\t3\tFLAC" || lines[1] != "Zed\tZ\tZeta\t2\tWAV" || lines[2] != "2 duplicate groups" {
+		t.Fatalf("text out = %q", lines)
+	}
+	out.Reset()
+	if code := runDuplicateReportJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var groups []duplicateReportJSONGroup
+	if err := json.Unmarshal(out.Bytes(), &groups); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(groups) != 2 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	g := groups[0]
+	if g.Artist != "Artist" || g.Album != "Album" || g.Title != "Song" || g.BestFormat != "FLAC" || len(g.Tracks) != 3 {
+		t.Fatalf("group 0 = %+v", g)
+	}
+	// Library default order for these tracks is id a, b, d (same artist/album/title sorted by path? verify IDs order preserved from AllTracks).
+	ids := []string{g.Tracks[0].ID, g.Tracks[1].ID, g.Tracks[2].ID}
+	for _, id := range []string{"a", "b", "d"} {
+		found := false
+		for _, got := range ids {
+			if got == id {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("group 0 tracks = %v, missing %s", ids, id)
+		}
+	}
+	if g.Tracks[1].Format != "FLAC" || g.Tracks[1].Duration != 120000 || g.Tracks[1].Size != 200 {
+		t.Fatalf("track b = %+v", g.Tracks[1])
+	}
+	if groups[1].BestFormat != "WAV" || len(groups[1].Tracks) != 2 {
+		t.Fatalf("group 1 = %+v", groups[1])
+	}
+	// Shared identity: dedupePlaylistTracks removes one of the three copies of Song.
+	_, removed := dedupePlaylistTracks([]library.Track{tracks[0], tracks[1], tracks[2]})
+	if removed != 1 {
+		t.Fatalf("dedupe removed = %d, want 1", removed)
 	}
 }
 

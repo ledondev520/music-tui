@@ -558,6 +558,7 @@ pkill xbindkeys; xbindkeys
 | `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
 | `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
 | `--stats-json` | 同上，输出 JSON 对象 |
+| `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON），只读 |
 
 **歌单 / Playlists**
 
