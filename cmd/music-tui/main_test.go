@@ -510,7 +510,7 @@ func TestRunListPlaylists(t *testing.T) {
 	}
 
 	var out, errOut bytes.Buffer
-	if code := runListPlaylists(st, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, errOut.String())
 	}
 	want := "Favorites\t0\nRoad\t1\nEmpty\t0\n"
@@ -526,7 +526,7 @@ func TestRunListPlaylistsEmptyStore(t *testing.T) {
 	}
 	defer func() { _ = st.Close() }()
 	var out, errOut bytes.Buffer
-	if code := runListPlaylists(st, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d", code)
 	}
 	if out.Len() != 0 {
@@ -2773,7 +2773,7 @@ func TestRunListPlaylistsJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runListPlaylistsJSON(st, &out, &errOut); code != 0 {
+	if code := runListPlaylistsJSON(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []playlistJSON
@@ -2789,7 +2789,7 @@ func TestRunListPlaylistsJSON(t *testing.T) {
 	// Empty database yields an empty array, not null.
 	empty := openTestStore(t)
 	out.Reset()
-	if code := runListPlaylistsJSON(empty, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runListPlaylistsJSON(empty, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -54,6 +55,61 @@ func validLyricsOffsetSortBy(field string) bool {
 		return true
 	}
 	return false
+}
+
+// validPlaylistSortBy reports whether field is one of the sort keys for
+// --list-playlists[-json]: name, tracks, duration or added.
+func validPlaylistSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "name", "tracks", "duration", "added":
+		return true
+	}
+	return false
+}
+
+// sortPlaylistList reorders playlists in place for --list-playlists[-json].
+// A blank field keeps the display order (Favorites first).  Ties keep the
+// display order because the sort is stable.
+func sortPlaylistList(pls []store.Playlist, sortBy string) {
+	field := strings.TrimSpace(sortBy)
+	if field == "" {
+		return
+	}
+	switch field {
+	case "name":
+		sort.SliceStable(pls, func(i, j int) bool {
+			fi, fj := pls[i].ID == store.FavoritesPlaylistID, pls[j].ID == store.FavoritesPlaylistID
+			if fi != fj {
+				return fi
+			}
+			return strings.ToLower(pls[i].Name) < strings.ToLower(pls[j].Name)
+		})
+	case "tracks":
+		sort.SliceStable(pls, func(i, j int) bool {
+			return pls[i].TrackCount > pls[j].TrackCount
+		})
+	case "duration":
+		sort.SliceStable(pls, func(i, j int) bool {
+			return pls[i].TotalDuration > pls[j].TotalDuration
+		})
+	case "added":
+		sort.SliceStable(pls, func(i, j int) bool {
+			a, b := pls[i].CreatedAt, pls[j].CreatedAt
+			if a.IsZero() != b.IsZero() {
+				return b.IsZero()
+			}
+			return a.Before(b)
+		})
+	}
+}
+
+// applyLimitPlaylists keeps the first limit playlists; a non-positive limit
+// keeps all of them.
+func applyLimitPlaylists(pls []store.Playlist, limit int) []store.Playlist {
+	if limit > 0 && limit < len(pls) {
+		return pls[:limit]
+	}
+	return pls
 }
 
 // runSortPlaylist reorders the named playlist's tracks with the shared

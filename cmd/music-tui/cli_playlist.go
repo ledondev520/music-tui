@@ -763,13 +763,16 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, query strin
 // suffix. The queue itself is not modified.
 
 // runListPlaylists prints one tab-separated "name<TAB>track count" line per
-// playlist in display order (Favorites first) and returns the exit code.
-func runListPlaylists(st *store.Store, stdout, stderr io.Writer) int {
+// playlist in display order (Favorites first), after the optional sort field
+// and limit, and returns the exit code.
+func runListPlaylists(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
 		return 1
 	}
+	sortPlaylistList(pls, sortBy)
+	pls = applyLimitPlaylists(pls, limit)
 	for _, pl := range pls {
 		_, _ = fmt.Fprintf(stdout, "%s\t%d\n", pl.Name, pl.TrackCount)
 	}
@@ -785,13 +788,16 @@ type playlistJSON struct {
 	Favorites bool   `json:"favorites"`
 }
 
-// runListPlaylistsJSON prints every playlist (Favorites first) as a JSON array.
-func runListPlaylistsJSON(st *store.Store, stdout, stderr io.Writer) int {
+// runListPlaylistsJSON prints every playlist (Favorites first, optionally
+// sorted and limited) as a JSON array.
+func runListPlaylistsJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
 		return 1
 	}
+	sortPlaylistList(pls, sortBy)
+	pls = applyLimitPlaylists(pls, limit)
 	out := make([]playlistJSON, 0, len(pls))
 	for _, pl := range pls {
 		out = append(out, playlistJSON{

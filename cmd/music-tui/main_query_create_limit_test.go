@@ -826,3 +826,114 @@ func TestRunLyricsOffsetsSortLimit(t *testing.T) {
 		t.Fatalf("json offset = %+v err=%v", got, err)
 	}
 }
+
+func TestParseArgsListPlaylistsSortLimit(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--list-playlists", "--limit", "1"},
+		{"--list-playlists", "--sort-by", "tracks"},
+		{"--list-playlists-json", "--sort-by", "name", "--limit", "2"},
+		{"--list-playlists-json", "--sort-by", "duration"},
+		{"--list-playlists", "--sort-by", "added"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--list-playlists", "--sort-by", "nope"},
+		{"--list-playlists", "--sort-by", "title"},
+		{"--list-playlists-json", "--limit", "0"},
+		{"--list-playlists", "--sort-by", "name", "--stats"},
+		{"--list-playlists", "--limit", "1", "--list-playlists-json"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListPlaylistsSortLimit(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	// Road is the seeded playlist; add two tracks to Road and ensure Favorites exists with one track.
+	if err := st.AddTrackToPlaylist(road.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "b", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "c", 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist("Alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Sort by tracks desc: Road (3), Favorites (1), Alpha (0).
+	if code := runListPlaylists(st, "tracks", 2, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	want := "Road\t3\nFavorites\t1\n"
+	if out.String() != want {
+		t.Fatalf("tracks sort = %q, want %q", out.String(), want)
+	}
+	// Name sort: Favorites first, then Alpha, Road.
+	out.Reset()
+	if code := runListPlaylists(st, "name", 0, &out, &errOut); code != 0 {
+		t.Fatalf("name code=%d", code)
+	}
+	want = "Favorites\t1\nAlpha\t0\nRoad\t3\n"
+	if out.String() != want {
+		t.Fatalf("name sort = %q, want %q", out.String(), want)
+	}
+	// Default order: Favorites first then creation order Road, Alpha.
+	out.Reset()
+	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("default code=%d", code)
+	}
+	want = "Favorites\t1\nRoad\t3\nAlpha\t0\n"
+	if out.String() != want {
+		t.Fatalf("default = %q, want %q", out.String(), want)
+	}
+	// JSON sorted by name with limit 2.
+	out.Reset()
+	if code := runListPlaylistsJSON(st, "name", 2, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d", code)
+	}
+	var got []playlistJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 2 || got[0].Name != "Favorites" || got[1].Name != "Alpha" {
+		t.Fatalf("json = %+v err=%v", got, err)
+	}
+	// Duration sort with equal durations keeps the stable display order.
+	out.Reset()
+	if code := runListPlaylistsJSON(st, "duration", 1, &out, &errOut); code != 0 {
+		t.Fatalf("duration code=%d", code)
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 || got[0].Name != "Favorites" {
+		t.Fatalf("duration json = %+v err=%v", got, err)
+	}
+	// Added sort returns the creation order with Favorites first (same timestamp ties are stable).
+	out.Reset()
+	if code := runListPlaylists(st, "added", 0, &out, &errOut); code != 0 || out.String() != "Favorites\t1\nRoad\t3\nAlpha\t0\n" {
+		t.Fatalf("added code=%d out=%q", code, out.String())
+	}
+	// Default JSON limit 1 keeps Favorites.
+	out.Reset()
+	if code := runListPlaylistsJSON(st, "", 1, &out, &errOut); code != 0 {
+		t.Fatalf("default json code=%d", code)
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 || got[0].Name != "Favorites" || !got[0].Favorites {
+		t.Fatalf("default json = %+v err=%v", got, err)
+	}
+}

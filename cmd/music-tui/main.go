@@ -96,12 +96,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listPlaylists {
-		code := runListPlaylists(st, os.Stdout, os.Stderr)
+		code := runListPlaylists(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listPlaylistsJSON {
-		code := runListPlaylistsJSON(st, os.Stdout, os.Stderr)
+		code := runListPlaylistsJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
