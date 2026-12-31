@@ -116,8 +116,8 @@ func TestRunDryRunExtendedPreviewsDoNotWrite(t *testing.T) {
 	run("queue-move", func() int { return runQueueMove(st, "/m/a.mp3", 1, true, &out, &errOut) }, "Would move Alpha to position 2\n")
 	run("queue-reverse", func() int { return runQueueReverse(st, true, &out, &errOut) }, "Would reverse 2 queued tracks\n")
 	run("sort-queue", func() int { return runSortQueue(st, "title", true, &out, &errOut) }, "Would sort 2 queued tracks\n")
-	run("add-search", func() int { return runPlaylistSearchMutation(st, "Road", "s:X", true, true, &out, &errOut) }, "Would add 1 tracks to Road\n")
-	run("remove-search", func() int { return runPlaylistSearchMutation(st, "Dup", "t:alpha", false, true, &out, &errOut) }, "Would remove 2 tracks from Dup\n")
+	run("add-search", func() int { return runPlaylistSearchMutation(st, "Road", "s:X", "", 0, true, true, &out, &errOut) }, "Would add 1 tracks to Road\n")
+	run("remove-search", func() int { return runPlaylistSearchMutation(st, "Dup", "t:alpha", "", 0, false, true, &out, &errOut) }, "Would remove 2 tracks from Dup\n")
 
 	// Nothing changed: playlists, orders and queue intact.
 	pls, err := st.GetPlaylists()

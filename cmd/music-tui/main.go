@@ -266,12 +266,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistAddSearch != "" {
-		code := runPlaylistSearchMutation(st, cli.playlistAddSearch, cli.playlistQuery, true, cli.dryRun, os.Stdout, os.Stderr)
+		code := runPlaylistSearchMutation(st, cli.playlistAddSearch, cli.playlistQuery, cli.sortBy, cli.historyLimit, true, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistRemoveSearch != "" {
-		code := runPlaylistSearchMutation(st, cli.playlistRemoveSearch, cli.playlistQuery, false, cli.dryRun, os.Stdout, os.Stderr)
+		code := runPlaylistSearchMutation(st, cli.playlistRemoveSearch, cli.playlistQuery, cli.sortBy, cli.historyLimit, false, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

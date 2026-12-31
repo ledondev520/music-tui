@@ -5060,7 +5060,7 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Add query "s:X" matches a (already present) + nothing else? s:X matches Artist or AlbumArtist containing x.
 	// Use "s:y" which matches only b (Artist Y) — wait c has AlbumArtist "Comp Artist" no y.
-	if code := runPlaylistSearchMutation(st, "Road", "y", true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "y", "", 0, true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Road\n" {
 		t.Fatalf("add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ := st.GetPlaylistTracks(pl.ID)
@@ -5073,12 +5073,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	}
 	// Repeat add: nothing new.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "y", true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "y", "", 0, true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
 		t.Fatalf("repeat add code=%d out=%q", code, out.String())
 	}
 	// Remove query "t:alpha" removes only a.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from Road\n" {
 		t.Fatalf("remove code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ = st.GetPlaylistTracks(pl.ID)
@@ -5087,12 +5087,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	}
 	// Remove non-matching: 0.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from Road\n" {
 		t.Fatalf("remove none code=%d out=%q", code, out.String())
 	}
 	// Add matching nothing: 0.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "zzz", true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "zzz", "", 0, true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
 		t.Fatalf("add none code=%d out=%q", code, out.String())
 	}
 	// Favorites maps case-insensitively and reports Favorites.
@@ -5100,12 +5100,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "FAVORITES", "t:alpha", true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Favorites\n" {
+	if code := runPlaylistSearchMutation(st, "FAVORITES", "t:alpha", "", 0, true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Favorites\n" {
 		t.Fatalf("favorites add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Unknown playlist exits 1.
 	errOut.Reset()
-	if code := runPlaylistSearchMutation(st, "Missing", "t:alpha", true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistSearchMutation(st, "Missing", "t:alpha", "", 0, true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }

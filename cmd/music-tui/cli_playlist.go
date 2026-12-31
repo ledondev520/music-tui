@@ -891,7 +891,7 @@ func runImportPlaylist(st *store.Store, path, name string, dryRun bool, stdout, 
 // in library default order to/from the named playlist, printing the change
 // count.  Already-present tracks are skipped when adding and absent tracks are
 // skipped when removing.
-func runPlaylistSearchMutation(st *store.Store, name, query string, add, dryRun bool, stdout, stderr io.Writer) int {
+func runPlaylistSearchMutation(st *store.Store, name, query, sortBy string, limit int, add, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -901,6 +901,8 @@ func runPlaylistSearchMutation(st *store.Store, name, query string, add, dryRun 
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	sortTracksByField(matched, sortBy)
+	matched = applyLimit(matched, limit)
 	count, err := st.PlaylistTrackCount(pl.ID)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
