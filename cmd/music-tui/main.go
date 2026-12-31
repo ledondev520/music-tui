@@ -431,6 +431,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.lyricsExport != "" {
+		code := runLyricsExport(st, cli.lyricsExport, false, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.lyricsExportJSON != "" {
+		code := runLyricsExport(st, cli.lyricsExportJSON, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearLyricsOffsets {
 		code := runClearLyricsOffsets(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -706,6 +716,8 @@ type cliArgs struct {
 	clearHistory          bool     // clear the recently-played history and exit
 	clearStats            bool     // clear cumulative play statistics and exit
 	lyricsOffset          string   // track path to set a lyrics offset for
+	lyricsExport          string   // track path to export local lyrics for
+	lyricsExportJSON      string   // track path to export local lyrics as JSON
 	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
 	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
 	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
@@ -819,6 +831,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	clearHistory := fs.Bool("clear-history", false, "clear the recently-played history and exit")
 	clearStats := fs.Bool("clear-stats", false, "clear cumulative play statistics and exit")
 	lyricsOffset := fs.String("lyrics-offset", "", "set the lyrics offset for a track path and exit")
+	lyricsExport := fs.String("lyrics-export", "", "print the local lyrics for a track path and exit")
+	lyricsExportJSON := fs.String("lyrics-export-json", "", "print the local lyrics for a track path as JSON and exit")
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
@@ -949,6 +963,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --scrobble-export-json         export play history as oldest-first scrobble JSON and exit\n" +
 			"  Settings & data:\n" +
 			"    --lyrics-offset <path>         set the lyrics offset for a track path and exit\n" +
+			"    --lyrics-export <path>         print the local lyrics for a track path and exit\n" +
+			"    --lyrics-export-json <path>    print the local lyrics for a track path as JSON and exit\n" +
 			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
 			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
 			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
@@ -1171,6 +1187,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	queueReverseSet := flagProvided(fs, "queue-reverse")
 	shuffleQueueSet := flagProvided(fs, "shuffle-queue")
 	lyricsOffsetSet := flagProvided(fs, "lyrics-offset")
+	lyricsExportSet := flagProvided(fs, "lyrics-export")
+	lyricsExportJSONSet := flagProvided(fs, "lyrics-export-json")
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
 	clearLyricsCacheSet := flagProvided(fs, "clear-lyrics-cache")
@@ -1280,6 +1298,14 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if lyricsOffsetSet && strings.TrimSpace(*lyricsOffset) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsExportSet && strings.TrimSpace(*lyricsExport) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsExportJSONSet && strings.TrimSpace(*lyricsExportJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export-json requires a track path\n")
 		return cliArgs{code: 2}
 	}
 	if offsetMsSet && !lyricsOffsetSet {
@@ -1457,7 +1483,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, pruneMissingSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, playlistDiffJSONSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, shuffleQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, pruneMissingSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, playlistDiffJSONSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, shuffleQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, lyricsExportSet, lyricsExportJSONSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1582,6 +1608,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-stats cannot be combined with other modes\n")
 		case lyricsOffsetSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset cannot be combined with other modes\n")
+		case lyricsExportSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export cannot be combined with other modes\n")
+		case lyricsExportJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export-json cannot be combined with other modes\n")
 		case clearLyricsOffsetsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
 		case clearLyricsCacheSet:
@@ -1642,7 +1672,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -3598,6 +3628,102 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stder
 	}
 	_, _ = fmt.Fprintf(stderr, "music-tui: no track with path: %s\n", path)
 	return 1
+}
+
+// formatLyricsTimestamp renders a lyric timestamp as MM:SS.CC (centiseconds),
+// the standard LRC tag precision.  Negative durations clamp to zero.
+func formatLyricsTimestamp(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	cs := int64(d/(10*time.Millisecond)) % 100
+	secs := int64(d/time.Second) % 60
+	mins := int64(d / time.Minute)
+	return fmt.Sprintf("%02d:%02d.%02d", mins, secs, cs)
+}
+
+// lyricsExportJSON is the object printed by --lyrics-export-json.
+type lyricsExportJSON struct {
+	ID     string             `json:"id"`
+	Title  string             `json:"title"`
+	Artist string             `json:"artist"`
+	Path   string             `json:"path"`
+	Synced bool               `json:"synced"`
+	Lines  []lyricsExportLine `json:"lines"`
+}
+
+// lyricsExportLine is one lyric line in --lyrics-export-json.
+type lyricsExportLine struct {
+	TimeMS int64  `json:"time_ms"`
+	Text   string `json:"text"`
+}
+
+// loadLocalLyricsForCLI resolves a library track by path and loads its local
+// lyrics (files next to the audio file, then embedded USLT) without touching
+// the online cache or network.  ok is false when the track is unknown or the
+// local lyrics file failed to parse (already reported on stderr).
+func loadLocalLyricsForCLI(st *store.Store, path string, stderr io.Writer) (library.Track, []lyrics.Line, bool) {
+	t, ok := lookupTrackByPath(st, path, stderr)
+	if !ok {
+		return library.Track{}, nil, false
+	}
+	lines, err := (lyrics.LocalLRCProvider{}).Fetch(context.Background(), t)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load lyrics: %v\n", err)
+		return library.Track{}, nil, false
+	}
+	return t, lines, true
+}
+
+// lyricsAreSynced reports whether any lyric line carries a positive timestamp
+// (the same rule the TUI uses to choose highlighted vs plain rendering).
+func lyricsAreSynced(lines []lyrics.Line) bool {
+	for i := range lines {
+		if lines[i].Time > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// runLyricsExport prints the local lyrics for the track at path as text
+// ("[MM:SS.CC] text" per synced line, or plain lines) followed by "<N> lines",
+// or as a single JSON object when asJSON is set.
+func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr io.Writer) int {
+	t, lines, ok := loadLocalLyricsForCLI(st, path, stderr)
+	if !ok {
+		return 1
+	}
+	synced := lyricsAreSynced(lines)
+	if asJSON {
+		res := lyricsExportJSON{
+			ID:     t.ID,
+			Title:  t.DisplayTitle(),
+			Artist: cliTrackArtist(&t),
+			Path:   t.Path,
+			Synced: synced,
+			Lines:  make([]lyricsExportLine, 0, len(lines)),
+		}
+		for i := range lines {
+			res.Lines = append(res.Lines, lyricsExportLine{TimeMS: lines[i].Time.Milliseconds(), Text: lines[i].Text})
+		}
+		data, err := json.MarshalIndent(res, "", "  ")
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export lyrics: %v\n", err)
+			return 1
+		}
+		_, _ = stdout.Write(append(data, '\n'))
+		return 0
+	}
+	for i := range lines {
+		if synced {
+			_, _ = fmt.Fprintf(stdout, "[%s] %s\n", formatLyricsTimestamp(lines[i].Time), lines[i].Text)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "%s\n", lines[i].Text)
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "%d lines\n", len(lines))
+	return 0
 }
 
 // runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how

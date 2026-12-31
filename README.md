@@ -627,6 +627,7 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒） |
+| `--lyrics-export <路径>` / `--lyrics-export-json <路径>` | 导出曲目的本地歌词（同目录 `.lrc` / `Lyrics/` / `lyrics/` / `.srt` / 内嵌 USLT；同步歌词带 `[MM:SS.CC]` 前缀，末尾 `<N> lines` / JSON 对象），只读 |
 | `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
