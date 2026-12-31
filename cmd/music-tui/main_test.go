@@ -1519,7 +1519,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty history.
-	if code := runHistory(st, "", &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 history entries\n" {
@@ -1534,7 +1534,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistory(st, "", &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t" + t1.Add(time.Hour).Format(time.RFC3339) + "\n" +
@@ -1546,7 +1546,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	// Export to M3U in the same (newest-first) order.
 	path := filepath.Join(t.TempDir(), "h.m3u")
 	out.Reset()
-	if code := runHistory(st, path, &out, &errOut); code != 0 {
+	if code := runHistory(st, path, "", &out, &errOut); code != 0 {
 		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1563,7 +1563,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	empty := openTestStore(t)
 	emptyPath := filepath.Join(t.TempDir(), "empty.m3u")
 	out.Reset()
-	if code := runHistory(empty, emptyPath, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runHistory(empty, emptyPath, "", &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty export code=%d out=%q", code, out.String())
 	}
 }
@@ -1571,7 +1571,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runTopPlayed(st, "", &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+	if code := runTopPlayed(st, "", "", &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1586,7 +1586,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runTopPlayed(st, "", &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, "", "", &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t5\nComp Artist\tGamma\t/m/c.mp3\t2\n2 tracks\n"
@@ -1595,7 +1595,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "t.m3u")
 	out.Reset()
-	if code := runTopPlayed(st, path, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
+	if code := runTopPlayed(st, path, "", &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
 		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	paths, err := library.ParseM3U(path)
@@ -2829,10 +2829,156 @@ func TestParseArgsHistoryJSON(t *testing.T) {
 	}
 }
 
+func TestParseArgsHistoryTopSort(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--history", "--sort-by-field", "title"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.history || cli.historySortField != "title" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--top-played-json", "--sort-by-field", "year", "--sort-by-field", "duration"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.topPlayedJSON || cli.historySortField != "duration" {
+		t.Fatalf("repeat cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--sort-by-field <field>") {
+		t.Fatalf("help missing --sort-by-field: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--history", "--sort-by-field", "genre"},
+		{"--history", "--sort-by-field", ""},
+		{"--sort-by-field", "title"},
+		{"--sort-by-field", "title", "--stats"},
+		{"--sort-playlist", "Road", "--sort-by", "title", "--sort-by-field", "title"},
+		{"--history", "--top-played", "--sort-by-field", "title"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunHistoryTopSort(t *testing.T) {
+	st := openTestStore(t)
+	// 5 seed tracks with distinct titles/artists/albums/formats/years/durations.
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Beta", Artist: "Zed", Album: "Two", Year: "2001", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/m/b.mp3", Title: "Alpha", Artist: "Amy", Album: "One", Year: "1999", Duration: 1 * time.Minute},
+		{ID: "c", Path: "/m/c.flac", Title: "Gamma", Artist: "Amy", Album: "", Year: "", Duration: 2 * time.Minute},
+		{ID: "d", Path: "/m/d.wav", Title: "Delta", Artist: "X", Album: "Zed", Year: "2005", Duration: 4 * time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, id := range []string{"a", "b", "c", "d"} {
+		if err := st.RecordPlayAt(id, base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	lines := func(t *testing.T, run func()) []string {
+		t.Helper()
+		out.Reset()
+		run()
+		ls := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+		return ls
+	}
+	// Title: Alpha(b), Beta(a), Delta(d), Gamma(c).
+	ls := lines(t, func() { _ = runHistory(st, "", "title", &out, &errOut) })
+	if len(ls) != 5 || !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") || ls[4] != "4 history entries" {
+		t.Fatalf("title order = %q", ls)
+	}
+	// Artist: X (d, a — stable keeps d newer) then Amy (c, b — c newer) then Zed? Zed==X? a has artist Zed, d has X, so order: Amy(c,b), X(d), Zed(a).
+	ls = lines(t, func() { _ = runHistory(st, "", "artist", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
+		t.Fatalf("artist order = %q", ls)
+	}
+	// Duration: b(1), c(2), a(3), d(4).
+	ls = lines(t, func() { _ = runHistory(st, "", "duration", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tGamma\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
+		t.Fatalf("duration order = %q", ls)
+	}
+	// Year: empty c last, then 1999(b), 2001(a), 2005(d).
+	ls = lines(t, func() { _ = runHistory(st, "", "year", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
+		t.Fatalf("year order = %q", ls)
+	}
+	// Format: FLAC(c) < MP3(a,b) < WAV(d) byte order; stable within MP3 keeps a newer than b.
+	ls = lines(t, func() { _ = runHistory(st, "", "format", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[3], "\tDelta\t") {
+		t.Fatalf("format order = %q", ls)
+	}
+	// Album: empty(c) first, One(b), Two(a), Zed(d).
+	ls = lines(t, func() { _ = runHistory(st, "", "album", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
+		t.Fatalf("album order = %q", ls)
+	}
+	// JSON uses the same order as text.
+	out.Reset()
+	if code := runHistoryJSON(st, "title", &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d", code)
+	}
+	var hv []historyJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &hv); err != nil {
+		t.Fatal(err)
+	}
+	for i, title := range []string{"Alpha", "Beta", "Delta", "Gamma"} {
+		if hv[i].Title != title {
+			t.Fatalf("json[%d].Title = %q, want %s", i, hv[i].Title, title)
+		}
+	}
+	// Export with sort writes the same sorted order.
+	path := filepath.Join(t.TempDir(), "h.m3u")
+	ls = lines(t, func() { _ = runHistory(st, path, "title", &out, &errOut) })
+	if len(ls) != 1 || !strings.HasPrefix(ls[0], "Exported 4 tracks to ") {
+		t.Fatalf("export summary = %q", ls)
+	}
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPaths := []string{"/m/b.mp3", "/m/a.mp3", "/m/d.wav", "/m/c.flac"}
+	if strings.Join(paths, "|") != strings.Join(wantPaths, "|") {
+		t.Fatalf("exported = %v, want %v", paths, wantPaths)
+	}
+	// Default order unchanged when sortField is empty.
+	ls = lines(t, func() { _ = runHistory(st, "", "", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
+		t.Fatalf("default order = %q", ls)
+	}
+	// Top played: equal counts keep default order under artist sort when artist ties.
+	for i := 0; i < 3; i++ {
+		if err := st.RecordPlay("a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ls = lines(t, func() { _ = runTopPlayed(st, "", "title", &out, &errOut) })
+	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
+		t.Fatalf("top title order = %q", ls)
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, "artist", &out, &errOut); code != 0 {
+		t.Fatalf("top json code=%d", code)
+	}
+	var tv []topPlayedJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &tv); err != nil {
+		t.Fatal(err)
+	}
+	// All play counts: a=4, b=c=d=1. Artist order: Amy (c newer than b), X (d), Zed (a) → c, b, d, a.
+	gotIDs := []string{tv[0].ID, tv[1].ID, tv[2].ID, tv[3].ID}
+	if strings.Join(gotIDs, ",") != "c,b,d,a" {
+		t.Fatalf("top artist order = %v", gotIDs)
+	}
+}
+
 func TestRunHistoryJSON(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runHistoryJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runHistoryJSON(st, "", &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	t1 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -2847,7 +2993,7 @@ func TestRunHistoryJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistoryJSON(st, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []historyJSONEntry
@@ -2877,7 +3023,7 @@ func TestRunHistoryJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistoryJSON(st, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
@@ -2891,7 +3037,7 @@ func TestRunHistoryJSON(t *testing.T) {
 func TestRunTopPlayedJSON(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runTopPlayedJSON(st, "", &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -2906,7 +3052,7 @@ func TestRunTopPlayedJSON(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []topPlayedJSONEntry
@@ -2934,7 +3080,7 @@ func TestRunTopPlayedJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	got = nil
@@ -3170,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
