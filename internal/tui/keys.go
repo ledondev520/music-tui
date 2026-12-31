@@ -90,6 +90,9 @@ func (a *App) closeOverlay() {
 		a.ovlScrollRow = 0
 		return
 	}
+	if a.activeOvl == overlayInfo {
+		a.infoOverlayTrackID = ""
+	}
 	switch a.activeOvl {
 	case overlayRecent:
 		// The overlay sort is a transient view; reopen in the default
@@ -166,6 +169,19 @@ func (a *App) likeTarget() *library.Track {
 // the selected group's first track), falling back to the playing track only
 // when the view has no selected track.
 func (a *App) infoTarget() *library.Track {
+	if a.infoOverlayTrackID != "" {
+		if t := a.trackByID(a.infoOverlayTrackID); t != nil {
+			return t
+		}
+	}
+	switch a.activeOvl {
+	case overlayQueue:
+		return a.queueCursorTrack()
+	case overlayRecent:
+		return a.recentCursorTrack()
+	case overlayTopPlayed:
+		return a.topPlayedCursorTrack()
+	}
 	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
 		groups := a.activeGroups()
 		if a.groupCursor >= 0 && a.groupCursor < len(groups) {
@@ -349,13 +365,24 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.openSettings()
 		return nil, true
 	case actionTrackInfo:
+		// Resolve the target against the current view/overlay before switching
+		// activeOvl so overlay-scoped targets (queue/recent/top-played) are
+		// still visible; layer overlays do not open info for missing entries.
+		target := a.infoTarget()
+		if a.activeOvl == overlayQueue || a.activeOvl == overlayRecent || a.activeOvl == overlayTopPlayed {
+			if target == nil {
+				return nil, true
+			}
+		}
 		a.activeOvl = overlayInfo
 		a.ovlScrollRow = 0
 		a.infoStats = store.PlayStat{}
 		a.infoStatsTrackID = ""
-		if t := a.infoTarget(); t != nil {
-			a.infoStatsTrackID = t.ID
-			return a.cmdLoadTrackStats(t.ID), true
+		a.infoOverlayTrackID = ""
+		if target != nil {
+			a.infoStatsTrackID = target.ID
+			a.infoOverlayTrackID = target.ID
+			return a.cmdLoadTrackStats(target.ID), true
 		}
 		return nil, true
 	case actionSearch:

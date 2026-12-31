@@ -252,6 +252,9 @@ type OverlayState struct {
 	// is currently showing; infoStatsTrackID guards against stale async loads.
 	infoStats        store.PlayStat
 	infoStatsTrackID string
+	// infoOverlayTrackID captures the track the info overlay was opened for
+	// so the rendered fields stay stable while the underlying cursor moves.
+	infoOverlayTrackID string
 
 	// addingTracks is true while the inline "add tracks" search panel is open.
 	addingTracks bool

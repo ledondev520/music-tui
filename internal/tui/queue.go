@@ -141,6 +141,16 @@ func (a *App) queueIDAt(pos int) string {
 	return a.ids[idx]
 }
 
+// queueCursorTrack returns the queue-overlay cursor entry's track when it
+// still exists in the library, or nil.
+func (a *App) queueCursorTrack() *library.Track {
+	id := a.queueIDAt(a.cursor)
+	if id == "" {
+		return nil
+	}
+	return a.findTrackByID(id)
+}
+
 // queueFilterVisible reports whether a queue overlay filter is active.
 func (a *App) queueFilterVisible() bool {
 	return a.qQuery != ""
