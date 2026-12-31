@@ -215,6 +215,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.dedupeAllPlaylists {
+		code := runDedupeAllPlaylists(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.exportAllPlaylists {
 		code := runExportAllPlaylists(st, cli.exportDir, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -503,6 +508,7 @@ type cliArgs struct {
 	exportBackup       string   // write a consistent database snapshot to this path
 	importBackup       string   // replace the database with this backup file
 	dedupePlaylist     string   // playlist name to deduplicate
+	dedupeAllPlaylists bool     // deduplicate every playlist and exit
 	getSetting         string   // setting key to print
 	setSettings        []string // key=value pairs to write
 	saveQueuePlaylist  string   // playlist name for saving the persisted queue
@@ -574,6 +580,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportBackup := fs.String("export-backup", "", "write a consistent database snapshot to a path and exit")
 	importBackup := fs.String("import-backup", "", "replace the database with a backup file and exit")
 	dedupePlaylist := fs.String("dedupe-playlist", "", "remove duplicate tracks from the named playlist and exit")
+	dedupeAllPlaylists := fs.Bool("dedupe-all-playlists", false, "remove duplicate tracks from every playlist and exit")
 	getSetting := fs.String("get-setting", "", "print the value of a setting and exit")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
 	createPlaylist := fs.String("create-playlist", "", "create an empty playlist and exit")
@@ -623,6 +630,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --export-dir <dir>             output directory for --export-all-playlists\n" +
 			"    --import-all-playlists <dir>   import every M3U file in a directory as playlists and exit\n" +
 			"    --dedupe-playlist <name>       remove duplicate tracks from the named playlist and exit\n" +
+			"    --dedupe-all-playlists         remove duplicate tracks from every playlist and exit\n" +
 			"    --create-playlist <name>       create an empty playlist and exit\n" +
 			"    --save-queue-playlist <name>   save the persisted queue as a new playlist and exit\n" +
 			"  Play queue:\n" +
@@ -809,6 +817,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		}
 	}
 	dedupePlaylistSet := flagProvided(fs, "dedupe-playlist")
+	dedupeAllPlaylistsSet := flagProvided(fs, "dedupe-all-playlists")
 	if dedupePlaylistSet && strings.TrimSpace(*dedupePlaylist) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-playlist requires a playlist name\n")
 		return cliArgs{code: 2}
@@ -937,7 +946,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1034,6 +1043,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-backup cannot be combined with other modes\n")
 		case dedupePlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-playlist cannot be combined with other modes\n")
+		case dedupeAllPlaylistsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-all-playlists cannot be combined with other modes\n")
 		case getSettingSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --get-setting cannot be combined with other modes\n")
 		case setSettingsSet:
@@ -1056,7 +1067,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1448,6 +1459,77 @@ func runDedupePlaylist(st *store.Store, name string, stdout, stderr io.Writer) i
 		}
 	}
 	_, _ = fmt.Fprintf(stdout, "Deduplicated %s: removed %d tracks\n", display, removed)
+	return 0
+}
+
+// dedupePlaylistTracks computes the deduplicated track-ID order for one
+// playlist using the shared identity (lower-case artist, album, title, keeping
+// the highest-quality copy and the first occurrence on ties).  It returns the
+// kept IDs in their original relative order and the number of removed tracks.
+func dedupePlaylistTracks(tracks []library.Track) (ids []string, removed int) {
+	type dedupeSlot struct {
+		pos     int
+		quality int
+	}
+	kept := make(map[string]dedupeSlot, len(tracks))
+	for i := range tracks {
+		key := strings.ToLower(tracks[i].DisplayArtist()) + "\x00" +
+			strings.ToLower(tracks[i].Album) + "\x00" +
+			strings.ToLower(tracks[i].DisplayTitle())
+		q := library.QualityOf(tracks[i].Format())
+		slot, ok := kept[key]
+		if !ok {
+			kept[key] = dedupeSlot{pos: i, quality: q}
+			continue
+		}
+		if q > slot.quality {
+			kept[key] = dedupeSlot{pos: i, quality: q}
+		}
+	}
+	keepPos := make(map[int]bool, len(kept))
+	for _, slot := range kept {
+		keepPos[slot.pos] = true
+	}
+	ids = make([]string, 0, len(kept))
+	for i := range tracks {
+		if keepPos[i] {
+			ids = append(ids, tracks[i].ID)
+		}
+	}
+	return ids, len(tracks) - len(ids)
+}
+
+// runDedupeAllPlaylists removes duplicate songs from every playlist (Favorites
+// first, in list order), printing one summary line per playlist followed by a
+// grand total.
+func runDedupeAllPlaylists(st *store.Store, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: dedupe all playlists: %v\n", err)
+		return 1
+	}
+	totalRemoved := 0
+	for _, pl := range pls {
+		display := pl.Name
+		if pl.ID == store.FavoritesPlaylistID {
+			display = "Favorites"
+		}
+		tracks, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: dedupe all playlists: %v\n", err)
+			return 1
+		}
+		ids, removed := dedupePlaylistTracks(tracks)
+		if removed > 0 {
+			if err := st.RewritePlaylistTracks(pl.ID, ids); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: dedupe all playlists: %v\n", err)
+				return 1
+			}
+		}
+		totalRemoved += removed
+		_, _ = fmt.Fprintf(stdout, "Deduplicated %s: removed %d tracks\n", display, removed)
+	}
+	_, _ = fmt.Fprintf(stdout, "Deduplicated %d playlists: removed %d tracks\n", len(pls), totalRemoved)
 	return 0
 }
 
