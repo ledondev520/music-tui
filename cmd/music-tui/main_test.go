@@ -3204,3 +3204,101 @@ func TestRunShufflePlaylist(t *testing.T) {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestParseArgsQueueMutations(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--queue-remove", "/m/a.mp3", "--queue-remove", "/m/b.mp3"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || len(cli.queueRemove) != 2 || cli.queueRemove[0] != "/m/a.mp3" || cli.queueRemove[1] != "/m/b.mp3" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	cli = parseArgsFull([]string{"--queue-prune"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.queuePrune {
+		t.Fatalf("prune cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--queue-remove", "--queue-prune"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %s: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--queue-remove", ""},
+		{"--queue-remove", "/m/a.mp3", "--clear-queue"},
+		{"--queue-remove", "/m/a.mp3", "--queue", "/m/b.mp3"},
+		{"--queue-prune", "--queue-tracks"},
+		{"--queue-prune", "--stats"},
+		{"--queue-prune", "--queue-remove", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunQueueRemoveAndPrune(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Empty queue: nothing to remove, queue_ids stays absent.
+	if code := runQueueRemove(st, []string{"/m/a.mp3"}, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from the queue\n" {
+		t.Fatalf("empty remove code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "" {
+		t.Fatalf("queue_ids changed on no-op: %q", raw)
+	}
+	// Queue a, b, a (duplicate) and remove by path.
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","b","a"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueRemove(st, []string{"/m/a.mp3", "/m/unknown.mp3", "/m/c.mp3"}, &out, &errOut); code != 0 {
+		t.Fatalf("remove code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Removed 2 tracks from the queue\n" {
+		t.Fatalf("remove out=%q", out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b"]` {
+		t.Fatalf("queue_ids = %q, want [\"b\"]", raw)
+	}
+	// Remove the last entry: saved as [] not null.
+	if err := st.SetSetting(store.KeyQueueIDs, `["b"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueRemove(st, []string{"/m/b.mp3"}, &out, &errOut); code != 0 {
+		t.Fatalf("remove last code=%d stderr=%q", code, errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
+		t.Fatalf("queue_ids after removing last = %q, want []", raw)
+	}
+	// Prune dangling IDs keeps order of the rest.
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","ghost","b","ghost2"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 2 missing tracks from the queue\n" {
+		t.Fatalf("prune code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","b"]` {
+		t.Fatalf("queue_ids after prune = %q", raw)
+	}
+	// Prune with nothing missing reports 0 and leaves the setting untouched.
+	out.Reset()
+	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
+		t.Fatalf("prune noop code=%d out=%q", code, out.String())
+	}
+	// Empty queue stays empty.
+	if err := st.SetSetting(store.KeyQueueIDs, `[]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
+		t.Fatalf("prune empty code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
+		t.Fatalf("queue_ids after empty prune = %q", raw)
+	}
+}
