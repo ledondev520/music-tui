@@ -457,3 +457,19 @@ func TestLoadUSLT_EmptyLyrics(t *testing.T) {
 		t.Errorf("expected nil for whitespace-only lyrics, got %v", lines)
 	}
 }
+
+func TestPlainTextToLines(t *testing.T) {
+	lines := PlainTextToLines("  first line \r\n\r\n\tsecond line\n\nthird\n")
+	if len(lines) != 3 {
+		t.Fatalf("lines = %+v, want 3", lines)
+	}
+	want := []string{"first line", "second line", "third"}
+	for i, w := range want {
+		if lines[i].Text != w || lines[i].Time != 0 {
+			t.Fatalf("line %d = %+v, want text %q at Time 0", i, lines[i], w)
+		}
+	}
+	if got := PlainTextToLines("\n\n  \n"); len(got) != 0 {
+		t.Fatalf("blank input = %+v, want none", got)
+	}
+}

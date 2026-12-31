@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -4819,6 +4820,51 @@ func TestRunCheckDB(t *testing.T) {
 	raw, err := json.Marshal(corrupt)
 	if err != nil || !strings.Contains(string(raw), `"ok":false`) || !strings.Contains(string(raw), `"page 1: bad"`) {
 		t.Fatalf("corrupt JSON = %s err=%v", raw, err)
+	}
+}
+
+func TestReadmeCommandLineFlagsMatchHelp(t *testing.T) {
+	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatalf("read README.md: %v", err)
+	}
+	text := string(readme)
+	start := strings.Index(text, "## 命令行 / Command Line")
+	if start < 0 {
+		t.Fatal("README missing Command Line section")
+	}
+	rest := text[start+len("## 命令行 / Command Line"):]
+	end := strings.Index(rest, "\n## ")
+	if end < 0 {
+		end = len(rest)
+	}
+	section := rest[:end]
+
+	var out, errOut bytes.Buffer
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	helpFlags := map[string]bool{}
+	flagRe := regexp.MustCompile(`--[a-z0-9-]+`)
+	for _, f := range flagRe.FindAllString(out.String(), -1) {
+		helpFlags[f] = true
+	}
+	// Collect every flag that appears inside a backtick code span in the
+	// section: paired options such as --against-playlist share one span with
+	// their primary flag.
+	readmeFlags := map[string]bool{}
+	for _, span := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(section, -1) {
+		for _, f := range flagRe.FindAllString(span[1], -1) {
+			readmeFlags[f] = true
+		}
+	}
+	for f := range helpFlags {
+		if !readmeFlags[f] {
+			t.Errorf("--help lists %s but the README Command Line section does not", f)
+		}
+	}
+	for f := range readmeFlags {
+		if !helpFlags[f] {
+			t.Errorf("README Command Line section lists %s but --help does not", f)
+		}
 	}
 }
 

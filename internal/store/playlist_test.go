@@ -1609,3 +1609,23 @@ func TestCreateUniquePlaylist(t *testing.T) {
 		t.Fatal("reserved favorites name accepted")
 	}
 }
+
+func TestStoreGetPlaylistByNameCaseSensitive(t *testing.T) {
+	st := openTestStore(t)
+	if _, err := st.CreatePlaylist("Road Trip"); err != nil {
+		t.Fatal(err)
+	}
+	pl, err := st.GetPlaylistByName("Road Trip")
+	if err != nil {
+		t.Fatalf("GetPlaylistByName: %v", err)
+	}
+	if pl.Name != "Road Trip" {
+		t.Fatalf("name = %q", pl.Name)
+	}
+	if _, err := st.GetPlaylistByName("road trip"); err == nil {
+		t.Fatal("case-mismatched lookup succeeded, want error")
+	}
+	if _, err := st.GetPlaylistByName("Missing"); err == nil {
+		t.Fatal("missing lookup succeeded, want error")
+	}
+}

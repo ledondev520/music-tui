@@ -68,3 +68,35 @@ func TestTokenizeSearchLibrary(t *testing.T) {
 		t.Fatal("blank query should yield nil tokens")
 	}
 }
+
+func TestContainsFoldAndTrackMatchesQuery(t *testing.T) {
+	if !ContainsFold("Hello World", "world") || ContainsFold("Hello World", "planet") {
+		t.Fatal("ContainsFold ASCII match failed")
+	}
+	if !ContainsFold("Übermensch", "über") || ContainsFold("Übermensch", "uber") {
+		t.Fatal("ContainsFold non-ASCII match failed")
+	}
+	tr := Track{Title: "Blue in Green", Artist: "Miles Davis", AlbumArtist: "Miles Davis", Album: "Kind of Blue", Genre: "Jazz", Year: "1959", Path: "/m/a.flac"}
+	cases := []struct {
+		field SearchField
+		q     string
+		want  bool
+	}{
+		{SearchFieldArtist, "miles", true},
+		{SearchFieldArtist, "coltrane", false},
+		{SearchFieldAlbum, "kind of blue", true},
+		{SearchFieldTitle, "green", true},
+		{SearchFieldFormat, "flac", true},
+		{SearchFieldGenre, "jazz", true},
+		{SearchFieldYear, "1959", true},
+		{SearchFieldYear, "1960", false},
+		{SearchFieldAny, "miles", true},
+		{SearchFieldAny, "nothinghere", false},
+		{SearchFieldTitle, "", true},
+	}
+	for _, c := range cases {
+		if got := TrackMatchesQuery(tr, c.field, c.q); got != c.want {
+			t.Errorf("TrackMatchesQuery(field=%v q=%q) = %v, want %v", c.field, c.q, got, c.want)
+		}
+	}
+}

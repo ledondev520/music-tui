@@ -144,3 +144,9 @@ func TestKeymapHelpKeyMap(t *testing.T) {
 		t.Fatalf("FullHelp returned %d sections, want 5", got)
 	}
 }
+
+func TestValidateKeyRegistryExported(t *testing.T) {
+	if err := ValidateKeyRegistry(); err != nil {
+		t.Fatalf("ValidateKeyRegistry() = %v, want nil", err)
+	}
+}
