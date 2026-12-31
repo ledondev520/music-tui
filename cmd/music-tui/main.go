@@ -246,6 +246,21 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listSettings {
+		code := runListSettings(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listSettingsJSON {
+		code := runListSettingsJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if len(cli.unsetSettings) > 0 {
+		code := runUnsetSettings(st, cli.unsetSettings, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.saveQueuePlaylist != "" {
 		code := runSaveQueuePlaylist(st, cli.saveQueuePlaylist, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -526,6 +541,9 @@ type cliArgs struct {
 	dedupePlaylist     string   // playlist name to deduplicate
 	dedupeAllPlaylists bool     // deduplicate every playlist and exit
 	getSetting         string   // setting key to print
+	listSettings       bool     // print all settings as key<TAB>value lines and exit
+	listSettingsJSON   bool     // print all settings as a JSON object and exit
+	unsetSettings      []string // setting keys to delete
 	setSettings        []string // key=value pairs to write
 	saveQueuePlaylist  string   // playlist name for saving the persisted queue
 	createPlaylist     string   // name of a new empty playlist to create
@@ -603,6 +621,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	dedupePlaylist := fs.String("dedupe-playlist", "", "remove duplicate tracks from the named playlist and exit")
 	dedupeAllPlaylists := fs.Bool("dedupe-all-playlists", false, "remove duplicate tracks from every playlist and exit")
 	getSetting := fs.String("get-setting", "", "print the value of a setting and exit")
+	listSettings := fs.Bool("list-settings", false, "print all settings as key<TAB>value lines and exit")
+	listSettingsJSON := fs.Bool("list-settings-json", false, "print all settings as a JSON object and exit")
+	var unsetSettings stringListFlag
+	fs.Var(&unsetSettings, "unset-setting", "delete a setting key and exit (repeatable)")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
 	createPlaylist := fs.String("create-playlist", "", "create an empty playlist and exit")
 	var setSettings stringListFlag
@@ -684,6 +706,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
 			"    --get-setting <key>            print the value of a setting and exit\n" +
 			"    --set-setting <key>=<val>      write a setting and exit (repeatable)\n" +
+			"    --list-settings                print all settings as key<TAB>value lines and exit\n" +
+			"    --list-settings-json           print all settings as a JSON object and exit\n" +
+			"    --unset-setting <key>          delete a setting and exit (repeatable)\n" +
 			"    --export-backup <path>         write a consistent database snapshot to a path and exit\n" +
 			"    --import-backup <path>         replace the database with a backup file and exit\n"
 		_, _ = io.WriteString(out, usage)
@@ -849,10 +874,25 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	getSettingSet := flagProvided(fs, "get-setting")
+	listSettingsSet := flagProvided(fs, "list-settings")
+	listSettingsJSONSet := flagProvided(fs, "list-settings-json")
+	unsetSettingsSet := flagProvided(fs, "unset-setting")
 	setSettingsSet := flagProvided(fs, "set-setting")
 	if getSettingSet && strings.TrimSpace(*getSetting) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --get-setting requires a key\n")
 		return cliArgs{code: 2}
+	}
+	if unsetSettingsSet {
+		if len(unsetSettings) == 0 {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting requires a key\n")
+			return cliArgs{code: 2}
+		}
+		for _, key := range unsetSettings {
+			if strings.TrimSpace(key) == "" {
+				_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting requires a non-empty key\n")
+				return cliArgs{code: 2}
+			}
+		}
 	}
 	if setSettingsSet {
 		if len(setSettings) == 0 {
@@ -997,7 +1037,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1102,6 +1142,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-all-playlists cannot be combined with other modes\n")
 		case getSettingSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --get-setting cannot be combined with other modes\n")
+		case listSettingsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings cannot be combined with other modes\n")
+		case listSettingsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings-json cannot be combined with other modes\n")
+		case unsetSettingsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting cannot be combined with other modes\n")
 		case setSettingsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting cannot be combined with other modes\n")
 		case saveQueuePlaylistSet:
@@ -1122,7 +1168,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1910,6 +1956,52 @@ func runSetSettings(st *store.Store, pairs []string, stdout, stderr io.Writer) i
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Set %d settings\n", len(merged))
+	return 0
+}
+
+// runListSettings prints every setting as "key<TAB>value" lines sorted by key.
+func runListSettings(st *store.Store, stdout, stderr io.Writer) int {
+	all, err := st.AllSettings()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
+		return 1
+	}
+	keys := make([]string, 0, len(all))
+	for k := range all {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\n", k, all[k])
+	}
+	return 0
+}
+
+// runListSettingsJSON prints every setting as a JSON object ({} when empty).
+func runListSettingsJSON(st *store.Store, stdout, stderr io.Writer) int {
+	all, err := st.AllSettings()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
+		return 1
+	}
+	data, err := json.MarshalIndent(all, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runUnsetSettings deletes the listed setting keys and prints how many rows
+// were removed.  Unknown and duplicate keys do not count.
+func runUnsetSettings(st *store.Store, keys []string, stdout, stderr io.Writer) int {
+	n, err := st.DeleteSettings(keys...)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: unset setting: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d settings\n", n)
 	return 0
 }
 

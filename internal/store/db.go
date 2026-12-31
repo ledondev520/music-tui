@@ -406,6 +406,76 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
+// AllSettings returns every key/value pair in the settings table.  The map is
+// empty when no settings exist.
+func (s *Store) AllSettings() (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT key, value FROM settings ORDER BY key`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[string]string)
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeleteSettings deletes the given setting keys in one transaction and
+// returns how many rows were removed.  Blank keys and duplicate keys are
+// ignored; unknown keys do not count.
+func (s *Store) DeleteSettings(keys ...string) (int, error) {
+	seen := make(map[string]struct{}, len(keys))
+	clean := make([]string, 0, len(keys))
+	for _, k := range keys {
+		k = strings.TrimSpace(k)
+		if k == "" {
+			continue
+		}
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		clean = append(clean, k)
+	}
+	if len(clean) == 0 {
+		return 0, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	stmt, err := tx.Prepare(`DELETE FROM settings WHERE key = ?`)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = stmt.Close() }()
+	removed := 0
+	for _, k := range clean {
+		res, err := stmt.Exec(k)
+		if err != nil {
+			return 0, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += int(n)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
 // ClearSettingsWithPrefix deletes every setting whose key starts with prefix
 // and returns the number of deleted rows.  LIKE wildcards in prefix are
 // escaped so characters such as "_" match literally.

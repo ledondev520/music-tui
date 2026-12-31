@@ -3666,3 +3666,97 @@ func TestRunPlaylistDiff(t *testing.T) {
 		t.Fatalf("missing target code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestParseArgsSettingsListUnset(t *testing.T) {
+	for _, tc := range []struct {
+		flag string
+		get  func(cliArgs) bool
+	}{
+		{"--list-settings", func(c cliArgs) bool { return c.listSettings }},
+		{"--list-settings-json", func(c cliArgs) bool { return c.listSettingsJSON }},
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{tc.flag}, &out, &errOut)
+		if !cli.run || cli.code != 0 || !tc.get(cli) {
+			t.Fatalf("%s: cli = %+v", tc.flag, cli)
+		}
+		out.Reset()
+		_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+		if !strings.Contains(out.String(), tc.flag) {
+			t.Fatalf("help missing %s", tc.flag)
+		}
+	}
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--unset-setting", "a", "--unset-setting", "b"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || len(cli.unsetSettings) != 2 || cli.unsetSettings[0] != "a" || cli.unsetSettings[1] != "b" {
+		t.Fatalf("unset cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--unset-setting") {
+		t.Fatalf("help missing --unset-setting")
+	}
+	for _, args := range [][]string{
+		{"--unset-setting", ""},
+		{"--unset-setting", "   "},
+		{"--unset-setting", "a", "--set-setting", "b=1"},
+		{"--unset-setting", "a", "--list-settings"},
+		{"--list-settings", "--list-settings-json"},
+		{"--list-settings-json", "--get-setting", "a"},
+		{"--list-settings", "--stats"},
+		{"--list-settings-json", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListAndUnsetSettings(t *testing.T) {
+	st := openTestStore(t)
+	var out, errOut bytes.Buffer
+	// Empty settings: text prints nothing, JSON prints {}.
+	if code := runListSettings(st, &out, &errOut); code != 0 || out.Len() != 0 {
+		t.Fatalf("empty list code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runListSettingsJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("empty json code=%d out=%q", code, out.String())
+	}
+	if err := st.SetSettings(map[string]string{"volume": "0.8", "language": "zh", "sort_order": "title"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runListSettings(st, &out, &errOut); code != 0 {
+		t.Fatalf("list code=%d stderr=%q", code, errOut.String())
+	}
+	want := "language\tzh\nsort_order\ttitle\nvolume\t0.8\n"
+	if out.String() != want {
+		t.Fatalf("list out = %q, want %q", out.String(), want)
+	}
+	out.Reset()
+	if code := runListSettingsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got map[string]string
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 3 || got["volume"] != "0.8" || got["language"] != "zh" || got["sort_order"] != "title" {
+		t.Fatalf("json = %v", got)
+	}
+	// Unset with duplicates and a missing key.
+	out.Reset()
+	if code := runUnsetSettings(st, []string{"volume", "missing", "volume"}, &out, &errOut); code != 0 || out.String() != "Removed 1 settings\n" {
+		t.Fatalf("unset code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	remaining, err := st.AllSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining) != 2 || remaining["language"] != "zh" || remaining["sort_order"] != "title" {
+		t.Fatalf("after unset = %v", remaining)
+	}
+}

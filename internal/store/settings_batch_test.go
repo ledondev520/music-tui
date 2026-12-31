@@ -159,3 +159,44 @@ func TestVacuumIntoAndReplaceDatabase(t *testing.T) {
 		t.Fatalf("replaced tracks = %+v, %v", all, err)
 	}
 }
+
+func TestAllSettingsAndDeleteSettings(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "settings.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	got, err := st.AllSettings()
+	if err != nil || len(got) != 0 {
+		t.Fatalf("AllSettings on empty = (%v, %v), want empty map", got, err)
+	}
+	if err := st.SetSettings(map[string]string{"volume": "0.8", "language": "zh", "sort_order": "title"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.AllSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got["volume"] != "0.8" || got["language"] != "zh" || got["sort_order"] != "title" {
+		t.Fatalf("AllSettings = %v", got)
+	}
+	// Empty and blank input delete nothing.
+	if n, err := st.DeleteSettings(); err != nil || n != 0 {
+		t.Fatalf("DeleteSettings() = (%d, %v)", n, err)
+	}
+	if n, err := st.DeleteSettings("", "   "); err != nil || n != 0 {
+		t.Fatalf("DeleteSettings(blank) = (%d, %v)", n, err)
+	}
+	// Duplicates and unknown keys do not count; existing keys are removed.
+	n, err := st.DeleteSettings("volume", "missing", "volume", "", "language")
+	if err != nil || n != 2 {
+		t.Fatalf("DeleteSettings = (%d, %v), want (2, nil)", n, err)
+	}
+	got, err = st.AllSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got["sort_order"] != "title" {
+		t.Fatalf("after delete = %v, want only sort_order", got)
+	}
+}
