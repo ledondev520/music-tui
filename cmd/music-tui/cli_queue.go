@@ -1,0 +1,725 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+	"io"
+	"math/rand"
+	"path/filepath"
+	"strings"
+)
+
+// parseQueueIDs decodes the persisted play-queue JSON array.  Malformed or
+// empty values yield nil so the queue simply starts empty.
+func parseQueueIDs(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var ids []string
+	if err := json.Unmarshal([]byte(raw), &ids); err != nil {
+		return nil
+	}
+	out := ids[:0]
+	for _, id := range ids {
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// parseArgs parses command-line arguments. It returns run=false with an exit
+// code when the process should exit without starting the TUI (version, help
+// or an invalid option). On success musicDir is the optional positional
+// music directory argument (empty when absent).
+
+// runQueueTracks appends the library tracks matching paths to the persisted
+// play queue (skipping IDs already queued, keeping parameter order).  Any
+// unknown or unsupported path fails the whole command without writing.
+func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) int {
+	cleanPaths := make([]string, len(paths))
+	for i, p := range paths {
+		cleanPaths[i] = filepath.Clean(strings.TrimSpace(p))
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	ids := make([]string, 0, len(cleanPaths))
+	for i, p := range cleanPaths {
+		if p == "" || !library.IsSupportedAudio(p) {
+			_, _ = fmt.Fprintf(stderr, "music-tui: not an audio file: %s\n", paths[i])
+			return 1
+		}
+		id, ok := byPath[p]
+		if !ok {
+			_, _ = fmt.Fprintf(stderr, "music-tui: track not in library: %s\n", paths[i])
+			return 1
+		}
+		ids = append(ids, id)
+	}
+
+	added, err := appendQueueIDs(st, ids)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
+// appendQueueIDs appends ids to the persisted play queue in order, skipping
+// IDs already queued, and returns how many were added.
+
+// appendQueueIDs appends ids to the persisted play queue in order, skipping
+// IDs already queued, and returns how many were added.
+func appendQueueIDs(st *store.Store, ids []string) (int, error) {
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(ids))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	added := 0
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		existing = append(existing, id)
+		added++
+	}
+	if added > 0 {
+		encoded, err := json.Marshal(existing)
+		if err != nil {
+			return 0, fmt.Errorf("encode queue: %w", err)
+		}
+		if err := st.SetSetting(store.KeyQueueIDs, string(encoded)); err != nil {
+			return 0, fmt.Errorf("save queue: %w", err)
+		}
+	}
+	return added, nil
+}
+
+// runImportQueue appends the library tracks listed in the M3U file at path to
+// the persisted play queue, in file order.  Paths that do not match a library
+// track are skipped silently.
+
+// runImportQueue appends the library tracks listed in the M3U file at path to
+// the persisted play queue, in file order.  Paths that do not match a library
+// track are skipped silently.
+func runImportQueue(st *store.Store, path string, stdout, stderr io.Writer) int {
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	ids := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if id, ok := byPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			ids = append(ids, id)
+		}
+	}
+	added, err := appendQueueIDs(st, ids)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
+// matchLibraryTracks returns the library tracks matching query in library
+// order using the shared search semantics.
+
+// runSortQueue stably sorts the persisted queue's library-present entries by
+// field using the shared library sort semantics.  Missing entries keep their
+// original queue positions, matching the TUI queue.sort behaviour.
+func runSortQueue(st *store.Store, field string, dryRun bool, stdout, stderr io.Writer) int {
+	ids, byID, err := queueTrackEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sort queue: %v\n", err)
+		return 1
+	}
+	present := make([]library.Track, 0, len(ids))
+	slots := make([]int, 0, len(ids))
+	for i, id := range ids {
+		if tr, ok := byID[id]; ok {
+			present = append(present, tr)
+			slots = append(slots, i)
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would sort %d queued tracks\n", len(present))
+		return 0
+	}
+	if len(present) > 1 {
+		library.SortTracks(present, library.ParseSortOrder(field))
+		sorted := append([]string(nil), ids...)
+		for k, slot := range slots {
+			sorted[slot] = present[k].ID
+		}
+		if err := saveQueueIDs(st, sorted); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: sort queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Sorted %d queued tracks\n", len(present))
+	return 0
+}
+
+// runShufflePlaylist shuffles the named playlist's library tracks with the
+// same Fisher-Yates semantics as the TUI and prints a one-line summary.
+
+// runSaveQueuePlaylist saves the persisted play queue as a new playlist in
+// queue order; missing tracks are skipped and name collisions get a numeric
+// suffix. The queue itself is not modified.
+func runSaveQueuePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	pl, count, err := st.CreatePlaylistFromTrackIDs(name, ids)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Saved %d tracks to %s\n", count, pl.Name)
+	return 0
+}
+
+// runClearQueue clears the persisted play queue and prints how many entries
+// were removed.  History, stats and playlists are untouched.
+
+// runClearQueue clears the persisted play queue and prints how many entries
+// were removed.  History, stats and playlists are untouched.
+func runClearQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
+		return 1
+	}
+	n := len(parseQueueIDs(raw))
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d queued tracks\n", n)
+		return 0
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, "[]"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d queued tracks\n", n)
+	return 0
+}
+
+// saveQueueIDs persists ids as the JSON queue_ids setting, storing an empty
+// array rather than null when ids is empty.
+
+// saveQueueIDs persists ids as the JSON queue_ids setting, storing an empty
+// array rather than null when ids is empty.
+func saveQueueIDs(st *store.Store, ids []string) error {
+	if ids == nil {
+		ids = []string{}
+	}
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		return fmt.Errorf("encode queue: %w", err)
+	}
+	return st.SetSetting(store.KeyQueueIDs, string(encoded))
+}
+
+// runQueueRemove drops every queued entry whose track path matches one of
+// paths (cleaned comparison against the library).  Paths that match no library
+// track or are not queued are skipped silently.  The printed count is the
+// number of queue entries removed.
+
+// runQueueRemove drops every queued entry whose track path matches one of
+// paths (cleaned comparison against the library).  Paths that match no library
+// track or are not queued are skipped silently.  The printed count is the
+// number of queue entries removed.
+func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue remove: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	drop := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		if id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			drop[id] = struct{}{}
+		}
+	}
+	kept := make([]string, 0, len(ids))
+	removed := 0
+	for _, id := range ids {
+		if _, ok := drop[id]; ok {
+			removed++
+			continue
+		}
+		kept = append(kept, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d tracks from the queue\n", removed)
+		return 0
+	}
+	if removed > 0 {
+		if err := saveQueueIDs(st, kept); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d tracks from the queue\n", removed)
+	return 0
+}
+
+// runQueuePrune removes queued IDs that no longer exist in the library while
+// keeping the remaining entries in order.
+
+// runQueuePrune removes queued IDs that no longer exist in the library while
+// keeping the remaining entries in order.
+func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	ids, byID, err := queueTrackEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue prune: %v\n", err)
+		return 1
+	}
+	kept := make([]string, 0, len(ids))
+	removed := 0
+	for _, id := range ids {
+		if _, ok := byID[id]; !ok {
+			removed++
+			continue
+		}
+		kept = append(kept, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d missing tracks from the queue\n", removed)
+		return 0
+	}
+	if removed > 0 {
+		if err := saveQueueIDs(st, kept); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks from the queue\n", removed)
+	return 0
+}
+
+// runQueueMove moves the first queued entry matching path to the zero-based
+// target index (clamped to the queue bounds) and persists the new order.  It
+// prints a one-line summary with the track title and 1-based position.
+
+// runQueueMove moves the first queued entry matching path to the zero-based
+// target index (clamped to the queue bounds) and persists the new order.  It
+// prints a one-line summary with the track title and 1-based position.
+func runQueueMove(st *store.Store, path string, toIndex int, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue move: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	targetID, ok := idByPath[filepath.Clean(strings.TrimSpace(path))]
+	if !ok {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue move: track not in library: %s\n", path)
+		return 1
+	}
+	from := -1
+	for i, id := range ids {
+		if id == targetID {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue move: track not in queue: %s\n", path)
+		return 1
+	}
+	to := toIndex
+	if to > len(ids)-1 {
+		to = len(ids) - 1
+	}
+	if to < 0 {
+		to = 0
+	}
+	if dryRun {
+		title := ""
+		for i := range tracks {
+			if tracks[i].ID == targetID {
+				title = tracks[i].DisplayTitle()
+				break
+			}
+		}
+		_, _ = fmt.Fprintf(stdout, "Would move %s to position %d\n", title, to+1)
+		return 0
+	}
+	moved := ids[from]
+	rest := make([]string, 0, len(ids)-1)
+	rest = append(rest, ids[:from]...)
+	rest = append(rest, ids[from+1:]...)
+	reordered := make([]string, 0, len(ids))
+	reordered = append(reordered, rest[:to]...)
+	reordered = append(reordered, moved)
+	reordered = append(reordered, rest[to:]...)
+	if err := saveQueueIDs(st, reordered); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+		return 1
+	}
+	title := ""
+	for i := range tracks {
+		if tracks[i].ID == targetID {
+			title = tracks[i].DisplayTitle()
+			break
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Moved %s to position %d\n", title, to+1)
+	return 0
+}
+
+// runQueueReverse reverses the persisted queue order and prints how many
+// entries it contains.
+
+// runQueueReverse reverses the persisted queue order and prints how many
+// entries it contains.
+func runQueueReverse(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue reverse: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would reverse %d queued tracks\n", len(ids))
+		return 0
+	}
+	if len(ids) > 1 {
+		rev := make([]string, len(ids))
+		for i := range ids {
+			rev[len(ids)-1-i] = ids[i]
+		}
+		if err := saveQueueIDs(st, rev); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Reversed %d queued tracks\n", len(ids))
+	return 0
+}
+
+// shuffleIDsWithRand shuffles ids in place with Fisher-Yates using intn as
+// the random source (nil falls back to math/rand.Intn), matching the TUI
+// queue.shuffle semantics.  Slices of length < 2 are untouched.
+
+// shuffleIDsWithRand shuffles ids in place with Fisher-Yates using intn as
+// the random source (nil falls back to math/rand.Intn), matching the TUI
+// queue.shuffle semantics.  Slices of length < 2 are untouched.
+func shuffleIDsWithRand(ids []string, intn func(int) int) {
+	if len(ids) < 2 {
+		return
+	}
+	if intn == nil {
+		intn = rand.Intn
+	}
+	for i := len(ids) - 1; i > 0; i-- {
+		j := intn(i + 1)
+		if j < 0 || j > i {
+			j = i
+		}
+		ids[i], ids[j] = ids[j], ids[i]
+	}
+}
+
+// runShuffleQueue randomly reorders every persisted queue entry (dangling IDs
+// included) using the same Fisher-Yates semantics as the TUI queue.shuffle.
+// With dryRun it only prints how many entries would be shuffled.
+
+// runShuffleQueue randomly reorders every persisted queue entry (dangling IDs
+// included) using the same Fisher-Yates semantics as the TUI queue.shuffle.
+// With dryRun it only prints how many entries would be shuffled.
+func runShuffleQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: shuffle queue: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would shuffle %d queued tracks\n", len(ids))
+		return 0
+	}
+	if len(ids) > 1 {
+		shuffled := append([]string(nil), ids...)
+		shuffleIDsWithRand(shuffled, rand.Intn)
+		if err := saveQueueIDs(st, shuffled); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: shuffle queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Shuffled %d queued tracks\n", len(ids))
+	return 0
+}
+
+// playlistDisplayName returns the user-facing name for a playlist, mapping
+// the built-in favorites ID to "Favorites".
+
+// runQueueFromPlaylist queues the named playlist's tracks in playlist order,
+// skipping IDs already queued.  front=false appends to the tail; front=true
+// inserts the fresh IDs (in playlist order) at the head of the queue.  It
+// prints "Queued N tracks from <name>".
+func runQueueFromPlaylist(st *store.Store, name string, front bool, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	if !front {
+		ids := make([]string, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		if dryRun {
+			raw, err := st.GetSetting(store.KeyQueueIDs)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+				return 1
+			}
+			seen := map[string]struct{}{}
+			for _, id := range parseQueueIDs(raw) {
+				seen[id] = struct{}{}
+			}
+			added := 0
+			for _, id := range ids {
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				seen[id] = struct{}{}
+				added++
+			}
+			_, _ = fmt.Fprintf(stdout, "Would queue %d tracks from %s\n", added, playlistDisplayName(pl))
+			return 0
+		}
+		added, err := appendQueueIDs(st, ids)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Queued %d tracks from %s\n", added, playlistDisplayName(pl))
+		return 0
+	}
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+		return 1
+	}
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(tracks))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	fresh := make([]string, 0, len(tracks))
+	for i := range tracks {
+		id := tracks[i].ID
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		fresh = append(fresh, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks from %s\n", len(fresh), playlistDisplayName(pl))
+		return 0
+	}
+	if len(fresh) > 0 {
+		combined := append(fresh, existing...)
+		if err := saveQueueIDs(st, combined); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks from %s\n", len(fresh), playlistDisplayName(pl))
+	return 0
+}
+
+// runClearHistory removes every play-history row and prints how many entries
+// were removed.  Cumulative play statistics are untouched.
+
+// runExportQueue writes the persisted play queue as an extended M3U file in
+// queue order (missing tracks skipped) and prints a one-line summary.
+func runExportQueue(st *store.Store, path string, absolute bool, stdout, stderr io.Writer) int {
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	ids := parseQueueIDs(raw)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
+		return 1
+	}
+	byID := make(map[string]library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = tracks[i]
+	}
+	queue := make([]library.Track, 0, len(ids))
+	for _, id := range ids {
+		if tr, ok := byID[id]; ok {
+			queue = append(queue, tr)
+		}
+	}
+	if err := writeM3U(trackExporter{label: "queue", absolute: absolute}, path, queue); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(queue), path)
+	return 0
+}
+
+// queueTrackEntries returns the persisted queue IDs in order together with a
+// by-ID map of library tracks.  IDs missing from the library stay in the
+// returned slice but have no map entry.
+
+// queueTrackEntries returns the persisted queue IDs in order together with a
+// by-ID map of library tracks.  IDs missing from the library stay in the
+// returned slice but have no map entry.
+func queueTrackEntries(st *store.Store) ([]string, map[string]library.Track, error) {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids := parseQueueIDs(raw)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, nil, err
+	}
+	byID := make(map[string]library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = tracks[i]
+	}
+	return ids, byID, nil
+}
+
+// runQueueTracksList prints the persisted queue's library-present tracks in
+// queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
+
+// runQueueTracksList prints the persisted queue's library-present tracks in
+// queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
+func runQueueTracksList(st *store.Store, stdout, stderr io.Writer) int {
+	ids, byID, err := queueTrackEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue tracks: %v\n", err)
+		return 1
+	}
+	n := 0
+	for _, id := range ids {
+		tr, ok := byID[id]
+		if !ok {
+			continue
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(&tr), tr.DisplayTitle(), tr.Path)
+		n++
+	}
+	_, _ = fmt.Fprintf(stdout, "%d tracks\n", n)
+	return 0
+}
+
+// queueJSONTrack is a library-present queue slot printed by --queue-json.
+
+// queueJSONTrack is a library-present queue slot printed by --queue-json.
+type queueJSONTrack struct {
+	ID       string `json:"id"`
+	Artist   string `json:"artist"`
+	Title    string `json:"title"`
+	Path     string `json:"path"`
+	Duration int64  `json:"duration_ms"`
+	Format   string `json:"format"`
+	Missing  bool   `json:"missing"`
+}
+
+// queueJSONMissing is a dangling queue ID: only id and missing=true are kept.
+
+// queueJSONMissing is a dangling queue ID: only id and missing=true are kept.
+type queueJSONMissing struct {
+	ID      string `json:"id"`
+	Missing bool   `json:"missing"`
+}
+
+// runQueueJSON prints the persisted queue as a JSON array in queue order.
+// Dangling IDs are kept with only id and missing=true.
+
+// runQueueJSON prints the persisted queue as a JSON array in queue order.
+// Dangling IDs are kept with only id and missing=true.
+func runQueueJSON(st *store.Store, stdout, stderr io.Writer) int {
+	ids, byID, err := queueTrackEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue json: %v\n", err)
+		return 1
+	}
+	out := make([]any, 0, len(ids))
+	for _, id := range ids {
+		tr, ok := byID[id]
+		if !ok {
+			out = append(out, queueJSONMissing{ID: id, Missing: true})
+			continue
+		}
+		out = append(out, queueJSONTrack{
+			ID:       id,
+			Artist:   cliTrackArtist(&tr),
+			Title:    tr.DisplayTitle(),
+			Path:     tr.Path,
+			Duration: tr.Duration.Milliseconds(),
+			Format:   jsonTrackFormat(&tr),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue json: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runListPlaylists prints one tab-separated "name<TAB>track count" line per
+// playlist in display order (Favorites first) and returns the exit code.

@@ -22,6 +22,7 @@ internal/tui ──► internal/audio
 - `audio` 通过 `StreamSource` 接受本地文件；在线音源接入时实现该接口，不经过已删除的空 provider 抽象。
 - `lyrics` 通过 `Provider` 接口组合本地 `.lrc` 与在线缓存。
 - `cmd/music-tui` 的一次性命令行模式只经 `store.Store`、`library`、`lyrics` 读写数据，直接打印结果后退出；不进入 Bubble Tea 事件循环、不初始化 `audio`，因此不依赖 TUI 状态机。
+- `cmd/music-tui` 的源码按领域分文件（`cli_args.go` 参数解析、`cli_library.go` / `cli_playlist.go` / `cli_queue.go` / `cli_history.go` / `cli_stats.go` / `cli_lyrics.go` / `cli_data.go` 等一次性模式、`main.go` 入口）；同属 `package main`，文件之间不形成子包边界。
 
 ## 2. TUI 状态模型
 
@@ -74,7 +75,7 @@ internal/tui ──► internal/audio
 - **新增用户文案**：必须同时写入 `i18n.go` 的中英文表，禁止在渲染/状态代码里写字面量；`TestTranslationKeysCoverage` 检查缺失与空翻译。
 - **修改键位**：物理键只在 `internal/tui/keymap.go` 注册表定义；改键后运行 `go generate ./...` 回填 `README.md` 的生成块，并重生成 `internal/tui/testdata/golden/*.golden`。
 - **新增后台任务**：返回 `tea.Msg`，不要在 goroutine 里改 `App` 字段。
-- **新增 CLI 一次性模式**：在 `cmd/music-tui/main.go` 注册旗标与 `cliArgs` 字段；真正的一次性模式计入 `modeCount`（修饰旗标如 `--export-out`、`--sort-by-field`、`--dry-run` 不计入），在互斥 `switch` 中给出明确错误文案；帮助文本归入既有六个分组之一；`--xxx-json` 与文本变体共享同一查询 / 排序函数；破坏性操作支持 `--dry-run` 且先做与真实执行相同的校验；行为契约写入 `cli-launcher` spec，并同步 `README.md` 命令行表与 `TestHelpIsGroupedAndComplete`。
+- **新增 CLI 一次性模式**：在 `cmd/music-tui/cli_args.go` 注册旗标与 `cliArgs` 字段（实现放在对应领域的 `cli_*.go` 文件）；真正的一次性模式计入 `modeCount`（修饰旗标如 `--export-out`、`--sort-by-field`、`--dry-run` 不计入），在互斥 `switch` 中给出明确错误文案；帮助文本归入既有六个分组之一；`--xxx-json` 与文本变体共享同一查询 / 排序函数；破坏性操作支持 `--dry-run` 且先做与真实执行相同的校验；行为契约写入 `cli-launcher` spec，并同步 `README.md` 命令行表与 `TestHelpIsGroupedAndComplete`。
 
 ## 6. 门禁与验证
 

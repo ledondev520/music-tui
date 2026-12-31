@@ -1,0 +1,536 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+	"github.com/lonsty/music-tui/internal/tui"
+	"io"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// runClearHistory removes every play-history row and prints how many entries
+// were removed.  Cumulative play statistics are untouched.
+func runClearHistory(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	n, err := st.HistoryCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d history entries\n", n)
+		return 0
+	}
+	if err := st.ClearHistory(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d history entries\n", n)
+	return 0
+}
+
+// runClearStats removes cumulative play statistics and prints how many
+// tracks had recorded plays.  Play history is untouched.
+
+// runClearStats removes cumulative play statistics and prints how many
+// tracks had recorded plays.  Play history is untouched.
+func runClearStats(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d play stats\n", len(entries))
+		return 0
+	}
+	if err := st.ClearPlayStats(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d play stats\n", len(entries))
+	return 0
+}
+
+// runLyricsOffset sets (or overwrites) the saved lyrics offset for the track
+// at path, clamped to ±30000 ms like the TUI's [ / ] keys.
+
+// validHistorySortField reports whether f is a field --sort-by-field accepts.
+func validHistorySortField(f string) bool {
+	switch strings.TrimSpace(f) {
+	case "title", "artist", "album", "format", "year", "duration":
+		return true
+	}
+	return false
+}
+
+// compareHistoryTracks compares two tracks by the shared recent / top-played
+// overlay sort field, matching the TUI comparators in internal/tui.
+
+// compareHistoryTracks compares two tracks by the shared recent / top-played
+// overlay sort field, matching the TUI comparators in internal/tui.
+func compareHistoryTracks(field string, a, b library.Track) int {
+	switch strings.TrimSpace(field) {
+	case "title":
+		return strings.Compare(strings.ToLower(library.SanitizeDisplayText(a.DisplayTitle())), strings.ToLower(library.SanitizeDisplayText(b.DisplayTitle())))
+	case "artist":
+		aa, ab := a.Artist, b.Artist
+		if aa == "" {
+			aa = a.AlbumArtist
+		}
+		if ab == "" {
+			ab = b.AlbumArtist
+		}
+		return strings.Compare(strings.ToLower(library.SanitizeDisplayText(aa)), strings.ToLower(library.SanitizeDisplayText(ab)))
+	case "album":
+		return strings.Compare(strings.ToLower(library.SanitizeDisplayText(a.Album)), strings.ToLower(library.SanitizeDisplayText(b.Album)))
+	case "format":
+		return strings.Compare(a.Format(), b.Format())
+	case "year":
+		ya, yb := strings.TrimSpace(a.Year), strings.TrimSpace(b.Year)
+		if ya == yb {
+			return 0
+		}
+		if ya == "" {
+			return 1
+		}
+		if yb == "" {
+			return -1
+		}
+		return strings.Compare(ya, yb)
+	case "duration":
+		switch {
+		case a.Duration < b.Duration:
+			return -1
+		case a.Duration > b.Duration:
+			return 1
+		}
+	}
+	return 0
+}
+
+// sortHistoryEntries stably sorts entries by field in place; an empty field
+// leaves the default order untouched.
+
+// sortHistoryEntries stably sorts entries by field in place; an empty field
+// leaves the default order untouched.
+func sortHistoryEntries(entries []store.RecentEntry, field string) {
+	if strings.TrimSpace(field) == "" {
+		return
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		return compareHistoryTracks(field, entries[i].Track, entries[j].Track) < 0
+	})
+}
+
+// sortTopPlayedEntries stably sorts entries by field in place.
+
+// sortTopPlayedEntries stably sorts entries by field in place.
+func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
+	if strings.TrimSpace(field) == "" {
+		return
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		return compareHistoryTracks(field, entries[i].Track, entries[j].Track) < 0
+	})
+}
+
+// runHistory prints the recently-played history newest first (or exports it
+// as M3U with --export-out).  A non-empty sortField re-orders entries by
+// that shared field first.
+
+// runHistory prints the recently-played history newest first (or exports it
+// as M3U with --export-out).  A non-empty sortField re-orders entries by
+// that shared field first.
+func runHistory(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	sortHistoryEntries(entries, sortField)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	if outPath != "" {
+		if err := writeM3U(trackExporter{label: "history", absolute: absolute}, outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export history: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		played := "-"
+		if !entries[i].PlayedAt.IsZero() {
+			played = entries[i].PlayedAt.UTC().Format(time.RFC3339)
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path, played)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d history entries\n", len(entries))
+	return 0
+}
+
+// runTopPlayed prints the most-played tracks ordered by play count (or
+// exports them as M3U with --export-out).
+
+// runTopPlayed prints the most-played tracks ordered by play count (or
+// exports them as M3U with --export-out).
+func runTopPlayed(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	sortTopPlayedEntries(entries, sortField)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	if outPath != "" {
+		if err := writeM3U(trackExporter{label: "top played", absolute: absolute}, outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export top played: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%d\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path, entries[i].PlayCount)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d tracks\n", len(entries))
+	return 0
+}
+
+// historyJSONEntry is the per-track object printed by --history-json.
+
+// historyJSONEntry is the per-track object printed by --history-json.
+type historyJSONEntry struct {
+	ID       string  `json:"id"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Path     string  `json:"path"`
+	Duration int64   `json:"duration_ms"`
+	Format   string  `json:"format"`
+	PlayedAt *string `json:"played_at"`
+}
+
+// topPlayedJSONEntry is the per-track object printed by --top-played-json.
+
+// topPlayedJSONEntry is the per-track object printed by --top-played-json.
+type topPlayedJSONEntry struct {
+	ID           string  `json:"id"`
+	Artist       string  `json:"artist"`
+	Title        string  `json:"title"`
+	Path         string  `json:"path"`
+	Duration     int64   `json:"duration_ms"`
+	Format       string  `json:"format"`
+	PlayCount    int     `json:"play_count"`
+	LastPlayedAt *string `json:"last_played_at"`
+}
+
+// jsonTrackFormat returns the track format for JSON output, using "Unknown"
+// when the format cannot be determined.
+
+// runHistoryJSON prints the recently played tracks as a JSON array in the
+// same newest-first order as --history.  An empty history prints [].
+func runHistoryJSON(st *store.Store, sortField string, limit int, stdout, stderr io.Writer) int {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	sortHistoryEntries(entries, sortField)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	out := make([]historyJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, historyJSONEntry{
+			ID:       tr.ID,
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Path:     tr.Path,
+			Duration: tr.Duration.Milliseconds(),
+			Format:   jsonTrackFormat(tr),
+			PlayedAt: jsonTimePtr(entries[i].PlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runTopPlayedJSON prints the most-played tracks as a JSON array in the same
+// play-count-descending order as --top-played.  No statistics prints [].
+
+// runTopPlayedJSON prints the most-played tracks as a JSON array in the same
+// play-count-descending order as --top-played.  No statistics prints [].
+func runTopPlayedJSON(st *store.Store, sortField string, limit int, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	sortTopPlayedEntries(entries, sortField)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	out := make([]topPlayedJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, topPlayedJSONEntry{
+			ID:           tr.ID,
+			Artist:       cliTrackArtist(tr),
+			Title:        tr.DisplayTitle(),
+			Path:         tr.Path,
+			Duration:     tr.Duration.Milliseconds(),
+			Format:       jsonTrackFormat(tr),
+			PlayCount:    entries[i].PlayCount,
+			LastPlayedAt: jsonTimePtr(entries[i].LastPlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// scrobbleEntries returns the play history ordered oldest-first.
+
+// scrobbleEntries returns the play history ordered oldest-first.
+func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		return entries[i].PlayedAt.Before(entries[j].PlayedAt)
+	})
+	return entries, nil
+}
+
+// runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
+// line per history entry ordered oldest-first, followed by "<N> plays".
+
+// runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
+// line per history entry ordered oldest-first, followed by "<N> plays".
+func runScrobbleExport(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := scrobbleEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
+		return 1
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		played := "-"
+		if !entries[i].PlayedAt.IsZero() {
+			played = entries[i].PlayedAt.UTC().Format(time.RFC3339)
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), library.SanitizeDisplayText(tr.Album), played)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d plays\n", len(entries))
+	return 0
+}
+
+// scrobbleJSONEntry is one history entry printed by --scrobble-export-json.
+
+// scrobbleJSONEntry is one history entry printed by --scrobble-export-json.
+type scrobbleJSONEntry struct {
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Album    string  `json:"album"`
+	PlayedAt *string `json:"played_at"`
+}
+
+// runScrobbleExportJSON prints the history entries as a JSON array ordered
+// oldest-first; empty history prints [].
+
+// runScrobbleExportJSON prints the history entries as a JSON array ordered
+// oldest-first; empty history prints [].
+func runScrobbleExportJSON(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := scrobbleEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
+		return 1
+	}
+	out := make([]scrobbleJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, scrobbleJSONEntry{
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Album:    library.SanitizeDisplayText(tr.Album),
+			PlayedAt: jsonTimePtr(entries[i].PlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// sessionJSONTrack is the resolved last-played track object in --session-json.
+
+// sessionJSONTrack is the resolved last-played track object in --session-json.
+type sessionJSONTrack struct {
+	ID     string `json:"id"`
+	Artist string `json:"artist"`
+	Title  string `json:"title"`
+	Path   string `json:"path"`
+}
+
+// sessionSummary is the resolved playback session printed by --session and
+// --session-json.
+
+// sessionSummary is the resolved playback session printed by --session and
+// --session-json.
+type sessionSummary struct {
+	State      *tui.SessionState
+	Track      *library.Track
+	WasPlaying bool
+	QueueCount int
+}
+
+// resolveSession loads the saved session state and resolves the last track
+// against the current library (nil when absent or removed).
+
+// resolveSession loads the saved session state and resolves the last track
+// against the current library (nil when absent or removed).
+func resolveSession(st *store.Store) (sessionSummary, error) {
+	out := sessionSummary{State: loadSession(st)}
+	out.QueueCount = len(out.State.QueueIDs)
+	if out.State.LastTrackID != "" {
+		tracks, err := st.AllTracks()
+		if err != nil {
+			return out, err
+		}
+		for i := range tracks {
+			if tracks[i].ID == out.State.LastTrackID {
+				tr := tracks[i]
+				out.Track = &tr
+				break
+			}
+		}
+	}
+	raw, _ := st.GetSetting(store.KeyWasPlaying)
+	out.WasPlaying = raw == store.ValWasPlayingYes
+	return out, nil
+}
+
+// runSessionInfo prints the saved playback session summary.
+
+// runSessionInfo prints the saved playback session summary.
+func runSessionInfo(st *store.Store, stdout, stderr io.Writer) int {
+	sum, err := resolveSession(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
+		return 1
+	}
+	trackLine := "-"
+	if sum.Track != nil {
+		trackLine = fmt.Sprintf("%s - %s (%s)", cliTrackArtist(sum.Track), sum.Track.DisplayTitle(), sum.Track.Path)
+	}
+	wasPlaying := "no"
+	if sum.WasPlaying {
+		wasPlaying = "yes"
+	}
+	volume := "-"
+	if sum.State.Volume >= 0 {
+		volume = strconv.FormatFloat(sum.State.Volume, 'f', -1, 64)
+	}
+	chip := sum.State.Chip8Options
+	if chip == "" {
+		chip = "-"
+	}
+	_, _ = fmt.Fprintf(stdout, "Last track: %s\n", trackLine)
+	_, _ = fmt.Fprintf(stdout, "Position: %s\n", formatTotalDuration(time.Duration(sum.State.LastPositionMs)*time.Millisecond))
+	_, _ = fmt.Fprintf(stdout, "Was playing: %s\n", wasPlaying)
+	_, _ = fmt.Fprintf(stdout, "Volume: %s\n", volume)
+	_, _ = fmt.Fprintf(stdout, "Play mode: %d\n", sum.State.PlayMode)
+	_, _ = fmt.Fprintf(stdout, "Lo-fi: %d\n", sum.State.RetroIdx)
+	_, _ = fmt.Fprintf(stdout, "Chip options: %s\n", chip)
+	_, _ = fmt.Fprintf(stdout, "Queue: %d tracks\n", sum.QueueCount)
+	return 0
+}
+
+// sessionJSON is the JSON shape printed by --session-json.
+
+// sessionJSON is the JSON shape printed by --session-json.
+type sessionJSON struct {
+	LastTrackID  string            `json:"last_track_id"`
+	LastTrack    *sessionJSONTrack `json:"last_track"`
+	PositionMs   int64             `json:"position_ms"`
+	WasPlaying   bool              `json:"was_playing"`
+	Volume       *float64          `json:"volume"`
+	PlayMode     int               `json:"play_mode"`
+	RetroIdx     int               `json:"retro_idx"`
+	Chip8Options string            `json:"chip8_options"`
+	QueueCount   int               `json:"queue_count"`
+}
+
+// runSessionInfoJSON prints the saved playback session as one JSON object.
+
+// runSessionInfoJSON prints the saved playback session as one JSON object.
+func runSessionInfoJSON(st *store.Store, stdout, stderr io.Writer) int {
+	sum, err := resolveSession(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
+		return 1
+	}
+	res := sessionJSON{
+		LastTrackID:  sum.State.LastTrackID,
+		PositionMs:   sum.State.LastPositionMs,
+		WasPlaying:   sum.WasPlaying,
+		PlayMode:     sum.State.PlayMode,
+		RetroIdx:     sum.State.RetroIdx,
+		Chip8Options: sum.State.Chip8Options,
+		QueueCount:   sum.QueueCount,
+	}
+	if sum.State.Volume >= 0 {
+		v := sum.State.Volume
+		res.Volume = &v
+	}
+	if sum.Track != nil {
+		res.LastTrack = &sessionJSONTrack{
+			ID:     sum.Track.ID,
+			Artist: cliTrackArtist(sum.Track),
+			Title:  sum.Track.DisplayTitle(),
+			Path:   sum.Track.Path,
+		}
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: session: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// duplicateTrackGroup is one set of tracks sharing DuplicateIdentity, with
+// the member tracks kept in library default order.

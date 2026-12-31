@@ -1,0 +1,434 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// matchLibraryTracks returns the library tracks matching query in library
+// order using the shared search semantics.
+func matchLibraryTracks(st *store.Store, query string) ([]library.Track, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	matched := make([]library.Track, 0)
+	for i := range tracks {
+		if library.TrackMatchesTokens(tracks[i], tokens, flags) {
+			matched = append(matched, tracks[i])
+		}
+	}
+	return matched, nil
+}
+
+// searchJSONTrack is the per-track object printed by --search-json.
+
+// searchJSONTrack is the per-track object printed by --search-json.
+type searchJSONTrack struct {
+	ID       string `json:"id"`
+	Artist   string `json:"artist"`
+	Title    string `json:"title"`
+	Album    string `json:"album"`
+	Path     string `json:"path"`
+	Duration int64  `json:"duration_ms"`
+	Format   string `json:"format"`
+}
+
+// runSearchJSON prints the tracks matching query (same semantics and order as
+// --search) as a JSON array; no match prints [].
+
+// runSearchJSON prints the tracks matching query (same semantics and order as
+// --search) as a JSON array; no match prints [].
+func runSearchJSON(st *store.Store, query string, stdout, stderr io.Writer) int {
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	out := make([]searchJSONTrack, 0, len(matched))
+	for i := range matched {
+		tr := &matched[i]
+		out = append(out, searchJSONTrack{
+			ID:       tr.ID,
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Album:    library.SanitizeDisplayText(tr.Album),
+			Path:     tr.Path,
+			Duration: tr.Duration.Milliseconds(),
+			Format:   jsonTrackFormat(tr),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: search: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// absoluteTrackPaths returns a copy of tracks whose non-empty paths are
+// resolved to absolute paths with filepath.Abs.  A path that cannot be
+// resolved is kept unchanged.  The input slice and the stored tracks are not
+// modified.
+
+// absoluteTrackPaths returns a copy of tracks whose non-empty paths are
+// resolved to absolute paths with filepath.Abs.  A path that cannot be
+// resolved is kept unchanged.  The input slice and the stored tracks are not
+// modified.
+func absoluteTrackPaths(tracks []library.Track) []library.Track {
+	out := make([]library.Track, len(tracks))
+	copy(out, tracks)
+	for i := range out {
+		p := strings.TrimSpace(out[i].Path)
+		if p == "" {
+			continue
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			out[i].Path = abs
+		}
+	}
+	return out
+}
+
+// filterTracksByQuery keeps the tracks matching the shared search query
+// semantics in their original order.  A blank query keeps every track.
+
+// filterTracksByQuery keeps the tracks matching the shared search query
+// semantics in their original order.  A blank query keeps every track.
+func filterTracksByQuery(tracks []library.Track, query string) []library.Track {
+	tokens := library.TokenizeSearch(query)
+	if len(tokens) == 0 {
+		return tracks
+	}
+	flags := library.TokenASCIIFlags(tokens)
+	out := make([]library.Track, 0, len(tracks))
+	for i := range tracks {
+		if library.TrackMatchesTokens(tracks[i], tokens, flags) {
+			out = append(out, tracks[i])
+		}
+	}
+	return out
+}
+
+// trackExporter holds the display labels used in export error messages and
+// the shared export options.
+
+// trackExporter holds the display labels used in export error messages and
+// the shared export options.
+type trackExporter struct {
+	label    string
+	absolute bool
+}
+
+// writeM3U writes tracks to path, applying --absolute path resolution first.
+
+// writeM3U writes tracks to path, applying --absolute path resolution first.
+func writeM3U(e trackExporter, path string, tracks []library.Track) error {
+	if e.absolute {
+		tracks = absoluteTrackPaths(tracks)
+	}
+	return library.WriteM3U(path, tracks)
+}
+
+// runSearchExport writes the tracks matching query as an extended M3U file
+// at path and prints a one-line summary.
+
+// runSearchExport writes the tracks matching query as an extended M3U file
+// at path and prints a one-line summary.
+func runSearchExport(st *store.Store, query, path string, absolute bool, stdout, stderr io.Writer) int {
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	if err := writeM3U(trackExporter{label: "search", absolute: absolute}, path, matched); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(matched), path)
+	return 0
+}
+
+// runSearchTracks matches the library against a TUI search query.  In print
+// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
+// library order followed by "Matched N tracks"; with queue set it appends
+// the matching track IDs to the persisted play queue (skipping IDs already
+// queued) and prints "Queued N tracks".
+
+// runSearchTracks matches the library against a TUI search query.  In print
+// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
+// library order followed by "Matched N tracks"; with queue set it appends
+// the matching track IDs to the persisted play queue (skipping IDs already
+// queued) and prints "Queued N tracks".
+func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr io.Writer) int {
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	if !queue {
+		for i := range matched {
+			tr := &matched[i]
+			artist := ""
+			if tr.Artist != "" {
+				artist = library.SanitizeDisplayText(tr.Artist)
+			} else if tr.AlbumArtist != "" {
+				artist = library.SanitizeDisplayText(tr.AlbumArtist)
+			}
+			_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", artist, tr.DisplayTitle(), tr.Path)
+		}
+		_, _ = fmt.Fprintf(stdout, "Matched %d tracks\n", len(matched))
+		return 0
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(matched))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	added := 0
+	for i := range matched {
+		id := matched[i].ID
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		existing = append(existing, id)
+		added++
+	}
+	if added > 0 {
+		encoded, err := json.Marshal(existing)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: encode queue: %v\n", err)
+			return 1
+		}
+		if err := st.SetSetting(store.KeyQueueIDs, string(encoded)); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
+// formatTotalDuration renders a duration as H:MM:SS with the hours
+// unpadded and minutes/seconds two digits.
+
+// lookupTrackByPath finds the first library track whose cleaned path matches.
+// It reports a readable error on stderr and ok=false when the path is unknown.
+func lookupTrackByPath(st *store.Store, path string, stderr io.Writer) (library.Track, bool) {
+	clean := filepath.Clean(strings.TrimSpace(path))
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return library.Track{}, false
+	}
+	for i := range tracks {
+		if filepath.Clean(tracks[i].Path) == clean {
+			return tracks[i], true
+		}
+	}
+	_, _ = fmt.Fprintf(stderr, "music-tui: track not in library: %s\n", path)
+	return library.Track{}, false
+}
+
+// runTrackInfo prints a track's metadata as "Label: value" lines.
+
+// runTrackInfo prints a track's metadata as "Label: value" lines.
+func runTrackInfo(st *store.Store, path string, stdout, stderr io.Writer) int {
+	t, ok := lookupTrackByPath(st, path, stderr)
+	if !ok {
+		return 1
+	}
+	stats, _ := st.TrackPlayStats(t.ID)
+	added := ""
+	if !t.AddedAt.IsZero() {
+		added = t.AddedAt.UTC().Format(time.RFC3339)
+	}
+	lastPlayed := ""
+	if !stats.LastPlayedAt.IsZero() {
+		lastPlayed = stats.LastPlayedAt.UTC().Format(time.RFC3339)
+	}
+	rows := [][2]string{
+		{"Title", t.DisplayTitle()},
+		{"Artist", cliTrackArtist(&t)},
+		{"Album artist", library.SanitizeDisplayText(t.AlbumArtist)},
+		{"Album", library.SanitizeDisplayText(t.Album)},
+		{"Year", t.Year},
+		{"Track", t.TrackNumber},
+		{"Genre", library.SanitizeDisplayText(t.Genre)},
+		{"Format", jsonTrackFormat(&t)},
+		{"Duration", formatTotalDuration(t.Duration)},
+		{"Size", library.FormatFileSize(t.Size)},
+		{"Audio", library.FormatAudioInfo(&t)},
+		{"ID", t.ID},
+		{"Path", t.Path},
+		{"Added", added},
+		{"Play count", strconv.Itoa(stats.PlayCount)},
+		{"Last played", lastPlayed},
+	}
+	for _, r := range rows {
+		_, _ = fmt.Fprintf(stdout, "%s: %s\n", r[0], r[1])
+	}
+	return 0
+}
+
+// trackInfoJSON is the object printed by --track-info-json.
+
+// trackInfoJSON is the object printed by --track-info-json.
+type trackInfoJSON struct {
+	ID            string  `json:"id"`
+	Artist        string  `json:"artist"`
+	AlbumArtist   string  `json:"album_artist"`
+	Title         string  `json:"title"`
+	Album         string  `json:"album"`
+	Year          string  `json:"year"`
+	TrackNumber   string  `json:"track_number"`
+	Genre         string  `json:"genre"`
+	Path          string  `json:"path"`
+	Format        string  `json:"format"`
+	DurationMs    int64   `json:"duration_ms"`
+	SizeBytes     int64   `json:"size_bytes"`
+	SampleRate    int     `json:"sample_rate"`
+	Channels      int     `json:"channels"`
+	BitsPerSample int     `json:"bits_per_sample"`
+	AddedAt       *string `json:"added_at"`
+	PlayCount     int     `json:"play_count"`
+	LastPlayedAt  *string `json:"last_played_at"`
+}
+
+// runTrackInfoJSON prints a track's metadata as a single JSON object.
+
+// runTrackInfoJSON prints a track's metadata as a single JSON object.
+func runTrackInfoJSON(st *store.Store, path string, stdout, stderr io.Writer) int {
+	t, ok := lookupTrackByPath(st, path, stderr)
+	if !ok {
+		return 1
+	}
+	stats, _ := st.TrackPlayStats(t.ID)
+	lastPlayed := jsonTimePtr(stats.LastPlayedAt)
+	res := trackInfoJSON{
+		ID:            t.ID,
+		Artist:        cliTrackArtist(&t),
+		AlbumArtist:   library.SanitizeDisplayText(t.AlbumArtist),
+		Title:         t.DisplayTitle(),
+		Album:         library.SanitizeDisplayText(t.Album),
+		Year:          t.Year,
+		TrackNumber:   t.TrackNumber,
+		Genre:         library.SanitizeDisplayText(t.Genre),
+		Path:          t.Path,
+		Format:        jsonTrackFormat(&t),
+		DurationMs:    t.Duration.Milliseconds(),
+		SizeBytes:     t.Size,
+		SampleRate:    t.SampleRate,
+		Channels:      t.Channels,
+		BitsPerSample: t.BitsPerSample,
+		AddedAt:       jsonTimePtr(t.AddedAt),
+		PlayCount:     stats.PlayCount,
+		LastPlayedAt:  lastPlayed,
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: track info: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runSync performs an incremental library sync of dir and prints a one-line
+// summary.  A missing or non-directory root fails without touching the
+// database.  Non-fatal parse errors are reported as warnings and the sync
+// still exits 0.
+
+// runSync performs an incremental library sync of dir and prints a one-line
+// summary.  A missing or non-directory root fails without touching the
+// database.  Non-fatal parse errors are reported as warnings and the sync
+// still exits 0.
+func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
+	added, updated, removed, syncErr, ok := syncLibraryCore(st, dir, stderr)
+	if !ok {
+		return 1
+	}
+	if syncErr != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync warning: %v\n", syncErr)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, removed)
+	return 0
+}
+
+// syncLibraryCore validates dir and runs one incremental sync.  ok is false
+// when the directory is invalid or the sync could not run (already reported
+// on stderr); syncErr is the first non-fatal scan error, if any.
+
+// syncLibraryCore validates dir and runs one incremental sync.  ok is false
+// when the directory is invalid or the sync could not run (already reported
+// on stderr); syncErr is the first non-fatal scan error, if any.
+func syncLibraryCore(st *store.Store, dir string, stderr io.Writer) (added, updated, deleted int, syncErr error, ok bool) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 0, 0, 0, nil, false
+	}
+	if !info.IsDir() {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %s is not a directory\n", dir)
+		return 0, 0, 0, nil, false
+	}
+	coverDir, _ := store.CoverCacheDir()
+	added, updated, deleted, syncErr = store.SyncDir(context.Background(), dir, st, coverDir, nil)
+	return added, updated, deleted, syncErr, true
+}
+
+// syncJSONResult is the JSON shape printed by --sync-json.
+
+// syncJSONResult is the JSON shape printed by --sync-json.
+type syncJSONResult struct {
+	Added   int     `json:"added"`
+	Updated int     `json:"updated"`
+	Deleted int     `json:"deleted"`
+	Error   *string `json:"error"`
+}
+
+// runSyncJSON runs the same incremental sync as --sync and prints the counts
+// as a single JSON object.  Fatal directory errors exit 1 with no JSON.
+
+// runSyncJSON runs the same incremental sync as --sync and prints the counts
+// as a single JSON object.  Fatal directory errors exit 1 with no JSON.
+func runSyncJSON(st *store.Store, dir string, stdout, stderr io.Writer) int {
+	added, updated, deleted, syncErr, ok := syncLibraryCore(st, dir, stderr)
+	if !ok {
+		return 1
+	}
+	res := syncJSONResult{Added: added, Updated: updated, Deleted: deleted}
+	if syncErr != nil {
+		msg := syncErr.Error()
+		res.Error = &msg
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// cliTrackArtist returns the sanitised artist label used in CLI listings,
+// falling back to the album artist when the track has none.

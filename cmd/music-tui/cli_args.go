@@ -1,0 +1,1156 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// parseArgs parses command-line arguments. It returns run=false with an exit
+// code when the process should exit without starting the TUI (version, help
+// or an invalid option). On success musicDir is the optional positional
+// music directory argument (empty when absent).
+type cliArgs struct {
+	run                   bool
+	musicDir              string
+	code                  int
+	exportPlaylist        string   // playlist name for --export-playlist mode
+	exportOut             string   // output path for --export-out
+	exportQuery           string   // query filter for --export-playlist
+	absoluteExport        bool     // write absolute track paths in exported M3U files
+	importPlaylist        string   // M3U path for --import-playlist mode
+	importName            string   // optional playlist name for --import-name
+	listPlaylists         bool     // print playlists and exit
+	listPlaylistsJSON     bool     // print playlists as JSON and exit
+	queuePaths            []string // audio paths to append to the persisted queue
+	searchQuery           string   // print matching tracks and exit
+	searchQueue           string   // append matching tracks to the queue and exit
+	searchJSON            string   // print matching tracks as JSON and exit
+	trackInfo             string   // track path to describe and exit
+	trackInfoJSON         string   // track path to describe as JSON and exit
+	stats                 bool     // print library statistics and exit
+	statsJSON             bool     // print library statistics as JSON and exit
+	missingFiles          bool     // report library tracks whose files are missing and exit
+	missingFilesJSON      bool     // report missing files as JSON and exit
+	pruneMissing          bool     // remove library tracks whose files are missing and exit
+	duplicateReport       bool     // report duplicate tracks and exit
+	duplicateReportJSON   bool     // report duplicate tracks as JSON and exit
+	exportQueue           string   // write the saved queue as M3U and exit
+	queueTracks           bool     // print the saved queue's tracks and exit
+	queueJSON             bool     // print the saved queue as JSON and exit
+	renamePlaylist        string   // playlist name to rename
+	renameTo              string   // new name for --rename-playlist
+	deletePlaylist        string   // playlist name to delete
+	importQueue           string   // M3U path whose tracks are appended to the saved queue
+	syncLibrary           bool     // run an incremental library sync and exit
+	syncJSON              bool     // run an incremental library sync and print JSON and exit
+	playlistTracks        string   // print the named playlist's tracks and exit
+	playlistTracksJSON    string   // print the named playlist's tracks as JSON and exit
+	playlistAdd           string   // playlist name to append --track paths to
+	playlistRemove        string   // playlist name to remove --track paths from
+	playlistAddSearch     string   // playlist name to append query matches to
+	playlistRemoveSearch  string   // playlist name to remove query matches from
+	playlistQuery         string   // query for --playlist-add-search / --playlist-remove-search
+	playlistTrackPaths    []string // audio paths for --playlist-add / --playlist-remove
+	history               bool     // print recently played tracks (or export with --export-out)
+	topPlayed             bool     // print most played tracks (or export with --export-out)
+	historyJSON           bool     // print recently played tracks as JSON and exit
+	historySortField      string   // field to sort --history / --top-played output by
+	historyLimit          int      // max entries printed by --history / --top-played (0 = no limit)
+	sessionInfo           bool     // print the saved playback session and exit
+	sessionInfoJSON       bool     // print the saved playback session as JSON and exit
+	scrobbleExport        bool     // export play history as oldest-first scrobble lines
+	scrobbleExportJSON    bool     // export play history as oldest-first scrobble JSON
+	topPlayedJSON         bool     // print most played tracks as JSON and exit
+	sortPlaylist          string   // playlist name to sort
+	sortQueue             bool     // sort the persisted play queue and exit
+	shufflePlaylist       string   // playlist name to shuffle
+	sortBy                string   // sort field for --sort-playlist
+	copyPlaylist          string   // playlist name to duplicate
+	copyTo                string   // optional new name for --copy-playlist
+	mergePlaylist         string   // source playlist name for --merge-playlist
+	playlistDiff          string   // source playlist name for --playlist-diff
+	againstPlaylist       string   // target playlist name for --playlist-diff
+	diffCommon            bool     // show common tracks for --playlist-diff
+	diffOnlyInTarget      bool     // show tracks only in the target playlist for --playlist-diff
+	playlistDiffJSON      string   // source playlist name for --playlist-diff-json
+	intoPlaylist          string   // destination playlist name for --merge-playlist
+	exportAllPlaylists    bool     // export every playlist as M3U and exit
+	exportDir             string   // output directory for --export-all-playlists
+	importAllPlaylists    string   // directory of M3U files to import as playlists
+	clearQueue            bool     // clear the persisted play queue and exit
+	queueRemove           []string // track paths to remove from the persisted queue
+	queuePrune            bool     // remove dangling IDs from the persisted queue
+	queueMove             string   // track path to move within the persisted queue
+	toIndex               int      // zero-based target index for --queue-move
+	queueReverse          bool     // reverse the persisted queue order
+	shuffleQueue          bool     // shuffle the persisted queue order and exit
+	toIndexSet            bool     // whether --to-index was explicitly provided
+	clearHistory          bool     // clear the recently-played history and exit
+	clearStats            bool     // clear cumulative play statistics and exit
+	lyricsOffset          string   // track path to set a lyrics offset for
+	lyricsExport          string   // track path to export local lyrics for
+	lyricsExportJSON      string   // track path to export local lyrics as JSON
+	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
+	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
+	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
+	coverCacheInfo        bool     // print cover cache file count and size
+	clearCoverCache       bool     // delete every cached cover-art file
+	dryRun                bool     // preview the effect of a clear/unset mode without changing data
+	listLyricsOffsets     bool     // print every saved lyrics offset and exit
+	listLyricsOffsetsJSON bool     // print every saved lyrics offset as JSON and exit
+	exportBackup          string   // write a consistent database snapshot to this path
+	importBackup          string   // replace the database with this backup file
+	dedupePlaylist        string   // playlist name to deduplicate
+	dedupeAllPlaylists    bool     // deduplicate every playlist and exit
+	getSetting            string   // setting key to print
+	listSettings          bool     // print all settings as key<TAB>value lines and exit
+	listSettingsJSON      bool     // print all settings as a JSON object and exit
+	printPaths            bool     // print resolved data directories and exit
+	printPathsJSON        bool     // print resolved data directories as JSON and exit
+	completionShell       string   // shell name for --completion and exit
+	completionScript      string   // generated completion script printed before opening the database
+	checkDB               bool     // run database integrity check and exit
+	checkDBJSON           bool     // run database integrity check and print JSON and exit
+	unsetSettings         []string // setting keys to delete
+	setSettings           []string // key=value pairs to write
+	saveQueuePlaylist     string   // playlist name for saving the persisted queue
+	queuePlaylist         string   // playlist name to append to the saved queue
+	queuePlaylistNext     string   // playlist name to insert at the front of the saved queue
+	createPlaylist        string   // name of a new empty playlist to create
+}
+
+// stringListFlag collects repeated string flag values in order.
+
+// stringListFlag collects repeated string flag values in order.
+type stringListFlag []string
+
+func (f *stringListFlag) String() string { return strings.Join(*f, ",") }
+
+func (f *stringListFlag) Set(v string) error {
+	*f = append(*f, v)
+	return nil
+}
+
+func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
+	fs := flag.NewFlagSet("music-tui", flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	showVersion := fs.Bool("version", false, "print version and exit")
+	fs.BoolVar(showVersion, "v", false, "print version and exit")
+	showHelp := fs.Bool("help", false, "print usage and exit")
+	fs.BoolVar(showHelp, "h", false, "print usage and exit")
+	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
+	exportOut := fs.String("export-out", "", "output path for --export-playlist")
+	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-add-search / --playlist-remove-search")
+	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
+	importName := fs.String("import-name", "", "playlist name for --import-playlist")
+	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
+	listPlaylistsJSON := fs.Bool("list-playlists-json", false, "print playlists as JSON and exit")
+	var queuePaths stringListFlag
+	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
+	search := fs.String("search", "", "print tracks matching a query and exit")
+	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
+	searchJSON := fs.String("search-json", "", "print tracks matching a query as JSON and exit")
+	trackInfo := fs.String("track-info", "", "print the metadata of the track at a path and exit")
+	trackInfoJSON := fs.String("track-info-json", "", "print the metadata of the track at a path as JSON and exit")
+	stats := fs.Bool("stats", false, "print library statistics and exit")
+	statsJSON := fs.Bool("stats-json", false, "print library statistics as JSON and exit")
+	missingFiles := fs.Bool("missing-files", false, "report library tracks whose files are missing and exit")
+	missingFilesJSON := fs.Bool("missing-files-json", false, "report library tracks whose files are missing as JSON and exit")
+	pruneMissing := fs.Bool("prune-missing", false, "remove library tracks whose files are missing and exit (with --dry-run)")
+	duplicateReport := fs.Bool("duplicate-report", false, "report duplicate tracks and exit")
+	duplicateReportJSON := fs.Bool("duplicate-report-json", false, "report duplicate tracks as JSON and exit")
+	exportQueue := fs.String("export-queue", "", "export the saved play queue to M3U and exit")
+	queueTracks := fs.Bool("queue-tracks", false, "print the saved play queue's tracks and exit")
+	queueJSON := fs.Bool("queue-json", false, "print the saved play queue as JSON and exit")
+	renamePlaylist := fs.String("rename-playlist", "", "rename the named playlist and exit")
+	renameTo := fs.String("rename-to", "", "new name for --rename-playlist")
+	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
+	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
+	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
+	syncJSON := fs.Bool("sync-json", false, "sync the music library and print the result as JSON and exit")
+	history := fs.Bool("history", false, "print recently played tracks and exit")
+	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
+	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
+	historySortField := fs.String("sort-by-field", "", "field to sort --history / --top-played output by (title, artist, album, format, year, duration)")
+	historyLimit := fs.Int("limit", 0, "limit --history / --top-played output to the first n entries")
+	sessionInfo := fs.Bool("session", false, "print the saved playback session and exit")
+	sessionInfoJSON := fs.Bool("session-json", false, "print the saved playback session as JSON and exit")
+	scrobbleExport := fs.Bool("scrobble-export", false, "export play history as oldest-first online-scrobbler lines and exit")
+	scrobbleExportJSON := fs.Bool("scrobble-export-json", false, "export play history as oldest-first scrobble JSON and exit")
+	topPlayedJSON := fs.Bool("top-played-json", false, "print most played tracks as JSON and exit")
+	sortPlaylist := fs.String("sort-playlist", "", "sort the named playlist's tracks and exit")
+	shufflePlaylist := fs.String("shuffle-playlist", "", "shuffle the named playlist's tracks and exit")
+	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist / --sort-queue")
+	sortQueue := fs.Bool("sort-queue", false, "sort the saved play queue and exit (with --sort-by)")
+	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
+	copyTo := fs.String("copy-to", "", "new name for --copy-playlist")
+	mergePlaylist := fs.String("merge-playlist", "", "append the named playlist's tracks into --into-playlist and exit")
+	intoPlaylist := fs.String("into-playlist", "", "destination playlist for --merge-playlist")
+	playlistDiff := fs.String("playlist-diff", "", "compare the named playlist against --against-playlist and exit")
+	againstPlaylist := fs.String("against-playlist", "", "playlist to compare against --playlist-diff")
+	diffCommon := fs.Bool("common", false, "with --playlist-diff print tracks present in both playlists")
+	diffOnlyInTarget := fs.Bool("only-in-target", false, "with --playlist-diff print tracks only in --against-playlist")
+	playlistDiffJSON := fs.String("playlist-diff-json", "", "compare the named playlist against --against-playlist and exit with JSON output")
+	exportAllPlaylists := fs.Bool("export-all-playlists", false, "export every playlist to M3U files and exit")
+	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists")
+	exportAbsolute := fs.Bool("absolute", false, "write absolute track paths in exported M3U files")
+	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U file in a directory as playlists and exit")
+	clearQueue := fs.Bool("clear-queue", false, "clear the saved play queue and exit")
+	var queueRemove stringListFlag
+	fs.Var(&queueRemove, "queue-remove", "remove a track path from the saved play queue and exit (repeatable)")
+	queuePrune := fs.Bool("queue-prune", false, "remove queue IDs no longer in the library and exit")
+	queueMove := fs.String("queue-move", "", "move a track path within the saved play queue and exit")
+	toIndex := fs.Int("to-index", 0, "zero-based target index for --queue-move")
+	queueReverse := fs.Bool("queue-reverse", false, "reverse the saved play queue and exit")
+	shuffleQueue := fs.Bool("shuffle-queue", false, "shuffle the saved play queue and exit")
+	clearHistory := fs.Bool("clear-history", false, "clear the recently-played history and exit")
+	clearStats := fs.Bool("clear-stats", false, "clear cumulative play statistics and exit")
+	lyricsOffset := fs.String("lyrics-offset", "", "set the lyrics offset for a track path and exit")
+	lyricsExport := fs.String("lyrics-export", "", "print the local lyrics for a track path and exit")
+	lyricsExportJSON := fs.String("lyrics-export-json", "", "print the local lyrics for a track path as JSON and exit")
+	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
+	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
+	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
+	coverCacheInfo := fs.Bool("cover-cache-info", false, "print cover cache file count and size and exit")
+	clearCoverCache := fs.Bool("clear-cover-cache", false, "clear every cached cover-art file and exit")
+	dryRun := fs.Bool("dry-run", false, "with a clear or --unset-setting mode print what would change and exit")
+	listLyricsOffsets := fs.Bool("list-lyrics-offsets", false, "print every saved lyrics offset and exit")
+	listLyricsOffsetsJSON := fs.Bool("list-lyrics-offsets-json", false, "print every saved lyrics offset as JSON and exit")
+	exportBackup := fs.String("export-backup", "", "write a consistent database snapshot to a path and exit")
+	importBackup := fs.String("import-backup", "", "replace the database with a backup file and exit")
+	dedupePlaylist := fs.String("dedupe-playlist", "", "remove duplicate tracks from the named playlist and exit")
+	dedupeAllPlaylists := fs.Bool("dedupe-all-playlists", false, "remove duplicate tracks from every playlist and exit")
+	getSetting := fs.String("get-setting", "", "print the value of a setting and exit")
+	listSettings := fs.Bool("list-settings", false, "print all settings as key<TAB>value lines and exit")
+	listSettingsJSON := fs.Bool("list-settings-json", false, "print all settings as a JSON object and exit")
+	printPaths := fs.Bool("paths", false, "print resolved data, database and cache paths and exit")
+	printPathsJSON := fs.Bool("paths-json", false, "print resolved data, database and cache paths as JSON and exit")
+	completion := fs.String("completion", "", "print a shell completion script (bash, zsh or fish) and exit")
+	checkDB := fs.Bool("check-db", false, "check database integrity and exit")
+	checkDBJSON := fs.Bool("check-db-json", false, "check database integrity and print JSON and exit")
+	var unsetSettings stringListFlag
+	fs.Var(&unsetSettings, "unset-setting", "delete a setting key and exit (repeatable)")
+	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
+	queuePlaylist := fs.String("queue-playlist", "", "append the named playlist to the saved queue and exit")
+	queuePlaylistNext := fs.String("queue-playlist-next", "", "insert the named playlist at the front of the saved queue and exit")
+	createPlaylist := fs.String("create-playlist", "", "create an empty playlist and exit")
+	var setSettings stringListFlag
+	fs.Var(&setSettings, "set-setting", "write a setting as key=value and exit (repeatable)")
+	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
+	playlistTracksJSON := fs.String("playlist-tracks-json", "", "print the named playlist's tracks as JSON and exit")
+	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
+	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
+	playlistAddSearch := fs.String("playlist-add-search", "", "append tracks matching --query to the named playlist and exit")
+	playlistRemoveSearch := fs.String("playlist-remove-search", "", "remove tracks matching --query from the named playlist and exit")
+	var playlistTrackPaths stringListFlag
+	fs.Var(&playlistTrackPaths, "track", "audio file for --playlist-add / --playlist-remove (repeatable)")
+	fs.Usage = func() {
+		usage := "Usage: music-tui [music-dir]\n\n" +
+			"Options:\n" +
+			"  General:\n" +
+			"    -h, --help                     print this help and exit\n" +
+			"    -v, --version                  print version and exit\n" +
+			"    --paths                        print resolved data, database and cache paths and exit\n" +
+			"    --paths-json                   print resolved data, database and cache paths as JSON and exit\n" +
+			"    --dry-run                      preview a write mode (clear, delete, sort, dedupe, queue, playlist...) without changing data\n" +
+			"    --completion <shell>           print a shell completion script (bash, zsh or fish) and exit\n" +
+			"  Library:\n" +
+			"    --sync                         sync the music library and exit\n" +
+			"    --sync-json                    sync the music library and print JSON and exit\n" +
+			"    --search <query>               print tracks matching the TUI search query and exit\n" +
+			"    --search-queue <query>         append matching tracks to the saved queue and exit\n" +
+			"    --search-json <query>          print tracks matching a query as JSON and exit\n" +
+			"    --track-info <path>            print the metadata of the track at a path and exit\n" +
+			"    --track-info-json <path>       print the metadata of the track at a path as JSON and exit\n" +
+			"    --stats                        print library statistics and exit\n" +
+			"    --stats-json                   print library statistics as JSON and exit\n" +
+			"    --missing-files                print library tracks whose files are missing and exit\n" +
+			"    --missing-files-json           print library tracks whose files are missing as JSON and exit\n" +
+			"    --prune-missing                remove library tracks whose files are missing and exit\n" +
+			"    --duplicate-report             print duplicate tracks grouped by artist/album/title and exit\n" +
+			"    --duplicate-report-json        print duplicate tracks grouped by artist/album/title as JSON and exit\n" +
+			"  Playlists:\n" +
+			"    --export-playlist <name>       export the named playlist to M3U and exit\n" +
+			"    --export-out <path>            output path for --export-playlist or --search\n" +
+			"    --absolute                     write absolute track paths in exported M3U files\n" +
+			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
+			"    --import-name <name>           playlist name for --import-playlist\n" +
+			"    --list-playlists               print playlists (name and track count) and exit\n" +
+			"    --list-playlists-json          print playlists as JSON and exit\n" +
+			"    --playlist-tracks <name>       print the named playlist's tracks and exit\n" +
+			"    --playlist-tracks-json <name>  print the named playlist's tracks as JSON and exit\n" +
+			"    --rename-playlist <name>       rename the named playlist and exit\n" +
+			"    --rename-to <name>             new name for --rename-playlist\n" +
+			"    --delete-playlist <name>       delete the named playlist and exit\n" +
+			"    --playlist-add <name>          append --track paths to the named playlist and exit\n" +
+			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
+			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
+			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
+			"    --query <query>                search query for --export-playlist / --playlist-add-search / --playlist-remove-search\n" +
+			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
+			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
+			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
+			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue (title, album, year, duration, format, added, artist_album)\n" +
+			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
+			"    --copy-to <name>               new name for --copy-playlist\n" +
+			"    --merge-playlist <name>        append the named playlist's tracks into --into-playlist and exit\n" +
+			"    --playlist-diff <name>         compare the named playlist against --against-playlist and exit\n" +
+			"    --against-playlist <name>      playlist to compare against --playlist-diff\n" +
+			"    --common                       with --playlist-diff print common tracks\n" +
+			"    --only-in-target               with --playlist-diff print tracks only in --against-playlist\n" +
+			"    --playlist-diff-json <name>    compare the named playlist against --against-playlist as JSON and exit\n" +
+			"    --into-playlist <name>         destination playlist for --merge-playlist\n" +
+			"    --export-all-playlists         export every playlist to M3U files and exit\n" +
+			"    --export-dir <dir>             output directory for --export-all-playlists\n" +
+			"    --import-all-playlists <dir>   import every M3U file in a directory as playlists and exit\n" +
+			"    --dedupe-playlist <name>       remove duplicate tracks from the named playlist and exit\n" +
+			"    --dedupe-all-playlists         remove duplicate tracks from every playlist and exit\n" +
+			"    --create-playlist <name>       create an empty playlist and exit\n" +
+			"    --save-queue-playlist <name>   save the persisted queue as a new playlist and exit\n" +
+			"  Play queue:\n" +
+			"    --queue <path>                 append an audio file to the saved queue (repeatable)\n" +
+			"    --export-queue <path>          export the saved play queue to M3U and exit\n" +
+			"    --queue-tracks                 print the saved play queue's tracks and exit\n" +
+			"    --queue-json                   print the saved play queue as JSON and exit\n" +
+			"    --import-queue <path>          append the tracks of an M3U file to the saved queue and exit\n" +
+			"    --queue-remove <path>          remove a track path from the saved play queue (repeatable)\n" +
+			"    --queue-prune                  remove queue IDs no longer in the library and exit\n" +
+			"    --queue-move <path>            move a track path within the saved queue (with --to-index)\n" +
+			"    --to-index <n>                 zero-based target index for --queue-move\n" +
+			"    --queue-reverse                reverse the saved play queue and exit\n" +
+			"    --shuffle-queue                shuffle the saved play queue and exit\n" +
+			"    --queue-playlist <name>        append the named playlist to the saved queue and exit\n" +
+			"    --queue-playlist-next <name>   insert the named playlist at the front of the saved queue and exit\n" +
+			"    --sort-queue                   sort the saved play queue by --sort-by and exit\n" +
+			"    --clear-queue                  clear the saved play queue and exit\n" +
+			"  History & stats:\n" +
+			"    --history                      print recently played tracks and exit\n" +
+			"    --history-json                 print recently played tracks as JSON and exit\n" +
+			"    --top-played                   print most played tracks and exit\n" +
+			"    --top-played-json              print most played tracks as JSON and exit\n" +
+			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
+			"    --limit <n>                    limit --history / --top-played output to the first n entries\n" +
+			"    --clear-history                clear the recently-played history and exit\n" +
+			"    --clear-stats                  clear cumulative play statistics and exit\n" +
+			"    --session                      print the saved playback session and exit\n" +
+			"    --session-json                 print the saved playback session as JSON and exit\n" +
+			"    --scrobble-export              export play history as oldest-first scrobble lines and exit\n" +
+			"    --scrobble-export-json         export play history as oldest-first scrobble JSON and exit\n" +
+			"  Settings & data:\n" +
+			"    --lyrics-offset <path>         set the lyrics offset for a track path and exit\n" +
+			"    --lyrics-export <path>         print the local lyrics for a track path and exit\n" +
+			"    --lyrics-export-json <path>    print the local lyrics for a track path as JSON and exit\n" +
+			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
+			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
+			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
+			"    --cover-cache-info             print cover cache file count and size and exit\n" +
+			"    --clear-cover-cache            clear every cached cover-art file and exit\n" +
+			"    --list-lyrics-offsets          print every saved lyrics offset and exit\n" +
+			"    --list-lyrics-offsets-json     print every saved lyrics offset as JSON and exit\n" +
+			"    --get-setting <key>            print the value of a setting and exit\n" +
+			"    --set-setting <key>=<val>      write a setting and exit (repeatable)\n" +
+			"    --list-settings                print all settings as key<TAB>value lines and exit\n" +
+			"    --list-settings-json           print all settings as a JSON object and exit\n" +
+			"    --unset-setting <key>          delete a setting and exit (repeatable)\n" +
+			"    --export-backup <path>         write a consistent database snapshot to a path and exit\n" +
+			"    --check-db                     run a SQLite integrity check and exit\n" +
+			"    --check-db-json                run a SQLite integrity check and print JSON and exit\n" +
+			"    --import-backup <path>         replace the database with a backup file and exit\n"
+		_, _ = io.WriteString(out, usage)
+	}
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return cliArgs{code: 0}
+		}
+		return cliArgs{code: 2}
+	}
+	if *showHelp {
+		fs.Usage()
+		return cliArgs{code: 0}
+	}
+	if *showVersion {
+		_, _ = fmt.Fprintf(out, "music-tui %s\n", resolveVersion())
+		return cliArgs{code: 0}
+	}
+	if flagProvided(fs, "completion") {
+		otherMode := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name != "completion" {
+				otherMode = true
+			}
+		})
+		if otherMode {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --completion cannot be combined with other modes\n")
+			return cliArgs{code: 2}
+		}
+		if strings.TrimSpace(*completion) == "" {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --completion requires a shell name (bash, zsh or fish)\n")
+			return cliArgs{code: 2}
+		}
+		var names []string
+		fs.VisitAll(func(f *flag.Flag) {
+			// Skip short-only aliases (h, v).
+			if len(f.Name) < 2 {
+				return
+			}
+			names = append(names, f.Name)
+		})
+		script, err := completionScript(*completion, names)
+		if err != nil {
+			_, _ = fmt.Fprintf(errOut, "music-tui: %v\n", err)
+			return cliArgs{code: 2}
+		}
+		return cliArgs{run: true, code: 0, completionShell: *completion, completionScript: script}
+	}
+	searchProvided := flagProvided(fs, "search")
+	exportPlaylistSet := flagProvided(fs, "export-playlist")
+	if flagProvided(fs, "export-out") && strings.TrimSpace(*exportOut) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires a path\n")
+		return cliArgs{code: 2}
+	}
+	historySet := flagProvided(fs, "history")
+	topPlayedSet := flagProvided(fs, "top-played")
+	historyJSONSet := flagProvided(fs, "history-json")
+	topPlayedJSONSet := flagProvided(fs, "top-played-json")
+	historySortFieldSet := flagProvided(fs, "sort-by-field")
+	historyLimitSet := flagProvided(fs, "limit")
+	sessionInfoSet := flagProvided(fs, "session")
+	sessionInfoJSONSet := flagProvided(fs, "session-json")
+	scrobbleExportSet := flagProvided(fs, "scrobble-export")
+	scrobbleExportJSONSet := flagProvided(fs, "scrobble-export-json")
+	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history or --top-played\n")
+		return cliArgs{code: 2}
+	}
+	if historySet && topPlayedSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with --top-played\n")
+		return cliArgs{code: 2}
+	}
+	if historySortFieldSet {
+		if !historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by-field requires --history, --history-json, --top-played or --top-played-json\n")
+			return cliArgs{code: 2}
+		}
+		if !validHistorySortField(*historySortField) {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by-field must be one of title, artist, album, format, year or duration\n")
+			return cliArgs{code: 2}
+		}
+	}
+	if historyLimitSet {
+		if !historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --history-json, --top-played or --top-played-json\n")
+			return cliArgs{code: 2}
+		}
+		if *historyLimit <= 0 {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --limit must be a positive number\n")
+			return cliArgs{code: 2}
+		}
+	}
+	sortPlaylistSet := flagProvided(fs, "sort-playlist")
+	shufflePlaylistSet := flagProvided(fs, "shuffle-playlist")
+	sortBySet := flagProvided(fs, "sort-by")
+	sortQueueSet := flagProvided(fs, "sort-queue")
+	copyPlaylistSet := flagProvided(fs, "copy-playlist")
+	copyToSet := flagProvided(fs, "copy-to")
+	if shufflePlaylistSet && strings.TrimSpace(*shufflePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --shuffle-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if sortPlaylistSet && strings.TrimSpace(*sortPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if sortPlaylistSet && sortQueueSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist cannot be combined with --sort-queue\n")
+		return cliArgs{code: 2}
+	}
+	if sortPlaylistSet && !sortBySet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist requires --sort-by\n")
+		return cliArgs{code: 2}
+	}
+	if sortQueueSet && !sortBySet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-queue requires --sort-by\n")
+		return cliArgs{code: 2}
+	}
+	if sortBySet && !sortPlaylistSet && !sortQueueSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist or --sort-queue\n")
+		return cliArgs{code: 2}
+	}
+	if sortBySet && !validSortByField(strings.TrimSpace(*sortBy)) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: unknown --sort-by field: %s\n", *sortBy)
+		return cliArgs{code: 2}
+	}
+	if copyPlaylistSet && strings.TrimSpace(*copyPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if copyToSet && !copyPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-to requires --copy-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if copyToSet && strings.TrimSpace(*copyTo) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-to requires a non-empty name\n")
+		return cliArgs{code: 2}
+	}
+	mergeSet := flagProvided(fs, "merge-playlist")
+	playlistDiffSet := flagProvided(fs, "playlist-diff")
+	playlistDiffJSONSet := flagProvided(fs, "playlist-diff-json")
+	againstPlaylistSet := flagProvided(fs, "against-playlist")
+	diffCommonSet := flagProvided(fs, "common")
+	diffOnlyInTargetSet := flagProvided(fs, "only-in-target")
+	intoSet := flagProvided(fs, "into-playlist")
+	if mergeSet && strings.TrimSpace(*mergePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist requires a source playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if mergeSet != intoSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist requires --into-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if intoSet && strings.TrimSpace(*intoPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --into-playlist requires a destination playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistDiffSet && strings.TrimSpace(*playlistDiff) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistDiffJSONSet && strings.TrimSpace(*playlistDiffJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff-json requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistDiffSet && playlistDiffJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff cannot be combined with --playlist-diff-json\n")
+		return cliArgs{code: 2}
+	}
+	diffSet := playlistDiffSet || playlistDiffJSONSet
+	if diffSet != againstPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff and --playlist-diff-json require --against-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if againstPlaylistSet && strings.TrimSpace(*againstPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --against-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if (diffCommonSet || diffOnlyInTargetSet) && !diffSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --common/--only-in-target require --playlist-diff or --playlist-diff-json\n")
+		return cliArgs{code: 2}
+	}
+	if diffCommonSet && diffOnlyInTargetSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --common cannot be combined with --only-in-target\n")
+		return cliArgs{code: 2}
+	}
+	if mergeSet && strings.EqualFold(strings.TrimSpace(*mergePlaylist), strings.TrimSpace(*intoPlaylist)) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist and --into-playlist must differ\n")
+		return cliArgs{code: 2}
+	}
+	exportAllSet := flagProvided(fs, "export-all-playlists")
+	exportDirSet := flagProvided(fs, "export-dir")
+	if exportDirSet && !exportAllSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-dir requires --export-all-playlists\n")
+		return cliArgs{code: 2}
+	}
+	if exportDirSet && strings.TrimSpace(*exportDir) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-dir requires a non-empty path\n")
+		return cliArgs{code: 2}
+	}
+	clearQueueSet := flagProvided(fs, "clear-queue")
+	queueRemoveSet := flagProvided(fs, "queue-remove")
+	queuePruneSet := flagProvided(fs, "queue-prune")
+	queueMoveSet := flagProvided(fs, "queue-move")
+	toIndexSet := flagProvided(fs, "to-index")
+	queueReverseSet := flagProvided(fs, "queue-reverse")
+	shuffleQueueSet := flagProvided(fs, "shuffle-queue")
+	lyricsOffsetSet := flagProvided(fs, "lyrics-offset")
+	lyricsExportSet := flagProvided(fs, "lyrics-export")
+	lyricsExportJSONSet := flagProvided(fs, "lyrics-export-json")
+	offsetMsSet := flagProvided(fs, "offset-ms")
+	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
+	clearLyricsCacheSet := flagProvided(fs, "clear-lyrics-cache")
+	coverCacheInfoSet := flagProvided(fs, "cover-cache-info")
+	clearCoverCacheSet := flagProvided(fs, "clear-cover-cache")
+	dryRunSet := flagProvided(fs, "dry-run")
+	listLyricsOffsetsSet := flagProvided(fs, "list-lyrics-offsets")
+	listLyricsOffsetsJSONSet := flagProvided(fs, "list-lyrics-offsets-json")
+	createPlaylistSet := flagProvided(fs, "create-playlist")
+	if createPlaylistSet && strings.TrimSpace(*createPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	saveQueuePlaylistSet := flagProvided(fs, "save-queue-playlist")
+	queuePlaylistSet := flagProvided(fs, "queue-playlist")
+	queuePlaylistNextSet := flagProvided(fs, "queue-playlist-next")
+	if queueRemoveSet {
+		if len(queueRemove) == 0 {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-remove requires a track path\n")
+			return cliArgs{code: 2}
+		}
+		for _, path := range queueRemove {
+			if strings.TrimSpace(path) == "" {
+				_, _ = fmt.Fprintf(errOut, "music-tui: --queue-remove requires a non-empty path\n")
+				return cliArgs{code: 2}
+			}
+		}
+	}
+	if queueMoveSet && strings.TrimSpace(*queueMove) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-move requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if queueMoveSet != toIndexSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-move requires --to-index\n")
+		return cliArgs{code: 2}
+	}
+	if toIndexSet && *toIndex < 0 {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --to-index must not be negative\n")
+		return cliArgs{code: 2}
+	}
+	if queuePlaylistSet && strings.TrimSpace(*queuePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if queuePlaylistNextSet && strings.TrimSpace(*queuePlaylistNext) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist-next requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if saveQueuePlaylistSet && strings.TrimSpace(*saveQueuePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --save-queue-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	getSettingSet := flagProvided(fs, "get-setting")
+	listSettingsSet := flagProvided(fs, "list-settings")
+	listSettingsJSONSet := flagProvided(fs, "list-settings-json")
+	printPathsSet := flagProvided(fs, "paths")
+	printPathsJSONSet := flagProvided(fs, "paths-json")
+	completionSet := flagProvided(fs, "completion")
+	checkDBSet := flagProvided(fs, "check-db")
+	checkDBJSONSet := flagProvided(fs, "check-db-json")
+	unsetSettingsSet := flagProvided(fs, "unset-setting")
+	setSettingsSet := flagProvided(fs, "set-setting")
+	if getSettingSet && strings.TrimSpace(*getSetting) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --get-setting requires a key\n")
+		return cliArgs{code: 2}
+	}
+	if unsetSettingsSet {
+		if len(unsetSettings) == 0 {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting requires a key\n")
+			return cliArgs{code: 2}
+		}
+		for _, key := range unsetSettings {
+			if strings.TrimSpace(key) == "" {
+				_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting requires a non-empty key\n")
+				return cliArgs{code: 2}
+			}
+		}
+	}
+	if setSettingsSet {
+		if len(setSettings) == 0 {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting requires key=value\n")
+			return cliArgs{code: 2}
+		}
+		for _, pair := range setSettings {
+			eq := strings.IndexByte(pair, '=')
+			if eq < 0 || strings.TrimSpace(pair[:eq]) == "" {
+				_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting requires key=value, got %q\n", pair)
+				return cliArgs{code: 2}
+			}
+		}
+	}
+	dedupePlaylistSet := flagProvided(fs, "dedupe-playlist")
+	dedupeAllPlaylistsSet := flagProvided(fs, "dedupe-all-playlists")
+	if dedupePlaylistSet && strings.TrimSpace(*dedupePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	exportBackupSet := flagProvided(fs, "export-backup")
+	importBackupSet := flagProvided(fs, "import-backup")
+	if exportBackupSet && strings.TrimSpace(*exportBackup) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-backup requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if importBackupSet && strings.TrimSpace(*importBackup) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-backup requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsOffsetSet && strings.TrimSpace(*lyricsOffset) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsExportSet && strings.TrimSpace(*lyricsExport) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsExportJSONSet && strings.TrimSpace(*lyricsExportJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export-json requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if offsetMsSet && !lyricsOffsetSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --offset-ms requires --lyrics-offset\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsOffsetSet && !offsetMsSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires --offset-ms\n")
+		return cliArgs{code: 2}
+	}
+	clearHistorySet := flagProvided(fs, "clear-history")
+	clearStatsSet := flagProvided(fs, "clear-stats")
+	importAllSet := flagProvided(fs, "import-all-playlists")
+	if importAllSet && strings.TrimSpace(*importAllPlaylists) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists requires a directory\n")
+		return cliArgs{code: 2}
+	}
+	if *importName != "" && *importPlaylist == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
+		return cliArgs{code: 2}
+	}
+	listPlaylistsJSONSet := flagProvided(fs, "list-playlists-json")
+	if *listPlaylists && (*exportPlaylist != "" || *importPlaylist != "") {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	if *listPlaylists && listPlaylistsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists-json cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	if len(queuePaths) > 0 && (*exportPlaylist != "" || *importPlaylist != "" || *listPlaylists) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	searchSet := flagProvided(fs, "search")
+	trackInfoSet := flagProvided(fs, "track-info")
+	trackInfoJSONSet := flagProvided(fs, "track-info-json")
+	searchQueueSet := flagProvided(fs, "search-queue")
+	searchJSONSet := flagProvided(fs, "search-json")
+	statsSet := flagProvided(fs, "stats")
+	statsJSONSet := flagProvided(fs, "stats-json")
+	missingFilesSet := flagProvided(fs, "missing-files")
+	missingFilesJSONSet := flagProvided(fs, "missing-files-json")
+	pruneMissingSet := flagProvided(fs, "prune-missing")
+	duplicateReportSet := flagProvided(fs, "duplicate-report")
+	duplicateReportJSONSet := flagProvided(fs, "duplicate-report-json")
+	exportQueueSet := flagProvided(fs, "export-queue")
+	queueTracksSet := flagProvided(fs, "queue-tracks")
+	queueJSONSet := flagProvided(fs, "queue-json")
+	renameSet := flagProvided(fs, "rename-playlist")
+	renameToSet := flagProvided(fs, "rename-to")
+	deleteSet := flagProvided(fs, "delete-playlist")
+	importQueueSet := flagProvided(fs, "import-queue")
+	syncSet := flagProvided(fs, "sync")
+	syncJSONSet := flagProvided(fs, "sync-json")
+	playlistTracksSet := flagProvided(fs, "playlist-tracks")
+	playlistTracksJSONSet := flagProvided(fs, "playlist-tracks-json")
+	playlistAddSet := flagProvided(fs, "playlist-add")
+	playlistRemoveSet := flagProvided(fs, "playlist-remove")
+	playlistAddSearchSet := flagProvided(fs, "playlist-add-search")
+	playlistRemoveSearchSet := flagProvided(fs, "playlist-remove-search")
+	playlistQuerySet := flagProvided(fs, "query")
+	trackSet := flagProvided(fs, "track")
+	if playlistTracksSet && strings.TrimSpace(*playlistTracks) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistTracksSet && (playlistAddSet || playlistRemoveSet || trackSet) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	if playlistTracksJSONSet && strings.TrimSpace(*playlistTracksJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks-json requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSet && playlistRemoveSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with --playlist-remove\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSearchSet && playlistRemoveSearchSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search cannot be combined with --playlist-remove-search\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSearchSet && strings.TrimSpace(*playlistAddSearch) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistRemoveSearchSet && strings.TrimSpace(*playlistRemoveSearch) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove-search requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if (playlistAddSearchSet || playlistRemoveSearchSet) && !playlistQuerySet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search and --playlist-remove-search require --query\n")
+		return cliArgs{code: 2}
+	}
+	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-add-search or --playlist-remove-search\n")
+		return cliArgs{code: 2}
+	}
+	if playlistQuerySet && strings.TrimSpace(*exportQuery) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if flagProvided(fs, "absolute") {
+		m3uMode := *exportPlaylist != "" || (searchProvided && strings.TrimSpace(*exportOut) != "") ||
+			(historySet && strings.TrimSpace(*exportOut) != "") || (topPlayedSet && strings.TrimSpace(*exportOut) != "") ||
+			exportQueueSet || exportAllSet
+		if !m3uMode {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --absolute requires an M3U export mode (--export-playlist, --search with --export-out, --history with --export-out, --top-played with --export-out, --export-queue or --export-all-playlists)\n")
+			return cliArgs{code: 2}
+		}
+	}
+	if playlistAddSet && strings.TrimSpace(*playlistAdd) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistRemoveSet && strings.TrimSpace(*playlistRemove) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if (playlistAddSet || playlistRemoveSet) && len(playlistTrackPaths) == 0 {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add/--playlist-remove require at least one --track\n")
+		return cliArgs{code: 2}
+	}
+	if trackSet && !playlistAddSet && !playlistRemoveSet && !createPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --track requires --playlist-add, --playlist-remove or --create-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if importQueueSet && strings.TrimSpace(*importQueue) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if renameToSet && !renameSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --rename-to requires --rename-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if renameSet && (strings.TrimSpace(*renamePlaylist) == "" || strings.TrimSpace(*renameTo) == "") {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --rename-playlist requires non-empty names\n")
+		return cliArgs{code: 2}
+	}
+	if deleteSet && strings.TrimSpace(*deletePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --delete-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if trackInfoSet && strings.TrimSpace(*trackInfo) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --track-info requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if trackInfoJSONSet && strings.TrimSpace(*trackInfoJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --track-info-json requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if searchSet && strings.TrimSpace(*search) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if searchQueueSet && strings.TrimSpace(*searchQueue) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search-queue requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if searchJSONSet && strings.TrimSpace(*searchJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --search-json requires a non-empty query\n")
+		return cliArgs{code: 2}
+	}
+	if exportQueueSet && strings.TrimSpace(*exportQueue) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet && !pruneMissingSet &&
+		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet &&
+		!sortPlaylistSet && !shufflePlaylistSet && !copyPlaylistSet && !mergeSet && !renameSet &&
+		!dedupePlaylistSet && !dedupeAllPlaylistsSet && !queuePlaylistSet && !queuePlaylistNextSet &&
+		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
+		return cliArgs{code: 2}
+	}
+	modeCount := 0
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, pruneMissingSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, playlistDiffJSONSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, shuffleQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, lyricsExportSet, lyricsExportJSONSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+		if set {
+			modeCount++
+		}
+	}
+	// Count the legacy modes once so any pairing of two one-shot modes fails.
+	// --export-out is not a mode of its own: it modifies --export-playlist or
+	// --search (search export), so it is excluded here.
+	legacyCount := 0
+	if *exportPlaylist != "" {
+		legacyCount++
+	}
+	if *importPlaylist != "" || *importName != "" {
+		legacyCount++
+	}
+	if *listPlaylists {
+		legacyCount++
+	}
+	if len(queuePaths) > 0 {
+		legacyCount++
+	}
+	if modeCount+legacyCount > 1 {
+		switch {
+		case searchSet || searchQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --search cannot be combined with other modes\n")
+		case searchJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --search-json cannot be combined with other modes\n")
+		case trackInfoSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --track-info cannot be combined with other modes\n")
+		case trackInfoJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --track-info-json cannot be combined with other modes\n")
+		case statsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --stats cannot be combined with other modes\n")
+		case statsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --stats-json cannot be combined with other modes\n")
+		case missingFilesSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --missing-files cannot be combined with other modes\n")
+		case missingFilesJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --missing-files-json cannot be combined with other modes\n")
+		case pruneMissingSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --prune-missing cannot be combined with other modes\n")
+		case duplicateReportSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --duplicate-report cannot be combined with other modes\n")
+		case duplicateReportJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --duplicate-report-json cannot be combined with other modes\n")
+		case sessionInfoSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --session cannot be combined with other modes\n")
+		case sessionInfoJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --session-json cannot be combined with other modes\n")
+		case scrobbleExportSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --scrobble-export cannot be combined with other modes\n")
+		case scrobbleExportJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --scrobble-export-json cannot be combined with other modes\n")
+		case listPlaylistsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists-json cannot be combined with other modes\n")
+		case exportQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue cannot be combined with other modes\n")
+		case queueTracksSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-tracks cannot be combined with other modes\n")
+		case queueJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-json cannot be combined with other modes\n")
+		case renameSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --rename-playlist cannot be combined with other modes\n")
+		case deleteSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --delete-playlist cannot be combined with other modes\n")
+		case importQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue cannot be combined with other modes\n")
+		case syncSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sync cannot be combined with other modes\n")
+		case syncJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sync-json cannot be combined with other modes\n")
+		case playlistTracksSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks cannot be combined with other modes\n")
+		case playlistTracksJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks-json cannot be combined with other modes\n")
+		case playlistAddSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with other modes\n")
+		case playlistRemoveSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove cannot be combined with other modes\n")
+		case playlistAddSearchSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search cannot be combined with other modes\n")
+		case playlistRemoveSearchSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove-search cannot be combined with other modes\n")
+		case historySet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with other modes\n")
+		case topPlayedSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played cannot be combined with other modes\n")
+		case historyJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --history-json cannot be combined with other modes\n")
+		case topPlayedJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played-json cannot be combined with other modes\n")
+		case sortPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist cannot be combined with other modes\n")
+		case shufflePlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --shuffle-playlist cannot be combined with other modes\n")
+		case copyPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --copy-playlist cannot be combined with other modes\n")
+		case mergeSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist cannot be combined with other modes\n")
+		case playlistDiffSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff cannot be combined with other modes\n")
+		case playlistDiffJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff-json cannot be combined with other modes\n")
+		case exportAllSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --export-all-playlists cannot be combined with other modes\n")
+		case importAllSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists cannot be combined with other modes\n")
+		case clearQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-queue cannot be combined with other modes\n")
+		case queueRemoveSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-remove cannot be combined with other modes\n")
+		case queuePruneSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-prune cannot be combined with other modes\n")
+		case queueMoveSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-move cannot be combined with other modes\n")
+		case queueReverseSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-reverse cannot be combined with other modes\n")
+		case shuffleQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --shuffle-queue cannot be combined with other modes\n")
+		case clearHistorySet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-history cannot be combined with other modes\n")
+		case clearStatsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-stats cannot be combined with other modes\n")
+		case lyricsOffsetSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset cannot be combined with other modes\n")
+		case lyricsExportSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export cannot be combined with other modes\n")
+		case lyricsExportJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-export-json cannot be combined with other modes\n")
+		case clearLyricsOffsetsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
+		case clearLyricsCacheSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-cache cannot be combined with other modes\n")
+		case coverCacheInfoSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --cover-cache-info cannot be combined with other modes\n")
+		case clearCoverCacheSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-cover-cache cannot be combined with other modes\n")
+		case listLyricsOffsetsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-lyrics-offsets cannot be combined with other modes\n")
+		case listLyricsOffsetsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-lyrics-offsets-json cannot be combined with other modes\n")
+		case exportBackupSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --export-backup cannot be combined with other modes\n")
+		case importBackupSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-backup cannot be combined with other modes\n")
+		case dedupePlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-playlist cannot be combined with other modes\n")
+		case dedupeAllPlaylistsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --dedupe-all-playlists cannot be combined with other modes\n")
+		case getSettingSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --get-setting cannot be combined with other modes\n")
+		case listSettingsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings cannot be combined with other modes\n")
+		case listSettingsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-settings-json cannot be combined with other modes\n")
+		case printPathsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --paths cannot be combined with other modes\n")
+		case printPathsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --paths-json cannot be combined with other modes\n")
+		case checkDBSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --check-db cannot be combined with other modes\n")
+		case checkDBJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --check-db-json cannot be combined with other modes\n")
+		case unsetSettingsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --unset-setting cannot be combined with other modes\n")
+		case setSettingsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting cannot be combined with other modes\n")
+		case saveQueuePlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --save-queue-playlist cannot be combined with other modes\n")
+		case queuePlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist cannot be combined with other modes\n")
+		case queuePlaylistNextSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist-next cannot be combined with other modes\n")
+		case createPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist cannot be combined with other modes\n")
+		default:
+			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
+		}
+		return cliArgs{code: 2}
+	}
+	rest := fs.Args()
+	if len(rest) > 1 {
+		_, _ = fmt.Fprintf(errOut, "music-tui: too many arguments\n")
+		return cliArgs{code: 2}
+	}
+	musicDir := ""
+	if len(rest) == 1 {
+		musicDir = rest[0]
+	}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+}
+
+// flagProvided reports whether name was explicitly passed on the command line.
+// completionScript renders a shell completion script listing every long flag
+// name (without the leading dashes) for the given shell.
+
+// flagProvided reports whether name was explicitly passed on the command line.
+// completionScript renders a shell completion script listing every long flag
+// name (without the leading dashes) for the given shell.
+func completionScript(shell string, names []string) (string, error) {
+	sorted := append([]string(nil), names...)
+	sort.Strings(sorted)
+	var sb strings.Builder
+	switch shell {
+	case "bash":
+		words := make([]string, 0, len(sorted)*2)
+		for _, n := range sorted {
+			words = append(words, "--"+n)
+		}
+		sb.WriteString("# bash completion for music-tui\n")
+		sb.WriteString("_music_tui_complete() {\n")
+		sb.WriteString("  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n")
+		sb.WriteString("  COMPREPLY=( $(compgen -W \"" + strings.Join(words, " ") + "\" -- \"$cur\") )\n")
+		sb.WriteString("}\n")
+		sb.WriteString("complete -F _music_tui_complete music-tui\n")
+	case "zsh":
+		sb.WriteString("#compdef music-tui\n")
+		sb.WriteString("_music_tui() {\n")
+		sb.WriteString("  local -a opts\n")
+		sb.WriteString("  opts=(" + strings.Join(prefixFlags(sorted), " ") + ")\n")
+		sb.WriteString("  _describe 'option' opts\n")
+		sb.WriteString("}\n")
+		sb.WriteString("compdef _music_tui music-tui\n")
+	case "fish":
+		sb.WriteString("# fish completion for music-tui\n")
+		for _, n := range sorted {
+			_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s\n", n)
+		}
+	default:
+		return "", fmt.Errorf("--completion supports bash, zsh or fish, not %q", shell)
+	}
+	return sb.String(), nil
+}
+
+func prefixFlags(names []string) []string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = "'--" + n + "'"
+	}
+	return out
+}
+
+func flagProvided(fs *flag.FlagSet, name string) bool {
+	found := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			found = true
+		}
+	})
+	return found
+}
+
+func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string, code int) {
+	res := parseArgsFull(args, out, errOut)
+	return res.run, res.musicDir, res.code
+}
+
+// defaultExportPath mirrors the TUI export location:
+// <data dir>/exports/<sanitized playlist name>.m3u.
+
+// defaultExportPath mirrors the TUI export location:
+// <data dir>/exports/<sanitized playlist name>.m3u.
+func defaultExportPath(name string) string {
+	dir, err := store.DataDir()
+	if err != nil {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "exports", library.SanitizeFilename(name)+".m3u")
+}
+
+// runQueueTracks appends the library tracks matching paths to the persisted
+// play queue (skipping IDs already queued, keeping parameter order).  Any
+// unknown or unsupported path fails the whole command without writing.
+
+// resolveMusicDir returns a sensible default music directory.
+func resolveMusicDir(arg string) string {
+	if arg != "" {
+		return arg
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "."
+	}
+	musicPath := filepath.Join(home, "Music")
+	if info, err := os.Stat(musicPath); err == nil && info.IsDir() {
+		return musicPath
+	}
+	return "."
+}
