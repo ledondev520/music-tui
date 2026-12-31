@@ -316,6 +316,7 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		added := 0
+		snap := a.captureQueueUndo(undoQueueEnqueueOp)
 		if front {
 			for i := len(ids) - 1; i >= 0; i-- {
 				if a.enqueue(ids[i], true) {
@@ -332,6 +333,7 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		if added == 0 {
 			a.statusMsg = fmt.Sprintf(T("queue_all_in_queue"), len(ids))
 		} else {
+			a.commitQueueUndo(snap)
 			a.statusMsg = fmt.Sprintf(T("group_queued"), added, a.groupTitle(g))
 		}
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

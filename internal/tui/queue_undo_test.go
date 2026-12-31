@@ -200,8 +200,8 @@ func TestQueueUndoClearKeymapAndHelp(t *testing.T) {
 	if !found {
 		t.Fatal("queue overlay bindings missing queue.undo_clear")
 	}
-	if table := ReadmeKeyTables(); !strings.Contains(table, "Undo queue clear") {
-		t.Fatal("README key table missing Undo queue clear")
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Undo queue enqueue, clear") {
+		t.Fatal("README key table missing undo queue binding")
 	}
 	// Playlist track level keeps playlist.undo on u.
 	a.activeOvl = overlayNone

@@ -451,6 +451,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		added := 0
+		snap := a.captureQueueUndo(undoQueueEnqueueOp)
 		if msg.front {
 			// Insert in reverse so the playlist order appears at the queue front.
 			for i := len(msg.ids) - 1; i >= 0; i-- {
@@ -468,6 +469,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if added == 0 {
 			a.statusMsg = fmt.Sprintf(T("queue_all_in_queue"), len(msg.ids))
 		} else {
+			a.commitQueueUndo(snap)
 			a.statusMsg = fmt.Sprintf(T("playlist_queued"), added, msg.name)
 		}
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

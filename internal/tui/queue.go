@@ -48,6 +48,29 @@ func (a *App) enqueue(id string, front bool) bool {
 	return true
 }
 
+// captureQueueUndo snapshots the queue before an undoable mutation.  Callers
+// that make several enqueue calls (playlists, groups) take one snapshot before
+// the loop and commit it once, so u restores the state before the whole batch.
+func (a *App) captureQueueUndo(kind undoQueueKind) *undoQueueClear {
+	realCursor := a.queueIndexOf(a.cursor)
+	if realCursor < 0 {
+		realCursor = 0
+	}
+	return &undoQueueClear{
+		kind:      kind,
+		ids:       append([]string(nil), a.ids...),
+		cursor:    realCursor,
+		expiresAt: time.Now().Add(queueUndoWindow),
+	}
+}
+
+// commitQueueUndo records the post-mutation queue as the snapshot's expected
+// state and installs it as the pending undo.
+func (a *App) commitQueueUndo(snap *undoQueueClear) {
+	snap.expected = append([]string(nil), a.ids...)
+	a.undoClear = snap
+}
+
 // enqueueCursor adds the track under the list cursor to the queue.
 func (a *App) enqueueCursor(ctx TrackListContext, front bool) tea.Cmd {
 	t := ctx.TrackAt(*ctx.CursorPos)
@@ -66,11 +89,13 @@ func (a *App) enqueueTrackFeedback(t library.Track, front bool) {
 	if t.ID == "" {
 		return
 	}
+	snap := a.captureQueueUndo(undoQueueEnqueueOp)
 	if !a.enqueue(t.ID, front) {
 		a.statusMsg = T("queue_duplicate")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return
 	}
+	a.commitQueueUndo(snap)
 	if front {
 		a.statusMsg = T("queue_added_next")
 	} else {
@@ -522,7 +547,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
