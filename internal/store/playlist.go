@@ -266,6 +266,24 @@ func (s *Store) GetPlaylistByName(name string) (Playlist, error) {
 
 // uniquePlaylistName returns base when no playlist uses that name, otherwise
 // the first of "base (2)", "base (3)"... that is free.
+// CreateUniquePlaylist creates an empty playlist named name, appending a
+// numeric " (2)", " (3)"... suffix when the name is already taken.  The
+// reserved favorites name (case-insensitive) and blank names are rejected.
+func (s *Store) CreateUniquePlaylist(name string) (Playlist, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playlist{}, fmt.Errorf("create playlist: empty name")
+	}
+	if strings.EqualFold(name, FavoritesPlaylistID) {
+		return Playlist{}, fmt.Errorf("create playlist: reserved name %s", name)
+	}
+	unique, err := s.uniquePlaylistName(name)
+	if err != nil {
+		return Playlist{}, err
+	}
+	return s.CreatePlaylist(unique)
+}
+
 func (s *Store) uniquePlaylistName(base string) (string, error) {
 	name := base
 	for n := 2; ; n++ {

@@ -1588,3 +1588,24 @@ func TestRewritePlaylistTracks(t *testing.T) {
 		t.Fatalf("failed rewrite changed playlist: %v", got)
 	}
 }
+
+func TestCreateUniquePlaylist(t *testing.T) {
+	st := openTestStore(t)
+	pl, err := st.CreateUniquePlaylist("Mix")
+	if err != nil || pl.Name != "Mix" {
+		t.Fatalf("first = (%+v, %v)", pl, err)
+	}
+	pl2, err := st.CreateUniquePlaylist("Mix")
+	if err != nil || pl2.Name != "Mix (2)" {
+		t.Fatalf("second = (%+v, %v)", pl2, err)
+	}
+	if pl2.ID == pl.ID {
+		t.Fatal("duplicate playlist ID")
+	}
+	if _, err := st.CreateUniquePlaylist("   "); err == nil {
+		t.Fatal("blank name accepted")
+	}
+	if _, err := st.CreateUniquePlaylist("Favorites"); err == nil {
+		t.Fatal("reserved favorites name accepted")
+	}
+}

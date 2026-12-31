@@ -2518,3 +2518,56 @@ func TestRunSaveQueuePlaylist(t *testing.T) {
 		t.Fatalf("empty saved playlist tracks = %v", tracks)
 	}
 }
+
+func TestParseArgsCreatePlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--create-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.createPlaylist != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--create-playlist <name>") {
+		t.Fatalf("help missing flag: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--create-playlist"},
+		{"--create-playlist", "  "},
+		{"--create-playlist", "Road", "--stats"},
+		{"--create-playlist", "Road", "--save-queue-playlist", "X"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunCreatePlaylist(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runCreatePlaylist(st, "Fresh", &out, &errOut); code != 0 || out.String() != "Created playlist Fresh\n" {
+		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	pl, err := st.GetPlaylistByName("Fresh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 0 {
+		t.Fatalf("new playlist tracks = %v", tracks)
+	}
+	// Same name again gets a numeric suffix.
+	out.Reset()
+	if code := runCreatePlaylist(st, "Fresh", &out, &errOut); code != 0 || out.String() != "Created playlist Fresh (2)\n" {
+		t.Fatalf("second code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if _, err := st.GetPlaylistByName("Fresh (2)"); err != nil {
+		t.Fatal(err)
+	}
+	// Reserved name is refused.
+	errOut.Reset()
+	if code := runCreatePlaylist(st, "Favorites", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("reserved code=%d stderr=%q", code, errOut.String())
+	}
+}

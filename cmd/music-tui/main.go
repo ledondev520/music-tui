@@ -210,6 +210,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.createPlaylist != "" {
+		code := runCreatePlaylist(st, cli.createPlaylist, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearQueue {
 		code := runClearQueue(st, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -427,6 +432,7 @@ type cliArgs struct {
 	getSetting         string   // setting key to print
 	setSettings        []string // key=value pairs to write
 	saveQueuePlaylist  string   // playlist name for saving the persisted queue
+	createPlaylist     string   // name of a new empty playlist to create
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -483,6 +489,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	dedupePlaylist := fs.String("dedupe-playlist", "", "remove duplicate tracks from the named playlist and exit")
 	getSetting := fs.String("get-setting", "", "print the value of a setting and exit")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
+	createPlaylist := fs.String("create-playlist", "", "create an empty playlist and exit")
 	var setSettings stringListFlag
 	fs.Var(&setSettings, "set-setting", "write a setting as key=value and exit (repeatable)")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
@@ -536,7 +543,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --dedupe-playlist <name>   remove duplicate tracks from the named playlist and exit\n" +
 			"  --get-setting <key>        print the value of a setting and exit\n" +
 			"  --set-setting <key>=<val>  write a setting and exit (repeatable)\n" +
-			"  --save-queue-playlist <name> save the persisted queue as a new playlist and exit\n"
+			"  --save-queue-playlist <name> save the persisted queue as a new playlist and exit\n" +
+			"  --create-playlist <name>   create an empty playlist and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -628,6 +636,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	lyricsOffsetSet := flagProvided(fs, "lyrics-offset")
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
+	createPlaylistSet := flagProvided(fs, "create-playlist")
+	if createPlaylistSet && strings.TrimSpace(*createPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
 	saveQueuePlaylistSet := flagProvided(fs, "save-queue-playlist")
 	if saveQueuePlaylistSet && strings.TrimSpace(*saveQueuePlaylist) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --save-queue-playlist requires a playlist name\n")
@@ -768,7 +781,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -847,6 +860,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting cannot be combined with other modes\n")
 		case saveQueuePlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --save-queue-playlist cannot be combined with other modes\n")
+		case createPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -861,7 +876,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1489,6 +1504,22 @@ func runSetSettings(st *store.Store, pairs []string, stdout, stderr io.Writer) i
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Set %d settings\n", len(merged))
+	return 0
+}
+
+// runCreatePlaylist creates a new empty playlist, appending a numeric suffix
+// when the name is already taken.
+func runCreatePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+	if strings.EqualFold(strings.TrimSpace(name), store.FavoritesPlaylistID) {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot create the reserved name %s\n", store.FavoritesPlaylistID)
+		return 1
+	}
+	pl, err := st.CreateUniquePlaylist(name)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: create playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Created playlist %s\n", pl.Name)
 	return 0
 }
 
