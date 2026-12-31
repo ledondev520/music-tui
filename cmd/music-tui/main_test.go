@@ -3094,8 +3094,9 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--merge-playlist", "--into-playlist", "--export-all-playlists", "--export-dir",
 		"--import-all-playlists", "--clear-queue", "--clear-history", "--clear-stats",
 		"--lyrics-offset", "--offset-ms", "--clear-lyrics-offsets", "--export-backup",
-		"--import-backup", "--dedupe-playlist", "--get-setting", "--set-setting",
-		"--save-queue-playlist", "--create-playlist",
+		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
+		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
+		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -3487,5 +3488,60 @@ func TestRunDedupeAllPlaylists(t *testing.T) {
 		"Deduplicated 3 playlists: removed 0 tracks\n"
 	if out.String() != want2 {
 		t.Fatalf("second stdout = %q, want %q", out.String(), want2)
+	}
+}
+
+func TestParseArgsClearLyricsCache(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--clear-lyrics-cache"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.clearLyricsCache {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--clear-lyrics-cache") {
+		t.Fatalf("help missing --clear-lyrics-cache: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--clear-lyrics-cache", "--clear-lyrics-offsets"},
+		{"--clear-lyrics-cache", "--stats"},
+		{"--clear-lyrics-cache", "--clear-queue"},
+		{"--clear-lyrics-cache", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunClearLyricsCache(t *testing.T) {
+	cacheHome := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cacheHome)
+	var out, errOut bytes.Buffer
+	// No cache directory yet: zero entries, still prints the summary.
+	if code := runClearLyricsCache(&out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics cache entries\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	dir, err := store.LyricsCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one.json", "two.json", ".cache-xyz.tmp", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runClearLyricsCache(&out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics cache entries\n" {
+		t.Fatalf("clear code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	remaining, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining) != 1 || remaining[0].Name() != "notes.txt" {
+		t.Fatalf("remaining = %v, want only notes.txt", remaining)
 	}
 }

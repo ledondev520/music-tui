@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -145,6 +146,38 @@ func (c *CachedProvider) save(path string, lines []Line) {
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 	}
+}
+
+// ClearCache removes every cached lyrics entry under the cache directory and
+// returns how many *.json entries were deleted.  Stray temporary files left by
+// interrupted writes are removed as well but not counted.  A missing cache
+// directory is treated as empty (0, nil).
+func (c *CachedProvider) ClearCache() (int, error) {
+	entries, err := os.ReadDir(c.cacheDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("clear lyrics cache: %w", err)
+	}
+	cleared := 0
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		path := filepath.Join(c.cacheDir, name)
+		switch {
+		case strings.HasSuffix(name, ".json"):
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return cleared, fmt.Errorf("clear lyrics cache: %w", err)
+			}
+			cleared++
+		case strings.HasPrefix(name, ".cache-") && strings.HasSuffix(name, ".tmp"):
+			_ = os.Remove(path)
+		}
+	}
+	return cleared, nil
 }
 
 // cacheKey derives a stable filename from track metadata.
