@@ -385,6 +385,25 @@ func (a *App) cmdAddTrackToPlaylist(playlistID, trackID string) tea.Cmd {
 	}
 }
 
+// cmdAddTracksToPlaylist appends ids in order to playlistID (existing tracks
+// are skipped by AddTrackToPlaylist) and reloads the playlist tracks so the
+// cached count stays accurate.
+func (a *App) cmdAddTracksToPlaylist(playlistID string, ids []string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		for _, id := range ids {
+			if err := a.st.AddTrackToPlaylist(playlistID, id, 0); err != nil {
+				return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+			}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdMoveTrack moves a track within its playlist and returns the reloaded list.
 func (a *App) cmdMoveTrack(playlistID, trackID string, delta int) tea.Cmd {
 	return func() tea.Msg {
@@ -511,6 +530,31 @@ func (a *App) cmdCreatePlaylistAndAdd(name, trackID string) tea.Cmd {
 		}
 		if trackID != "" {
 			if err := a.st.AddTrackToPlaylist(pl.ID, trackID, 0); err != nil {
+				return playlistsLoadedMsg{err: err}
+			}
+		}
+		pls, err := a.st.GetPlaylists()
+		return playlistsLoadedMsg{
+			playlists:  pls,
+			err:        err,
+			successMsg: fmt.Sprintf(T("playlist_created_added"), name),
+		}
+	}
+}
+
+// cmdCreatePlaylistAndAddMany creates a playlist named name and appends ids
+// in order, used when a whole group is added from the group view.
+func (a *App) cmdCreatePlaylistAndAddMany(name string, ids []string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{}
+		}
+		pl, err := a.st.CreatePlaylist(name)
+		if err != nil {
+			return playlistsLoadedMsg{err: err}
+		}
+		for _, id := range ids {
+			if err := a.st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
 				return playlistsLoadedMsg{err: err}
 			}
 		}

@@ -34,10 +34,15 @@ func TestGroupScopeHasNoTracklistLeak(t *testing.T) {
 			t.Fatalf("group scope stack leaks %s", s)
 		}
 	}
-	for _, key := range []string{"a", "e", "E"} {
+	for _, key := range []string{"e", "E"} {
 		if action, ok := registry.Resolve(scopes, runeMsg(key), a); ok {
 			t.Errorf("group view still resolves %q to %s", key, action)
 		}
+	}
+	// "a" in the group view is the dedicated whole-group add action, never
+	// the flat-track-list action.
+	if action, ok := registry.Resolve(scopes, runeMsg("a"), a); ok && action != actionAddGroupToPlaylist {
+		t.Errorf("group view resolves \"a\" to %s, want %s", action, actionAddGroupToPlaylist)
 	}
 	if got, ok := registry.Resolve(scopes, runeMsg("i"), a); !ok || got != actionTrackInfo {
 		t.Errorf("group view key i resolved to %q, want %s", got, actionTrackInfo)

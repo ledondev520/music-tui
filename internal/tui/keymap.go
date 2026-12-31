@@ -121,6 +121,7 @@ const (
 	actionSearch                 ActionID = "library.search"
 	actionClearFilter            ActionID = "library.clear_filter"
 	actionAddToPlaylist          ActionID = "library.add_to_playlist"
+	actionAddGroupToPlaylist     ActionID = "library.add_group_to_playlist"
 	actionTrackInfo              ActionID = "library.track_info"
 	actionLike                   ActionID = "library.like"
 	actionQueueAppend            ActionID = "queue.append"
@@ -278,6 +279,8 @@ var keyBindings = []Binding{
 	b(actionDrillDown, []string{"enter"}, "Enter", "Enter", "hint_open_group", "action_open_group", groupPrimary, 90,
 		allScopes(scopeGroup)),
 	b(actionPlayGroup, []string{"P"}, "P", "P", "hint_play", "action_play_group", groupPrimary, 89,
+		allScopes(scopeGroup)),
+	b(actionAddGroupToPlaylist, []string{"a"}, "a", "a", "action_add_group_to_playlist", "action_add_group_to_playlist", groupObject, 53,
 		allScopes(scopeGroup)),
 	b(actionQueueGroupAppend, []string{"I"}, "I", "I", "hint_queue", "action_queue_group_append", groupObject, 43,
 		allScopes(scopeGroup)),

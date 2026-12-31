@@ -66,6 +66,7 @@
            [95m│[0m    [1;94m❮Esc❯[0m           [95mBack[0m                                                    [95m│[0m           
            [95m│[0m    [1;94m❮Enter❯[0m         [95mOpen group[0m                                              [95m│[0m           
            [95m│[0m    [1;94m❮P❯[0m             [95mPlay whole group[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮a❯[0m             [95mAdd group to playlist[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮I❯[0m             [95mAppend group to queue[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮H❯[0m             [95mPlay group next[0m                                         [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
@@ -108,7 +109,6 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

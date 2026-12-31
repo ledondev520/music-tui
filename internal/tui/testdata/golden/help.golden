@@ -66,6 +66,7 @@
            │    ❮Esc❯           Back                                                    │           
            │    ❮Enter❯         Open group                                              │           
            │    ❮P❯             Play whole group                                        │           
+           │    ❮a❯             Add group to playlist                                   │           
            │    ❮I❯             Append group to queue                                   │           
            │    ❮H❯             Play group next                                         │           
            │                                                                            │           
@@ -108,7 +109,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

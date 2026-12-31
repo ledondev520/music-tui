@@ -64,14 +64,7 @@ func (a *App) localTrackListCtx() TrackListContext {
 			if action == actionAddToPlaylist {
 				// Add cursor track to a playlist.
 				if ct := a.cursorTrack(); ct != nil {
-					a.activeOvl = overlayAddToPlaylist
-					a.ovlScrollRow = 0
-					a.ovlPlaylists = a.playlists
-					a.ovlPlCursor = 0
-					a.ovlTrackID = ct.ID
-					if len(a.ovlPlaylists) == 0 {
-						return true, a.cmdLoadPlaylists()
-					}
+					return true, a.openAddToPlaylistOverlay([]string{ct.ID})
 				}
 				return true, nil
 			}

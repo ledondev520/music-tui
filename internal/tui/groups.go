@@ -336,6 +336,21 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
+	case actionAddGroupToPlaylist:
+		if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
+			return nil
+		}
+		g := groups[a.groupCursor]
+		ids := make([]string, 0, len(g.IDs))
+		for _, id := range g.IDs {
+			if a.findTrackByID(id) != nil {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		return a.openAddToPlaylistOverlay(ids)
 	case actionJumpPlaying:
 		a.jumpToPlayingGroup()
 		return nil

@@ -203,6 +203,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 
 	"action_like":                     "Toggle like / Favorites",
 	"action_add_to_playlist":          "Add to a playlist",
+	"action_add_group_to_playlist":    "Add group to playlist",
 	"action_reload_library":           "Reload library",
 	"action_open_playlist":            "Open playlist",
 	"action_play_playlist":            "Play playlist from top",
@@ -374,6 +375,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"playlist_delete_title":   "Delete Playlist",
 	"playlist_load_error":     "Failed to load playlists",
 	"playlist_added":          "Added to %s",
+	"playlist_group_added":    "Added %d tracks to %s",
 	"playlist_removed_detail": "Removed %s",
 	// playlist_add_remove_summary: two args = addCount, removeCount
 	"playlist_add_remove_summary": "Added %d, removed %d tracks",
@@ -596,6 +598,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 
 		"action_like":                     "收藏 / 取消收藏",
 		"action_add_to_playlist":          "加入歌单",
+		"action_add_group_to_playlist":    "整组加入歌单",
 		"action_reload_library":           "重新加载曲库",
 		"action_open_playlist":            "打开歌单",
 		"action_play_playlist":            "从头播放歌单",
@@ -762,6 +765,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"playlist_delete_title":       "删除歌单",
 		"playlist_load_error":         "加载歌单失败",
 		"playlist_added":              "已加入 %s",
+		"playlist_group_added":        "已将 %d 首曲目加入 %s",
 		"playlist_removed_detail":     "已移除 %s",
 		"playlist_add_remove_summary": "已添加 %d 首，已移除 %d 首",
 		"playlist_back_hint":          "← 返回",

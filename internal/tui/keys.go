@@ -104,6 +104,9 @@ func (a *App) closeOverlay() {
 			a.applyTopPlayedSortDefault()
 		}
 	}
+	// Drop any add-to-playlist target captured for the closed overlay.
+	a.ovlTrackID = ""
+	a.ovlTrackIDs = nil
 	a.activeOvl = overlayNone
 	a.ovlScrollRow = 0
 }

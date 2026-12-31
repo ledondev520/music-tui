@@ -361,11 +361,14 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		a.closeOverlay()
 	case actionPlaylistNew:
 		ct := a.ovlPickedTrack()
-		if ct == nil {
+		if ct == nil && len(a.ovlTrackIDs) == 0 {
 			return nil
 		}
 		a.overlayCreating = true
-		a.ovlNewTrackID = ct.ID
+		a.ovlNewTrackID = ""
+		if ct != nil {
+			a.ovlNewTrackID = ct.ID
+		}
 		a.nameInput.Placeholder = T("playlist_new_prompt")
 		a.nameInput.SetValue("")
 		return a.nameInput.Focus()
@@ -409,15 +412,62 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 			return nil
 		}
 		pl := a.ovlPlaylists[a.ovlPlCursor]
-		ct := a.ovlPickedTrack()
-		if ct == nil {
+		ids := a.ovlPickedTrackIDs()
+		if len(ids) == 0 {
 			a.closeOverlay()
 			return nil
 		}
+		wasGroup := len(a.ovlTrackIDs) > 1
 		a.closeOverlay()
-		a.statusMsg = fmt.Sprintf(T("playlist_added"), pl.Name)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-		return a.cmdAddTrackToPlaylist(pl.ID, ct.ID)
+		if wasGroup {
+			a.statusMsg = fmt.Sprintf(T("playlist_group_added"), len(ids), pl.Name)
+			return a.cmdAddTracksToPlaylist(pl.ID, ids)
+		}
+		a.statusMsg = fmt.Sprintf(T("playlist_added"), pl.Name)
+		return a.cmdAddTrackToPlaylist(pl.ID, ids[0])
+	}
+	return nil
+}
+
+// openAddToPlaylistOverlay opens the add-to-playlist picker for ids (one ID
+// for a single track, the whole group for library.add_group_to_playlist).
+func (a *App) openAddToPlaylistOverlay(ids []string) tea.Cmd {
+	if len(ids) == 0 {
+		return nil
+	}
+	a.activeOvl = overlayAddToPlaylist
+	a.ovlScrollRow = 0
+	a.ovlPlaylists = a.playlists
+	a.ovlPlCursor = 0
+	a.ovlTrackID = ids[0]
+	if len(ids) > 1 {
+		a.ovlTrackIDs = append([]string(nil), ids...)
+	} else {
+		a.ovlTrackIDs = nil
+	}
+	if len(a.ovlPlaylists) == 0 {
+		return a.cmdLoadPlaylists()
+	}
+	return nil
+}
+
+// ovlPickedTrackIDs returns the ordered (still existing) track IDs the
+// add-to-playlist overlay targets.  For a group opening it returns the full
+// captured list; otherwise the single captured track ID (or cursor fallback
+// for hand-built test states).
+func (a *App) ovlPickedTrackIDs() []string {
+	if len(a.ovlTrackIDs) > 0 {
+		out := make([]string, 0, len(a.ovlTrackIDs))
+		for _, id := range a.ovlTrackIDs {
+			if a.findTrackByID(id) != nil {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	if ct := a.ovlPickedTrack(); ct != nil {
+		return []string{ct.ID}
 	}
 	return nil
 }
@@ -450,11 +500,22 @@ func (a *App) handleAddCreateAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		trackID := a.ovlNewTrackID
+		ids := a.ovlPickedTrackIDs()
+		if trackID == "" && len(ids) == 0 {
+			return nil
+		}
+		wasGroup := len(a.ovlTrackIDs) > 1
 		a.overlayCreating = false
 		a.ovlNewTrackID = ""
 		a.nameInput.Blur()
 		a.nameInput.SetValue("")
 		a.closeOverlay()
+		if wasGroup {
+			return a.cmdCreatePlaylistAndAddMany(name, ids)
+		}
+		if trackID == "" && len(ids) == 1 {
+			trackID = ids[0]
+		}
 		return a.cmdCreatePlaylistAndAdd(name, trackID)
 	}
 	return a.forwardToInput(msg, []Scope{scopeOverlayAddCreate})

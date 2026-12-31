@@ -271,6 +271,11 @@ type OverlayState struct {
 	// cursor movement behind the overlay cannot redirect the add operation.
 	ovlTrackID string
 
+	// ovlTrackIDs holds the full ordered target list when the overlay was
+	// opened for a whole group (library.add_group_to_playlist).  Non-empty
+	// takes precedence over ovlTrackID; a single-track opening leaves it nil.
+	ovlTrackIDs []string
+
 	// ovlPlaylists is the cached playlist list used by overlayAddToPlaylist.
 	// It is loaded when the overlay opens.
 	ovlPlaylists []store.Playlist
