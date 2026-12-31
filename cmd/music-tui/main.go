@@ -295,6 +295,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistDiffJSON != "" {
+		code := runPlaylistDiffJSON(st, cli.playlistDiffJSON, cli.againstPlaylist, cli.diffCommon, cli.diffOnlyInTarget, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.dedupePlaylist != "" {
 		code := runDedupePlaylist(st, cli.dedupePlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -679,6 +684,7 @@ type cliArgs struct {
 	againstPlaylist       string   // target playlist name for --playlist-diff
 	diffCommon            bool     // show common tracks for --playlist-diff
 	diffOnlyInTarget      bool     // show tracks only in the target playlist for --playlist-diff
+	playlistDiffJSON      string   // source playlist name for --playlist-diff-json
 	intoPlaylist          string   // destination playlist name for --merge-playlist
 	exportAllPlaylists    bool     // export every playlist as M3U and exit
 	exportDir             string   // output directory for --export-all-playlists
@@ -790,6 +796,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	againstPlaylist := fs.String("against-playlist", "", "playlist to compare against --playlist-diff")
 	diffCommon := fs.Bool("common", false, "with --playlist-diff print tracks present in both playlists")
 	diffOnlyInTarget := fs.Bool("only-in-target", false, "with --playlist-diff print tracks only in --against-playlist")
+	playlistDiffJSON := fs.String("playlist-diff-json", "", "compare the named playlist against --against-playlist and exit with JSON output")
 	exportAllPlaylists := fs.Bool("export-all-playlists", false, "export every playlist to M3U files and exit")
 	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists")
 	exportAbsolute := fs.Bool("absolute", false, "write absolute track paths in exported M3U files")
@@ -894,6 +901,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --against-playlist <name>      playlist to compare against --playlist-diff\n" +
 			"    --common                       with --playlist-diff print common tracks\n" +
 			"    --only-in-target               with --playlist-diff print tracks only in --against-playlist\n" +
+			"    --playlist-diff-json <name>    compare the named playlist against --against-playlist as JSON and exit\n" +
 			"    --into-playlist <name>         destination playlist for --merge-playlist\n" +
 			"    --export-all-playlists         export every playlist to M3U files and exit\n" +
 			"    --export-dir <dir>             output directory for --export-all-playlists\n" +
@@ -1086,6 +1094,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	mergeSet := flagProvided(fs, "merge-playlist")
 	playlistDiffSet := flagProvided(fs, "playlist-diff")
+	playlistDiffJSONSet := flagProvided(fs, "playlist-diff-json")
 	againstPlaylistSet := flagProvided(fs, "against-playlist")
 	diffCommonSet := flagProvided(fs, "common")
 	diffOnlyInTargetSet := flagProvided(fs, "only-in-target")
@@ -1106,16 +1115,25 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff requires a playlist name\n")
 		return cliArgs{code: 2}
 	}
-	if playlistDiffSet != againstPlaylistSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff requires --against-playlist\n")
+	if playlistDiffJSONSet && strings.TrimSpace(*playlistDiffJSON) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff-json requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistDiffSet && playlistDiffJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff cannot be combined with --playlist-diff-json\n")
+		return cliArgs{code: 2}
+	}
+	diffSet := playlistDiffSet || playlistDiffJSONSet
+	if diffSet != againstPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff and --playlist-diff-json require --against-playlist\n")
 		return cliArgs{code: 2}
 	}
 	if againstPlaylistSet && strings.TrimSpace(*againstPlaylist) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --against-playlist requires a playlist name\n")
 		return cliArgs{code: 2}
 	}
-	if (diffCommonSet || diffOnlyInTargetSet) && !playlistDiffSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --common/--only-in-target require --playlist-diff\n")
+	if (diffCommonSet || diffOnlyInTargetSet) && !diffSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --common/--only-in-target require --playlist-diff or --playlist-diff-json\n")
 		return cliArgs{code: 2}
 	}
 	if diffCommonSet && diffOnlyInTargetSet {
@@ -1429,7 +1447,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, pruneMissingSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, pruneMissingSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, playlistDiffJSONSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1530,6 +1548,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist cannot be combined with other modes\n")
 		case playlistDiffSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff cannot be combined with other modes\n")
+		case playlistDiffJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-diff-json cannot be combined with other modes\n")
 		case exportAllSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-all-playlists cannot be combined with other modes\n")
 		case importAllSet:
@@ -1610,7 +1630,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2473,29 +2493,35 @@ func runCopyPlaylist(st *store.Store, name, copyTo string, dryRun bool, stdout, 
 	return 0
 }
 
-// runPlaylistDiff compares two playlists by library track ID.  By default it
-// prints the source-only tracks followed by "<N> tracks in <src> only"; with
-// common set it prints the common tracks and "<N> common tracks"; with
-// onlyInTarget set it prints the tracks only in the target playlist (in target
-// order) and "<N> tracks in <target> only".
-func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
+// playlistDiffResult is the computed comparison of two playlists.
+type playlistDiffResult struct {
+	source string          // resolved source display name
+	target string          // resolved target display name
+	mode   string          // "source_only", "common" or "target_only"
+	tracks []library.Track // matching tracks in the documented order
+}
+
+// computePlaylistDiff loads both playlists, validates them and returns the
+// tracks selected by the comparison mode.  Errors are reported on stderr and
+// ok is false.
+func computePlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stderr io.Writer) (playlistDiffResult, bool) {
 	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
 	if !ok {
-		return 1
+		return playlistDiffResult{}, false
 	}
 	target, ok := lookupPlaylistForCLI(st, targetName, stderr)
 	if !ok {
-		return 1
+		return playlistDiffResult{}, false
 	}
 	srcTracks, err := st.GetPlaylistTracks(src.ID)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
-		return 1
+		return playlistDiffResult{}, false
 	}
 	targetTracks, err := st.GetPlaylistTracks(target.ID)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
-		return 1
+		return playlistDiffResult{}, false
 	}
 	inTarget := make(map[string]struct{}, len(targetTracks))
 	for i := range targetTracks {
@@ -2505,37 +2531,106 @@ func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyIn
 	for i := range srcTracks {
 		inSrc[srcTracks[i].ID] = struct{}{}
 	}
-	var rows []library.Track
-	summary := ""
+	res := playlistDiffResult{source: playlistDisplayName(src), target: playlistDisplayName(target)}
 	switch {
 	case common:
+		res.mode = "common"
 		for i := range srcTracks {
 			if _, ok := inTarget[srcTracks[i].ID]; ok {
-				rows = append(rows, srcTracks[i])
+				res.tracks = append(res.tracks, srcTracks[i])
 			}
 		}
-		summary = fmt.Sprintf("%d common tracks", len(rows))
 	case onlyInTarget:
+		res.mode = "target_only"
 		for i := range targetTracks {
 			if _, ok := inSrc[targetTracks[i].ID]; !ok {
-				rows = append(rows, targetTracks[i])
+				res.tracks = append(res.tracks, targetTracks[i])
 			}
 		}
-		summary = fmt.Sprintf("%d tracks in %s only", len(rows), target.Name)
 	default:
+		res.mode = "source_only"
 		for i := range srcTracks {
 			if _, ok := inTarget[srcTracks[i].ID]; !ok {
-				rows = append(rows, srcTracks[i])
+				res.tracks = append(res.tracks, srcTracks[i])
 			}
 		}
-		summary = fmt.Sprintf("%d tracks in %s only", len(rows), src.Name)
 	}
-	for i := range rows {
-		tr := &rows[i]
+	return res, true
+}
+
+// runPlaylistDiff compares two playlists by library track ID.  By default it
+// prints the source-only tracks followed by "<N> tracks in <src> only"; with
+// common set it prints the common tracks and "<N> common tracks"; with
+// onlyInTarget set it prints the tracks only in the target playlist (in target
+// order) and "<N> tracks in <target> only".
+func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
+	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
+	if !ok {
+		return 1
+	}
+	for i := range res.tracks {
+		tr := &res.tracks[i]
 		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path)
+	}
+	var summary string
+	switch res.mode {
+	case "common":
+		summary = fmt.Sprintf("%d common tracks", len(res.tracks))
+	case "target_only":
+		summary = fmt.Sprintf("%d tracks in %s only", len(res.tracks), res.target)
+	default:
+		summary = fmt.Sprintf("%d tracks in %s only", len(res.tracks), res.source)
 	}
 	_, _ = fmt.Fprintf(stdout, "%s\n", summary)
 	return 0
+}
+
+// playlistDiffJSONResult is the JSON shape printed by --playlist-diff-json.
+type playlistDiffJSONResult struct {
+	Source string              `json:"source"`
+	Target string              `json:"target"`
+	Mode   string              `json:"mode"`
+	Count  int                 `json:"count"`
+	Tracks []playlistTrackJSON `json:"tracks"`
+}
+
+// runPlaylistDiffJSON prints the same comparison as --playlist-diff as a
+// single JSON object.  An empty selection prints "tracks": [].
+func runPlaylistDiffJSON(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
+	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
+	if !ok {
+		return 1
+	}
+	out := playlistDiffJSONResult{
+		Source: res.source,
+		Target: res.target,
+		Mode:   res.mode,
+		Count:  len(res.tracks),
+		Tracks: make([]playlistTrackJSON, 0, len(res.tracks)),
+	}
+	for i := range res.tracks {
+		out.Tracks = append(out.Tracks, playlistTrackJSONFrom(&res.tracks[i]))
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: playlist diff: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// playlistTrackJSONFrom converts a track to the shared playlist track JSON
+// shape used by --playlist-tracks-json and --playlist-diff-json.
+func playlistTrackJSONFrom(tr *library.Track) playlistTrackJSON {
+	return playlistTrackJSON{
+		ID:       tr.ID,
+		Artist:   cliTrackArtist(tr),
+		Title:    tr.DisplayTitle(),
+		Path:     tr.Path,
+		Duration: tr.Duration.Milliseconds(),
+		Format:   jsonTrackFormat(tr),
+	}
 }
 
 // runMergePlaylist appends the source playlist's tracks (still in the
@@ -4898,15 +4993,7 @@ func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Write
 	}
 	out := make([]playlistTrackJSON, 0, len(tracks))
 	for i := range tracks {
-		tr := &tracks[i]
-		out = append(out, playlistTrackJSON{
-			ID:       tr.ID,
-			Artist:   cliTrackArtist(tr),
-			Title:    tr.DisplayTitle(),
-			Path:     tr.Path,
-			Duration: tr.Duration.Milliseconds(),
-			Format:   jsonTrackFormat(tr),
-		})
+		out = append(out, playlistTrackJSONFrom(&tracks[i]))
 	}
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
