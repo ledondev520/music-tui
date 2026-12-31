@@ -737,6 +737,9 @@ func (a *App) clipToTerminalHeight(s string) string {
 func (a *App) renderUnclippedWidthSafe() (string, bool) {
 	a.framePlayback = a.snapshotPlayback()
 	a.frameWidthSafe = false
+	a.bodyWidthKnown = false
+	a.frameLeftPanel = panelBlock{}
+	a.frameRightPanel = panelBlock{}
 
 	// Overlays are rendered above every view, including fullscreen. The key
 	// dispatcher uses the same order, so an overlay opened in fullscreen can
@@ -769,7 +772,8 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 	body := a.renderNormalBody()
 	status := a.renderStatusBar()
 
-	if topPad == 0 && blockLinesWidth(tab, a.W) && blockLinesWidth(body, a.W) {
+	bodyFull := (a.bodyWidthKnown && a.bodyWidth == a.W) || blockLinesWidth(body, a.W)
+	if topPad == 0 && blockLinesWidth(tab, a.W) && bodyFull {
 		// The tab bar and body already span exactly a.W columns.  When the
 		// single status row fits, right-pad it with spaces and concatenate
 		// directly: the left-aligned vertical join would only rescan every
@@ -1494,14 +1498,32 @@ var stylePanelBorderGlyph = lipgloss.NewStyle().Foreground(lipgloss.Color(surfac
 // output is byte-identical to
 // stylePanelBorder.Width(innerW).Height(innerH).Render(content).
 // Everything else falls back to that style.
+// panelBlock is a rendered bordered panel together with the geometry the
+// direct border path guarantees: every line has display width width and there
+// are exactly rows lines.  ok is false when the lipgloss fallback renderer was
+// used and the widths are not known to be uniform.
+type panelBlock struct {
+	text  string
+	width int
+	rows  int
+	ok    bool
+}
+
 func renderPanelBorder(content string, innerW, innerH int) string {
+	return renderPanelBorderBlock(content, innerW, innerH).text
+}
+
+// renderPanelBorderBlock renders content inside a bordered panel and reports
+// the panel geometry when the direct path (every inner row padded to innerW,
+// bordered by one column on each side) was used.
+func renderPanelBorderBlock(content string, innerW, innerH int) panelBlock {
 	if innerW <= 0 || innerH <= 0 {
-		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+		return panelBlock{text: stylePanelBorder.Width(innerW).Height(innerH).Render(content)}
 	}
 	var wbuf [64]int
 	widths, ok := measurePanelLinesInto(content, innerW, wbuf[:0])
 	if !ok {
-		return stylePanelBorder.Width(innerW).Height(innerH).Render(content)
+		return panelBlock{text: stylePanelBorder.Width(innerW).Height(innerH).Render(content)}
 	}
 	rows := len(widths)
 	if innerH > rows {
@@ -1552,7 +1574,203 @@ func renderPanelBorder(content string, innerW, innerH int) string {
 	}
 	sb.WriteByte('\n')
 	sb.WriteString(edges.bottom)
-	return sb.String()
+	return panelBlock{text: sb.String(), width: innerW + 2, rows: rows + 2, ok: true}
+}
+
+// renderCenteredPanelBorder is the fused centerBlock + renderPanelBorder path
+// used by the right-hand player panels: it measures the content lines once,
+// centres them inside innerW x innerH and writes the bordered panel directly.
+// Content that does not satisfy the direct-border validity rules (plain SGR
+// only, no tabs/CRs, every line fits innerW) returns ok=false so the caller
+// falls back to centerBlock + renderPanelBorderBlock for byte-identical output.
+func renderCenteredPanelBorder(content string, innerW, innerH int) panelBlock {
+	if innerW <= 0 || innerH <= 0 {
+		return panelBlock{}
+	}
+	var wbuf [128]int
+	widths := wbuf[:0]
+	lineW := 0
+	styleActive := false
+	for i := 0; i < len(content); {
+		b := content[i]
+		switch {
+		case b == '\n':
+			if styleActive || lineW > innerW {
+				return panelBlock{}
+			}
+			widths = append(widths, lineW)
+			lineW = 0
+			styleActive = false
+			i++
+		case b == 0x1b:
+			if i+1 >= len(content) || content[i+1] != '[' {
+				return panelBlock{}
+			}
+			j := i + 2
+			for j < len(content) && (content[j] < 0x40 || content[j] > 0x7e) {
+				j++
+			}
+			if j >= len(content) || content[j] != 'm' {
+				return panelBlock{}
+			}
+			styleActive = sgrLeavesStyle(content[i+2 : j])
+			i = j + 1
+		case b >= 0x20 && b < 0x7f:
+			start := i
+			for i < len(content) && content[i] >= 0x20 && content[i] < 0x7f {
+				i++
+			}
+			lineW += i - start
+		case b >= 0x80:
+			start := i
+			for i < len(content) && content[i] >= 0x80 {
+				i++
+			}
+			lineW += strWidth(content[start:i])
+		default:
+			return panelBlock{}
+		}
+	}
+	if styleActive || lineW > innerW {
+		return panelBlock{}
+	}
+	widths = append(widths, lineW)
+	nLines := len(widths)
+	widest := 0
+	for _, w := range widths {
+		if w > widest {
+			widest = w
+		}
+	}
+	horiz := innerW > widest
+	gap, top, bottom := 0, 0, 0
+	if innerH > nLines {
+		gap = innerH - nLines
+		spilt := (gap + 1) / 2
+		top = gap - spilt
+		bottom = gap - top
+	}
+	rows := nLines + gap
+	if innerH > rows {
+		rows = innerH
+	}
+	edges := borderEdgesFor(innerW)
+	var sb strings.Builder
+	sb.Grow(len(edges.top) + len(edges.bottom) + len(content) + (rows+1)*(2*len(edges.left)+innerW+1) + 8)
+	sb.WriteString(edges.top)
+	writeRow := func(line string, lw int) {
+		sb.WriteByte('\n')
+		sb.WriteString(edges.left)
+		if horiz {
+			total := innerW - lw
+			right := (total + 1) / 2
+			left := total - right
+			writeSpaces(&sb, left)
+			sb.WriteString(line)
+			writeSpaces(&sb, right)
+		} else {
+			sb.WriteString(line)
+			if lw < innerW {
+				writeSpaces(&sb, innerW-lw)
+			}
+		}
+		sb.WriteString(edges.left)
+	}
+	blankRow := func() {
+		sb.WriteByte('\n')
+		sb.WriteString(edges.left)
+		writeSpaces(&sb, innerW)
+		sb.WriteString(edges.left)
+	}
+	for i := 0; i < top; i++ {
+		blankRow()
+	}
+	pos := 0
+	for idx := 0; idx < nLines; idx++ {
+		end := strings.IndexByte(content[pos:], '\n')
+		var line string
+		if end < 0 {
+			line = content[pos:]
+			pos = len(content)
+		} else {
+			line = content[pos : pos+end]
+			pos += end + 1
+		}
+		writeRow(line, widths[idx])
+	}
+	for i := 0; i < bottom; i++ {
+		blankRow()
+	}
+	sb.WriteByte('\n')
+	sb.WriteString(edges.bottom)
+	return panelBlock{text: sb.String(), width: innerW + 2, rows: rows + 2, ok: true}
+}
+
+// joinPanelBlocks concatenates two full-width bordered panels side by side
+// without re-measuring any line: every row of a panel already has display
+// width width, and a shorter panel is padded with blank rows of that width.
+// It returns the joined text and its uniform line width.
+func joinPanelBlocks(l, r panelBlock) (string, int, bool) {
+	if !l.ok || !r.ok || l.rows <= 0 || r.rows <= 0 {
+		return "", 0, false
+	}
+	height := l.rows
+	if r.rows > height {
+		height = r.rows
+	}
+	width := l.width + r.width
+	var sb strings.Builder
+	sb.Grow(height*(width+1) + 8)
+	// Walk both panels row by row in one pass: each row is a newline-free slice
+	// of its panel text, and a shorter panel contributes padded blank rows.
+	ls, rs := l.text, r.text
+	for row := 0; row < height; row++ {
+		if row > 0 {
+			sb.WriteByte('\n')
+		}
+		if row < l.rows {
+			if end := strings.IndexByte(ls, '\n'); end >= 0 {
+				sb.WriteString(ls[:end])
+				ls = ls[end+1:]
+			} else {
+				sb.WriteString(ls)
+				ls = ""
+			}
+		} else {
+			writeSpaces(&sb, l.width)
+		}
+		if row < r.rows {
+			if end := strings.IndexByte(rs, '\n'); end >= 0 {
+				sb.WriteString(rs[:end])
+				rs = rs[end+1:]
+			} else {
+				sb.WriteString(rs)
+				rs = ""
+			}
+		} else {
+			writeSpaces(&sb, r.width)
+		}
+	}
+	return sb.String(), width, true
+}
+
+// renderLeftPanel renders the left track-list / playlist panel and records its
+// geometry for the frame-wide fast path.
+func (a *App) renderLeftPanel(content string, innerW, innerH int) string {
+	block := renderPanelBorderBlock(content, innerW, innerH)
+	a.frameLeftPanel = block
+	return block.text
+}
+
+// renderRightPanel renders the right player/lyrics panel centred inside
+// innerW x innerH and records its geometry for the frame-wide fast path.
+func (a *App) renderRightPanel(content string, innerW, innerH int) string {
+	block := renderCenteredPanelBorder(content, innerW, innerH)
+	if !block.ok {
+		block = renderPanelBorderBlock(centerBlock(content, innerW, innerH), innerW, innerH)
+	}
+	a.frameRightPanel = block
+	return block.text
 }
 
 // borderEdges caches the styled top edge, side glyph and bottom edge strings

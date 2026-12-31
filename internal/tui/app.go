@@ -69,6 +69,16 @@ type App struct {
 	// render skip the terminal-width clip pass for that frame.
 	frameWidthSafe bool
 
+	// frameLeftPanel / frameRightPanel record the geometry of the bordered
+	// panels rendered for the current normal-view frame, and bodyWidthKnown
+	// reports that the assembled body has every line exactly a.W wide.  The
+	// frame assembly uses these to skip re-measuring lines already known to be
+	// full-width padded by renderPanelBorderBlock.
+	frameLeftPanel  panelBlock
+	frameRightPanel panelBlock
+	bodyWidthKnown  bool
+	bodyWidth       int
+
 	// ── UI state ─────────────────────────────────────────────────────────────
 	W, H        int
 	currentView view

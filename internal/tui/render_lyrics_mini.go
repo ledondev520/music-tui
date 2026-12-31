@@ -30,8 +30,7 @@ func (a *App) renderMiniLyrics() string {
 	innerH := a.panelInnerH()
 
 	content := a.buildMiniLyricsContent(innerW, innerH)
-	centered := centerBlock(content, innerW, innerH)
-	return renderPanelBorder(centered, innerW, innerH)
+	return a.renderRightPanel(content, innerW, innerH)
 }
 
 // styledRow returns text wrapped in the fg style via writeStyledText, using

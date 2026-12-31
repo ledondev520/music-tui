@@ -16,8 +16,7 @@ func (a *App) renderMiniPlayer() string {
 	innerH := a.panelInnerH()
 
 	content := a.buildMiniPlayerContent(innerW, innerH)
-	centered := centerBlock(content, innerW, innerH)
-	return renderPanelBorder(centered, innerW, innerH)
+	return a.renderRightPanel(content, innerW, innerH)
 }
 
 func (a *App) buildMiniPlayerContent(w, h int) string {

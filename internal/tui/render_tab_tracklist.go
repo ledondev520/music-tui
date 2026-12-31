@@ -108,6 +108,9 @@ func (a *App) renderTabBar() string {
 // ── Normal body (track list + mini player) ────────────────────────────────────
 
 func (a *App) renderNormalBody() string {
+	a.frameLeftPanel = panelBlock{}
+	a.frameRightPanel = panelBlock{}
+	a.bodyWidthKnown = false
 	switch a.activeTab {
 	case tabPlaylist:
 		return a.renderPlaylistTab()
@@ -118,6 +121,8 @@ func (a *App) renderNormalBody() string {
 		left = a.renderGroupList(a.trackListInnerW(), a.panelInnerH())
 	}
 	if !a.showMiniPlayer() {
+		a.bodyWidthKnown = a.frameLeftPanel.ok && a.frameLeftPanel.width == a.W
+		a.bodyWidth = a.frameLeftPanel.width
 		return left
 	}
 	var right string
@@ -125,6 +130,11 @@ func (a *App) renderNormalBody() string {
 		right = a.renderMiniLyrics()
 	} else {
 		right = a.renderMiniPlayer()
+	}
+	if joined, width, ok := joinPanelBlocks(a.frameLeftPanel, a.frameRightPanel); ok {
+		a.bodyWidthKnown = true
+		a.bodyWidth = width
+		return joined
 	}
 	return joinHorizontalTop(left, right)
 }

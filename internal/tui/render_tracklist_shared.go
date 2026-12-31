@@ -233,7 +233,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		}
 		sb.WriteString(centerEmptyLines(strings.Split(emptyText, "\n"), innerW, maxRows))
 		content := strings.TrimRight(sb.String(), "\n")
-		return renderPanelBorder(content, innerW, innerH)
+		return a.renderLeftPanel(content, innerW, innerH)
 	}
 
 	start, end := visibleWindow(cursor, total, maxRows)
@@ -357,7 +357,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return renderPanelBorder(content, innerW, innerH)
+	return a.renderLeftPanel(content, innerW, innerH)
 }
 
 // splitTwoCountTemplate splits a template with exactly two %d placeholders

@@ -107,7 +107,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 	if len(groups) == 0 {
 		empty := ansiStyled(T("no_tracks_hint"), overlay0, "", false)
 		sb.WriteString(centerBlock(empty, innerW, maxRows))
-		return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
+		return a.renderLeftPanel(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 	}
 
 	// Left icon column width follows the actual display width of the active
@@ -290,7 +290,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 	}
 
-	return renderPanelBorder(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
+	return a.renderLeftPanel(strings.TrimRight(sb.String(), "\n"), innerW, innerH)
 }
 
 // splitCountTemplate splits a single-%d count template into its prefix,

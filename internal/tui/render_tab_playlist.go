@@ -14,6 +14,8 @@ import (
 func (a *App) renderPlaylistTab() string {
 	left := a.renderPlaylistList()
 	if !a.showMiniPlayer() {
+		a.bodyWidthKnown = a.frameLeftPanel.ok && a.frameLeftPanel.width == a.W
+		a.bodyWidth = a.frameLeftPanel.width
 		return left
 	}
 	var right string
@@ -21,6 +23,11 @@ func (a *App) renderPlaylistTab() string {
 		right = a.renderMiniLyrics()
 	} else {
 		right = a.renderMiniPlayer()
+	}
+	if joined, width, ok := joinPanelBlocks(a.frameLeftPanel, a.frameRightPanel); ok {
+		a.bodyWidthKnown = true
+		a.bodyWidth = width
+		return joined
 	}
 	return joinHorizontalTop(left, right)
 }
@@ -269,7 +276,7 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 	}
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return renderPanelBorder(content, innerW, innerH)
+	return a.renderLeftPanel(content, innerW, innerH)
 }
 
 // ── Playlist track level ──────────────────────────────────────────────────────
@@ -370,7 +377,7 @@ func (a *App) renderPlaylistAddPanel(innerW, innerH int) string {
 	a.renderAddTrackResults(&sb, innerW, maxRows)
 
 	content := strings.TrimRight(sb.String(), "\n")
-	return renderPanelBorder(content, innerW, innerH)
+	return a.renderLeftPanel(content, innerW, innerH)
 }
 
 // renderAddTrackResults renders search results inside the add-tracks panel.
