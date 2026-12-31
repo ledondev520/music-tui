@@ -678,12 +678,24 @@ func countM3ULibraryTracks(st *store.Store, paths []string) (int, error) {
 // against the library first (any unknown path aborts without creating the
 // playlist) and the matching tracks are appended in parameter order, each
 // track at most once; the summary then reports the track count.
-func runCreatePlaylist(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+func runCreatePlaylist(st *store.Store, name string, paths []string, query string, dryRun bool, stdout, stderr io.Writer) int {
 	if strings.EqualFold(strings.TrimSpace(name), store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot create the reserved name %s\n", store.FavoritesPlaylistID)
 		return 1
 	}
 	var ids []string
+	if strings.TrimSpace(query) != "" {
+		matched, err := matchLibraryTracks(st, query)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+			return 1
+		}
+		ids = make([]string, len(matched))
+		for i := range matched {
+			ids[i] = matched[i].ID
+		}
+	}
+	hasTracks := len(paths) > 0 || strings.TrimSpace(query) != ""
 	if len(paths) > 0 {
 		var ok bool
 		ids, ok = resolveCLITrackIDs(st, paths, stderr)
@@ -697,7 +709,7 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, dryRun bool
 			_, _ = fmt.Fprintf(stderr, "music-tui: create playlist: %v\n", err)
 			return 1
 		}
-		if len(paths) > 0 {
+		if hasTracks {
 			seen := make(map[string]struct{}, len(ids))
 			added := 0
 			for _, id := range ids {
@@ -733,7 +745,7 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, dryRun bool
 			added++
 		}
 	}
-	if len(paths) > 0 {
+	if hasTracks {
 		_, _ = fmt.Fprintf(stdout, "Created playlist %s (%d tracks)\n", pl.Name, added)
 		return 0
 	}
@@ -1117,7 +1129,7 @@ func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]st
 
 // runPlaylistTracks prints the tracks of the named playlist one
 // "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
-func runPlaylistTracks(st *store.Store, name, query string, stdout, stderr io.Writer) int {
+func runPlaylistTracks(st *store.Store, name, query string, limit int, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1127,7 +1139,7 @@ func runPlaylistTracks(st *store.Store, name, query string, stdout, stderr io.Wr
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
-	tracks = filterTracksByQuery(tracks, query)
+	tracks = applyLimit(filterTracksByQuery(tracks, query), limit)
 	for i := range tracks {
 		tr := &tracks[i]
 		artist := ""
@@ -1154,7 +1166,7 @@ type playlistTrackJSON struct {
 
 // runPlaylistTracksJSON prints the named playlist's tracks as a JSON array in
 // playlist order.  An empty playlist prints [].
-func runPlaylistTracksJSON(st *store.Store, name, query string, stdout, stderr io.Writer) int {
+func runPlaylistTracksJSON(st *store.Store, name, query string, limit int, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1164,7 +1176,7 @@ func runPlaylistTracksJSON(st *store.Store, name, query string, stdout, stderr i
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
-	tracks = filterTracksByQuery(tracks, query)
+	tracks = applyLimit(filterTracksByQuery(tracks, query), limit)
 	out := make([]playlistTrackJSON, 0, len(tracks))
 	for i := range tracks {
 		out = append(out, playlistTrackJSONFrom(&tracks[i]))

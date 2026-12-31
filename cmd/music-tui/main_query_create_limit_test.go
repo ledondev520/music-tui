@@ -1,0 +1,205 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func TestParseArgsCreatePlaylistQuery(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--create-playlist", "Road", "--query", "t:alp"},
+		{"--create-playlist", "Road", "--query", "s:X", "--dry-run"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.createPlaylist != "Road" || cli.exportQuery == "" {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--create-playlist <name>") || !strings.Contains(out.String(), "--query <query>") {
+		t.Fatalf("help missing create/query text")
+	}
+	for _, args := range [][]string{
+		{"--create-playlist", "Road", "--track", "/m/a.mp3", "--query", "s:X"},
+		{"--create-playlist", "Road", "--query", " "},
+		{"--create-playlist", "Road", "--query", ""},
+		{"--create-playlist", "Road", "--query", "s:X", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunCreatePlaylistQuery(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runCreatePlaylist(st, "Road", nil, "t:alp", false, &out, &errOut); code != 0 || out.String() != "Created playlist Road (2) (1 tracks)\n" {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roadID string
+	for _, pl := range pls {
+		if pl.Name == "Road (2)" {
+			roadID = pl.ID
+		}
+	}
+	if roadID == "" {
+		t.Fatalf("Road (2) not created: %+v", pls)
+	}
+	tracks, err := st.GetPlaylistTracks(roadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks) != 1 || tracks[0].ID != "a" {
+		t.Fatalf("tracks = %+v", tracks)
+	}
+	// Duplicate name gets a numeric suffix; dry-run does not write anything.
+	out.Reset()
+	if code := runCreatePlaylist(st, "Road", nil, "s:X", true, &out, &errOut); code != 0 || out.String() != "Would create playlist Road (3) (1 tracks)\n" {
+		t.Fatalf("dry-run code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	pls2, _ := st.GetPlaylists()
+	if len(pls2) != len(pls) {
+		t.Fatalf("dry-run changed playlists: %+v", pls2)
+	}
+	// No match creates an empty playlist.
+	out.Reset()
+	if code := runCreatePlaylist(st, "Empty", nil, "zzz", false, &out, &errOut); code != 0 || out.String() != "Created playlist Empty (0 tracks)\n" {
+		t.Fatalf("empty code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	// Reserved name rejected.
+	out.Reset()
+	if code := runCreatePlaylist(st, "favorites", nil, "t:alp", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("reserved code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestParseArgsListLimit(t *testing.T) {
+	var out, errOut bytes.Buffer
+	accepted := [][]string{
+		{"--list-tracks", "--limit", "1"},
+		{"--list-tracks-json", "--limit", "2"},
+		{"--search", "s:X", "--limit", "1"},
+		{"--search-json", "s:X", "--limit", "1"},
+		{"--queue-tracks", "--limit", "1"},
+		{"--queue-json", "--limit", "1"},
+		{"--playlist-tracks", "Road", "--limit", "1"},
+		{"--playlist-tracks-json", "Road", "--limit", "1"},
+		{"--list-tracks", "--sort-by", "title", "--limit", "1", "--export-out", "/tmp/one.m3u"},
+	}
+	for _, args := range accepted {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.historyLimit <= 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	rejected := [][]string{
+		{"--search-queue", "x", "--limit", "2"},
+		{"--export-playlist", "Road", "--limit", "2"},
+		{"--list-tracks", "--limit", "0"},
+		{"--search", "x", "--limit", "-3"},
+		{"--list-tracks", "--limit", "1", "--stats"},
+	}
+	for _, args := range rejected {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListModesLimit(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(road.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","b","c"]`); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runListTracks(st, "", false, "", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || len(strings.Split(strings.TrimRight(out.String(), "\n"), "\n")) != 2 {
+		t.Fatalf("list limit code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runListTracksJSON(st, "", 2, &out, &errOut); code != 0 {
+		t.Fatalf("list json code=%d", code)
+	}
+	var arr []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &arr); err != nil || len(arr) != 2 {
+		t.Fatalf("list json arr=%+v err=%v", arr, err)
+	}
+	// Sorted then limited export writes only the first track.
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "one.m3u")
+	out.Reset()
+	if code := runListTracks(st, m3u, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+		t.Fatalf("export code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, err := os.ReadFile(m3u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("m3u = %q", string(data))
+	}
+	// Search text and JSON.
+	out.Reset()
+	if code := runSearchTracks(st, "s:X", false, false, 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "Matched 1 tracks\n") {
+		t.Fatalf("search limit code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runSearchJSON(st, "s:X", 1, &out, &errOut); code != 0 {
+		t.Fatalf("search json code=%d", code)
+	}
+	var sarr []searchJSONTrack
+	if err := json.Unmarshal(out.Bytes(), &sarr); err != nil || len(sarr) != 1 {
+		t.Fatalf("search json=%+v err=%v", sarr, err)
+	}
+	// Queue text and JSON.
+	out.Reset()
+	if code := runQueueTracksList(st, 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+		t.Fatalf("queue text code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runQueueJSON(st, 1, &out, &errOut); code != 0 {
+		t.Fatalf("queue json code=%d", code)
+	}
+	var qarr []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &qarr); err != nil || len(qarr) != 1 {
+		t.Fatalf("queue json=%+v err=%v", qarr, err)
+	}
+	// Playlist text and JSON limited after query filtering.
+	out.Reset()
+	if code := runPlaylistTracks(st, "Road", "", 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+		t.Fatalf("playlist text code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "Road", "", 1, &out, &errOut); code != 0 {
+		t.Fatalf("playlist json code=%d", code)
+	}
+	var parr []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &parr); err != nil || len(parr) != 1 || parr[0].ID != "a" {
+		t.Fatalf("playlist json=%+v err=%v", parr, err)
+	}
+	// Larger than available keeps everything.
+	out.Reset()
+	if code := runPlaylistTracks(st, "Road", "", 99, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
+		t.Fatalf("playlist over limit code=%d out=%q", code, out.String())
+	}
+}

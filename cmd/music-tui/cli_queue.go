@@ -773,7 +773,7 @@ func queueTrackEntries(st *store.Store) ([]string, map[string]library.Track, err
 
 // runQueueTracksList prints the persisted queue's library-present tracks in
 // queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
-func runQueueTracksList(st *store.Store, stdout, stderr io.Writer) int {
+func runQueueTracksList(st *store.Store, limit int, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue tracks: %v\n", err)
@@ -781,6 +781,9 @@ func runQueueTracksList(st *store.Store, stdout, stderr io.Writer) int {
 	}
 	n := 0
 	for _, id := range ids {
+		if limit > 0 && n >= limit {
+			break
+		}
 		tr, ok := byID[id]
 		if !ok {
 			continue
@@ -811,11 +814,14 @@ type queueJSONMissing struct {
 
 // runQueueJSON prints the persisted queue as a JSON array in queue order.
 // Dangling IDs are kept with only id and missing=true.
-func runQueueJSON(st *store.Store, stdout, stderr io.Writer) int {
+func runQueueJSON(st *store.Store, limit int, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue json: %v\n", err)
 		return 1
+	}
+	if limit > 0 && limit < len(ids) {
+		ids = ids[:limit]
 	}
 	out := make([]any, 0, len(ids))
 	for _, id := range ids {

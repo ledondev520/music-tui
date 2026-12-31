@@ -33,22 +33,22 @@ func TestRunDryRunCreateImportPreviewsDoNotWrite(t *testing.T) {
 	// Road exists already.
 	var out, errOut bytes.Buffer
 	// Create with tracks, unique suffix preview.
-	if code := runCreatePlaylist(st, "Road", []string{"/m/b.mp3", "/m/a.mp3", "/m/a.mp3"}, true, &out, &errOut); code != 0 || out.String() != "Would create playlist Road (2) (2 tracks)\n" {
+	if code := runCreatePlaylist(st, "Road", []string{"/m/b.mp3", "/m/a.mp3", "/m/a.mp3"}, "", true, &out, &errOut); code != 0 || out.String() != "Would create playlist Road (2) (2 tracks)\n" {
 		t.Fatalf("create dry-run code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runCreatePlaylist(st, "Fresh", nil, true, &out, &errOut); code != 0 || out.String() != "Would create playlist Fresh\n" {
+	if code := runCreatePlaylist(st, "Fresh", nil, "", true, &out, &errOut); code != 0 || out.String() != "Would create playlist Fresh\n" {
 		t.Fatalf("create empty dry-run code=%d out=%q", code, out.String())
 	}
 	// Validation errors remain exit 1.
 	out.Reset()
 	errOut.Reset()
-	if code := runCreatePlaylist(st, "favorites", []string{"/m/a.mp3"}, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCreatePlaylist(st, "favorites", []string{"/m/a.mp3"}, "", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("favorites dry-run code=%d stderr=%q", code, errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	if code := runCreatePlaylist(st, "Aborted", []string{"/m/missing.mp3"}, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCreatePlaylist(st, "Aborted", []string{"/m/missing.mp3"}, "", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("unknown path dry-run code=%d stderr=%q", code, errOut.String())
 	}
 	// Import single M3U, favorites-avoiding name.

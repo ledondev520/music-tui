@@ -536,7 +536,7 @@ pkill xbindkeys; xbindkeys
 除直接启动 TUI 外，`music-tui` 还提供一次性命令行模式：打开本地数据库、完成一次读写后立即退出，不启动 TUI、不初始化音频。全部选项与完整说明以 `music-tui --help` 为准，下表按帮助输出的六个主题分组给出摘要。
 
 - 一次性模式之间互斥：同时传入两个模式（如 `--history --top-played`、`--clear-queue --stats`）以退出码 2 退出并输出可读错误。
-- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--absolute` 配合 M3U 导出模式写出绝对路径；`--query <查询>` 配合 `--export-playlist` 筛选导出曲目；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--dry-run` 配合清理、删除、排序、随机重排、复制、合并、改名、去重、队列入队 / 移动 / 反转 / 排序、歌单按路径或查询增删等写模式只打印 `Would ...` 预览而不改动数据。
+- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--absolute` 配合 M3U 导出模式写出绝对路径；`--query <查询>` 配合 `--export-playlist` 筛选导出曲目，或配合 `--create-playlist` 按查询预置曲目；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--dry-run` 配合清理、删除、排序、随机重排、复制、合并、改名、去重、队列入队 / 移动 / 反转 / 排序、歌单按路径或查询增删等写模式只打印 `Would ...` 预览而不改动数据。
 - JSON 输出：`--*-json` 模式输出机器可读结果；数组无结果为 `[]`，对象无内容为 `{}`，时间为 UTC RFC3339 或 `null`，未知格式为 `Unknown`。字段契约见 `openspec/specs/cli-launcher/spec.md`。
 
 **通用 / General**
@@ -582,7 +582,7 @@ pkill xbindkeys; xbindkeys
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
 | `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；支持 `--dry-run`） |
-| `--query <查询>` | 配合 `--export-playlist` / `--playlist-tracks` / `--playlist-tracks-json` 筛选输出曲目，或配合 `--playlist-add-search` / `--playlist-remove-search` |
+| `--query <查询>` | 配合 `--export-playlist` / `--playlist-tracks` / `--playlist-tracks-json` 筛选输出曲目，配合 `--playlist-add-search` / `--playlist-remove-search` 按查询增删，或配合 `--create-playlist` 按查询预置新歌单曲目（与 `--track` 互斥） |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
 | `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
 | `--move-playlist-track <名称> --track <路径> --to-position <下标>` | 把歌单中指定曲目移动到 0 起始位置（越界夹紧；支持 `--dry-run`） |
@@ -594,7 +594,7 @@ pkill xbindkeys; xbindkeys
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件） |
 | `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
-| `--create-playlist <名称> [--track <路径>…]` | 新建歌单（给出 `--track` 时按参数顺序预置曲目并输出 `Created playlist <名称> (<N> tracks)`；支持 `--dry-run`） |
+| `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |
 
 **播放队列 / Play queue**
@@ -625,7 +625,7 @@ pkill xbindkeys; xbindkeys
 | `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`） |
 | `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`） |
 | `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
-| `--limit <N>` | 仅输出 `--history` / `--top-played`（含 JSON 与 `--export-out`）排序后的前 N 条 |
+| `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
 | `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |

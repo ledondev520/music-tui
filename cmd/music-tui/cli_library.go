@@ -46,12 +46,13 @@ type searchJSONTrack struct {
 
 // runSearchJSON prints the tracks matching query (same semantics and order as
 // --search) as a JSON array; no match prints [].
-func runSearchJSON(st *store.Store, query string, stdout, stderr io.Writer) int {
+func runSearchJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	matched = applyLimit(matched, limit)
 	out := make([]searchJSONTrack, 0, len(matched))
 	for i := range matched {
 		tr := &matched[i]
@@ -128,7 +129,7 @@ func writeM3U(e trackExporter, path string, tracks []library.Track) error {
 // runListTracks prints every library track in library order as
 // "artist<TAB>title<TAB>path" lines followed by "<N> tracks".  With a non-empty
 // outPath it writes the full library as an extended M3U file instead.
-func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string, stdout, stderr io.Writer) int {
+func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string, limit int, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -137,6 +138,7 @@ func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string
 	if strings.TrimSpace(sortBy) != "" {
 		library.SortTracks(tracks, library.ParseSortOrder(strings.TrimSpace(sortBy)))
 	}
+	tracks = applyLimit(tracks, limit)
 	if outPath != "" {
 		if err := writeM3U(trackExporter{label: "library", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export library: %v\n", err)
@@ -155,7 +157,7 @@ func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string
 
 // runListTracksJSON prints every library track in library order as a JSON
 // array ([] when empty) using the shared playlist track shape.
-func runListTracksJSON(st *store.Store, sortBy string, stdout, stderr io.Writer) int {
+func runListTracksJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -164,6 +166,7 @@ func runListTracksJSON(st *store.Store, sortBy string, stdout, stderr io.Writer)
 	if strings.TrimSpace(sortBy) != "" {
 		library.SortTracks(tracks, library.ParseSortOrder(strings.TrimSpace(sortBy)))
 	}
+	tracks = applyLimit(tracks, limit)
 	out := make([]playlistTrackJSON, 0, len(tracks))
 	for i := range tracks {
 		out = append(out, playlistTrackJSONFrom(&tracks[i]))
@@ -198,13 +201,14 @@ func runSearchExport(st *store.Store, query, path string, absolute bool, stdout,
 // library order followed by "Matched N tracks"; with queue set it appends
 // the matching track IDs to the persisted play queue (skipping IDs already
 // queued) and prints "Queued N tracks".
-func runSearchTracks(st *store.Store, query string, queue, dryRun bool, stdout, stderr io.Writer) int {
+func runSearchTracks(st *store.Store, query string, queue, dryRun bool, limit int, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
 	if !queue {
+		matched = applyLimit(matched, limit)
 		for i := range matched {
 			tr := &matched[i]
 			artist := ""
@@ -447,3 +451,11 @@ func runSyncJSON(st *store.Store, dir string, stdout, stderr io.Writer) int {
 
 // cliTrackArtist returns the sanitised artist label used in CLI listings,
 // falling back to the album artist when the track has none.
+
+// applyLimit keeps the first limit tracks; a non-positive limit keeps all.
+func applyLimit(tracks []library.Track, limit int) []library.Track {
+	if limit > 0 && limit < len(tracks) {
+		return tracks[:limit]
+	}
+	return tracks
+}

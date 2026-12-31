@@ -125,18 +125,18 @@ func main() {
 		if cli.exportOut != "" {
 			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, os.Stdout, os.Stderr)
 		} else {
-			code = runSearchTracks(st, cli.searchQuery, false, false, os.Stdout, os.Stderr)
+			code = runSearchTracks(st, cli.searchQuery, false, false, cli.historyLimit, os.Stdout, os.Stderr)
 		}
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.searchQueue != "" {
-		code := runSearchTracks(st, cli.searchQueue, true, cli.dryRun, os.Stdout, os.Stderr)
+		code := runSearchTracks(st, cli.searchQueue, true, cli.dryRun, 0, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.searchJSON != "" {
-		code := runSearchJSON(st, cli.searchJSON, os.Stdout, os.Stderr)
+		code := runSearchJSON(st, cli.searchJSON, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -151,12 +151,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listTracks {
-		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.sortBy, os.Stdout, os.Stderr)
+		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listTracksJSON {
-		code := runListTracksJSON(st, cli.sortBy, os.Stdout, os.Stderr)
+		code := runListTracksJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -221,12 +221,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.queueTracks {
-		code := runQueueTracksList(st, os.Stdout, os.Stderr)
+		code := runQueueTracksList(st, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queueJSON {
-		code := runQueueJSON(st, os.Stdout, os.Stderr)
+		code := runQueueJSON(st, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -246,12 +246,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistTracks != "" {
-		code := runPlaylistTracks(st, cli.playlistTracks, cli.exportQuery, os.Stdout, os.Stderr)
+		code := runPlaylistTracks(st, cli.playlistTracks, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistTracksJSON != "" {
-		code := runPlaylistTracksJSON(st, cli.playlistTracksJSON, cli.exportQuery, os.Stdout, os.Stderr)
+		code := runPlaylistTracksJSON(st, cli.playlistTracksJSON, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -391,7 +391,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.createPlaylist != "" {
-		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
+		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
