@@ -2622,7 +2622,7 @@ func TestParseArgsCreatePlaylist(t *testing.T) {
 func TestRunCreatePlaylist(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runCreatePlaylist(st, "Fresh", &out, &errOut); code != 0 || out.String() != "Created playlist Fresh\n" {
+	if code := runCreatePlaylist(st, "Fresh", nil, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh\n" {
 		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	pl, err := st.GetPlaylistByName("Fresh")
@@ -2634,7 +2634,7 @@ func TestRunCreatePlaylist(t *testing.T) {
 	}
 	// Same name again gets a numeric suffix.
 	out.Reset()
-	if code := runCreatePlaylist(st, "Fresh", &out, &errOut); code != 0 || out.String() != "Created playlist Fresh (2)\n" {
+	if code := runCreatePlaylist(st, "Fresh", nil, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh (2)\n" {
 		t.Fatalf("second code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if _, err := st.GetPlaylistByName("Fresh (2)"); err != nil {
@@ -2642,7 +2642,7 @@ func TestRunCreatePlaylist(t *testing.T) {
 	}
 	// Reserved name is refused.
 	errOut.Reset()
-	if code := runCreatePlaylist(st, "Favorites", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCreatePlaylist(st, "Favorites", nil, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("reserved code=%d stderr=%q", code, errOut.String())
 	}
 }

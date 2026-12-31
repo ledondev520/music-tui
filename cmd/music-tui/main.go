@@ -372,7 +372,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.createPlaylist != "" {
-		code := runCreatePlaylist(st, cli.createPlaylist, os.Stdout, os.Stderr)
+		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -912,7 +912,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
 			"    --query <query>                search query for --export-playlist / --playlist-add-search / --playlist-remove-search\n" +
-			"    --track <path>                 audio file for --playlist-add / --playlist-remove (repeatable)\n" +
+			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
 			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue (title, album, year, duration, format, added, artist_album)\n" +
@@ -1430,8 +1430,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add/--playlist-remove require at least one --track\n")
 		return cliArgs{code: 2}
 	}
-	if trackSet && !playlistAddSet && !playlistRemoveSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --track requires --playlist-add or --playlist-remove\n")
+	if trackSet && !playlistAddSet && !playlistRemoveSet && !createPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --track requires --playlist-add, --playlist-remove or --create-playlist\n")
 		return cliArgs{code: 2}
 	}
 	if importQueueSet && strings.TrimSpace(*importQueue) == "" {
@@ -3173,17 +3173,47 @@ func runUnsetSettings(st *store.Store, keys []string, dryRun bool, stdout, stder
 	return 0
 }
 
-// runCreatePlaylist creates a new empty playlist, appending a numeric suffix
-// when the name is already taken.
-func runCreatePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+// runCreatePlaylist creates a new playlist, appending a numeric suffix when
+// the name is already taken.  When paths is non-empty every path is resolved
+// against the library first (any unknown path aborts without creating the
+// playlist) and the matching tracks are appended in parameter order, each
+// track at most once; the summary then reports the track count.
+func runCreatePlaylist(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
 	if strings.EqualFold(strings.TrimSpace(name), store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot create the reserved name %s\n", store.FavoritesPlaylistID)
 		return 1
+	}
+	var ids []string
+	if len(paths) > 0 {
+		var ok bool
+		ids, ok = resolveCLITrackIDs(st, paths, stderr)
+		if !ok {
+			return 1
+		}
 	}
 	pl, err := st.CreateUniquePlaylist(name)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: create playlist: %v\n", err)
 		return 1
+	}
+	added := 0
+	if len(ids) > 0 {
+		seen := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			if err := st.AddTrackToPlaylist(pl.ID, id, added); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: create playlist: %v\n", err)
+				return 1
+			}
+			added++
+		}
+	}
+	if len(paths) > 0 {
+		_, _ = fmt.Fprintf(stdout, "Created playlist %s (%d tracks)\n", pl.Name, added)
+		return 0
 	}
 	_, _ = fmt.Fprintf(stdout, "Created playlist %s\n", pl.Name)
 	return 0

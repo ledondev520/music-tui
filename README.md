@@ -589,7 +589,7 @@ pkill xbindkeys; xbindkeys
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件） |
 | `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单 |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
-| `--create-playlist <名称>` | 新建空歌单 |
+| `--create-playlist <名称> [--track <路径>…]` | 新建歌单（给出 `--track` 时按参数顺序预置曲目并输出 `Created playlist <名称> (<N> tracks)`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单 |
 
 **播放队列 / Play queue**
