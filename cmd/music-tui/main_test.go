@@ -2105,3 +2105,87 @@ func TestRunClearStateCommands(t *testing.T) {
 		t.Fatalf("empty clear stats out=%q", out.String())
 	}
 }
+
+func TestParseArgsLyricsOffset(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--lyrics-offset", "/m/a.mp3", "--offset-ms", "-1500"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.lyricsOffset != "/m/a.mp3" || cli.offsetMs != -1500 {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--clear-lyrics-offsets"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.clearLyricsOffsets {
+		t.Fatalf("clear cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--lyrics-offset <path>", "--offset-ms <ms>", "--clear-lyrics-offsets"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--lyrics-offset"},
+		{"--lyrics-offset", "  ", "--offset-ms", "5"},
+		{"--lyrics-offset", "/m/a.mp3"},
+		{"--offset-ms", "500"},
+		{"--lyrics-offset", "/m/a.mp3", "--offset-ms", "abc"},
+		{"--lyrics-offset", "/m/a.mp3", "--offset-ms", "5", "--stats"},
+		{"--clear-lyrics-offsets", "--clear-queue"},
+		{"--clear-lyrics-offsets", "--lyrics-offset", "/m/a.mp3", "--offset-ms", "1"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunLyricsOffsetCommands(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := st.SetSetting(store.KeyVolume, "0.8"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runLyricsOffset(st, "/m/a.mp3", 1500, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Alpha to +1.5s\n" {
+		t.Fatalf("set code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "1500" {
+		t.Fatalf("saved offset = %q, want 1500", raw)
+	}
+	// Negative offsets clamp to -30000.
+	out.Reset()
+	if code := runLyricsOffset(st, "/m/b.mp3", -90000, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Beta to -30.0s\n" {
+		t.Fatalf("clamp code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "b"); raw != "-30000" {
+		t.Fatalf("clamped offset = %q, want -30000", raw)
+	}
+	// Overwrite an existing offset.
+	if code := runLyricsOffset(st, "/m/a.mp3", 0, &out, &errOut); code != 0 {
+		t.Fatalf("overwrite code=%d stderr=%q", code, errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "0" {
+		t.Fatalf("overwritten offset = %q, want 0", raw)
+	}
+	// Unknown path fails without writing.
+	errOut.Reset()
+	if code := runLyricsOffset(st, "/m/nope.mp3", 500, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing path code=%d stderr=%q", code, errOut.String())
+	}
+	// Clear removes every offset but keeps other settings.
+	out.Reset()
+	if code := runClearLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics offsets\n" {
+		t.Fatalf("clear code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "" {
+		t.Fatalf("offset survived clear: %q", raw)
+	}
+	if raw, _ := st.GetSetting(store.KeyVolume); raw != "0.8" {
+		t.Fatalf("volume setting lost: %q", raw)
+	}
+	out.Reset()
+	if code := runClearLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics offsets\n" {
+		t.Fatalf("second clear code=%d out=%q", code, out.String())
+	}
+}

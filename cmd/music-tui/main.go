@@ -194,6 +194,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.lyricsOffset != "" {
+		code := runLyricsOffset(st, cli.lyricsOffset, cli.offsetMs, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.clearLyricsOffsets {
+		code := runClearLyricsOffsets(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -377,6 +387,9 @@ type cliArgs struct {
 	clearQueue         bool     // clear the persisted play queue and exit
 	clearHistory       bool     // clear the recently-played history and exit
 	clearStats         bool     // clear cumulative play statistics and exit
+	lyricsOffset       string   // track path to set a lyrics offset for
+	offsetMs           int64    // lyrics offset in milliseconds for --lyrics-offset
+	clearLyricsOffsets bool     // delete every saved lyrics offset and exit
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -425,6 +438,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	clearQueue := fs.Bool("clear-queue", false, "clear the saved play queue and exit")
 	clearHistory := fs.Bool("clear-history", false, "clear the recently-played history and exit")
 	clearStats := fs.Bool("clear-stats", false, "clear cumulative play statistics and exit")
+	lyricsOffset := fs.String("lyrics-offset", "", "set the lyrics offset for a track path and exit")
+	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
+	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -467,7 +483,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --import-all-playlists <dir> import every M3U file in a directory as playlists and exit\n" +
 			"  --clear-queue              clear the saved play queue and exit\n" +
 			"  --clear-history            clear the recently-played history and exit\n" +
-			"  --clear-stats              clear cumulative play statistics and exit\n"
+			"  --clear-stats              clear cumulative play statistics and exit\n" +
+			"  --lyrics-offset <path>     set the lyrics offset for a track path and exit\n" +
+			"  --offset-ms <ms>           lyrics offset in milliseconds for --lyrics-offset\n" +
+			"  --clear-lyrics-offsets     clear every saved lyrics offset and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -556,6 +575,21 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	clearQueueSet := flagProvided(fs, "clear-queue")
+	lyricsOffsetSet := flagProvided(fs, "lyrics-offset")
+	offsetMsSet := flagProvided(fs, "offset-ms")
+	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
+	if lyricsOffsetSet && strings.TrimSpace(*lyricsOffset) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires a track path\n")
+		return cliArgs{code: 2}
+	}
+	if offsetMsSet && !lyricsOffsetSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --offset-ms requires --lyrics-offset\n")
+		return cliArgs{code: 2}
+	}
+	if lyricsOffsetSet && !offsetMsSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires --offset-ms\n")
+		return cliArgs{code: 2}
+	}
 	clearHistorySet := flagProvided(fs, "clear-history")
 	clearStatsSet := flagProvided(fs, "clear-stats")
 	importAllSet := flagProvided(fs, "import-all-playlists")
@@ -645,7 +679,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet} {
 		if set {
 			modeCount++
 		}
@@ -708,6 +742,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-history cannot be combined with other modes\n")
 		case clearStatsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-stats cannot be combined with other modes\n")
+		case lyricsOffsetSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset cannot be combined with other modes\n")
+		case clearLyricsOffsetsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -722,7 +760,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1284,6 +1322,47 @@ func runClearStats(st *store.Store, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Cleared %d play stats\n", len(entries))
+	return 0
+}
+
+// runLyricsOffset sets (or overwrites) the saved lyrics offset for the track
+// at path, clamped to ±30000 ms like the TUI's [ / ] keys.
+func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stderr io.Writer) int {
+	if offsetMs > 30000 {
+		offsetMs = 30000
+	} else if offsetMs < -30000 {
+		offsetMs = -30000
+	}
+	clean := filepath.Clean(strings.TrimSpace(path))
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset: %v\n", err)
+		return 1
+	}
+	for i := range tracks {
+		if filepath.Clean(tracks[i].Path) != clean {
+			continue
+		}
+		if err := st.SetSetting(store.KeyLyricsOffsetPrefix+tracks[i].ID, strconv.FormatInt(offsetMs, 10)); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Set lyrics offset for %s to %+.1fs\n", tracks[i].DisplayTitle(), float64(offsetMs)/1000)
+		return 0
+	}
+	_, _ = fmt.Fprintf(stderr, "music-tui: no track with path: %s\n", path)
+	return 1
+}
+
+// runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how
+// many offsets were removed.  Other settings are untouched.
+func runClearLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
+	n, err := st.ClearSettingsWithPrefix(store.KeyLyricsOffsetPrefix)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics offsets: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d lyrics offsets\n", n)
 	return 0
 }
 

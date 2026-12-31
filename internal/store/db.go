@@ -310,6 +310,28 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
+// ClearSettingsWithPrefix deletes every setting whose key starts with prefix
+// and returns the number of deleted rows.  LIKE wildcards in prefix are
+// escaped so characters such as "_" match literally.
+func (s *Store) ClearSettingsWithPrefix(prefix string) (int, error) {
+	if prefix == "" {
+		return 0, fmt.Errorf("clear settings: empty prefix")
+	}
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	res, err := s.db.Exec(
+		`DELETE FROM settings WHERE key LIKE ? ESCAPE '\'`,
+		escaped+"%",
+	)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return int(n), nil
+}
+
 // SetSettings writes multiple key/value pairs in a single transaction.
 func (s *Store) SetSettings(pairs map[string]string) error {
 	tx, err := s.db.Begin()

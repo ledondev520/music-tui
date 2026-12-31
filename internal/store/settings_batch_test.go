@@ -55,3 +55,39 @@ func TestGetSettingsBatch(t *testing.T) {
 		t.Errorf("GetSettings returned unrequested key %q", KeyLastTrackID)
 	}
 }
+
+func TestClearSettingsWithPrefix(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	pairs := map[string]string{
+		KeyLyricsOffsetPrefix + "a": "500",
+		KeyLyricsOffsetPrefix + "b": "-1000",
+		"lyrics_offsetX":            "keep", // "_" must match literally
+		KeyVolume:                   "0.8",
+	}
+	for k, v := range pairs {
+		if err := st.SetSetting(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := st.ClearSettingsWithPrefix(KeyLyricsOffsetPrefix)
+	if err != nil || n != 2 {
+		t.Fatalf("ClearSettingsWithPrefix = (%d, %v), want (2, nil)", n, err)
+	}
+	got, err := st.GetSettings("lyrics_offsetX", KeyVolume, KeyLyricsOffsetPrefix+"a", KeyLyricsOffsetPrefix+"b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["lyrics_offsetX"] != "keep" || got[KeyVolume] != "0.8" {
+		t.Fatalf("remaining settings = %v", got)
+	}
+	if n, err := st.ClearSettingsWithPrefix(KeyLyricsOffsetPrefix); err != nil || n != 0 {
+		t.Fatalf("second clear = (%d, %v), want (0, nil)", n, err)
+	}
+	if _, err := st.ClearSettingsWithPrefix(""); err == nil {
+		t.Fatal("empty prefix should fail")
+	}
+}
