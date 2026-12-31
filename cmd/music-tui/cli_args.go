@@ -318,7 +318,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next] / --history[-json] / --top-played[-json] / --scrobble-export[-json]\n" +
+			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next] / --history[-json] / --top-played[-json] / --scrobble-export[-json] / --missing-files[-json] / --list-settings[-json]\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"                                   (also --move-playlist-track)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
@@ -326,7 +326,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --move-playlist-track <name>   move a track in the named playlist to --to-position (with --track)\n" +
 			"    --to-position <n>              zero-based target position for --move-playlist\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
-			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / M3U exports (title, album, year, duration, format, added, artist_album)\n" +
+			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / M3U exports (title, album, year, duration, format, added, artist_album; --list-settings[-json]: key, value)\n" +
 			"                                   (--list-lyrics-offsets[-json]: path, offset, id; --list-playlists[-json]: name, tracks, duration, added)\n" +
 			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
 			"    --copy-to <name>               new name for --copy-playlist\n" +
@@ -370,7 +370,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --top-played                   print most played tracks and exit\n" +
 			"    --top-played-json              print most played tracks as JSON and exit\n" +
 			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
-			"    --limit <n>                    limit --history / --top-played or read-only list output to the first n entries\n" +
+			"    --limit <n>                    limit --history / --top-played, read-only list output or --missing-files / --list-settings to the first n entries\n" +
 			"    --remove-history <path>        remove a track path from the recently-played history (repeatable)\n" +
 			"    --remove-stats <path>          remove a track path from the cumulative play statistics (repeatable)\n" +
 			"    --clear-history                clear the recently-played history and exit\n" +
@@ -839,6 +839,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		switch {
 		case listLyricsOffsetsSet || listLyricsOffsetsJSONSet:
 			valid = validLyricsOffsetSortBy(*sortBy)
+		case listSettingsSet || listSettingsJSONSet:
+			valid = validSettingsSortBy(*sortBy)
 		case *listPlaylists || *listPlaylistsJSON:
 			valid = validPlaylistSortBy(*sortBy)
 		default:
@@ -852,8 +854,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if sortBySet && !sortPlaylistSet && !sortQueueSet && !listTracksSet && !listTracksJSONSet &&
 		!searchSet && !searchJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
 		!queueTracksSet && !queueJSONSet && !exportPlaylistSet && !exportQueueSet && !exportAllSet &&
-		!listLyricsOffsetsSet && !listLyricsOffsetsJSONSet && !*listPlaylists && !*listPlaylistsJSON {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets or --list-playlists (or their -json forms)\n")
+		!listLyricsOffsetsSet && !listLyricsOffsetsJSONSet && !*listPlaylists && !*listPlaylistsJSON &&
+		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files or --list-settings (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	listLimitSet := flagProvided(fs, "limit")
@@ -862,8 +865,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			!listTracksSet && !listTracksJSONSet && !searchSet && !searchJSONSet &&
 			!queueTracksSet && !queueJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
 			!exportPlaylistSet && !exportQueueSet && !exportAllSet && !listLyricsOffsetsSet && !listLyricsOffsetsJSONSet &&
-			!*listPlaylists && !*listPlaylistsJSON {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets or --list-playlists (or their -json forms)\n")
+			!*listPlaylists && !*listPlaylistsJSON && !missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files or --list-settings (or their -json forms)\n")
 			return cliArgs{code: 2}
 		}
 		if *historyLimit <= 0 {
@@ -906,8 +909,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet && !createPlaylistSet &&
 		!listTracksSet && !listTracksJSONSet && !queueTracksSet && !queueJSONSet && !exportAllSet &&
 		!queuePlaylistSet && !queuePlaylistNextSet && !exportQueueSet &&
-		!historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks, --queue-playlist, --history, --top-played or --scrobble-export (or their -json forms)\n")
+		!historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet &&
+		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks, --queue-playlist, --history, --top-played, --scrobble-export, --missing-files or --list-settings (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	if createPlaylistSet && playlistQuerySet && trackSet {

@@ -183,12 +183,15 @@ func collectMissingFiles(st *store.Store) ([]library.Track, error) {
 
 // runMissingFiles prints one "<artist>\t<title>\t<path>" line per missing
 // file followed by "<N> missing files".  Read-only.
-func runMissingFiles(st *store.Store, stdout, stderr io.Writer) int {
+func runMissingFiles(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	missing, err := collectMissingFiles(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
 		return 1
 	}
+	missing = filterTracksByQuery(missing, query)
+	sortTracksByField(missing, sortBy)
+	missing = applyLimit(missing, limit)
 	for i := range missing {
 		tr := &missing[i]
 		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path)
@@ -209,12 +212,15 @@ type missingFileJSON struct {
 }
 
 // runMissingFilesJSON prints the missing files as a JSON array ([] when none).
-func runMissingFilesJSON(st *store.Store, stdout, stderr io.Writer) int {
+func runMissingFilesJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	missing, err := collectMissingFiles(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
 		return 1
 	}
+	missing = filterTracksByQuery(missing, query)
+	sortTracksByField(missing, sortBy)
+	missing = applyLimit(missing, limit)
 	out := make([]missingFileJSON, 0, len(missing))
 	for i := range missing {
 		tr := &missing[i]

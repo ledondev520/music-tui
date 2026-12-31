@@ -68,7 +68,7 @@ func TestRunMissingFilesTextAndJSON(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runMissingFiles(st, &out, &errOut); code != 0 {
+	if code := runMissingFiles(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("text code=%d stderr=%q", code, errOut.String())
 	}
 	// Library default order: Comp Artist sorts before X.
@@ -77,7 +77,7 @@ func TestRunMissingFilesTextAndJSON(t *testing.T) {
 		t.Fatalf("text out = %q, want %q", out.String(), want)
 	}
 	out.Reset()
-	if code := runMissingFilesJSON(st, &out, &errOut); code != 0 {
+	if code := runMissingFilesJSON(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []missingFileJSON
@@ -99,7 +99,7 @@ func TestRunMissingFilesTextAndJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runMissingFiles(st, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 missing files\n") {
+	if code := runMissingFiles(st, "", "", 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 missing files\n") {
 		t.Fatalf("after remove: code=%d out=%q", code, out.String())
 	}
 }
@@ -111,11 +111,11 @@ func TestRunMissingFilesEmptyAndAllPresent(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	var out, errOut bytes.Buffer
-	if code := runMissingFiles(st, &out, &errOut); code != 0 || out.String() != "0 missing files\n" {
+	if code := runMissingFiles(st, "", "", 0, &out, &errOut); code != 0 || out.String() != "0 missing files\n" {
 		t.Fatalf("empty text code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runMissingFilesJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runMissingFilesJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q", code, out.String())
 	}
 	present := filepath.Join(t.TempDir(), "ok.mp3")
@@ -126,11 +126,11 @@ func TestRunMissingFilesEmptyAndAllPresent(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runMissingFiles(st, &out, &errOut); code != 0 || out.String() != "0 missing files\n" {
+	if code := runMissingFiles(st, "", "", 0, &out, &errOut); code != 0 || out.String() != "0 missing files\n" {
 		t.Fatalf("present text code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runMissingFilesJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runMissingFilesJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("present json code=%d out=%q", code, out.String())
 	}
 }
@@ -144,8 +144,8 @@ func TestRunMissingFilesClosedStoreError(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, fn := range map[string]func(*store.Store, *bytes.Buffer, *bytes.Buffer) int{
-		"text": func(s *store.Store, o, e *bytes.Buffer) int { return runMissingFiles(s, o, e) },
-		"json": func(s *store.Store, o, e *bytes.Buffer) int { return runMissingFilesJSON(s, o, e) },
+		"text": func(s *store.Store, o, e *bytes.Buffer) int { return runMissingFiles(s, "", "", 0, o, e) },
+		"json": func(s *store.Store, o, e *bytes.Buffer) int { return runMissingFilesJSON(s, "", "", 0, o, e) },
 	} {
 		var out, errOut bytes.Buffer
 		if code := fn(st, &out, &errOut); code != 1 || errOut.Len() == 0 || out.Len() != 0 {

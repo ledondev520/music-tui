@@ -567,7 +567,7 @@ pkill xbindkeys; xbindkeys
 | `--list-tracks` / `--list-tracks-json` | 按曲库默认顺序列出全部曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> tracks` / JSON 数组）；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断；`--list-tracks --export-out <路径>` 导出 M3U（支持 `--absolute`） |
 | `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
 | `--stats-json` | 同上，输出 JSON 对象 |
-| `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组），只读 |
+| `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |
 | `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON），只读 |
 
@@ -647,7 +647,7 @@ pkill xbindkeys; xbindkeys
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |
-| `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象） |
+| `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象；可用 `--query <查询>` 按键或值过滤、`--sort-by key|value` 排序、`--limit <N>` 截断） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
 | `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |
 | `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |

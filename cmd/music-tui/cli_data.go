@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -138,31 +137,44 @@ func runSetSettings(st *store.Store, pairs []string, dryRun bool, stdout, stderr
 }
 
 // runListSettings prints every setting as "key<TAB>value" lines sorted by key.
-func runListSettings(st *store.Store, stdout, stderr io.Writer) int {
+func runListSettings(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	all, err := st.AllSettings()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
 		return 1
 	}
-	keys := make([]string, 0, len(all))
-	for k := range all {
-		keys = append(keys, k)
+	pairs := make([]settingPair, 0, len(all))
+	for k, v := range all {
+		pairs = append(pairs, settingPair{key: k, value: v})
 	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		_, _ = fmt.Fprintf(stdout, "%s\t%s\n", k, all[k])
+	pairs = filterSettingsPairs(pairs, query)
+	sortSettingsPairs(pairs, sortBy)
+	pairs = applyLimitSettings(pairs, limit)
+	for _, p := range pairs {
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\n", p.key, p.value)
 	}
 	return 0
 }
 
 // runListSettingsJSON prints every setting as a JSON object ({} when empty).
-func runListSettingsJSON(st *store.Store, stdout, stderr io.Writer) int {
+func runListSettingsJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	all, err := st.AllSettings()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
 		return 1
 	}
-	data, err := json.MarshalIndent(all, "", "  ")
+	pairs := make([]settingPair, 0, len(all))
+	for k, v := range all {
+		pairs = append(pairs, settingPair{key: k, value: v})
+	}
+	pairs = filterSettingsPairs(pairs, query)
+	sortSettingsPairs(pairs, sortBy)
+	pairs = applyLimitSettings(pairs, limit)
+	filtered := make(map[string]string, len(pairs))
+	for _, p := range pairs {
+		filtered[p.key] = p.value
+	}
+	data, err := json.MarshalIndent(filtered, "", "  ")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list settings: %v\n", err)
 		return 1

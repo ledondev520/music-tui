@@ -5282,18 +5282,18 @@ func TestRunListAndUnsetSettings(t *testing.T) {
 	st := openTestStore(t)
 	var out, errOut bytes.Buffer
 	// Empty settings: text prints nothing, JSON prints {}.
-	if code := runListSettings(st, &out, &errOut); code != 0 || out.Len() != 0 {
+	if code := runListSettings(st, "", "", 0, &out, &errOut); code != 0 || out.Len() != 0 {
 		t.Fatalf("empty list code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runListSettingsJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "{}" {
+	if code := runListSettingsJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "{}" {
 		t.Fatalf("empty json code=%d out=%q", code, out.String())
 	}
 	if err := st.SetSettings(map[string]string{"volume": "0.8", "language": "zh", "sort_order": "title"}); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runListSettings(st, &out, &errOut); code != 0 {
+	if code := runListSettings(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("list code=%d stderr=%q", code, errOut.String())
 	}
 	want := "language\tzh\nsort_order\ttitle\nvolume\t0.8\n"
@@ -5301,7 +5301,7 @@ func TestRunListAndUnsetSettings(t *testing.T) {
 		t.Fatalf("list out = %q, want %q", out.String(), want)
 	}
 	out.Reset()
-	if code := runListSettingsJSON(st, &out, &errOut); code != 0 {
+	if code := runListSettingsJSON(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got map[string]string

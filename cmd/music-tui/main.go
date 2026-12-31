@@ -191,12 +191,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.missingFiles {
-		code := runMissingFiles(st, os.Stdout, os.Stderr)
+		code := runMissingFiles(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.missingFilesJSON {
-		code := runMissingFilesJSON(st, os.Stdout, os.Stderr)
+		code := runMissingFilesJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -371,12 +371,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listSettings {
-		code := runListSettings(st, os.Stdout, os.Stderr)
+		code := runListSettings(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listSettingsJSON {
-		code := runListSettingsJSON(st, os.Stdout, os.Stderr)
+		code := runListSettingsJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

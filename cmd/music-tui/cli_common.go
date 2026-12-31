@@ -57,6 +57,71 @@ func validLyricsOffsetSortBy(field string) bool {
 	return false
 }
 
+// validSettingsSortBy reports whether field is one of the sort keys for
+// --list-settings[-json]: key or value.
+func validSettingsSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "key", "value":
+		return true
+	}
+	return false
+}
+
+// settingPair is one key/value setting row used by --list-settings[-json].
+type settingPair struct {
+	key   string
+	value string
+}
+
+// filterSettingsPairs keeps the settings whose key or value contains every
+// whitespace-separated term (case-insensitive).  A blank query keeps all.
+func filterSettingsPairs(pairs []settingPair, query string) []settingPair {
+	terms := strings.Fields(strings.ToLower(strings.TrimSpace(query)))
+	if len(terms) == 0 {
+		return pairs
+	}
+	out := make([]settingPair, 0, len(pairs))
+	for _, p := range pairs {
+		k := strings.ToLower(p.key)
+		v := strings.ToLower(p.value)
+		ok := true
+		for _, t := range terms {
+			if !strings.Contains(k, t) && !strings.Contains(v, t) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// sortSettingsPairs sorts settings by key (default) or value ascending; ties
+// on value fall back to the key.
+func sortSettingsPairs(pairs []settingPair, sortBy string) {
+	field := strings.TrimSpace(sortBy)
+	if field == "value" {
+		sort.SliceStable(pairs, func(i, j int) bool {
+			if pairs[i].value != pairs[j].value {
+				return pairs[i].value < pairs[j].value
+			}
+			return pairs[i].key < pairs[j].key
+		})
+		return
+	}
+	sort.SliceStable(pairs, func(i, j int) bool { return pairs[i].key < pairs[j].key })
+}
+
+// applyLimitSettings keeps the first limit settings; non-positive keeps all.
+func applyLimitSettings(pairs []settingPair, limit int) []settingPair {
+	if limit > 0 && limit < len(pairs) {
+		return pairs[:limit]
+	}
+	return pairs
+}
+
 // validPlaylistSortBy reports whether field is one of the sort keys for
 // --list-playlists[-json]: name, tracks, duration or added.
 func validPlaylistSortBy(field string) bool {
