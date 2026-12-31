@@ -177,7 +177,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.deletePlaylist != "" {
-		code := runDeletePlaylist(st, cli.deletePlaylist, os.Stdout, os.Stderr)
+		code := runDeletePlaylist(st, cli.deletePlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -197,12 +197,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistAdd != "" {
-		code := runPlaylistAddTracks(st, cli.playlistAdd, cli.playlistTrackPaths, os.Stdout, os.Stderr)
+		code := runPlaylistAddTracks(st, cli.playlistAdd, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistRemove != "" {
-		code := runPlaylistRemoveTracks(st, cli.playlistRemove, cli.playlistTrackPaths, os.Stdout, os.Stderr)
+		code := runPlaylistRemoveTracks(st, cli.playlistRemove, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -292,12 +292,12 @@ func main() {
 		os.Exit(code)
 	}
 	if len(cli.queueRemove) > 0 {
-		code := runQueueRemove(st, cli.queueRemove, os.Stdout, os.Stderr)
+		code := runQueueRemove(st, cli.queueRemove, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queuePrune {
-		code := runQueuePrune(st, os.Stdout, os.Stderr)
+		code := runQueuePrune(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -1125,8 +1125,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue requires a path\n")
 		return cliArgs{code: 2}
 	}
-	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires --clear-queue, --clear-history, --clear-stats, --clear-lyrics-offsets, --clear-lyrics-cache or --unset-setting\n")
+	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet &&
+		!deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a clear, unset, delete, prune or playlist add/remove mode\n")
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
@@ -2404,7 +2405,7 @@ func saveQueueIDs(st *store.Store, ids []string) error {
 // paths (cleaned comparison against the library).  Paths that match no library
 // track or are not queued are skipped silently.  The printed count is the
 // number of queue entries removed.
-func runQueueRemove(st *store.Store, paths []string, stdout, stderr io.Writer) int {
+func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue remove: %v\n", err)
@@ -2435,6 +2436,10 @@ func runQueueRemove(st *store.Store, paths []string, stdout, stderr io.Writer) i
 		}
 		kept = append(kept, id)
 	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d tracks from the queue\n", removed)
+		return 0
+	}
 	if removed > 0 {
 		if err := saveQueueIDs(st, kept); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
@@ -2447,7 +2452,7 @@ func runQueueRemove(st *store.Store, paths []string, stdout, stderr io.Writer) i
 
 // runQueuePrune removes queued IDs that no longer exist in the library while
 // keeping the remaining entries in order.
-func runQueuePrune(st *store.Store, stdout, stderr io.Writer) int {
+func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue prune: %v\n", err)
@@ -2461,6 +2466,10 @@ func runQueuePrune(st *store.Store, stdout, stderr io.Writer) int {
 			continue
 		}
 		kept = append(kept, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d missing tracks from the queue\n", removed)
+		return 0
 	}
 	if removed > 0 {
 		if err := saveQueueIDs(st, kept); err != nil {
@@ -3354,7 +3363,7 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, stdout, stderr 
 }
 
 // runDeletePlaylist deletes a user playlist and prints a one-line summary.
-func runDeletePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runDeletePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -3362,6 +3371,15 @@ func runDeletePlaylist(st *store.Store, name string, stdout, stderr io.Writer) i
 	if pl.ID == store.FavoritesPlaylistID {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot delete the built-in favorites playlist\n")
 		return 1
+	}
+	if dryRun {
+		count, err := st.PlaylistTrackCount(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: delete playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would delete playlist %s with %d tracks\n", pl.Name, count)
+		return 0
 	}
 	if err := st.DeletePlaylist(pl.ID); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: delete playlist: %v\n", err)
@@ -3473,7 +3491,7 @@ func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Write
 
 // runPlaylistAddTracks appends the tracks matching paths to the named
 // playlist in parameter order, skipping tracks already in the playlist.
-func runPlaylistAddTracks(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
+func runPlaylistAddTracks(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -3483,6 +3501,25 @@ func runPlaylistAddTracks(st *store.Store, name string, paths []string, stdout, 
 		return 1
 	}
 	added := 0
+	if dryRun {
+		seen := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			in, err := st.IsTrackInPlaylist(pl.ID, id)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: playlist add: %v\n", err)
+				return 1
+			}
+			if !in {
+				added++
+			}
+		}
+		_, _ = fmt.Fprintf(stdout, "Would add %d tracks to %s\n", added, pl.Name)
+		return 0
+	}
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
 		if _, dup := seen[id]; dup {
@@ -3510,7 +3547,7 @@ func runPlaylistAddTracks(st *store.Store, name string, paths []string, stdout, 
 
 // runPlaylistRemoveTracks removes the tracks matching paths from the named
 // playlist, skipping tracks that are not in it.
-func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
+func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -3520,6 +3557,25 @@ func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, stdou
 		return 1
 	}
 	removed := 0
+	if dryRun {
+		seen := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			seen[id] = struct{}{}
+			in, err := st.IsTrackInPlaylist(pl.ID, id)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: playlist remove: %v\n", err)
+				return 1
+			}
+			if in {
+				removed++
+			}
+		}
+		_, _ = fmt.Fprintf(stdout, "Would remove %d tracks from %s\n", removed, pl.Name)
+		return 0
+	}
 	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
 		if _, dup := seen[id]; dup {

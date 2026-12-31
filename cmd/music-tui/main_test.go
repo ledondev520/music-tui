@@ -1125,7 +1125,7 @@ func TestRunDeletePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runDeletePlaylist(st, "Road", &out, &errOut); code != 0 {
+	if code := runDeletePlaylist(st, "Road", false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Deleted playlist Road\n" {
@@ -1140,11 +1140,11 @@ func TestRunDeletePlaylist(t *testing.T) {
 	// Missing and favorites fail without touching data.
 	out.Reset()
 	errOut.Reset()
-	if code := runDeletePlaylist(st, "Road", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runDeletePlaylist(st, "Road", false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d", code)
 	}
 	errOut.Reset()
-	if code := runDeletePlaylist(st, "favorites", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runDeletePlaylist(st, "favorites", false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("favorites code=%d", code)
 	}
 }
@@ -1413,7 +1413,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 func TestRunPlaylistAddRemoveTracks(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, &out, &errOut); code != 0 {
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, false, &out, &errOut); code != 0 {
 		t.Fatalf("add code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Added 2 tracks to Road\n" {
@@ -1424,25 +1424,25 @@ func TestRunPlaylistAddRemoveTracks(t *testing.T) {
 		t.Fatalf("playlist after add = %v", tracks)
 	}
 	out.Reset()
-	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3"}, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
 		t.Fatalf("readd code=%d out=%q", code, out.String())
 	}
 	// Invalid path aborts before any write.
 	out.Reset()
 	errOut.Reset()
-	if code := runPlaylistAddTracks(st, "Road", []string{"/m/c.mp3", "/m/unknown.mp3"}, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/c.mp3", "/m/unknown.mp3"}, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("unknown code=%d stderr=%q", code, errOut.String())
 	}
 	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 2 {
 		t.Fatalf("playlist modified by failed add: %v", tracks)
 	}
 	errOut.Reset()
-	if code := runPlaylistAddTracks(st, "Road", []string{"/m/notes.txt"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not an audio file") {
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/notes.txt"}, false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not an audio file") {
 		t.Fatalf("non-audio code=%d stderr=%q", code, errOut.String())
 	}
 	// Remove existing and an existing-library track that is not in the playlist.
 	out.Reset()
-	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/a.mp3", "/m/c.mp3"}, &out, &errOut); code != 0 {
+	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/a.mp3", "/m/c.mp3"}, false, &out, &errOut); code != 0 {
 		t.Fatalf("remove code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Removed 1 tracks from Road\n" {
@@ -1454,7 +1454,7 @@ func TestRunPlaylistAddRemoveTracks(t *testing.T) {
 	}
 	// Failed removal leaves the playlist unchanged.
 	errOut.Reset()
-	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/b.mp3", "/m/unknown.mp3"}, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/b.mp3", "/m/unknown.mp3"}, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("remove unknown code=%d", code)
 	}
 	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 1 || tracks[0].ID != "b" {
@@ -1462,11 +1462,11 @@ func TestRunPlaylistAddRemoveTracks(t *testing.T) {
 	}
 	// Favorites is addressable and adding/removing works on it too.
 	out.Reset()
-	if code := runPlaylistAddTracks(st, "favorites", []string{"/m/c.mp3"}, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to favorites\n" {
+	if code := runPlaylistAddTracks(st, "favorites", []string{"/m/c.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to favorites\n" {
 		t.Fatalf("favorites add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runPlaylistRemoveTracks(st, "Favorites", []string{"/m/c.mp3"}, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from favorites\n" {
+	if code := runPlaylistRemoveTracks(st, "Favorites", []string{"/m/c.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from favorites\n" {
 		t.Fatalf("favorites remove code=%d out=%q", code, out.String())
 	}
 }
@@ -3464,7 +3464,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty queue: nothing to remove, queue_ids stays absent.
-	if code := runQueueRemove(st, []string{"/m/a.mp3"}, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from the queue\n" {
+	if code := runQueueRemove(st, []string{"/m/a.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from the queue\n" {
 		t.Fatalf("empty remove code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "" {
@@ -3475,7 +3475,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueRemove(st, []string{"/m/a.mp3", "/m/unknown.mp3", "/m/c.mp3"}, &out, &errOut); code != 0 {
+	if code := runQueueRemove(st, []string{"/m/a.mp3", "/m/unknown.mp3", "/m/c.mp3"}, false, &out, &errOut); code != 0 {
 		t.Fatalf("remove code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Removed 2 tracks from the queue\n" {
@@ -3489,7 +3489,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueRemove(st, []string{"/m/b.mp3"}, &out, &errOut); code != 0 {
+	if code := runQueueRemove(st, []string{"/m/b.mp3"}, false, &out, &errOut); code != 0 {
 		t.Fatalf("remove last code=%d stderr=%q", code, errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
@@ -3500,7 +3500,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 2 missing tracks from the queue\n" {
+	if code := runQueuePrune(st, false, &out, &errOut); code != 0 || out.String() != "Removed 2 missing tracks from the queue\n" {
 		t.Fatalf("prune code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","b"]` {
@@ -3508,7 +3508,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 	}
 	// Prune with nothing missing reports 0 and leaves the setting untouched.
 	out.Reset()
-	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
+	if code := runQueuePrune(st, false, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
 		t.Fatalf("prune noop code=%d out=%q", code, out.String())
 	}
 	// Empty queue stays empty.
@@ -3516,7 +3516,7 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueuePrune(st, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
+	if code := runQueuePrune(st, false, &out, &errOut); code != 0 || out.String() != "Removed 0 missing tracks from the queue\n" {
 		t.Fatalf("prune empty code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
@@ -3863,6 +3863,11 @@ func TestParseArgsDryRun(t *testing.T) {
 		{"--clear-lyrics-offsets", "--dry-run"},
 		{"--clear-lyrics-cache", "--dry-run"},
 		{"--unset-setting", "volume", "--dry-run"},
+		{"--delete-playlist", "Road", "--dry-run"},
+		{"--queue-remove", "/m/a.mp3", "--dry-run"},
+		{"--queue-prune", "--dry-run"},
+		{"--playlist-add", "Road", "--track", "/m/a.mp3", "--dry-run"},
+		{"--playlist-remove", "Road", "--track", "/m/a.mp3", "--dry-run"},
 	} {
 		cli := parseArgsFull(args, &out, &errOut)
 		if !cli.run || cli.code != 0 || !cli.dryRun {
@@ -3973,6 +3978,81 @@ func TestRunDryRunPreviewsWithoutChangingData(t *testing.T) {
 	out.Reset()
 	if code := runClearLyricsCache(false, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics cache entries\n" {
 		t.Fatalf("cache real code=%d out=%q", code, out.String())
+	}
+}
+
+func TestRunDryRunPlaylistAndQueue(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := saveQueueIDs(st, []string{"a", "b", "ghost1", "ghost2"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Delete playlist preview: 2 tracks, playlist survives.
+	if code := runDeletePlaylist(st, "Road", true, &out, &errOut); code != 0 || out.String() != "Would delete playlist Road with 2 tracks\n" {
+		t.Fatalf("delete dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if _, err := st.GetPlaylistByName("Road"); err != nil {
+		t.Fatalf("playlist gone after dry run: %v", err)
+	}
+	// Favorites still refuses deletion in dry-run.
+	out.Reset()
+	if code := runDeletePlaylist(st, "favorites", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("favorites dry code=%d stderr=%q", code, errOut.String())
+	}
+	// Missing playlist still exits 1 in dry-run.
+	errOut.Reset()
+	if code := runDeletePlaylist(st, "Missing", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing dry code=%d stderr=%q", code, errOut.String())
+	}
+	// Playlist add: a and b already present, only c is new.
+	out.Reset()
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/a.mp3", "/m/c.mp3", "/m/c.mp3"}, true, &out, &errOut); code != 0 || out.String() != "Would add 1 tracks to Road\n" {
+		t.Fatalf("add dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 2 {
+		t.Fatalf("playlist changed by add dry run: %d tracks", len(tracks))
+	}
+	// Unknown path is still a validation error in dry-run.
+	errOut.Reset()
+	if code := runPlaylistAddTracks(st, "Road", []string{"/m/unknown.mp3"}, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("add unknown dry code=%d stderr=%q", code, errOut.String())
+	}
+	// Playlist remove: a and b present, c absent.
+	out.Reset()
+	if code := runPlaylistRemoveTracks(st, "Road", []string{"/m/a.mp3", "/m/c.mp3", "/m/a.mp3"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 1 tracks from Road\n" {
+		t.Fatalf("remove dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 2 {
+		t.Fatalf("playlist changed by remove dry run: %d tracks", len(tracks))
+	}
+	// Queue remove: a matches once in the queue.
+	out.Reset()
+	if code := runQueueRemove(st, []string{"/m/a.mp3"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 1 tracks from the queue\n" {
+		t.Fatalf("queue remove dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Queue prune: 2 dangling IDs; queue unchanged (still 4 IDs).
+	out.Reset()
+	if code := runQueuePrune(st, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 missing tracks from the queue\n" {
+		t.Fatalf("queue prune dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","b","ghost1","ghost2"]` {
+		t.Fatalf("queue changed by dry runs: %q", raw)
+	}
+	// Real runs afterwards see the full data and succeed.
+	out.Reset()
+	if code := runQueuePrune(st, false, &out, &errOut); code != 0 || out.String() != "Removed 2 missing tracks from the queue\n" {
+		t.Fatalf("queue prune real code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runDeletePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Deleted playlist Road\n" {
+		t.Fatalf("delete real code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }
 
