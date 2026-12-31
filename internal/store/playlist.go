@@ -137,6 +137,14 @@ func (s *Store) GetPlaylists() ([]Playlist, error) {
 // and positions in the copy are contiguous 0..n-1.  Duplicating the built-in
 // Favorites playlist yields an ordinary playlist.
 func (s *Store) DuplicatePlaylist(playlistID string) (Playlist, error) {
+	return s.DuplicatePlaylistNamed(playlistID, "")
+}
+
+// DuplicatePlaylistNamed is DuplicatePlaylist with an optional copy name.
+// When copyName is empty the copy is named "<name> (copy)", then
+// "(copy 2)", "(copy 3)"...; an explicit copyName is trimmed and gets a
+// numeric suffix when already taken.
+func (s *Store) DuplicatePlaylistNamed(playlistID, copyName string) (Playlist, error) {
 	var name string
 	err := s.db.QueryRow(`SELECT name FROM playlists WHERE id = ?`, playlistID).Scan(&name)
 	if err == sql.ErrNoRows {
@@ -171,18 +179,36 @@ func (s *Store) DuplicatePlaylist(playlistID string) (Playlist, error) {
 	_ = rows.Close()
 
 	// Pick a unique copy name: "<name> (copy)", then "(copy 2)", "(copy 3)"...
+	// An explicit copyName is used as the base with a plain numeric suffix.
 	newName := name + " (copy)"
-	for n := 2; ; n++ {
-		var count int
-		if err := s.db.QueryRow(
-			`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
-		).Scan(&count); err != nil {
-			return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
+	if strings.TrimSpace(copyName) != "" {
+		base := strings.TrimSpace(copyName)
+		newName = base
+		for n := 2; ; n++ {
+			var count int
+			if err := s.db.QueryRow(
+				`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+			).Scan(&count); err != nil {
+				return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
+			}
+			if count == 0 {
+				break
+			}
+			newName = fmt.Sprintf("%s (%d)", base, n)
 		}
-		if count == 0 {
-			break
+	} else {
+		for n := 2; ; n++ {
+			var count int
+			if err := s.db.QueryRow(
+				`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+			).Scan(&count); err != nil {
+				return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
+			}
+			if count == 0 {
+				break
+			}
+			newName = fmt.Sprintf("%s (copy %d)", name, n)
 		}
-		newName = fmt.Sprintf("%s (copy %d)", name, n)
 	}
 
 	cp, err := s.CreatePlaylist(newName)

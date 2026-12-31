@@ -154,6 +154,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.sortPlaylist != "" {
+		code := runSortPlaylist(st, cli.sortPlaylist, cli.sortBy, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.copyPlaylist != "" {
+		code := runCopyPlaylist(st, cli.copyPlaylist, cli.copyTo, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -325,6 +335,10 @@ type cliArgs struct {
 	playlistTrackPaths []string // audio paths for --playlist-add / --playlist-remove
 	history            bool     // print recently played tracks (or export with --export-out)
 	topPlayed          bool     // print most played tracks (or export with --export-out)
+	sortPlaylist       string   // playlist name to sort
+	sortBy             string   // sort field for --sort-playlist
+	copyPlaylist       string   // playlist name to duplicate
+	copyTo             string   // optional new name for --copy-playlist
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -361,6 +375,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
 	history := fs.Bool("history", false, "print recently played tracks and exit")
 	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
+	sortPlaylist := fs.String("sort-playlist", "", "sort the named playlist's tracks and exit")
+	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist")
+	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
+	copyTo := fs.String("copy-to", "", "new name for --copy-playlist")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -391,7 +409,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --playlist-remove <name>   remove --track paths from the named playlist and exit\n" +
 			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n" +
 			"  --history                  print recently played tracks and exit\n" +
-			"  --top-played               print most played tracks and exit\n"
+			"  --top-played               print most played tracks and exit\n" +
+			"  --sort-playlist <name>     sort the named playlist's tracks and exit\n" +
+			"  --sort-by <field>          sort field for --sort-playlist (title, album, year, duration, format, added, artist_album)\n" +
+			"  --copy-playlist <name>     duplicate the named playlist and exit\n" +
+			"  --copy-to <name>           new name for --copy-playlist\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -421,6 +443,34 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if historySet && topPlayedSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with --top-played\n")
+		return cliArgs{code: 2}
+	}
+	sortPlaylistSet := flagProvided(fs, "sort-playlist")
+	sortBySet := flagProvided(fs, "sort-by")
+	copyPlaylistSet := flagProvided(fs, "copy-playlist")
+	copyToSet := flagProvided(fs, "copy-to")
+	if sortPlaylistSet && strings.TrimSpace(*sortPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if sortPlaylistSet != sortBySet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist requires --sort-by\n")
+		return cliArgs{code: 2}
+	}
+	if sortBySet && !validSortByField(strings.TrimSpace(*sortBy)) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: unknown --sort-by field: %s\n", *sortBy)
+		return cliArgs{code: 2}
+	}
+	if copyPlaylistSet && strings.TrimSpace(*copyPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if copyToSet && !copyPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-to requires --copy-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if copyToSet && strings.TrimSpace(*copyTo) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-to requires a non-empty name\n")
 		return cliArgs{code: 2}
 	}
 	if *importName != "" && *importPlaylist == "" {
@@ -505,7 +555,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -552,6 +602,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with other modes\n")
 		case topPlayedSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played cannot be combined with other modes\n")
+		case sortPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist cannot be combined with other modes\n")
+		case copyPlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --copy-playlist cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -566,7 +620,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -839,6 +893,69 @@ func cliTrackArtist(tr *library.Track) string {
 		return library.SanitizeDisplayText(tr.AlbumArtist)
 	}
 	return ""
+}
+
+// validSortByField reports whether field is one of the library sort order keys.
+func validSortByField(field string) bool {
+	switch field {
+	case "artist_album", "title", "album", "year", "duration", "format", "added":
+		return true
+	}
+	return false
+}
+
+// runSortPlaylist reorders the named playlist's tracks with the shared
+// library sort semantics and persists the new order.
+func runSortPlaylist(st *store.Store, name, field string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	if len(tracks) > 1 {
+		library.SortTracks(tracks, library.ParseSortOrder(field))
+		ids := make([]string, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		if err := st.ReorderPlaylist(pl.ID, ids); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: sort playlist: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Sorted %d tracks in %s by %s\n", len(tracks), pl.Name, field)
+	return 0
+}
+
+// runCopyPlaylist duplicates the named playlist, optionally under copyTo.
+func runCopyPlaylist(st *store.Store, name, copyTo string, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if pl.ID == store.FavoritesPlaylistID {
+		// The built-in favorites row may not exist yet; make sure it does
+		// and use its stored name for the copy.
+		if err := st.EnsureFavorites(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: copy playlist: %v\n", err)
+			return 1
+		}
+		pl.Name = store.FavoritesPlaylistID
+	} else if stored, err := st.GetPlaylistByName(name); err == nil {
+		// Look up the stored row so the copy uses the real stored name.
+		pl = stored
+	}
+	cp, err := st.DuplicatePlaylistNamed(pl.ID, copyTo)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: copy playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Copied %s to %s\n", pl.Name, cp.Name)
+	return 0
 }
 
 // runHistory prints the recently-played history newest first (or exports it

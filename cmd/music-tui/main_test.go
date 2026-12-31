@@ -1532,3 +1532,148 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 		t.Fatalf("exported paths = %v", paths)
 	}
 }
+
+func TestParseArgsSortAndCopyPlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--sort-playlist", "Road", "--sort-by", "title"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.sortPlaylist != "Road" || cli.sortBy != "title" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--copy-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.copyPlaylist != "Road" || cli.copyTo != "" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--copy-playlist", "Road", "--copy-to", "Backup"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.copyTo != "Backup" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--sort-playlist <name>", "--sort-by <field>", "--copy-playlist <name>", "--copy-to <name>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--sort-playlist", "Road", "--sort-by", "genre"},
+		{"--sort-playlist", "Road", "--sort-by", "  "},
+		{"--sort-playlist", "Road"},
+		{"--sort-by", "title"},
+		{"--sort-playlist", "  ", "--sort-by", "title"},
+		{"--copy-playlist", "  "},
+		{"--copy-to", "X"},
+		{"--copy-playlist", "Road", "--copy-to", "  "},
+		{"--sort-playlist", "Road", "--sort-by", "title", "--stats"},
+		{"--copy-playlist", "Road", "--list-playlists"},
+		{"--sort-playlist", "Road", "--sort-by", "title", "--copy-playlist", "Road"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunSortPlaylist(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	// Empty playlist: prints 0 tracks without touching the DB.
+	var out, errOut bytes.Buffer
+	if code := runSortPlaylist(st, "Road", "title", &out, &errOut); code != 0 || out.String() != "Sorted 0 tracks in Road by title\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Add tracks in B, C, A order with years 2020, 1999, 2010.
+	for i, id := range []string{"b", "c", "a"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Title sort: Alpha (a), Beta (b), Gamma (c).
+	out.Reset()
+	if code := runSortPlaylist(st, "Road", "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by title\n" {
+		t.Fatalf("title sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 3 || tracks[0].ID != "a" || tracks[1].ID != "b" || tracks[2].ID != "c" {
+		t.Fatalf("tracks after title sort = %v", tracks)
+	}
+	// Year sort: missing years sort last; c has no year so remains last after a(2010), b(2020).
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Year: "2010"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Y", Year: "2020"}, 2); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortPlaylist(st, "Road", "year", &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by year\n" {
+		t.Fatalf("year sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 3 || tracks[0].ID != "b" || tracks[1].ID != "a" || tracks[2].ID != "c" {
+		t.Fatalf("tracks after year sort = %v", tracks)
+	}
+	// Missing playlist fails.
+	errOut.Reset()
+	if code := runSortPlaylist(st, "Nope", "title", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing playlist code=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestRunCopyPlaylist(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	for i, id := range []string{"a", "b"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runCopyPlaylist(st, "Road", "", &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy)\n" {
+		t.Fatalf("default copy code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	cp, err := st.GetPlaylistByName("Road (copy)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, _ := st.GetPlaylistTracks(cp.ID)
+	if len(tracks) != 2 || tracks[0].ID != "a" || tracks[1].ID != "b" {
+		t.Fatalf("copy tracks = %v", tracks)
+	}
+	// Second default copy gets "(copy 2)".
+	out.Reset()
+	if code := runCopyPlaylist(st, "Road", "", &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy 2)\n" {
+		t.Fatalf("second copy code=%d out=%q", code, out.String())
+	}
+	// Explicit name, then duplicate explicit name gets a numeric suffix.
+	out.Reset()
+	if code := runCopyPlaylist(st, "Road", "Backup", &out, &errOut); code != 0 || out.String() != "Copied Road to Backup\n" {
+		t.Fatalf("named copy code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runCopyPlaylist(st, "Road", "Backup", &out, &errOut); code != 0 || out.String() != "Copied Road to Backup (2)\n" {
+		t.Fatalf("dup named copy code=%d out=%q", code, out.String())
+	}
+	// Favorites is addressable once the built-in row exists.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runCopyPlaylist(st, "favorites", "", &out, &errOut); code != 0 {
+		t.Fatalf("favorites copy code=%d stderr=%q", code, errOut.String())
+	}
+	if !strings.HasPrefix(out.String(), "Copied favorites to Favorites (copy)") {
+		t.Fatalf("favorites copy out = %q", out.String())
+	}
+	// Missing playlist fails without creating anything.
+	before, _ := st.GetPlaylists()
+	errOut.Reset()
+	if code := runCopyPlaylist(st, "Nope", "", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing copy code=%d stderr=%q", code, errOut.String())
+	}
+	after, _ := st.GetPlaylists()
+	if len(before) != len(after) {
+		t.Fatalf("failed copy changed playlist count: %d -> %d", len(before), len(after))
+	}
+}
