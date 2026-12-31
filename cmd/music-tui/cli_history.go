@@ -174,15 +174,50 @@ func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
 	})
 }
 
+// filterRecentEntries keeps the history entries whose track matches query
+// using the shared search semantics; a blank query keeps every entry.
+func filterRecentEntries(entries []store.RecentEntry, query string) []store.RecentEntry {
+	tokens := library.TokenizeSearch(query)
+	if len(tokens) == 0 {
+		return entries
+	}
+	flags := library.TokenASCIIFlags(tokens)
+	out := make([]store.RecentEntry, 0, len(entries))
+	for i := range entries {
+		if library.TrackMatchesTokens(entries[i].Track, tokens, flags) {
+			out = append(out, entries[i])
+		}
+	}
+	return out
+}
+
+// filterPlayStatEntries keeps the play-stat entries whose track matches query
+// using the shared search semantics; a blank query keeps every entry.
+func filterPlayStatEntries(entries []store.PlayStatEntry, query string) []store.PlayStatEntry {
+	tokens := library.TokenizeSearch(query)
+	if len(tokens) == 0 {
+		return entries
+	}
+	flags := library.TokenASCIIFlags(tokens)
+	out := make([]store.PlayStatEntry, 0, len(entries))
+	for i := range entries {
+		if library.TrackMatchesTokens(entries[i].Track, tokens, flags) {
+			out = append(out, entries[i])
+		}
+	}
+	return out
+}
+
 // runHistory prints the recently-played history newest first (or exports it
-// as M3U with --export-out).  A non-empty sortField re-orders entries by
-// that shared field first.
-func runHistory(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+// as M3U with --export-out).  A non-empty query filters entries first and a
+// non-empty sortField re-orders them by that shared field.
+func runHistory(st *store.Store, outPath, query, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
 		return 1
 	}
+	entries = filterRecentEntries(entries, query)
 	sortHistoryEntries(entries, sortField)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
@@ -213,12 +248,13 @@ func runHistory(st *store.Store, outPath, sortField string, limit int, absolute 
 
 // runTopPlayed prints the most-played tracks ordered by play count (or
 // exports them as M3U with --export-out).
-func runTopPlayed(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+func runTopPlayed(st *store.Store, outPath, query, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
 		return 1
 	}
+	entries = filterPlayStatEntries(entries, query)
 	sortTopPlayedEntries(entries, sortField)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
@@ -271,12 +307,13 @@ type topPlayedJSONEntry struct {
 
 // runHistoryJSON prints the recently played tracks as a JSON array in the
 // same newest-first order as --history.  An empty history prints [].
-func runHistoryJSON(st *store.Store, sortField string, limit int, stdout, stderr io.Writer) int {
+func runHistoryJSON(st *store.Store, query, sortField string, limit int, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
 		return 1
 	}
+	entries = filterRecentEntries(entries, query)
 	sortHistoryEntries(entries, sortField)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
@@ -305,12 +342,13 @@ func runHistoryJSON(st *store.Store, sortField string, limit int, stdout, stderr
 
 // runTopPlayedJSON prints the most-played tracks as a JSON array in the same
 // play-count-descending order as --top-played.  No statistics prints [].
-func runTopPlayedJSON(st *store.Store, sortField string, limit int, stdout, stderr io.Writer) int {
+func runTopPlayedJSON(st *store.Store, query, sortField string, limit int, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
 		return 1
 	}
+	entries = filterPlayStatEntries(entries, query)
 	sortTopPlayedEntries(entries, sortField)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
@@ -352,12 +390,13 @@ func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
 
 // runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
 // line per history entry ordered oldest-first, followed by "<N> plays".
-func runScrobbleExport(st *store.Store, stdout, stderr io.Writer) int {
+func runScrobbleExport(st *store.Store, query string, stdout, stderr io.Writer) int {
 	entries, err := scrobbleEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1
 	}
+	entries = filterRecentEntries(entries, query)
 	for i := range entries {
 		tr := &entries[i].Track
 		played := "-"
@@ -380,12 +419,13 @@ type scrobbleJSONEntry struct {
 
 // runScrobbleExportJSON prints the history entries as a JSON array ordered
 // oldest-first; empty history prints [].
-func runScrobbleExportJSON(st *store.Store, stdout, stderr io.Writer) int {
+func runScrobbleExportJSON(st *store.Store, query string, stdout, stderr io.Writer) int {
 	entries, err := scrobbleEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1
 	}
+	entries = filterRecentEntries(entries, query)
 	out := make([]scrobbleJSONEntry, 0, len(entries))
 	for i := range entries {
 		tr := &entries[i].Track

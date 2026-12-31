@@ -171,12 +171,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.scrobbleExport {
-		code := runScrobbleExport(st, os.Stdout, os.Stderr)
+		code := runScrobbleExport(st, cli.exportQuery, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.scrobbleExportJSON {
-		code := runScrobbleExportJSON(st, os.Stdout, os.Stderr)
+		code := runScrobbleExportJSON(st, cli.exportQuery, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -496,22 +496,22 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.history {
-		code := runHistory(st, cli.exportOut, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runHistory(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.topPlayed {
-		code := runTopPlayed(st, cli.exportOut, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runTopPlayed(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.historyJSON {
-		code := runHistoryJSON(st, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runHistoryJSON(st, cli.exportQuery, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.topPlayedJSON {
-		code := runTopPlayedJSON(st, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runTopPlayedJSON(st, cli.exportQuery, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

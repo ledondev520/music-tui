@@ -538,7 +538,7 @@ pkill xbindkeys; xbindkeys
 除直接启动 TUI 外，`music-tui` 还提供一次性命令行模式：打开本地数据库、完成一次读写后立即退出，不启动 TUI、不初始化音频。全部选项与完整说明以 `music-tui --help` 为准，下表按帮助输出的六个主题分组给出摘要。
 
 - 一次性模式之间互斥：同时传入两个模式（如 `--history --top-played`、`--clear-queue --stats`）以退出码 2 退出并输出可读错误。
-- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--absolute` 配合 M3U 导出模式写出绝对路径；`--query <查询>` 配合 `--export-playlist` 筛选导出曲目，配合 `--create-playlist` 按查询预置曲目，或配合 `--list-tracks[-json]` / `--queue-tracks[-json]` 过滤列表；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--sort-by <字段>` 配合 `--list-tracks[-json]` / `--search[-json]`（含 `--export-out` 导出）/ `--playlist-tracks[-json]` / `--queue-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` / `--sort-playlist` / `--sort-queue` 排序；`--limit <N>` 亦适用于 `--export-playlist` / `--export-queue` / `--export-all-playlists` 截断导出条数；`--query` 亦配合 `--export-all-playlists` 过滤每个歌单、`--export-queue` 过滤队列导出、`--queue-playlist[-next]` 过滤整单入队；`--dry-run` 配合清理、删除、排序、随机重排、复制、合并、改名、去重、队列入队 / 移动 / 反转 / 排序、歌单按路径或查询增删等写模式只打印 `Would ...` 预览而不改动数据。
+- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--absolute` 配合 M3U 导出模式写出绝对路径；`--query <查询>` 配合 `--export-playlist` / `--export-queue` / `--export-all-playlists` 筛选导出曲目，配合 `--history` / `--top-played` / `--scrobble-export`（含 JSON）过滤收听记录，配合 `--create-playlist` 按查询预置曲目，或配合 `--list-tracks[-json]` / `--queue-tracks[-json]` 过滤列表；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--sort-by <字段>` 配合 `--list-tracks[-json]` / `--search[-json]`（含 `--export-out` 导出）/ `--playlist-tracks[-json]` / `--queue-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` / `--sort-playlist` / `--sort-queue` 排序；`--limit <N>` 亦适用于 `--export-playlist` / `--export-queue` / `--export-all-playlists` 截断导出条数；`--query` 亦配合 `--export-all-playlists` 过滤每个歌单、`--export-queue` 过滤队列导出、`--queue-playlist[-next]` 过滤整单入队；`--dry-run` 配合清理、删除、排序、随机重排、复制、合并、改名、去重、队列入队 / 移动 / 反转 / 排序、歌单按路径或查询增删等写模式只打印 `Would ...` 预览而不改动数据。
 - JSON 输出：`--*-json` 模式输出机器可读结果；数组无结果为 `[]`，对象无内容为 `{}`，时间为 UTC RFC3339 或 `null`，未知格式为 `Unknown`。字段契约见 `openspec/specs/cli-launcher/spec.md`。
 
 **通用 / General**
@@ -624,14 +624,14 @@ pkill xbindkeys; xbindkeys
 
 | 选项 | 说明 |
 |------|------|
-| `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`） |
-| `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`） |
+| `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断） |
+| `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断） |
 | `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
 | `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
 | `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |
-| `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），只读 |
+| `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），可配合 `--query <查询>` 过滤，只读 |
 
 **设置与数据 / Settings & data**
 

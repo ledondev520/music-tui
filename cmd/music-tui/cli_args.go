@@ -156,7 +156,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
-	exportQuery := fs.String("query", "", "search query for --export-playlist / --export-queue / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks / --queue-tracks / --queue-playlist")
+	exportQuery := fs.String("query", "", "search query for --export-playlist / --export-queue / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks / --queue-tracks / --queue-playlist / --history / --top-played / --scrobble-export")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
@@ -315,7 +315,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next]\n" +
+			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next] / --history[-json] / --top-played[-json] / --scrobble-export[-json]\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"                                   (also --move-playlist-track)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
@@ -874,8 +874,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet && !createPlaylistSet &&
 		!listTracksSet && !listTracksJSONSet && !queueTracksSet && !queueJSONSet && !exportAllSet &&
-		!queuePlaylistSet && !queuePlaylistNextSet && !exportQueueSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks or --queue-playlist (or their -json forms)\n")
+		!queuePlaylistSet && !queuePlaylistNextSet && !exportQueueSet &&
+		!historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks, --queue-playlist, --history, --top-played or --scrobble-export (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	if createPlaylistSet && playlistQuerySet && trackSet {

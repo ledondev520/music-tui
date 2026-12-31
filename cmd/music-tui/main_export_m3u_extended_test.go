@@ -45,7 +45,7 @@ func TestParseArgsExportM3UExtended(t *testing.T) {
 		{"--history", "--absolute"},
 		{"--export-playlist", "Road", "--query", " "},
 		{"--stats", "--query", "x"},
-		{"--history", "--query", "x"},
+		{"--session", "--query", "x"},
 		{"--playlist-add-search", "Road"},
 		{"--export-playlist", "Road", "--query", "x", "--export-queue", "q.m3u"},
 	}
@@ -171,10 +171,10 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runExportQueue(st, p, "", abs, "", 0, o, e)
 		}},
 		{"history", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runHistory(st, p, "", 0, abs, o, e)
+			return runHistory(st, p, "", "", 0, abs, o, e)
 		}},
 		{"top played", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runTopPlayed(st, p, "", 0, abs, o, e)
+			return runTopPlayed(st, p, "", "", 0, abs, o, e)
 		}},
 	}
 	if err := st.SetSetting(store.KeyQueueIDs, `["r1","r2"]`); err != nil {

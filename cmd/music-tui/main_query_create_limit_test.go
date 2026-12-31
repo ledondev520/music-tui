@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lonsty/music-tui/internal/store"
 )
@@ -655,5 +656,97 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	data, _ = os.ReadFile(qPath)
 	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
 		t.Fatalf("q sorted m3u=%q", string(data))
+	}
+}
+
+func TestParseArgsHistoryQuery(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--history", "--query", "s:X"},
+		{"--history-json", "--query", "t:alp"},
+		{"--top-played", "--query", "s:Y", "--limit", "1"},
+		{"--top-played-json", "--query", "a"},
+		{"--scrobble-export", "--query", "s:X"},
+		{"--scrobble-export-json", "--query", "t:alp"},
+		{"--history", "--query", "s:X", "--export-out", "/tmp/h.m3u"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--history", "--query", " "},
+		{"--top-played", "--query", "x", "--stats"},
+		{"--scrobble-export", "--query", " "},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunHistoryQueryFilter(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.RecordPlayAt(id, base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"a", "a", "b"} {
+		if err := st.RecordPlay(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runHistory(st, "", "s:X", "", 0, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 history entries\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+		t.Fatalf("history query code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runHistoryJSON(st, "t:bet", "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("history json code=%d", code)
+	}
+	var harr []historyJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &harr); err != nil || len(harr) != 1 || harr[0].Title != "Beta" {
+		t.Fatalf("history json=%+v err=%v", harr, err)
+	}
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "h.m3u")
+	out.Reset()
+	if code := runHistory(st, m3u, "s:X", "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+		t.Fatalf("history export code=%d out=%q", code, out.String())
+	}
+	data, _ := os.ReadFile(m3u)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("h m3u=%q", string(data))
+	}
+	// Top played: query s:X keeps Alpha (2 plays); limit 1 still yields 1.
+	out.Reset()
+	if code := runTopPlayed(st, "", "s:X", "", 1, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+		t.Fatalf("top query code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, "t:alp", "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("top json code=%d", code)
+	}
+	var tarr []topPlayedJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &tarr); err != nil || len(tarr) != 1 || tarr[0].Title != "Alpha" {
+		t.Fatalf("top json=%+v err=%v", tarr, err)
+	}
+	// Scrobble export filters to the one history entry for Alpha.
+	out.Reset()
+	if code := runScrobbleExport(st, "s:X", &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || !strings.Contains(out.String(), "Alpha") {
+		t.Fatalf("scrobble code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runScrobbleExportJSON(st, "t:bet", &out, &errOut); code != 0 {
+		t.Fatalf("scrobble json code=%d", code)
+	}
+	var sarr []scrobbleJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &sarr); err != nil || len(sarr) != 1 || sarr[0].Title != "Beta" {
+		t.Fatalf("scrobble json=%+v err=%v", sarr, err)
 	}
 }
