@@ -1078,7 +1078,7 @@ func TestRunRenamePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runRenamePlaylist(st, "Road", "Highway", &out, &errOut); code != 0 {
+	if code := runRenamePlaylist(st, "Road", "Highway", false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Renamed Road to Highway\n" {
@@ -1092,16 +1092,16 @@ func TestRunRenamePlaylist(t *testing.T) {
 	}
 	// Missing playlist fails.
 	out.Reset()
-	if code := runRenamePlaylist(st, "Missing", "X", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runRenamePlaylist(st, "Missing", "X", false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d", code)
 	}
 	// Favorites cannot be renamed (old or target).
 	errOut.Reset()
-	if code := runRenamePlaylist(st, "favorites", "Mine", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runRenamePlaylist(st, "favorites", "Mine", false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("favorites source code=%d", code)
 	}
 	errOut.Reset()
-	if code := runRenamePlaylist(st, "Highway", "favorites", &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runRenamePlaylist(st, "Highway", "favorites", false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("favorites target code=%d", code)
 	}
 	if _, err := st.GetPlaylistByName("Highway"); err != nil {
@@ -1657,7 +1657,7 @@ func TestRunSortPlaylist(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	// Empty playlist: prints 0 tracks without touching the DB.
 	var out, errOut bytes.Buffer
-	if code := runSortPlaylist(st, "Road", "title", &out, &errOut); code != 0 || out.String() != "Sorted 0 tracks in Road by title\n" {
+	if code := runSortPlaylist(st, "Road", "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 0 tracks in Road by title\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Add tracks in B, C, A order with years 2020, 1999, 2010.
@@ -1668,7 +1668,7 @@ func TestRunSortPlaylist(t *testing.T) {
 	}
 	// Title sort: Alpha (a), Beta (b), Gamma (c).
 	out.Reset()
-	if code := runSortPlaylist(st, "Road", "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by title\n" {
+	if code := runSortPlaylist(st, "Road", "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by title\n" {
 		t.Fatalf("title sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ := st.GetPlaylistTracks(pl.ID)
@@ -1683,7 +1683,7 @@ func TestRunSortPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortPlaylist(st, "Road", "year", &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by year\n" {
+	if code := runSortPlaylist(st, "Road", "year", false, &out, &errOut); code != 0 || out.String() != "Sorted 3 tracks in Road by year\n" {
 		t.Fatalf("year sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ = st.GetPlaylistTracks(pl.ID)
@@ -1692,7 +1692,7 @@ func TestRunSortPlaylist(t *testing.T) {
 	}
 	// Missing playlist fails.
 	errOut.Reset()
-	if code := runSortPlaylist(st, "Nope", "title", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runSortPlaylist(st, "Nope", "title", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing playlist code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -1705,7 +1705,7 @@ func TestRunCopyPlaylist(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runCopyPlaylist(st, "Road", "", &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy)\n" {
+	if code := runCopyPlaylist(st, "Road", "", false, &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy)\n" {
 		t.Fatalf("default copy code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	cp, err := st.GetPlaylistByName("Road (copy)")
@@ -1718,16 +1718,16 @@ func TestRunCopyPlaylist(t *testing.T) {
 	}
 	// Second default copy gets "(copy 2)".
 	out.Reset()
-	if code := runCopyPlaylist(st, "Road", "", &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy 2)\n" {
+	if code := runCopyPlaylist(st, "Road", "", false, &out, &errOut); code != 0 || out.String() != "Copied Road to Road (copy 2)\n" {
 		t.Fatalf("second copy code=%d out=%q", code, out.String())
 	}
 	// Explicit name, then duplicate explicit name gets a numeric suffix.
 	out.Reset()
-	if code := runCopyPlaylist(st, "Road", "Backup", &out, &errOut); code != 0 || out.String() != "Copied Road to Backup\n" {
+	if code := runCopyPlaylist(st, "Road", "Backup", false, &out, &errOut); code != 0 || out.String() != "Copied Road to Backup\n" {
 		t.Fatalf("named copy code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runCopyPlaylist(st, "Road", "Backup", &out, &errOut); code != 0 || out.String() != "Copied Road to Backup (2)\n" {
+	if code := runCopyPlaylist(st, "Road", "Backup", false, &out, &errOut); code != 0 || out.String() != "Copied Road to Backup (2)\n" {
 		t.Fatalf("dup named copy code=%d out=%q", code, out.String())
 	}
 	// Favorites is addressable once the built-in row exists.
@@ -1735,7 +1735,7 @@ func TestRunCopyPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runCopyPlaylist(st, "favorites", "", &out, &errOut); code != 0 {
+	if code := runCopyPlaylist(st, "favorites", "", false, &out, &errOut); code != 0 {
 		t.Fatalf("favorites copy code=%d stderr=%q", code, errOut.String())
 	}
 	if !strings.HasPrefix(out.String(), "Copied favorites to Favorites (copy)") {
@@ -1744,7 +1744,7 @@ func TestRunCopyPlaylist(t *testing.T) {
 	// Missing playlist fails without creating anything.
 	before, _ := st.GetPlaylists()
 	errOut.Reset()
-	if code := runCopyPlaylist(st, "Nope", "", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCopyPlaylist(st, "Nope", "", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing copy code=%d stderr=%q", code, errOut.String())
 	}
 	after, _ := st.GetPlaylists()
@@ -1806,7 +1806,7 @@ func TestRunMergePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runMergePlaylist(st, "Source", "Target", &out, &errOut); code != 0 {
+	if code := runMergePlaylist(st, "Source", "Target", false, &out, &errOut); code != 0 {
 		t.Fatalf("merge code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Merged 2 tracks into Target\n" {
@@ -1818,12 +1818,12 @@ func TestRunMergePlaylist(t *testing.T) {
 	}
 	// Merging again is a no-op.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Target", &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
+	if code := runMergePlaylist(st, "Source", "Target", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
 		t.Fatalf("remerge code=%d out=%q", code, out.String())
 	}
 	// Destination does not exist: created with all source tracks.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Brand New", &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into Brand New\n" {
+	if code := runMergePlaylist(st, "Source", "Brand New", false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into Brand New\n" {
 		t.Fatalf("new dst code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	created, err := st.GetPlaylistByName("Brand New")
@@ -1837,12 +1837,12 @@ func TestRunMergePlaylist(t *testing.T) {
 	// A second merge into the now-existing destination goes into it and
 	// skips everything already present.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Brand New", &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Brand New\n" {
+	if code := runMergePlaylist(st, "Source", "Brand New", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Brand New\n" {
 		t.Fatalf("second merge code=%d out=%q", code, out.String())
 	}
 	// Merge into favorites.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "favorites", &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into favorites\n" {
+	if code := runMergePlaylist(st, "Source", "favorites", false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into favorites\n" {
 		t.Fatalf("favorites merge code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if tracks, _ := st.GetPlaylistTracks(store.FavoritesPlaylistID); len(tracks) != 3 {
@@ -1853,7 +1853,7 @@ func TestRunMergePlaylist(t *testing.T) {
 	_ = empty
 	before, _ := st.GetPlaylistTracks(dst.ID)
 	out.Reset()
-	if code := runMergePlaylist(st, "Empty", "Target", &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
+	if code := runMergePlaylist(st, "Empty", "Target", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
 		t.Fatalf("empty merge code=%d out=%q", code, out.String())
 	}
 	after, _ := st.GetPlaylistTracks(dst.ID)
@@ -1862,7 +1862,7 @@ func TestRunMergePlaylist(t *testing.T) {
 	}
 	// Missing source fails without touching the destination.
 	errOut.Reset()
-	if code := runMergePlaylist(st, "Nope", "Target", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runMergePlaylist(st, "Nope", "Target", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing source code=%d stderr=%q", code, errOut.String())
 	}
 	if tracks, _ := st.GetPlaylistTracks(dst.ID); len(tracks) != len(before) {
@@ -2427,7 +2427,7 @@ func TestRunDedupePlaylist(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runDedupePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 2 tracks\n" {
+	if code := runDedupePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 2 tracks\n" {
 		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	got, _ := st.GetPlaylistTracks(pl.ID)
@@ -2440,7 +2440,7 @@ func TestRunDedupePlaylist(t *testing.T) {
 	}
 	// Already unique: removed 0 and order unchanged.
 	out.Reset()
-	if code := runDedupePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 0 tracks\n" {
+	if code := runDedupePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Deduplicated Road: removed 0 tracks\n" {
 		t.Fatalf("second code=%d out=%q", code, out.String())
 	}
 	// Favorites name.
@@ -2453,7 +2453,7 @@ func TestRunDedupePlaylist(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runDedupePlaylist(st, "favorites", &out, &errOut); code != 0 || out.String() != "Deduplicated Favorites: removed 1 tracks\n" {
+	if code := runDedupePlaylist(st, "favorites", false, &out, &errOut); code != 0 || out.String() != "Deduplicated Favorites: removed 1 tracks\n" {
 		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if fav, _ := st.GetPlaylistTracks(store.FavoritesPlaylistID); len(fav) != 1 || fav[0].ID != "flac" {
@@ -2461,7 +2461,7 @@ func TestRunDedupePlaylist(t *testing.T) {
 	}
 	// Missing playlist fails.
 	errOut.Reset()
-	if code := runDedupePlaylist(st, "Nope", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runDedupePlaylist(st, "Nope", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -3381,7 +3381,7 @@ func TestRunShufflePlaylist(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty playlist is a no-op summary.
-	if code := runShufflePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Shuffled 0 tracks in Road\n" {
+	if code := runShufflePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Shuffled 0 tracks in Road\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	for i, id := range []string{"a", "b", "c"} {
@@ -3390,7 +3390,7 @@ func TestRunShufflePlaylist(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runShufflePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Shuffled 3 tracks in Road\n" {
+	if code := runShufflePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Shuffled 3 tracks in Road\n" {
 		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	got, err := st.GetPlaylistTracks(pl.ID)
@@ -3417,12 +3417,12 @@ func TestRunShufflePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runShufflePlaylist(st, "FAVORITES", &out, &errOut); code != 0 || out.String() != "Shuffled 1 tracks in Favorites\n" {
+	if code := runShufflePlaylist(st, "FAVORITES", false, &out, &errOut); code != 0 || out.String() != "Shuffled 1 tracks in Favorites\n" {
 		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Missing playlist exits 1 with a readable error.
 	out.Reset()
-	if code := runShufflePlaylist(st, "Missing", &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runShufflePlaylist(st, "Missing", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -3568,7 +3568,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Move first to last.
-	if code := runQueueMove(st, "/m/a.mp3", 2, &out, &errOut); code != 0 || out.String() != "Moved Alpha to position 3\n" {
+	if code := runQueueMove(st, "/m/a.mp3", 2, false, &out, &errOut); code != 0 || out.String() != "Moved Alpha to position 3\n" {
 		t.Fatalf("move code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
@@ -3576,7 +3576,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 	}
 	// Out-of-range index clamps to the last slot.
 	out.Reset()
-	if code := runQueueMove(st, "/m/b.mp3", 99, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 3\n" {
+	if code := runQueueMove(st, "/m/b.mp3", 99, false, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 3\n" {
 		t.Fatalf("clamp code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["c","a","b"]` {
@@ -3584,7 +3584,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 	}
 	// Move to the front.
 	out.Reset()
-	if code := runQueueMove(st, "/m/b.mp3", 0, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 1\n" {
+	if code := runQueueMove(st, "/m/b.mp3", 0, false, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 1\n" {
 		t.Fatalf("front code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
@@ -3595,7 +3595,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueMove(st, "/m/d.mp3", 0, &out, &errOut); code != 1 || out.Len() != 0 || errOut.Len() == 0 {
+	if code := runQueueMove(st, "/m/d.mp3", 0, false, &out, &errOut); code != 1 || out.Len() != 0 || errOut.Len() == 0 {
 		t.Fatalf("not queued code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
@@ -3603,12 +3603,12 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 	}
 	// Unknown path exits 1.
 	out.Reset()
-	if code := runQueueMove(st, "/m/unknown.mp3", 0, &out, &errOut); code != 1 {
+	if code := runQueueMove(st, "/m/unknown.mp3", 0, false, &out, &errOut); code != 1 {
 		t.Fatalf("unknown path code=%d", code)
 	}
 	// Reverse.
 	out.Reset()
-	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 3 queued tracks\n" {
+	if code := runQueueReverse(st, false, &out, &errOut); code != 0 || out.String() != "Reversed 3 queued tracks\n" {
 		t.Fatalf("reverse code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","c","b"]` {
@@ -3619,7 +3619,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 0 queued tracks\n" {
+	if code := runQueueReverse(st, false, &out, &errOut); code != 0 || out.String() != "Reversed 0 queued tracks\n" {
 		t.Fatalf("empty reverse code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
@@ -3629,7 +3629,7 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 1 queued tracks\n" {
+	if code := runQueueReverse(st, false, &out, &errOut); code != 0 || out.String() != "Reversed 1 queued tracks\n" {
 		t.Fatalf("single reverse code=%d out=%q", code, out.String())
 	}
 }
@@ -3681,7 +3681,7 @@ func TestRunDedupeAllPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runDedupeAllPlaylists(st, &out, &errOut); code != 0 {
+	if code := runDedupeAllPlaylists(st, false, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	want := "Deduplicated Favorites: removed 0 tracks\n" +
@@ -3700,7 +3700,7 @@ func TestRunDedupeAllPlaylists(t *testing.T) {
 	}
 	// Second run reports zero removals and leaves playlists unchanged.
 	out.Reset()
-	if code := runDedupeAllPlaylists(st, &out, &errOut); code != 0 {
+	if code := runDedupeAllPlaylists(st, false, &out, &errOut); code != 0 {
 		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
 	}
 	want2 := "Deduplicated Favorites: removed 0 tracks\n" +
@@ -4094,7 +4094,7 @@ func TestRunSortQueue(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty queue: no change, prints 0.
-	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 0 queued tracks\n" {
+	if code := runSortQueue(st, "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 0 queued tracks\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "" {
@@ -4105,7 +4105,7 @@ func TestRunSortQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 1 queued tracks\n" {
+	if code := runSortQueue(st, "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 1 queued tracks\n" {
 		t.Fatalf("single code=%d out=%q", code, out.String())
 	}
 	// [b, ghost, a] by title -> [a, ghost, b]; titles Alpha(a) < Beta(b) < Gamma(c).
@@ -4113,7 +4113,7 @@ func TestRunSortQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 2 queued tracks\n" {
+	if code := runSortQueue(st, "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 2 queued tracks\n" {
 		t.Fatalf("sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
@@ -4125,7 +4125,7 @@ func TestRunSortQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+	if code := runSortQueue(st, "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
 		t.Fatalf("multi code=%d out=%q", code, out.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4137,7 +4137,7 @@ func TestRunSortQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+	if code := runSortQueue(st, "title", false, &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
 		t.Fatalf("idempotent code=%d out=%q", code, out.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4149,7 +4149,7 @@ func TestRunSortQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSortQueue(st, "artist_album", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+	if code := runSortQueue(st, "artist_album", false, &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
 		t.Fatalf("artist_album code=%d out=%q", code, out.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4202,7 +4202,7 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// Append: c, a, b.
-	if code := runQueueFromPlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", false, false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
 		t.Fatalf("append code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
@@ -4211,7 +4211,7 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 	}
 	// Second append: all already queued.
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", false, false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Road\n" {
 		t.Fatalf("repeat code=%d out=%q", code, out.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4223,7 +4223,7 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", true, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", true, false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
 		t.Fatalf("front code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4235,7 +4235,7 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", true, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", true, false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
 		t.Fatalf("front empty code=%d out=%q", code, out.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -4250,7 +4250,7 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "FAVORITES", false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Favorites\n" {
+	if code := runQueueFromPlaylist(st, "FAVORITES", false, false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Favorites\n" {
 		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Empty playlist prints 0.
@@ -4258,12 +4258,12 @@ func TestRunQueueFromPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Empty", false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Empty\n" {
+	if code := runQueueFromPlaylist(st, "Empty", false, false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Empty\n" {
 		t.Fatalf("empty playlist code=%d out=%q", code, out.String())
 	}
 	// Unknown playlist exits 1 with readable error.
 	errOut.Reset()
-	if code := runQueueFromPlaylist(st, "Missing", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runQueueFromPlaylist(st, "Missing", false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -5060,7 +5060,7 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Add query "s:X" matches a (already present) + nothing else? s:X matches Artist or AlbumArtist containing x.
 	// Use "s:y" which matches only b (Artist Y) — wait c has AlbumArtist "Comp Artist" no y.
-	if code := runPlaylistSearchMutation(st, "Road", "y", true, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "y", true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Road\n" {
 		t.Fatalf("add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ := st.GetPlaylistTracks(pl.ID)
@@ -5073,12 +5073,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	}
 	// Repeat add: nothing new.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "y", true, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "y", true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
 		t.Fatalf("repeat add code=%d out=%q", code, out.String())
 	}
 	// Remove query "t:alpha" removes only a.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from Road\n" {
 		t.Fatalf("remove code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tracks, _ = st.GetPlaylistTracks(pl.ID)
@@ -5087,12 +5087,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 	}
 	// Remove non-matching: 0.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from Road\n" {
 		t.Fatalf("remove none code=%d out=%q", code, out.String())
 	}
 	// Add matching nothing: 0.
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "Road", "zzz", true, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+	if code := runPlaylistSearchMutation(st, "Road", "zzz", true, false, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
 		t.Fatalf("add none code=%d out=%q", code, out.String())
 	}
 	// Favorites maps case-insensitively and reports Favorites.
@@ -5100,12 +5100,12 @@ func TestRunPlaylistSearchMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runPlaylistSearchMutation(st, "FAVORITES", "t:alpha", true, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Favorites\n" {
+	if code := runPlaylistSearchMutation(st, "FAVORITES", "t:alpha", true, false, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Favorites\n" {
 		t.Fatalf("favorites add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Unknown playlist exits 1.
 	errOut.Reset()
-	if code := runPlaylistSearchMutation(st, "Missing", "t:alpha", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistSearchMutation(st, "Missing", "t:alpha", true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }

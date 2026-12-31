@@ -180,35 +180,9 @@ func (s *Store) DuplicatePlaylistNamed(playlistID, copyName string) (Playlist, e
 
 	// Pick a unique copy name: "<name> (copy)", then "(copy 2)", "(copy 3)"...
 	// An explicit copyName is used as the base with a plain numeric suffix.
-	newName := name + " (copy)"
-	if strings.TrimSpace(copyName) != "" {
-		base := strings.TrimSpace(copyName)
-		newName = base
-		for n := 2; ; n++ {
-			var count int
-			if err := s.db.QueryRow(
-				`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
-			).Scan(&count); err != nil {
-				return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
-			}
-			if count == 0 {
-				break
-			}
-			newName = fmt.Sprintf("%s (%d)", base, n)
-		}
-	} else {
-		for n := 2; ; n++ {
-			var count int
-			if err := s.db.QueryRow(
-				`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
-			).Scan(&count); err != nil {
-				return Playlist{}, fmt.Errorf("duplicate playlist name check: %w", err)
-			}
-			if count == 0 {
-				break
-			}
-			newName = fmt.Sprintf("%s (copy %d)", name, n)
-		}
+	newName, err := s.UniqueCopyName(playlistID, copyName)
+	if err != nil {
+		return Playlist{}, err
 	}
 
 	cp, err := s.CreatePlaylist(newName)
@@ -247,6 +221,65 @@ func (s *Store) DuplicatePlaylistNamed(playlistID, copyName string) (Playlist, e
 	}
 	cp.TrackCount = len(trackIDs)
 	return cp, nil
+}
+
+// UniqueCopyName returns the name a copy of playlistID would receive without
+// creating it: when copyName is empty "<name> (copy)", then "(copy 2)", ...;
+// an explicit copyName is trimmed and gets a plain numeric suffix "(2)", ...
+// when already taken.  Missing playlist IDs report an error.
+func (s *Store) UniqueCopyName(playlistID, copyName string) (string, error) {
+	var name string
+	err := s.db.QueryRow(`SELECT name FROM playlists WHERE id = ?`, playlistID).Scan(&name)
+	if err == sql.ErrNoRows {
+		return "", fmt.Errorf("duplicate playlist: id %q not found", playlistID)
+	}
+	if err != nil {
+		return "", fmt.Errorf("duplicate playlist lookup: %w", err)
+	}
+	return s.CopyNameFor(name, copyName)
+}
+
+// CopyNameFor returns the unique copy name for a playlist called name when
+// the row may not exist yet: an explicit copyName is trimmed and gets a plain
+// numeric suffix "(2)", "(3)"...; an empty copyName yields "<name> (copy)",
+// then "(copy 2)", "(copy 3)"...  It lets previews of the built-in Favorites
+// playlist resolve their copy name before EnsureFavorites runs.
+func (s *Store) CopyNameFor(name, copyName string) (string, error) {
+	if strings.TrimSpace(copyName) != "" {
+		base := strings.TrimSpace(copyName)
+		newName := base
+		for n := 2; ; n++ {
+			var count int
+			if err := s.db.QueryRow(
+				`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+			).Scan(&count); err != nil {
+				return "", fmt.Errorf("duplicate playlist name check: %w", err)
+			}
+			if count == 0 {
+				return newName, nil
+			}
+			newName = fmt.Sprintf("%s (%d)", base, n)
+		}
+	}
+	newName := name + " (copy)"
+	for n := 2; ; n++ {
+		var count int
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM playlists WHERE name = ?`, newName,
+		).Scan(&count); err != nil {
+			return "", fmt.Errorf("duplicate playlist name check: %w", err)
+		}
+		if count == 0 {
+			return newName, nil
+		}
+		newName = fmt.Sprintf("%s (copy %d)", name, n)
+	}
+}
+
+// UniquePlaylistName returns base unchanged when no playlist uses it, or the
+// first free "<base> (<n>)" (n starting at 2) without creating anything.
+func (s *Store) UniquePlaylistName(base string) (string, error) {
+	return s.uniquePlaylistName(base)
 }
 
 // GetPlaylistByName returns the playlist whose stored name equals name

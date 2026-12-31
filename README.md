@@ -534,7 +534,7 @@ pkill xbindkeys; xbindkeys
 除直接启动 TUI 外，`music-tui` 还提供一次性命令行模式：打开本地数据库、完成一次读写后立即退出，不启动 TUI、不初始化音频。全部选项与完整说明以 `music-tui --help` 为准，下表按帮助输出的六个主题分组给出摘要。
 
 - 一次性模式之间互斥：同时传入两个模式（如 `--history --top-played`、`--clear-queue --stats`）以退出码 2 退出并输出可读错误。
-- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--dry-run` 配合清理、删除、队列修剪与歌单增删模式只打印 `Would ...` 预览而不改动数据。
+- 修饰旗标不属于模式：`--export-out <路径>` 配合 `--export-playlist` / `--search` / `--history` / `--top-played` 写出 M3U；`--sort-by-field <字段>` 配合 `--history` / `--history-json` / `--top-played` / `--top-played-json` 排序；`--dry-run` 配合清理、删除、排序、随机重排、复制、合并、改名、去重、队列入队 / 移动 / 反转 / 排序、歌单按路径或查询增删等写模式只打印 `Would ...` 预览而不改动数据。
 - JSON 输出：`--*-json` 模式输出机器可读结果；数组无结果为 `[]`，对象无内容为 `{}`，时间为 UTC RFC3339 或 `null`，未知格式为 `Unknown`。字段契约见 `openspec/specs/cli-launcher/spec.md`。
 
 **通用 / General**
@@ -543,7 +543,7 @@ pkill xbindkeys; xbindkeys
 |------|------|
 | `-h`, `--help` | 按主题分组打印全部选项并退出 |
 | `-v`, `--version` | 打印版本号并退出 |
-| `--dry-run` | 预览清理 / 删除 / 队列修剪 / 歌单增删模式的变更数量，不改动数据 |
+| `--dry-run` | 预览任意受支持的写模式（清理 / 删除 / 排序 / 随机重排 / 复制 / 合并 / 改名 / 去重 / 队列变更 / 歌单曲目增删），只打印 `Would ...` 摘要，不改动数据 |
 | `--paths` / `--paths-json` | 输出解析后的数据目录、数据库文件、封面 / 歌词缓存目录与音乐目录（文本 / JSON） |
 | `--completion <shell>` | 输出 bash / zsh / fish 补全脚本（由当前全部选项生成） |
 
@@ -572,18 +572,18 @@ pkill xbindkeys; xbindkeys
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写） |
-| `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单 |
+| `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
-| `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目） |
-| `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单 |
-| `--shuffle-playlist <名称>` | 随机重排歌单 |
-| `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单 |
-| `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复） |
+| `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；支持 `--dry-run`） |
+| `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
+| `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
+| `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单（支持 `--dry-run`） |
+| `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复；支持 `--dry-run`） |
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目 |
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件） |
 | `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单 |
-| `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目 |
+| `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
 | `--create-playlist <名称>` | 新建空歌单 |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单 |
 
@@ -597,11 +597,11 @@ pkill xbindkeys; xbindkeys
 | `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记） |
 | `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |
 | `--queue-prune` | 移除队列中已不在曲库的条目（支持 `--dry-run`） |
-| `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛） |
-| `--queue-reverse` | 反转队列顺序 |
-| `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目 |
-| `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放） |
-| `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置 |
+| `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛；支持 `--dry-run`） |
+| `--queue-reverse` | 反转队列顺序（支持 `--dry-run`） |
+| `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目（支持 `--dry-run`） |
+| `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放；支持 `--dry-run`） |
+| `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置（支持 `--dry-run`） |
 | `--clear-queue` | 清空持久化队列 |
 
 **历史与统计 / History & stats**

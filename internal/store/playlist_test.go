@@ -1686,3 +1686,68 @@ func TestDuplicatePlaylistNamedExplicitName(t *testing.T) {
 		t.Fatal("duplicating a missing playlist should error")
 	}
 }
+
+func TestUniquePlaylistNameAndCopyName(t *testing.T) {
+	st := openTestStore(t)
+	// UniquePlaylistName returns base when free and numeric suffixes after.
+	got, err := st.UniquePlaylistName("Road")
+	if err != nil || got != "Road" {
+		t.Fatalf("free name = %q err=%v, want Road", got, err)
+	}
+	for _, name := range []string{"Road", "Road (2)"} {
+		if _, err := st.CreatePlaylist(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err = st.UniquePlaylistName("Road")
+	if err != nil || got != "Road (3)" {
+		t.Fatalf("taken name = %q err=%v, want Road (3)", got, err)
+	}
+	// CopyNameFor walks the "(copy)" family without needing the row.
+	cpn, err := st.CopyNameFor("favorites", "")
+	if err != nil || cpn != "favorites (copy)" {
+		t.Fatalf("CopyNameFor = %q err=%v, want favorites (copy)", cpn, err)
+	}
+	if _, err := st.CreatePlaylist("favorites (copy)"); err != nil {
+		t.Fatal(err)
+	}
+	cpn, _ = st.CopyNameFor("favorites", "")
+	if cpn != "favorites (copy 2)" {
+		t.Fatalf("CopyNameFor after collision = %q, want favorites (copy 2)", cpn)
+	}
+	cpn, _ = st.CopyNameFor("favorites", "  Fresh Copy ")
+	if cpn != "Fresh Copy" {
+		t.Fatalf("CopyNameFor explicit = %q, want Fresh Copy", cpn)
+	}
+	if _, err := st.CreatePlaylist("Fresh Copy"); err != nil {
+		t.Fatal(err)
+	}
+	cpn, _ = st.CopyNameFor("favorites", "Fresh Copy")
+	if cpn != "Fresh Copy (2)" {
+		t.Fatalf("CopyNameFor explicit collision = %q, want Fresh Copy (2)", cpn)
+	}
+	// UniqueCopyName: explicit name suffixes and missing id errors.
+	got, err = st.UniqueCopyName("missing", "")
+	if err == nil || got != "" {
+		t.Fatalf("missing id UniqueCopyName = (%q, %v), want error", got, err)
+	}
+	road, err := st.GetPlaylistByName("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.UniqueCopyName(road.ID, "Backup")
+	if err != nil || got != "Backup" {
+		t.Fatalf("explicit name = %q err=%v, want Backup", got, err)
+	}
+	if _, err := st.CreatePlaylist("Backup"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = st.UniqueCopyName(road.ID, " Backup ")
+	if got != "Backup (2)" {
+		t.Fatalf("explicit collision = %q, want Backup (2)", got)
+	}
+	got, _ = st.UniqueCopyName(road.ID, "")
+	if got != "Road (copy)" {
+		t.Fatalf("default copy name = %q, want Road (copy)", got)
+	}
+}

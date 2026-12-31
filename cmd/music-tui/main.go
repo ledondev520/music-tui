@@ -206,7 +206,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.renamePlaylist != "" {
-		code := runRenamePlaylist(st, cli.renamePlaylist, cli.renameTo, os.Stdout, os.Stderr)
+		code := runRenamePlaylist(st, cli.renamePlaylist, cli.renameTo, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -241,37 +241,37 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistAddSearch != "" {
-		code := runPlaylistSearchMutation(st, cli.playlistAddSearch, cli.playlistQuery, true, os.Stdout, os.Stderr)
+		code := runPlaylistSearchMutation(st, cli.playlistAddSearch, cli.playlistQuery, true, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistRemoveSearch != "" {
-		code := runPlaylistSearchMutation(st, cli.playlistRemoveSearch, cli.playlistQuery, false, os.Stdout, os.Stderr)
+		code := runPlaylistSearchMutation(st, cli.playlistRemoveSearch, cli.playlistQuery, false, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.sortPlaylist != "" {
-		code := runSortPlaylist(st, cli.sortPlaylist, cli.sortBy, os.Stdout, os.Stderr)
+		code := runSortPlaylist(st, cli.sortPlaylist, cli.sortBy, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.sortQueue {
-		code := runSortQueue(st, cli.sortBy, os.Stdout, os.Stderr)
+		code := runSortQueue(st, cli.sortBy, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.shufflePlaylist != "" {
-		code := runShufflePlaylist(st, cli.shufflePlaylist, os.Stdout, os.Stderr)
+		code := runShufflePlaylist(st, cli.shufflePlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.copyPlaylist != "" {
-		code := runCopyPlaylist(st, cli.copyPlaylist, cli.copyTo, os.Stdout, os.Stderr)
+		code := runCopyPlaylist(st, cli.copyPlaylist, cli.copyTo, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.mergePlaylist != "" {
-		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, os.Stdout, os.Stderr)
+		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -281,12 +281,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.dedupePlaylist != "" {
-		code := runDedupePlaylist(st, cli.dedupePlaylist, os.Stdout, os.Stderr)
+		code := runDedupePlaylist(st, cli.dedupePlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.dedupeAllPlaylists {
-		code := runDedupeAllPlaylists(st, os.Stdout, os.Stderr)
+		code := runDedupeAllPlaylists(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -371,22 +371,22 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.queueMove != "" {
-		code := runQueueMove(st, cli.queueMove, cli.toIndex, os.Stdout, os.Stderr)
+		code := runQueueMove(st, cli.queueMove, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queueReverse {
-		code := runQueueReverse(st, os.Stdout, os.Stderr)
+		code := runQueueReverse(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queuePlaylist != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queuePlaylistNext != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -824,7 +824,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    -v, --version                  print version and exit\n" +
 			"    --paths                        print resolved data, database and cache paths and exit\n" +
 			"    --paths-json                   print resolved data, database and cache paths as JSON and exit\n" +
-			"    --dry-run                      preview a clear or --unset-setting mode without changing data\n" +
+			"    --dry-run                      preview a write mode (clear, delete, sort, dedupe, queue, playlist...) without changing data\n" +
 			"    --completion <shell>           print a shell completion script (bash, zsh or fish) and exit\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
@@ -1376,8 +1376,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet &&
-		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a clear, unset, delete, prune or playlist add/remove mode\n")
+		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet &&
+		!sortPlaylistSet && !shufflePlaylistSet && !copyPlaylistSet && !mergeSet && !renameSet &&
+		!dedupePlaylistSet && !dedupeAllPlaylistsSet && !queuePlaylistSet && !queuePlaylistNextSet &&
+		!queueMoveSet && !queueReverseSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
@@ -2084,7 +2087,7 @@ func validSortByField(field string) bool {
 
 // runSortPlaylist reorders the named playlist's tracks with the shared
 // library sort semantics and persists the new order.
-func runSortPlaylist(st *store.Store, name, field string, stdout, stderr io.Writer) int {
+func runSortPlaylist(st *store.Store, name, field string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -2093,6 +2096,10 @@ func runSortPlaylist(st *store.Store, name, field string, stdout, stderr io.Writ
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would sort %d tracks in %s by %s\n", len(tracks), pl.Name, field)
+		return 0
 	}
 	if len(tracks) > 1 {
 		library.SortTracks(tracks, library.ParseSortOrder(field))
@@ -2112,7 +2119,7 @@ func runSortPlaylist(st *store.Store, name, field string, stdout, stderr io.Writ
 // runSortQueue stably sorts the persisted queue's library-present entries by
 // field using the shared library sort semantics.  Missing entries keep their
 // original queue positions, matching the TUI queue.sort behaviour.
-func runSortQueue(st *store.Store, field string, stdout, stderr io.Writer) int {
+func runSortQueue(st *store.Store, field string, dryRun bool, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: sort queue: %v\n", err)
@@ -2125,6 +2132,10 @@ func runSortQueue(st *store.Store, field string, stdout, stderr io.Writer) int {
 			present = append(present, tr)
 			slots = append(slots, i)
 		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would sort %d queued tracks\n", len(present))
+		return 0
 	}
 	if len(present) > 1 {
 		library.SortTracks(present, library.ParseSortOrder(field))
@@ -2143,7 +2154,7 @@ func runSortQueue(st *store.Store, field string, stdout, stderr io.Writer) int {
 
 // runShufflePlaylist shuffles the named playlist's library tracks with the
 // same Fisher-Yates semantics as the TUI and prints a one-line summary.
-func runShufflePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runShufflePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -2157,6 +2168,10 @@ func runShufflePlaylist(st *store.Store, name string, stdout, stderr io.Writer) 
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would shuffle %d tracks in %s\n", len(tracks), display)
+		return 0
+	}
 	if err := st.ShufflePlaylist(pl.ID); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: shuffle playlist: %v\n", err)
 		return 1
@@ -2168,7 +2183,7 @@ func runShufflePlaylist(st *store.Store, name string, stdout, stderr io.Writer) 
 // runDedupePlaylist removes duplicate songs from the named playlist using the
 // lowercase artist/album/title identity of the lossless-first filter, keeping
 // the highest-quality copy of each song (first occurrence on ties).
-func runDedupePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runDedupePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -2213,6 +2228,10 @@ func runDedupePlaylist(st *store.Store, name string, stdout, stderr io.Writer) i
 		}
 	}
 	removed := len(tracks) - len(ids)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would deduplicate %s: remove %d tracks\n", display, removed)
+		return 0
+	}
 	if removed > 0 {
 		if err := st.RewritePlaylistTracks(pl.ID, ids); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: dedupe playlist: %v\n", err)
@@ -2261,7 +2280,7 @@ func dedupePlaylistTracks(tracks []library.Track) (ids []string, removed int) {
 // runDedupeAllPlaylists removes duplicate songs from every playlist (Favorites
 // first, in list order), printing one summary line per playlist followed by a
 // grand total.
-func runDedupeAllPlaylists(st *store.Store, stdout, stderr io.Writer) int {
+func runDedupeAllPlaylists(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: dedupe all playlists: %v\n", err)
@@ -2279,6 +2298,11 @@ func runDedupeAllPlaylists(st *store.Store, stdout, stderr io.Writer) int {
 			return 1
 		}
 		ids, removed := dedupePlaylistTracks(tracks)
+		if dryRun {
+			totalRemoved += removed
+			_, _ = fmt.Fprintf(stdout, "Would deduplicate %s: remove %d tracks\n", display, removed)
+			continue
+		}
 		if removed > 0 {
 			if err := st.RewritePlaylistTracks(pl.ID, ids); err != nil {
 				_, _ = fmt.Fprintf(stderr, "music-tui: dedupe all playlists: %v\n", err)
@@ -2288,27 +2312,55 @@ func runDedupeAllPlaylists(st *store.Store, stdout, stderr io.Writer) int {
 		totalRemoved += removed
 		_, _ = fmt.Fprintf(stdout, "Deduplicated %s: removed %d tracks\n", display, removed)
 	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would deduplicate %d playlists: remove %d tracks\n", len(pls), totalRemoved)
+		return 0
+	}
 	_, _ = fmt.Fprintf(stdout, "Deduplicated %d playlists: removed %d tracks\n", len(pls), totalRemoved)
 	return 0
 }
 
 // runCopyPlaylist duplicates the named playlist, optionally under copyTo.
-func runCopyPlaylist(st *store.Store, name, copyTo string, stdout, stderr io.Writer) int {
+func runCopyPlaylist(st *store.Store, name, copyTo string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
 	}
 	if pl.ID == store.FavoritesPlaylistID {
 		// The built-in favorites row may not exist yet; make sure it does
-		// and use its stored name for the copy.
-		if err := st.EnsureFavorites(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: copy playlist: %v\n", err)
-			return 1
+		// and use its stored name for the copy.  Dry-run never creates it.
+		if !dryRun {
+			if err := st.EnsureFavorites(); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: copy playlist: %v\n", err)
+				return 1
+			}
 		}
 		pl.Name = store.FavoritesPlaylistID
 	} else if stored, err := st.GetPlaylistByName(name); err == nil {
 		// Look up the stored row so the copy uses the real stored name.
 		pl = stored
+	}
+	if dryRun {
+		var (
+			newName string
+			err     error
+		)
+		if pl.ID == store.FavoritesPlaylistID {
+			if _, lookupErr := st.GetPlaylistByName(store.FavoritesPlaylistID); lookupErr != nil {
+				// Favorites row absent: resolve the name without creating it.
+				newName, err = st.CopyNameFor(store.FavoritesPlaylistID, copyTo)
+			} else {
+				newName, err = st.UniqueCopyName(pl.ID, copyTo)
+			}
+		} else {
+			newName, err = st.UniqueCopyName(pl.ID, copyTo)
+		}
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: copy playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would copy %s to %s\n", pl.Name, newName)
+		return 0
 	}
 	cp, err := st.DuplicatePlaylistNamed(pl.ID, copyTo)
 	if err != nil {
@@ -2388,12 +2440,12 @@ func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyIn
 // library, in source order) to the destination playlist, skipping tracks
 // already there. When the destination does not exist it is created under
 // that name (unique suffix on collision) with all source tracks.
-func runMergePlaylist(st *store.Store, srcName, dstName string, stdout, stderr io.Writer) int {
+func runMergePlaylist(st *store.Store, srcName, dstName string, dryRun bool, stdout, stderr io.Writer) int {
 	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
 	if !ok {
 		return 1
 	}
-	if src.ID == store.FavoritesPlaylistID {
+	if !dryRun && src.ID == store.FavoritesPlaylistID {
 		if err := st.EnsureFavorites(); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
 			return 1
@@ -2406,11 +2458,25 @@ func runMergePlaylist(st *store.Store, srcName, dstName string, stdout, stderr i
 	}
 	dstNameTrim := strings.TrimSpace(dstName)
 	if strings.EqualFold(dstNameTrim, store.FavoritesPlaylistID) {
+		dst := store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}
+		if dryRun {
+			// The built-in favorites row may not exist yet; without it there
+			// are no tracks to skip.
+			added := len(srcTracks)
+			if _, err := st.GetPlaylistByName(store.FavoritesPlaylistID); err == nil {
+				added = countMissingPlaylistTracks(st, dst.ID, srcTracks)
+				if added < 0 {
+					_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: write failed\n")
+					return 1
+				}
+			}
+			_, _ = fmt.Fprintf(stdout, "Would merge %d tracks into %s\n", added, dst.Name)
+			return 0
+		}
 		if err := st.EnsureFavorites(); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
 			return 1
 		}
-		dst := store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}
 		added := appendMissingPlaylistTracks(st, dst.ID, srcTracks)
 		if added < 0 {
 			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: write failed\n")
@@ -2421,6 +2487,15 @@ func runMergePlaylist(st *store.Store, srcName, dstName string, stdout, stderr i
 	}
 	dst, ok := lookupPlaylistForCLI(st, dstNameTrim, stderr)
 	if !ok {
+		if dryRun {
+			unique, err := st.UniquePlaylistName(dstNameTrim)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
+				return 1
+			}
+			_, _ = fmt.Fprintf(stdout, "Would merge %d tracks into %s\n", len(srcTracks), unique)
+			return 0
+		}
 		// Create a new playlist with all source tracks under the requested
 		// name (numeric suffix when taken).
 		ids := make([]string, len(srcTracks))
@@ -2433,6 +2508,15 @@ func runMergePlaylist(st *store.Store, srcName, dstName string, stdout, stderr i
 			return 1
 		}
 		_, _ = fmt.Fprintf(stdout, "Merged %d tracks into %s\n", count, pl.Name)
+		return 0
+	}
+	if dryRun {
+		added := countMissingPlaylistTracks(st, dst.ID, srcTracks)
+		if added < 0 {
+			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: write failed\n")
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would merge %d tracks into %s\n", added, dst.Name)
 		return 0
 	}
 	added := appendMissingPlaylistTracks(st, dst.ID, srcTracks)
@@ -2462,6 +2546,23 @@ func appendMissingPlaylistTracks(st *store.Store, playlistID string, tracks []li
 			return -1
 		}
 		added++
+	}
+	return added
+}
+
+// countMissingPlaylistTracks returns how many of tracks are not yet in
+// playlistID, or -1 on a database error.  It performs the same lookups as
+// appendMissingPlaylistTracks without writing anything (used by --dry-run).
+func countMissingPlaylistTracks(st *store.Store, playlistID string, tracks []library.Track) int {
+	added := 0
+	for i := range tracks {
+		in, err := st.IsTrackInPlaylist(playlistID, tracks[i].ID)
+		if err != nil {
+			return -1
+		}
+		if !in {
+			added++
+		}
 	}
 	return added
 }
@@ -2985,7 +3086,7 @@ func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 // runQueueMove moves the first queued entry matching path to the zero-based
 // target index (clamped to the queue bounds) and persists the new order.  It
 // prints a one-line summary with the track title and 1-based position.
-func runQueueMove(st *store.Store, path string, toIndex int, stdout, stderr io.Writer) int {
+func runQueueMove(st *store.Store, path string, toIndex int, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue move: %v\n", err)
@@ -3024,6 +3125,17 @@ func runQueueMove(st *store.Store, path string, toIndex int, stdout, stderr io.W
 	if to < 0 {
 		to = 0
 	}
+	if dryRun {
+		title := ""
+		for i := range tracks {
+			if tracks[i].ID == targetID {
+				title = tracks[i].DisplayTitle()
+				break
+			}
+		}
+		_, _ = fmt.Fprintf(stdout, "Would move %s to position %d\n", title, to+1)
+		return 0
+	}
 	moved := ids[from]
 	rest := make([]string, 0, len(ids)-1)
 	rest = append(rest, ids[:from]...)
@@ -3049,13 +3161,17 @@ func runQueueMove(st *store.Store, path string, toIndex int, stdout, stderr io.W
 
 // runQueueReverse reverses the persisted queue order and prints how many
 // entries it contains.
-func runQueueReverse(st *store.Store, stdout, stderr io.Writer) int {
+func runQueueReverse(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: queue reverse: %v\n", err)
 		return 1
 	}
 	ids := parseQueueIDs(raw)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would reverse %d queued tracks\n", len(ids))
+		return 0
+	}
 	if len(ids) > 1 {
 		rev := make([]string, len(ids))
 		for i := range ids {
@@ -3083,7 +3199,7 @@ func playlistDisplayName(pl store.Playlist) string {
 // skipping IDs already queued.  front=false appends to the tail; front=true
 // inserts the fresh IDs (in playlist order) at the head of the queue.  It
 // prints "Queued N tracks from <name>".
-func runQueueFromPlaylist(st *store.Store, name string, front bool, stdout, stderr io.Writer) int {
+func runQueueFromPlaylist(st *store.Store, name string, front bool, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -3097,6 +3213,27 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, stdout, stde
 		ids := make([]string, len(tracks))
 		for i := range tracks {
 			ids[i] = tracks[i].ID
+		}
+		if dryRun {
+			raw, err := st.GetSetting(store.KeyQueueIDs)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+				return 1
+			}
+			seen := map[string]struct{}{}
+			for _, id := range parseQueueIDs(raw) {
+				seen[id] = struct{}{}
+			}
+			added := 0
+			for _, id := range ids {
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				seen[id] = struct{}{}
+				added++
+			}
+			_, _ = fmt.Fprintf(stdout, "Would queue %d tracks from %s\n", added, playlistDisplayName(pl))
+			return 0
 		}
 		added, err := appendQueueIDs(st, ids)
 		if err != nil {
@@ -3124,6 +3261,10 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, stdout, stde
 		}
 		seen[id] = struct{}{}
 		fresh = append(fresh, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks from %s\n", len(fresh), playlistDisplayName(pl))
+		return 0
 	}
 	if len(fresh) > 0 {
 		combined := append(fresh, existing...)
@@ -4307,7 +4448,7 @@ func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Wri
 // in library default order to/from the named playlist, printing the change
 // count.  Already-present tracks are skipped when adding and absent tracks are
 // skipped when removing.
-func runPlaylistSearchMutation(st *store.Store, name, query string, add bool, stdout, stderr io.Writer) int {
+func runPlaylistSearchMutation(st *store.Store, name, query string, add, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -4334,6 +4475,10 @@ func runPlaylistSearchMutation(st *store.Store, name, query string, add bool, st
 			if in {
 				continue
 			}
+			if dryRun {
+				changed++
+				continue
+			}
 			if err := st.AddTrackToPlaylist(pl.ID, id, count); err != nil {
 				_, _ = fmt.Fprintf(stderr, "music-tui: playlist search: %v\n", err)
 				return 1
@@ -4345,11 +4490,23 @@ func runPlaylistSearchMutation(st *store.Store, name, query string, add bool, st
 		if !in {
 			continue
 		}
+		if dryRun {
+			changed++
+			continue
+		}
 		if err := st.RemoveTrackFromPlaylist(pl.ID, id); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: playlist search: %v\n", err)
 			return 1
 		}
 		changed++
+	}
+	if dryRun {
+		verb, prep := "remove", "from"
+		if add {
+			verb, prep = "add", "to"
+		}
+		_, _ = fmt.Fprintf(stdout, "Would %s %d tracks %s %s\n", verb, changed, prep, playlistDisplayName(pl))
+		return 0
 	}
 	verb, prep := "Removed", "from"
 	if add {
@@ -4381,7 +4538,7 @@ func lookupPlaylistForCLI(st *store.Store, name string, stderr io.Writer) (store
 // runRenamePlaylist renames a user playlist and prints a one-line summary.
 // The built-in favorites playlist and the reserved name "favorites" as the
 // new name are rejected.
-func runRenamePlaylist(st *store.Store, oldName, newName string, stdout, stderr io.Writer) int {
+func runRenamePlaylist(st *store.Store, oldName, newName string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, oldName, stderr)
 	if !ok {
 		return 1
@@ -4393,6 +4550,10 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, stdout, stderr 
 	if strings.EqualFold(newName, store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename a playlist to the reserved name %s\n", newName)
 		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would rename %s to %s\n", pl.Name, newName)
+		return 0
 	}
 	if err := st.RenamePlaylist(pl.ID, newName); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: rename playlist: %v\n", err)
