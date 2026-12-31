@@ -2452,3 +2452,69 @@ func TestRunSettingCommands(t *testing.T) {
 		t.Fatalf("volume lost: %q", raw)
 	}
 }
+
+func TestParseArgsSaveQueuePlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--save-queue-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.saveQueuePlaylist != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--save-queue-playlist <name>") {
+		t.Fatalf("help missing flag: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--save-queue-playlist"},
+		{"--save-queue-playlist", "  "},
+		{"--save-queue-playlist", "Road", "--stats"},
+		{"--save-queue-playlist", "Road", "--clear-queue"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSaveQueuePlaylist(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := st.SetSetting(store.KeyQueueIDs, `["b","ghost","a"]`); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runSaveQueuePlaylist(st, "Saved Queue", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue\n" {
+		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	pl, err := st.GetPlaylistByName("Saved Queue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetPlaylistTracks(pl.ID)
+	if len(got) != 2 || got[0].ID != "b" || got[1].ID != "a" {
+		t.Fatalf("saved tracks = %v, want [b a]", got)
+	}
+	// Queue unchanged, including the missing entry.
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","ghost","a"]` {
+		t.Fatalf("queue changed: %q", raw)
+	}
+	// Name collision gets a numeric suffix.
+	out.Reset()
+	if code := runSaveQueuePlaylist(st, "Saved Queue", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue (2)\n" {
+		t.Fatalf("second code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Empty queue still creates an empty playlist.
+	st2, _ := seedPlaylistCLIStore(t)
+	out.Reset()
+	if code := runSaveQueuePlaylist(st2, "Empty", &out, &errOut); code != 0 || out.String() != "Saved 0 tracks to Empty\n" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+	pl2, err := st2.GetPlaylistByName("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tracks, _ := st2.GetPlaylistTracks(pl2.ID); len(tracks) != 0 {
+		t.Fatalf("empty saved playlist tracks = %v", tracks)
+	}
+}
