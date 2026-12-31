@@ -2656,3 +2656,66 @@ func TestRunStatsJSON(t *testing.T) {
 		t.Fatalf("empty formats not an empty object: %s", out.String())
 	}
 }
+
+func TestParseArgsListPlaylistsJSON(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--list-playlists-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.listPlaylistsJSON {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--list-playlists-json") {
+		t.Fatalf("help missing --list-playlists-json: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--list-playlists-json", "--list-playlists"},
+		{"--list-playlists-json", "--stats"},
+		{"--list-playlists-json", "--export-playlist", "Road"},
+		{"--list-playlists-json", "--queue", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListPlaylistsJSON(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b"} {
+		if err := st.AddTrackToPlaylist(road.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.UpsertTrack(library.Track{ID: "long", Path: "/m/long.mp3", Title: "Long", Duration: 600 * time.Second}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(road.ID, "long", 2); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runListPlaylistsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got []playlistJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 || got[0].ID != store.FavoritesPlaylistID || !got[0].Favorites || got[0].Tracks != 0 {
+		t.Fatalf("playlists = %+v", got)
+	}
+	if got[1].Name != "Road" || got[1].ID != road.ID || got[1].Tracks != 3 || got[1].Favorites || got[1].Duration != 600000 {
+		t.Fatalf("Road entry = %+v", got[1])
+	}
+	// Empty database yields an empty array, not null.
+	empty := openTestStore(t)
+	out.Reset()
+	if code := runListPlaylistsJSON(empty, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+}

@@ -105,6 +105,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listPlaylistsJSON {
+		code := runListPlaylistsJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.queuePaths) > 0 {
 		code := runQueueTracks(st, cli.queuePaths, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -400,6 +405,7 @@ type cliArgs struct {
 	importPlaylist     string   // M3U path for --import-playlist mode
 	importName         string   // optional playlist name for --import-name
 	listPlaylists      bool     // print playlists and exit
+	listPlaylistsJSON  bool     // print playlists as JSON and exit
 	queuePaths         []string // audio paths to append to the persisted queue
 	searchQuery        string   // print matching tracks and exit
 	searchQueue        string   // append matching tracks to the queue and exit
@@ -462,6 +468,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
+	listPlaylistsJSON := fs.Bool("list-playlists-json", false, "print playlists as JSON and exit")
 	var queuePaths stringListFlag
 	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
 	search := fs.String("search", "", "print tracks matching a query and exit")
@@ -514,6 +521,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --import-playlist <path>   import an M3U file as a new playlist and exit\n" +
 			"  --import-name <name>       playlist name for --import-playlist\n" +
 			"  --list-playlists           print playlists (name and track count) and exit\n" +
+			"  --list-playlists-json      print playlists as JSON and exit\n" +
 			"  --queue <path>             append an audio file to the saved queue (repeatable)\n" +
 			"  --search <query>           print tracks matching the TUI search query and exit\n" +
 			"  --search-queue <query>     append matching tracks to the saved queue and exit\n" +
@@ -711,8 +719,13 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
 		return cliArgs{code: 2}
 	}
+	listPlaylistsJSONSet := flagProvided(fs, "list-playlists-json")
 	if *listPlaylists && (*exportPlaylist != "" || *importPlaylist != "") {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists cannot be combined with other modes\n")
+		return cliArgs{code: 2}
+	}
+	if *listPlaylists && listPlaylistsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists-json cannot be combined with other modes\n")
 		return cliArgs{code: 2}
 	}
 	if len(queuePaths) > 0 && (*exportPlaylist != "" || *importPlaylist != "" || *listPlaylists) {
@@ -790,7 +803,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -819,6 +832,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --stats cannot be combined with other modes\n")
 		case statsJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --stats-json cannot be combined with other modes\n")
+		case listPlaylistsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-playlists-json cannot be combined with other modes\n")
 		case exportQueueSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue cannot be combined with other modes\n")
 		case renameSet:
@@ -887,7 +902,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1850,6 +1865,41 @@ func runListPlaylists(st *store.Store, stdout, stderr io.Writer) int {
 	for _, pl := range pls {
 		_, _ = fmt.Fprintf(stdout, "%s\t%d\n", pl.Name, pl.TrackCount)
 	}
+	return 0
+}
+
+// playlistJSON is the per-playlist object printed by --list-playlists-json.
+type playlistJSON struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Tracks    int    `json:"tracks"`
+	Duration  int64  `json:"duration_ms"`
+	Favorites bool   `json:"favorites"`
+}
+
+// runListPlaylistsJSON prints every playlist (Favorites first) as a JSON array.
+func runListPlaylistsJSON(st *store.Store, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
+		return 1
+	}
+	out := make([]playlistJSON, 0, len(pls))
+	for _, pl := range pls {
+		out = append(out, playlistJSON{
+			ID:        pl.ID,
+			Name:      pl.Name,
+			Tracks:    pl.TrackCount,
+			Duration:  pl.TotalDuration.Milliseconds(),
+			Favorites: pl.ID == store.FavoritesPlaylistID,
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
 
