@@ -735,6 +735,49 @@ func (s *Store) MovePlaylist(playlistID string, delta int) error {
 	return tx.Commit()
 }
 
+// MovePlaylistToPosition moves playlistID to the zero-based target position
+// among the non-Favorites playlists (clamped to the valid range), rewriting
+// every non-Favorites position contiguously in one transaction.  Moving the
+// built-in Favorites playlist, an unknown ID or a playlist already at the
+// target position is a no-op.
+func (s *Store) MovePlaylistToPosition(playlistID string, to int) error {
+	if playlistID == "" || playlistID == FavoritesPlaylistID {
+		return nil
+	}
+	ids, err := s.PlaylistOrder()
+	if err != nil {
+		return err
+	}
+	from := -1
+	for i, id := range ids {
+		if id == playlistID {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		return nil
+	}
+	if to < 0 {
+		to = 0
+	}
+	if to >= len(ids) {
+		to = len(ids) - 1
+	}
+	if to == from {
+		return nil
+	}
+	moved := ids[from]
+	rest := make([]string, 0, len(ids)-1)
+	rest = append(rest, ids[:from]...)
+	rest = append(rest, ids[from+1:]...)
+	reordered := make([]string, 0, len(ids))
+	reordered = append(reordered, rest[:to]...)
+	reordered = append(reordered, moved)
+	reordered = append(reordered, rest[to:]...)
+	return s.ReorderPlaylists(reordered)
+}
+
 // PlaylistOrder returns the IDs of all playlists except the built-in
 // Favorites playlist in display order (manual position, then creation time
 // and insertion order for ties).  It is the sequence ReorderPlaylists accepts.

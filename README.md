@@ -581,6 +581,7 @@ pkill xbindkeys; xbindkeys
 | `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；支持 `--dry-run`） |
 | `--query <查询>` | 配合 `--export-playlist` 筛选导出曲目，或配合 `--playlist-add-search` / `--playlist-remove-search` |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
+| `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
 | `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
 | `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单（支持 `--dry-run`） |
 | `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复；支持 `--dry-run`） |
@@ -605,6 +606,7 @@ pkill xbindkeys; xbindkeys
 | `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛；支持 `--dry-run`） |
 | `--queue-reverse` | 反转队列顺序（支持 `--dry-run`） |
 | `--shuffle-queue` | 随机重排持久化队列（含缺失条目，Fisher-Yates；支持 `--dry-run`） |
+| `--dedupe-queue` | 移除持久化队列中的重复条目（保留首次出现顺序，含悬空 ID；支持 `--dry-run`） |
 | `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目（支持 `--dry-run`） |
 | `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放；支持 `--dry-run`） |
 | `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置（支持 `--dry-run`） |

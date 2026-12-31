@@ -304,6 +304,40 @@ func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr
 	return 0
 }
 
+// runDedupeQueue removes duplicate track IDs from the persisted play queue,
+// keeping the first occurrence of each ID in order (dangling IDs included).
+func runDedupeQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: dedupe queue: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(ids))
+	kept := make([]string, 0, len(ids))
+	removed := 0
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			removed++
+			continue
+		}
+		seen[id] = struct{}{}
+		kept = append(kept, id)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d duplicate tracks from the queue\n", removed)
+		return 0
+	}
+	if removed > 0 {
+		if err := saveQueueIDs(st, kept); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d duplicate tracks from the queue\n", removed)
+	return 0
+}
+
 // runQueuePrune removes queued IDs that no longer exist in the library while
 // keeping the remaining entries in order.
 

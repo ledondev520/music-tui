@@ -1,0 +1,4 @@
+# Design
+- Store: add `MovePlaylistToPosition(id string, to int) error`; it reads the non-Favorites order in display order, clamps `to` into `[0, len-1]`, no-ops for Favorites/unknown id, and rewrites positions 0..n-1 in one transaction (mirrors `MovePlaylist`).
+- CLI: `runMovePlaylist(st, name, to, dryRun, stdout, stderr)` resolves via `lookupPlaylistForCLI`; rejects `favorites`; dry-run validates the name first and prints the clamped target. `--to-position` is a new int flag, required with `--move-playlist`, non-negative; both enter `modeCount`/conflict checks.
+- CLI: `runDedupeQueue(st, dryRun, stdout, stderr)` reads `queue_ids`, keeps first occurrence of each ID (all duplicates removed, including repeats of dangling IDs), saves only when changed, same dry-run wording pattern as `runQueueRemove`.

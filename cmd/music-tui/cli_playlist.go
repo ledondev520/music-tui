@@ -956,6 +956,54 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, dryRun bool, st
 	return 0
 }
 
+// runMovePlaylist moves a user playlist to the zero-based target position
+// among the non-Favorites playlists (clamped to the valid range) and prints
+// the 1-based resulting position.  The built-in favorites playlist is
+// rejected; dry-run validates and previews without changing the order.
+func runMovePlaylist(st *store.Store, name string, to int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if pl.ID == store.FavoritesPlaylistID {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot move the built-in favorites playlist\n")
+		return 1
+	}
+	order, err := st.PlaylistOrder()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: move playlist: %v\n", err)
+		return 1
+	}
+	from := -1
+	for i, id := range order {
+		if id == pl.ID {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		_, _ = fmt.Fprintf(stderr, "music-tui: playlist not found: %s\n", name)
+		return 1
+	}
+	target := to
+	if target < 0 {
+		target = 0
+	}
+	if target > len(order)-1 {
+		target = len(order) - 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would move %s to position %d\n", pl.Name, target+1)
+		return 0
+	}
+	if err := st.MovePlaylistToPosition(pl.ID, target); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: move playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Moved %s to position %d\n", pl.Name, target+1)
+	return 0
+}
+
 // runDeletePlaylist deletes a user playlist and prints a one-line summary.
 func runDeletePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)

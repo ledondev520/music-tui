@@ -3317,7 +3317,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--prune-missing", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query", "--absolute", "--playlist-diff-json", "--shuffle-queue", "--lyrics-export", "--lyrics-export-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--prune-missing", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query", "--absolute", "--playlist-diff-json", "--shuffle-queue", "--lyrics-export", "--lyrics-export-json", "--move-playlist", "--to-position", "--dedupe-queue",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {

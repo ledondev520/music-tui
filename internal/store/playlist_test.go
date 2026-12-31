@@ -1852,3 +1852,54 @@ func TestCreatePlaylistRejectsBlankAndReservedFallback(t *testing.T) {
 		t.Fatalf("Favorites row count = (%d, %v)", favCount, err)
 	}
 }
+
+func TestMovePlaylistToPosition(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "movepos.db")
+	st, err := Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := st.CreatePlaylist("Alpha")
+	_, _ = st.CreatePlaylist("Bravo")
+	c, _ := st.CreatePlaylist("Charlie")
+	_, _ = st.CreatePlaylist("Delta")
+
+	// Move Charlie to the front.
+	if err := st.MovePlaylistToPosition(c.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Charlie Alpha Bravo Delta]" {
+		t.Fatalf("after front move = %v", got)
+	}
+	// Clamp out-of-range targets to the end.
+	if err := st.MovePlaylistToPosition(a.ID, 99); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Charlie Bravo Delta Alpha]" {
+		t.Fatalf("after clamped end move = %v", got)
+	}
+	// Negative target clamps to the front.
+	if err := st.MovePlaylistToPosition(a.ID, -5); err != nil {
+		t.Fatal(err)
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Alpha Charlie Bravo Delta]" {
+		t.Fatalf("after clamped front move = %v", got)
+	}
+	// Same-position, unknown and Favorites moves are no-ops.
+	for _, tc := range []struct {
+		id string
+		to int
+	}{
+		{c.ID, 1}, {"missing", 0}, {FavoritesPlaylistID, 0}, {"", 0},
+	} {
+		if err := st.MovePlaylistToPosition(tc.id, tc.to); err != nil {
+			t.Fatalf("no-op %+v: %v", tc, err)
+		}
+	}
+	if got := playlistNames(t, st); fmt.Sprint(got) != "[Favorites Alpha Charlie Bravo Delta]" {
+		t.Fatalf("after no-ops = %v", got)
+	}
+}
