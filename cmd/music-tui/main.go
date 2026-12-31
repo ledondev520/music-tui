@@ -180,6 +180,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.missingFiles {
+		code := runMissingFiles(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.missingFilesJSON {
+		code := runMissingFilesJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.duplicateReport {
 		code := runDuplicateReport(st, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -619,6 +629,8 @@ type cliArgs struct {
 	trackInfoJSON         string   // track path to describe as JSON and exit
 	stats                 bool     // print library statistics and exit
 	statsJSON             bool     // print library statistics as JSON and exit
+	missingFiles          bool     // report library tracks whose files are missing and exit
+	missingFilesJSON      bool     // report missing files as JSON and exit
 	duplicateReport       bool     // report duplicate tracks and exit
 	duplicateReportJSON   bool     // report duplicate tracks as JSON and exit
 	exportQueue           string   // write the saved queue as M3U and exit
@@ -733,6 +745,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	trackInfoJSON := fs.String("track-info-json", "", "print the metadata of the track at a path as JSON and exit")
 	stats := fs.Bool("stats", false, "print library statistics and exit")
 	statsJSON := fs.Bool("stats-json", false, "print library statistics as JSON and exit")
+	missingFiles := fs.Bool("missing-files", false, "report library tracks whose files are missing and exit")
+	missingFilesJSON := fs.Bool("missing-files-json", false, "report library tracks whose files are missing as JSON and exit")
 	duplicateReport := fs.Bool("duplicate-report", false, "report duplicate tracks and exit")
 	duplicateReportJSON := fs.Bool("duplicate-report-json", false, "report duplicate tracks as JSON and exit")
 	exportQueue := fs.String("export-queue", "", "export the saved play queue to M3U and exit")
@@ -836,6 +850,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --track-info-json <path>       print the metadata of the track at a path as JSON and exit\n" +
 			"    --stats                        print library statistics and exit\n" +
 			"    --stats-json                   print library statistics as JSON and exit\n" +
+			"    --missing-files                print library tracks whose files are missing and exit\n" +
+			"    --missing-files-json           print library tracks whose files are missing as JSON and exit\n" +
 			"    --duplicate-report             print duplicate tracks grouped by artist/album/title and exit\n" +
 			"    --duplicate-report-json        print duplicate tracks grouped by artist/album/title as JSON and exit\n" +
 			"  Playlists:\n" +
@@ -1264,6 +1280,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	searchJSONSet := flagProvided(fs, "search-json")
 	statsSet := flagProvided(fs, "stats")
 	statsJSONSet := flagProvided(fs, "stats-json")
+	missingFilesSet := flagProvided(fs, "missing-files")
+	missingFilesJSONSet := flagProvided(fs, "missing-files-json")
 	duplicateReportSet := flagProvided(fs, "duplicate-report")
 	duplicateReportJSONSet := flagProvided(fs, "duplicate-report-json")
 	exportQueueSet := flagProvided(fs, "export-queue")
@@ -1384,7 +1402,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, missingFilesSet, missingFilesJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1419,6 +1437,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --stats cannot be combined with other modes\n")
 		case statsJSONSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --stats-json cannot be combined with other modes\n")
+		case missingFilesSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --missing-files cannot be combined with other modes\n")
+		case missingFilesJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --missing-files-json cannot be combined with other modes\n")
 		case duplicateReportSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --duplicate-report cannot be combined with other modes\n")
 		case duplicateReportJSONSet:
@@ -1559,7 +1581,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *playlistQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *playlistQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -4067,6 +4089,83 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
 	})
 	return dups, nil
+}
+
+// collectMissingFiles returns the library tracks whose file path does not
+// exist on disk, in library order.  A stat error other than NotExist also
+// counts as missing (the file cannot be played).
+func collectMissingFiles(st *store.Store) ([]library.Track, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	missing := make([]library.Track, 0)
+	for i := range tracks {
+		p := strings.TrimSpace(tracks[i].Path)
+		if p == "" {
+			continue
+		}
+		if _, err := os.Stat(p); err != nil {
+			missing = append(missing, tracks[i])
+		}
+	}
+	return missing, nil
+}
+
+// runMissingFiles prints one "<artist>\t<title>\t<path>" line per missing
+// file followed by "<N> missing files".  Read-only.
+func runMissingFiles(st *store.Store, stdout, stderr io.Writer) int {
+	missing, err := collectMissingFiles(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
+		return 1
+	}
+	for i := range missing {
+		tr := &missing[i]
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d missing files\n", len(missing))
+	return 0
+}
+
+// missingFileJSON is the per-track object printed by --missing-files-json.
+type missingFileJSON struct {
+	ID       string `json:"id"`
+	Artist   string `json:"artist"`
+	Title    string `json:"title"`
+	Album    string `json:"album"`
+	Path     string `json:"path"`
+	Format   string `json:"format"`
+	Duration int64  `json:"duration_ms"`
+}
+
+// runMissingFilesJSON prints the missing files as a JSON array ([] when none).
+func runMissingFilesJSON(st *store.Store, stdout, stderr io.Writer) int {
+	missing, err := collectMissingFiles(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
+		return 1
+	}
+	out := make([]missingFileJSON, 0, len(missing))
+	for i := range missing {
+		tr := &missing[i]
+		out = append(out, missingFileJSON{
+			ID:       tr.ID,
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Album:    library.SanitizeDisplayText(tr.Album),
+			Path:     tr.Path,
+			Format:   jsonTrackFormat(tr),
+			Duration: tr.Duration.Milliseconds(),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
 }
 
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
