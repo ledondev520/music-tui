@@ -465,6 +465,11 @@ type playlistsLoadedMsg struct {
 	// deletedSnapshot, when non-nil, arms the playlist-delete undo snapshot
 	// after a successful deletion.
 	deletedSnapshot *store.PlaylistSnapshot
+	// restoreListCursorSet positions the playlist list cursor at
+	// restoreListCursor (a full-list index) after the list is replaced; used
+	// by list reverse undo.
+	restoreListCursorSet bool
+	restoreListCursor    int
 }
 
 // playlistTracksLoadedMsg carries the tracks for one playlist.

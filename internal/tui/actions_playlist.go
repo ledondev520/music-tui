@@ -173,6 +173,13 @@ func (a *App) playlistListOrderMatches(target []string) bool {
 // command runs so a rollback path reports undo expired when the store order
 // no longer matches.
 func (a *App) cmdReorderPlaylists(order []string, focusID string) tea.Cmd {
+	return a.cmdReorderPlaylistsWithStatus(order, focusID, "playlist_order_restored")
+}
+
+// cmdReorderPlaylistsWithStatus is cmdReorderPlaylists with a custom success
+// status translation key.
+func (a *App) cmdReorderPlaylistsWithStatus(order []string, focusID, successKey string) tea.Cmd {
+	restore := successKey == "playlist_order_restored"
 	return func() tea.Msg {
 		if a.st == nil {
 			return playlistsLoadedMsg{err: errors.New("no store")}
@@ -182,12 +189,17 @@ func (a *App) cmdReorderPlaylists(order []string, focusID string) tea.Cmd {
 			return playlistsLoadedMsg{playlists: pls, err: errors.Join(err, loadErr), successMsg: T("undo_expired")}
 		}
 		pls, err := a.st.GetPlaylists()
-		return playlistsLoadedMsg{
+		msg := playlistsLoadedMsg{
 			playlists:       pls,
 			err:             err,
 			focusPlaylistID: focusID,
-			successMsg:      T("playlist_order_restored"),
 		}
+		if restore {
+			msg.successMsg = T("playlist_order_restored")
+		} else {
+			msg.successMsg = fmt.Sprintf(T("playlist_list_reversed"), len(order))
+		}
+		return msg
 	}
 }
 

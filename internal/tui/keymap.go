@@ -170,6 +170,7 @@ const (
 	actionPlaylistReverse        ActionID = "playlist.reverse"
 	actionPlaylistListMoveDown   ActionID = "playlist.list_move_down"
 	actionPlaylistListMoveUp     ActionID = "playlist.list_move_up"
+	actionPlaylistListReverse    ActionID = "playlist.list_reverse"
 	actionPlaylistDuplicate      ActionID = "playlist.duplicate"
 	actionPlaylistExport         ActionID = "playlist.export_m3u"
 	actionPlaylistExportFiltered ActionID = "playlist.export_filtered"
@@ -495,6 +496,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistListMoveUp, []string{"K"}, "K", "J/K", "hint_move_playlist", "action_playlist_list_move_up", groupObject, 39,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistListReverse, []string{"V"}, "V", "V", "hint_reverse", "action_playlist_list_reverse", groupObject, 39,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistDuplicate, []string{"y"}, "y", "y", "hint_playlist_duplicate", "action_playlist_duplicate", groupObject, 38,
 		allScopes(scopePlaylistList)),

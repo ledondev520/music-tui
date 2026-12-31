@@ -5,7 +5,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -80,6 +79,7 @@
            [95m│[0m    [1;94m❮u❯[0m             [95mUndo delete or move  (5 seconds)[0m                        [95m│[0m           
            [95m│[0m    [1;94m❮J❯[0m             [95mMove playlist down[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮K❯[0m             [95mMove playlist up[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮V❯[0m             [95mReverse playlist order[0m                                  [95m│[0m           
            [95m│[0m    [1;94m❮y❯[0m             [95mDuplicate playlist[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮w❯[0m             [95mExport playlist to M3U[0m                                  [95m│[0m           
            [95m│[0m    [1;94m❮W❯[0m             [95mExport filtered playlists to M3U[0m                        [95m│[0m           

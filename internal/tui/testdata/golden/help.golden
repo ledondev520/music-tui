@@ -5,7 +5,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -80,6 +79,7 @@
            │    ❮u❯             Undo delete or move  (5 seconds)                        │           
            │    ❮J❯             Move playlist down                                      │           
            │    ❮K❯             Move playlist up                                        │           
+           │    ❮V❯             Reverse playlist order                                  │           
            │    ❮y❯             Duplicate playlist                                      │           
            │    ❮w❯             Export playlist to M3U                                  │           
            │    ❮W❯             Export filtered playlists to M3U                        │           

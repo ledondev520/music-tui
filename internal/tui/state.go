@@ -192,6 +192,9 @@ type undoPlaylistDelete struct {
 	order   []string // order before the move (Favorites excluded)
 	target  []string // order after the move, used to detect later changes
 	movedID string   // playlist moved by J/K, focused on undo
+	// restoreCursor, when >= 0, is a display index in the full playlist list
+	// (including Favorites) to restore on undo; used by list reverse.
+	restoreCursor int
 }
 
 // PlaylistState holds playlist management state.

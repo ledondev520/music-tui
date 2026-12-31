@@ -159,6 +159,20 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return nil
 			}
+			if undo.restoreCursor >= 0 && undo.restoreCursor < len(a.playlists) {
+				if err := a.st.ReorderPlaylists(undo.order); err != nil {
+					a.statusMsg = T("undo_expired")
+					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+					return nil
+				}
+				a.playlists = nil
+				a.statusMsg = T("playlist_order_restored")
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return func() tea.Msg {
+					pls, err := a.st.GetPlaylists()
+					return playlistsLoadedMsg{playlists: pls, err: err, restoreListCursorSet: true, restoreListCursor: undo.restoreCursor}
+				}
+			}
 			return a.cmdReorderPlaylists(undo.order, undo.movedID)
 		}
 		return a.cmdRestorePlaylist(undo.snapshot)
@@ -185,18 +199,79 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		}
 		if moved := movedPlaylistOrder(a.playlistListOrderIDs(), pl.ID, delta); moved != nil {
 			a.undoDelete = &undoPlaylistDelete{
-				kind:      undoPlaylistKindMove,
-				order:     a.playlistListOrderIDs(),
-				target:    moved,
-				movedID:   pl.ID,
-				expiresAt: time.Now().Add(playlistUndoWindow),
+				kind:          undoPlaylistKindMove,
+				order:         a.playlistListOrderIDs(),
+				target:        moved,
+				movedID:       pl.ID,
+				restoreCursor: -1,
+				expiresAt:     time.Now().Add(playlistUndoWindow),
 			}
 		}
 		return a.cmdMovePlaylist(pl.ID, delta)
+	case actionPlaylistListReverse:
+		return a.reversePlaylistList()
 	case actionPause:
 		return a.cmdTogglePause()
 	}
 	return nil
+}
+
+// reversePlaylistList reverses every non-Favorites playlist in the list,
+// keeps the cursor on the previously selected playlist and records a
+// 5-second undo snapshot.  Fewer than two non-Favorites playlists is a no-op.
+func (a *App) reversePlaylistList() tea.Cmd {
+	order := a.playlistListOrderIDs()
+	if len(order) < 2 {
+		return nil
+	}
+	selectedID := a.currentPlaylist().ID
+	selectedCursor := a.listCursor
+	reversed := make([]string, len(order))
+	for i := range order {
+		reversed[len(order)-1-i] = order[i]
+	}
+	// Rebuild the local playlist cache in the new order (Favorites first).
+	byID := make(map[string]store.Playlist, len(a.playlists))
+	var fav *store.Playlist
+	for i := range a.playlists {
+		pl := a.playlists[i]
+		if pl.ID == store.FavoritesPlaylistID {
+			cp := pl
+			fav = &cp
+			continue
+		}
+		byID[pl.ID] = pl
+	}
+	reordered := make([]store.Playlist, 0, len(a.playlists))
+	if fav != nil {
+		reordered = append(reordered, *fav)
+	}
+	for _, id := range reversed {
+		if pl, ok := byID[id]; ok {
+			reordered = append(reordered, pl)
+		}
+	}
+	a.playlists = reordered
+	if a.plListFiltered != nil {
+		a.plListFiltered = nil
+		a.refreshPlaylistListFilter(selectedID)
+	}
+	if idx := a.playlistListIndexOfForID(selectedID); idx >= 0 {
+		a.listCursor = idx
+	}
+	a.clampPlaylistCursor()
+	a.undoDelete = &undoPlaylistDelete{
+		kind:          undoPlaylistKindMove,
+		order:         order,
+		target:        reversed,
+		movedID:       selectedID,
+		restoreCursor: selectedCursor,
+		expiresAt:     time.Now().Add(playlistUndoWindow),
+	}
+	a.statusMsg = fmt.Sprintf(T("playlist_list_reversed"), len(reversed))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	a.syncPlaylistRowMarquee()
+	return a.cmdReorderPlaylistsWithStatus(reversed, selectedID, "playlist_list_reversed")
 }
 
 // handlePlaylistTracksKey is the test-facing entry point for playlist tracks.

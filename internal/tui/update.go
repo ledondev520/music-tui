@@ -217,6 +217,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.focusPlaylistID != "" {
 				a.focusPlaylistInList(msg.focusPlaylistID)
 				a.clampPlaylistCursor()
+			} else if msg.restoreListCursorSet {
+				a.listCursor = msg.restoreListCursor
+				a.clampPlaylistCursor()
 			}
 			// Sync the playlist row marquee after any list reload.
 			a.syncPlaylistRowMarquee()
