@@ -35,6 +35,12 @@ func TestParseArgsDryRunExtendedModes(t *testing.T) {
 		{"--move-playlist-track", "Road", "--track", "/m/a.mp3", "--to-position", "1", "--dry-run"},
 		{"--queue-next", "/m/a.mp3", "--dry-run"},
 		{"--import-queue-next", "/tmp/q.m3u", "--dry-run"},
+		{"--create-playlist", "Road", "--dry-run"},
+		{"--import-playlist", "/tmp/q.m3u", "--dry-run"},
+		{"--import-all-playlists", "/tmp/dir", "--dry-run"},
+		{"--save-queue-playlist", "Saved", "--dry-run"},
+		{"--set-setting", "volume=0.5", "--dry-run"},
+		{"--lyrics-offset", "/m/a.mp3", "--offset-ms", "1500", "--dry-run"},
 	}
 	for _, args := range accept {
 		cli := parseArgsFull(args, &out, &errOut)
@@ -207,11 +213,11 @@ func TestSaveQueuePlaylistUniqueAndReserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runSaveQueuePlaylist(st, "Saved", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved (2)\n" {
+	if code := runSaveQueuePlaylist(st, "Saved", false, &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved (2)\n" {
 		t.Fatalf("duplicate save code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runSaveQueuePlaylist(st, "favorites", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to favorites (2)\n" {
+	if code := runSaveQueuePlaylist(st, "favorites", false, &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to favorites (2)\n" {
 		t.Fatalf("reserved save code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	// Importing under the reserved name also lands in the (2) family.
@@ -221,7 +227,7 @@ func TestSaveQueuePlaylistUniqueAndReserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runImportPlaylist(st, m3u, "", &out, &errOut); code != 0 || out.String() != "Imported 1 tracks into favorites (3)\n" {
+	if code := runImportPlaylist(st, m3u, "", false, &out, &errOut); code != 0 || out.String() != "Imported 1 tracks into favorites (3)\n" {
 		t.Fatalf("reserved import code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

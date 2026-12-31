@@ -18,7 +18,7 @@ import (
 
 // runLyricsOffset sets (or overwrites) the saved lyrics offset for the track
 // at path, clamped to ±30000 ms like the TUI's [ / ] keys.
-func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stderr io.Writer) int {
+func runLyricsOffset(st *store.Store, path string, offsetMs int64, dryRun bool, stdout, stderr io.Writer) int {
 	if offsetMs > 30000 {
 		offsetMs = 30000
 	} else if offsetMs < -30000 {
@@ -33,6 +33,10 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stder
 	for i := range tracks {
 		if filepath.Clean(tracks[i].Path) != clean {
 			continue
+		}
+		if dryRun {
+			_, _ = fmt.Fprintf(stdout, "Would set lyrics offset for %s to %+.1fs\n", tracks[i].DisplayTitle(), float64(offsetMs)/1000)
+			return 0
 		}
 		if err := st.SetSetting(store.KeyLyricsOffsetPrefix+tracks[i].ID, strconv.FormatInt(offsetMs, 10)); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset: %v\n", err)

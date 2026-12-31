@@ -595,7 +595,7 @@ func runExportAllPlaylists(st *store.Store, dir string, absolute bool, stdout, s
 
 // runImportAllPlaylists imports every .m3u file directly in dir (file-name
 // order, non-recursive) as a new playlist named after the file base name.
-func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer) int {
+func runImportAllPlaylists(st *store.Store, dir string, dryRun bool, stdout, stderr io.Writer) int {
 	info, err := os.Stat(dir)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: import playlists: %v\n", err)
@@ -621,6 +621,16 @@ func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 			_, _ = fmt.Fprintf(stderr, "music-tui: read m3u %s: %v\n", e.Name(), err)
 			return 1
 		}
+		if dryRun {
+			count, err := countM3ULibraryTracks(st, paths)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: import playlist %s: %v\n", e.Name(), err)
+				return 1
+			}
+			playlists++
+			tracks += count
+			continue
+		}
 		_, count, err := st.ImportPlaylist(library.M3UImportName(path), paths)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: import playlist %s: %v\n", e.Name(), err)
@@ -629,8 +639,36 @@ func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 		playlists++
 		tracks += count
 	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would import %d playlists (%d tracks)\n", playlists, tracks)
+		return 0
+	}
 	_, _ = fmt.Fprintf(stdout, "Imported %d playlists (%d tracks)\n", playlists, tracks)
 	return 0
+}
+
+// countM3ULibraryTracks counts the distinct library tracks whose paths appear
+// in paths (the same matching ImportPlaylist uses), without writing anything.
+func countM3ULibraryTracks(st *store.Store, paths []string) (int, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return 0, err
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[tracks[i].Path] = tracks[i].ID
+	}
+	seen := make(map[string]bool)
+	count := 0
+	for _, p := range paths {
+		id, ok := byPath[p]
+		if !ok || seen[id] {
+			continue
+		}
+		seen[id] = true
+		count++
+	}
+	return count, nil
 }
 
 // runExportBackup writes a consistent snapshot of st to path.
@@ -640,7 +678,7 @@ func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 // against the library first (any unknown path aborts without creating the
 // playlist) and the matching tracks are appended in parameter order, each
 // track at most once; the summary then reports the track count.
-func runCreatePlaylist(st *store.Store, name string, paths []string, stdout, stderr io.Writer) int {
+func runCreatePlaylist(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	if strings.EqualFold(strings.TrimSpace(name), store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot create the reserved name %s\n", store.FavoritesPlaylistID)
 		return 1
@@ -652,6 +690,28 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, stdout, std
 		if !ok {
 			return 1
 		}
+	}
+	if dryRun {
+		unique, err := st.UniquePlaylistName(strings.TrimSpace(name))
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: create playlist: %v\n", err)
+			return 1
+		}
+		if len(paths) > 0 {
+			seen := make(map[string]struct{}, len(ids))
+			added := 0
+			for _, id := range ids {
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				seen[id] = struct{}{}
+				added++
+			}
+			_, _ = fmt.Fprintf(stdout, "Would create playlist %s (%d tracks)\n", unique, added)
+			return 0
+		}
+		_, _ = fmt.Fprintf(stdout, "Would create playlist %s\n", unique)
+		return 0
 	}
 	pl, err := st.CreateUniquePlaylist(name)
 	if err != nil {
@@ -737,7 +797,7 @@ func runListPlaylistsJSON(st *store.Store, stdout, stderr io.Writer) int {
 // runImportPlaylist parses the M3U file at path and creates a new playlist
 // (named name, or derived from the file name when empty), printing a
 // one-line summary.  It returns the process exit code.
-func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Writer) int {
+func runImportPlaylist(st *store.Store, path, name string, dryRun bool, stdout, stderr io.Writer) int {
 	paths, err := library.ParseM3U(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
@@ -745,6 +805,20 @@ func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Wri
 	}
 	if strings.TrimSpace(name) == "" {
 		name = library.M3UImportName(path)
+	}
+	if dryRun {
+		unique, err := st.NewPlaylistNameAvoidingFavorites(strings.TrimSpace(name))
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: import playlist: %v\n", err)
+			return 1
+		}
+		count, err := countM3ULibraryTracks(st, paths)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: import playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would import %d tracks into %s\n", count, unique)
+		return 0
 	}
 	pl, count, err := st.ImportPlaylist(name, paths)
 	if err != nil {

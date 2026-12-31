@@ -296,13 +296,40 @@ func runSortQueue(st *store.Store, field string, dryRun bool, stdout, stderr io.
 // runSaveQueuePlaylist saves the persisted play queue as a new playlist in
 // queue order; missing tracks are skipped and name collisions get a numeric
 // suffix. The queue itself is not modified.
-func runSaveQueuePlaylist(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runSaveQueuePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)
 		return 1
 	}
 	ids := parseQueueIDs(raw)
+	if dryRun {
+		unique, err := st.NewPlaylistNameAvoidingFavorites(strings.TrimSpace(name))
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)
+			return 1
+		}
+		tracks, err := st.AllTracks()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)
+			return 1
+		}
+		known := make(map[string]struct{}, len(tracks))
+		for i := range tracks {
+			known[tracks[i].ID] = struct{}{}
+		}
+		seen := make(map[string]bool, len(ids))
+		count := 0
+		for _, id := range ids {
+			if _, ok := known[id]; !ok || seen[id] {
+				continue
+			}
+			seen[id] = true
+			count++
+		}
+		_, _ = fmt.Fprintf(stdout, "Would save %d tracks to %s\n", count, unique)
+		return 0
+	}
 	pl, count, err := st.CreatePlaylistFromTrackIDs(name, ids)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: save queue playlist: %v\n", err)

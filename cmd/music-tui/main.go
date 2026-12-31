@@ -91,7 +91,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.importPlaylist != "" {
-		code := runImportPlaylist(st, cli.importPlaylist, cli.importName, os.Stdout, os.Stderr)
+		code := runImportPlaylist(st, cli.importPlaylist, cli.importName, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -336,7 +336,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.importAllPlaylists != "" {
-		code := runImportAllPlaylists(st, cli.importAllPlaylists, os.Stdout, os.Stderr)
+		code := runImportAllPlaylists(st, cli.importAllPlaylists, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -366,7 +366,7 @@ func main() {
 		os.Exit(code)
 	}
 	if len(cli.setSettings) > 0 {
-		code := runSetSettings(st, cli.setSettings, os.Stdout, os.Stderr)
+		code := runSetSettings(st, cli.setSettings, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -386,12 +386,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.saveQueuePlaylist != "" {
-		code := runSaveQueuePlaylist(st, cli.saveQueuePlaylist, os.Stdout, os.Stderr)
+		code := runSaveQueuePlaylist(st, cli.saveQueuePlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.createPlaylist != "" {
-		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, os.Stdout, os.Stderr)
+		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -451,7 +451,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.lyricsOffset != "" {
-		code := runLyricsOffset(st, cli.lyricsOffset, cli.offsetMs, os.Stdout, os.Stderr)
+		code := runLyricsOffset(st, cli.lyricsOffset, cli.offsetMs, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

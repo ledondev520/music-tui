@@ -280,6 +280,14 @@ func (s *Store) CopyNameFor(name, copyName string) (string, error) {
 	}
 }
 
+// NewPlaylistNameAvoidingFavorites returns the unique name a new playlist
+// created from track IDs or imported from M3U would receive: base when free
+// and not the reserved Favorites name, otherwise the first free
+// "base (2)", "base (3)"... so the built-in Favorites name stays exclusive.
+func (s *Store) NewPlaylistNameAvoidingFavorites(base string) (string, error) {
+	return s.uniquePlaylistNameAvoidingFavorites(base)
+}
+
 // UniquePlaylistName returns base unchanged when no playlist uses it, or the
 // first free "<base> (<n>)" (n starting at 2) without creating anything.
 func (s *Store) UniquePlaylistName(base string) (string, error) {

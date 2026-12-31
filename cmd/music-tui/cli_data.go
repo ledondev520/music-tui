@@ -118,12 +118,16 @@ func runGetSetting(st *store.Store, key string, stdout, stderr io.Writer) int {
 
 // runSetSettings writes every key=value pair (later pairs win) in one
 // transaction and prints how many distinct keys were written.
-func runSetSettings(st *store.Store, pairs []string, stdout, stderr io.Writer) int {
+func runSetSettings(st *store.Store, pairs []string, dryRun bool, stdout, stderr io.Writer) int {
 	merged := make(map[string]string, len(pairs))
 	for _, pair := range pairs {
 		eq := strings.IndexByte(pair, '=')
 		key := strings.TrimSpace(pair[:eq])
 		merged[key] = pair[eq+1:]
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would set %d settings\n", len(merged))
+		return 0
 	}
 	if err := st.SetSettings(merged); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: set settings: %v\n", err)

@@ -574,7 +574,7 @@ pkill xbindkeys; xbindkeys
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--absolute` 写绝对路径） |
 | `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` 的输出路径 |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
-| `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称） |
+| `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤） |
@@ -592,10 +592,10 @@ pkill xbindkeys; xbindkeys
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目 |
 | `--playlist-diff-json <源> --against-playlist <目标>` | 同 `--playlist-diff`，输出 JSON 对象（`source` / `target` / `mode` / `count` / `tracks`） |
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件） |
-| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单 |
+| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
-| `--create-playlist <名称> [--track <路径>…]` | 新建歌单（给出 `--track` 时按参数顺序预置曲目并输出 `Created playlist <名称> (<N> tracks)`） |
-| `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单 |
+| `--create-playlist <名称> [--track <路径>…]` | 新建歌单（给出 `--track` 时按参数顺序预置曲目并输出 `Created playlist <名称> (<N> tracks)`；支持 `--dry-run`） |
+| `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |
 
 **播放队列 / Play queue**
 
@@ -635,13 +635,13 @@ pkill xbindkeys; xbindkeys
 
 | 选项 | 说明 |
 |------|------|
-| `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒） |
+| `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒；支持 `--dry-run`） |
 | `--lyrics-export <路径>` / `--lyrics-export-json <路径>` | 导出曲目的本地歌词（同目录 `.lrc` / `Lyrics/` / `lyrics/` / `.srt` / 内嵌 USLT；同步歌词带 `[MM:SS.CC]` 前缀，末尾 `<N> lines` / JSON 对象），只读 |
 | `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
-| `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复） |
+| `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |
 | `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
 | `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库 |

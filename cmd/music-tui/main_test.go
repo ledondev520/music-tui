@@ -421,7 +421,7 @@ func TestRunImportPlaylistCreatesPlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if code := runImportPlaylist(st, m3u, "", &stdout, &stderr); code != 0 {
+	if code := runImportPlaylist(st, m3u, "", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("import code=%d stderr=%q", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "Imported 2 tracks into Mix") {
@@ -438,7 +438,7 @@ func TestRunImportPlaylistCreatesPlaylist(t *testing.T) {
 	// Custom name and suffix on conflict.
 	stdout.Reset()
 	stderr.Reset()
-	if code := runImportPlaylist(st, m3u, "Mix", &stdout, &stderr); code != 0 {
+	if code := runImportPlaylist(st, m3u, "Mix", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("second import code=%d stderr=%q", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "into Mix (2)") {
@@ -447,7 +447,7 @@ func TestRunImportPlaylistCreatesPlaylist(t *testing.T) {
 	// Missing file fails.
 	stdout.Reset()
 	stderr.Reset()
-	if code := runImportPlaylist(st, filepath.Join(dir, "nope.m3u"), "", &stdout, &stderr); code == 0 {
+	if code := runImportPlaylist(st, filepath.Join(dir, "nope.m3u"), "", false, &stdout, &stderr); code == 0 {
 		t.Fatal("missing m3u should fail")
 	}
 	if !strings.Contains(stderr.String(), "read m3u") {
@@ -2019,7 +2019,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runImportAllPlaylists(dst, dir, &out, &errOut); code != 0 {
+	if code := runImportAllPlaylists(dst, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("import code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Imported 2 playlists (1 tracks)\n" {
@@ -2043,7 +2043,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	}
 	// Re-importing into the same store creates suffixed copies.
 	out.Reset()
-	if code := runImportAllPlaylists(dst, dir, &out, &errOut); code != 0 {
+	if code := runImportAllPlaylists(dst, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("reimport code=%d stderr=%q", code, errOut.String())
 	}
 	pls, _ = dst.GetPlaylists()
@@ -2059,16 +2059,16 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	// Empty directory.
 	empty := t.TempDir()
 	out.Reset()
-	if code := runImportAllPlaylists(dst, empty, &out, &errOut); code != 0 || out.String() != "Imported 0 playlists (0 tracks)\n" {
+	if code := runImportAllPlaylists(dst, empty, false, &out, &errOut); code != 0 || out.String() != "Imported 0 playlists (0 tracks)\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	// Errors: missing dir, file path, bad m3u.
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, filepath.Join(dir, "nope"), &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "nope"), false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing dir code=%d", code)
 	}
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, filepath.Join(dir, "notes.txt"), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not a directory") {
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "notes.txt"), false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not a directory") {
 		t.Fatalf("file path code=%d stderr=%q", code, errOut.String())
 	}
 	bad := t.TempDir()
@@ -2076,7 +2076,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, bad, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "read m3u Broken.m3u") {
+	if code := runImportAllPlaylists(dst, bad, false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "read m3u Broken.m3u") {
 		t.Fatalf("bad m3u code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -2222,7 +2222,7 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runLyricsOffset(st, "/m/a.mp3", 1500, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Alpha to +1.5s\n" {
+	if code := runLyricsOffset(st, "/m/a.mp3", 1500, false, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Alpha to +1.5s\n" {
 		t.Fatalf("set code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "1500" {
@@ -2230,14 +2230,14 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 	}
 	// Negative offsets clamp to -30000.
 	out.Reset()
-	if code := runLyricsOffset(st, "/m/b.mp3", -90000, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Beta to -30.0s\n" {
+	if code := runLyricsOffset(st, "/m/b.mp3", -90000, false, &out, &errOut); code != 0 || out.String() != "Set lyrics offset for Beta to -30.0s\n" {
 		t.Fatalf("clamp code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "b"); raw != "-30000" {
 		t.Fatalf("clamped offset = %q, want -30000", raw)
 	}
 	// Overwrite an existing offset.
-	if code := runLyricsOffset(st, "/m/a.mp3", 0, &out, &errOut); code != 0 {
+	if code := runLyricsOffset(st, "/m/a.mp3", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("overwrite code=%d stderr=%q", code, errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "0" {
@@ -2245,7 +2245,7 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 	}
 	// Unknown path fails without writing.
 	errOut.Reset()
-	if code := runLyricsOffset(st, "/m/nope.mp3", 500, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runLyricsOffset(st, "/m/nope.mp3", 500, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing path code=%d stderr=%q", code, errOut.String())
 	}
 	// Clear removes every offset but keeps other settings.
@@ -2509,7 +2509,7 @@ func TestRunSettingCommands(t *testing.T) {
 		t.Fatalf("missing get code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runSetSettings(st, []string{"volume=0.8", "a=1", "a=2", "b=x=y", "empty="}, &out, &errOut); code != 0 || out.String() != "Set 4 settings\n" {
+	if code := runSetSettings(st, []string{"volume=0.8", "a=1", "a=2", "b=x=y", "empty="}, false, &out, &errOut); code != 0 || out.String() != "Set 4 settings\n" {
 		t.Fatalf("set code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	for key, want := range map[string]string{"volume": "0.8", "a": "2", "b": "x=y", "empty": ""} {
@@ -2520,7 +2520,7 @@ func TestRunSettingCommands(t *testing.T) {
 	}
 	// Existing settings are preserved by later writes.
 	out.Reset()
-	if code := runSetSettings(st, []string{"c=3"}, &out, &errOut); code != 0 || out.String() != "Set 1 settings\n" {
+	if code := runSetSettings(st, []string{"c=3"}, false, &out, &errOut); code != 0 || out.String() != "Set 1 settings\n" {
 		t.Fatalf("single set code=%d out=%q", code, out.String())
 	}
 	if raw, _ := st.GetSetting("volume"); raw != "0.8" {
@@ -2559,7 +2559,7 @@ func TestRunSaveQueuePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runSaveQueuePlaylist(st, "Saved Queue", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue\n" {
+	if code := runSaveQueuePlaylist(st, "Saved Queue", false, &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue\n" {
 		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	pl, err := st.GetPlaylistByName("Saved Queue")
@@ -2576,13 +2576,13 @@ func TestRunSaveQueuePlaylist(t *testing.T) {
 	}
 	// Name collision gets a numeric suffix.
 	out.Reset()
-	if code := runSaveQueuePlaylist(st, "Saved Queue", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue (2)\n" {
+	if code := runSaveQueuePlaylist(st, "Saved Queue", false, &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved Queue (2)\n" {
 		t.Fatalf("second code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Empty queue still creates an empty playlist.
 	st2, _ := seedPlaylistCLIStore(t)
 	out.Reset()
-	if code := runSaveQueuePlaylist(st2, "Empty", &out, &errOut); code != 0 || out.String() != "Saved 0 tracks to Empty\n" {
+	if code := runSaveQueuePlaylist(st2, "Empty", false, &out, &errOut); code != 0 || out.String() != "Saved 0 tracks to Empty\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	pl2, err := st2.GetPlaylistByName("Empty")
@@ -2622,7 +2622,7 @@ func TestParseArgsCreatePlaylist(t *testing.T) {
 func TestRunCreatePlaylist(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runCreatePlaylist(st, "Fresh", nil, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh\n" {
+	if code := runCreatePlaylist(st, "Fresh", nil, false, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh\n" {
 		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	pl, err := st.GetPlaylistByName("Fresh")
@@ -2634,7 +2634,7 @@ func TestRunCreatePlaylist(t *testing.T) {
 	}
 	// Same name again gets a numeric suffix.
 	out.Reset()
-	if code := runCreatePlaylist(st, "Fresh", nil, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh (2)\n" {
+	if code := runCreatePlaylist(st, "Fresh", nil, false, &out, &errOut); code != 0 || out.String() != "Created playlist Fresh (2)\n" {
 		t.Fatalf("second code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if _, err := st.GetPlaylistByName("Fresh (2)"); err != nil {
@@ -2642,7 +2642,7 @@ func TestRunCreatePlaylist(t *testing.T) {
 	}
 	// Reserved name is refused.
 	errOut.Reset()
-	if code := runCreatePlaylist(st, "Favorites", nil, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCreatePlaylist(st, "Favorites", nil, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("reserved code=%d stderr=%q", code, errOut.String())
 	}
 }
