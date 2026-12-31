@@ -399,7 +399,7 @@ var keyBindings = []Binding{
 	b(actionSearch, []string{"/"}, "/", "/", "hint_search", "action_search", groupObject, 54,
 		allScopes(scopeLocalTracks, scopeGroup, scopePlaylistTracks, scopePlaylistList, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionAddToPlaylist, []string{"a"}, "a", "a", "action_add_to_playlist", "action_add_to_playlist", groupObject, 53,
-		allScopes(scopeLocalTracks)),
+		allScopes(scopeLocalTracks, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
 		allScopes(scopeLocalTracks, scopePlaylistTracks, scopeGroup)),
 	b(actionLike, []string{"L"}, "L", "L", "hint_like_toggle", "action_like", groupObject, 51,

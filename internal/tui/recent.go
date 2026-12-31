@@ -417,6 +417,16 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		a.enqueueTrackFeedback(t, action == actionQueueInsert)
+	case actionAddToPlaylist:
+		idx := a.recentIndexOf(a.recentCursor)
+		if idx < 0 {
+			return nil
+		}
+		t := a.recentTracks[idx]
+		if a.findTrackByID(t.ID) == nil {
+			return nil
+		}
+		return a.openAddToPlaylistOverlay([]string{t.ID})
 	case actionReplayRemove:
 		idx := a.recentIndexOf(a.recentCursor)
 		if idx < 0 {

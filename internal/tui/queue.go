@@ -317,6 +317,14 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			}
 			a.keepQueueCursorVisible()
 		}
+	case actionAddToPlaylist:
+		id := a.queueIDAt(a.cursor)
+		if id == "" || a.findTrackByID(id) == nil {
+			a.statusMsg = T("queue_missing_track")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return nil
+		}
+		return a.openAddToPlaylistOverlay([]string{id})
 	case actionQueueRemove:
 		a.clampQueueCursor()
 		if idx := a.queueIndexOf(a.cursor); idx >= 0 {

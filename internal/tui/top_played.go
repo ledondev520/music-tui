@@ -318,6 +318,16 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		a.enqueueTrackFeedback(t, action == actionQueueInsert)
+	case actionAddToPlaylist:
+		idx := a.topPlayedIndexOf(a.tpCursor)
+		if idx < 0 {
+			return nil
+		}
+		t := a.tpEntries[idx].Track
+		if a.findTrackByID(t.ID) == nil {
+			return nil
+		}
+		return a.openAddToPlaylistOverlay([]string{t.ID})
 	case actionTopPlayedClear:
 		if len(a.tpEntries) == 0 {
 			return nil
