@@ -308,6 +308,15 @@ func (a *App) renderHelpOverlay() string {
 
 // ── Info overlay ──────────────────────────────────────────────────────────────
 
+// formatInfoTimestamp renders t in the local timezone as "YYYY-MM-DD HH:MM";
+// the zero time renders as "" (the info overlay omits the row).
+func formatInfoTimestamp(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Local().Format("2006-01-02 15:04")
+}
+
 func (a *App) renderInfoOverlay() string {
 	t := a.infoTarget()
 
@@ -402,7 +411,11 @@ func (a *App) renderInfoOverlay() string {
 	if t != nil && a.infoStatsTrackID == t.ID && a.infoStats.PlayCount > 0 {
 		statRows = append(statRows, row(T("label_play_count"), strconv.Itoa(a.infoStats.PlayCount)))
 		if !a.infoStats.LastPlayedAt.IsZero() {
-			statRows = append(statRows, row(T("label_last_played"), formatRelativePlayedAt(a.infoStats.LastPlayedAt, time.Now(), ActiveLang())))
+			rel := formatRelativePlayedAt(a.infoStats.LastPlayedAt, time.Now(), ActiveLang())
+			if abs := formatInfoTimestamp(a.infoStats.LastPlayedAt); abs != "" {
+				rel += " (" + abs + ")"
+			}
+			statRows = append(statRows, row(T("label_last_played"), rel))
 		}
 	}
 
@@ -415,6 +428,7 @@ func (a *App) renderInfoOverlay() string {
 			row(T("label_album_artist"), library.SanitizeDisplayText(t.AlbumArtist)),
 			row(T("label_album"), library.SanitizeDisplayText(t.Album)),
 			row(T("label_year"), library.SanitizeDisplayText(t.Year)),
+			row(T("label_added"), formatInfoTimestamp(t.AddedAt)),
 			row(T("label_track"), library.SanitizeDisplayText(t.TrackNumber)),
 			row(T("label_genre"), library.SanitizeDisplayText(t.Genre)),
 			row(T("label_comment"), library.SanitizeDisplayText(t.Comment)),
