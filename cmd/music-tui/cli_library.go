@@ -46,9 +46,6 @@ type searchJSONTrack struct {
 
 // runSearchJSON prints the tracks matching query (same semantics and order as
 // --search) as a JSON array; no match prints [].
-
-// runSearchJSON prints the tracks matching query (same semantics and order as
-// --search) as a JSON array; no match prints [].
 func runSearchJSON(st *store.Store, query string, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
@@ -81,11 +78,6 @@ func runSearchJSON(st *store.Store, query string, stdout, stderr io.Writer) int 
 // resolved to absolute paths with filepath.Abs.  A path that cannot be
 // resolved is kept unchanged.  The input slice and the stored tracks are not
 // modified.
-
-// absoluteTrackPaths returns a copy of tracks whose non-empty paths are
-// resolved to absolute paths with filepath.Abs.  A path that cannot be
-// resolved is kept unchanged.  The input slice and the stored tracks are not
-// modified.
 func absoluteTrackPaths(tracks []library.Track) []library.Track {
 	out := make([]library.Track, len(tracks))
 	copy(out, tracks)
@@ -103,9 +95,6 @@ func absoluteTrackPaths(tracks []library.Track) []library.Track {
 
 // filterTracksByQuery keeps the tracks matching the shared search query
 // semantics in their original order.  A blank query keeps every track.
-
-// filterTracksByQuery keeps the tracks matching the shared search query
-// semantics in their original order.  A blank query keeps every track.
 func filterTracksByQuery(tracks []library.Track, query string) []library.Track {
 	tokens := library.TokenizeSearch(query)
 	if len(tokens) == 0 {
@@ -120,9 +109,6 @@ func filterTracksByQuery(tracks []library.Track, query string) []library.Track {
 	}
 	return out
 }
-
-// trackExporter holds the display labels used in export error messages and
-// the shared export options.
 
 // trackExporter holds the display labels used in export error messages and
 // the shared export options.
@@ -187,9 +173,6 @@ func runListTracksJSON(st *store.Store, stdout, stderr io.Writer) int {
 
 // runSearchExport writes the tracks matching query as an extended M3U file
 // at path and prints a one-line summary.
-
-// runSearchExport writes the tracks matching query as an extended M3U file
-// at path and prints a one-line summary.
 func runSearchExport(st *store.Store, query, path string, absolute bool, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
@@ -203,12 +186,6 @@ func runSearchExport(st *store.Store, query, path string, absolute bool, stdout,
 	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(matched), path)
 	return 0
 }
-
-// runSearchTracks matches the library against a TUI search query.  In print
-// mode it writes one "artist<TAB>title<TAB>path" line per matching track in
-// library order followed by "Matched N tracks"; with queue set it appends
-// the matching track IDs to the persisted play queue (skipping IDs already
-// queued) and prints "Queued N tracks".
 
 // runSearchTracks matches the library against a TUI search query.  In print
 // mode it writes one "artist<TAB>title<TAB>path" line per matching track in
@@ -398,11 +375,6 @@ func runTrackInfoJSON(st *store.Store, path string, stdout, stderr io.Writer) in
 // summary.  A missing or non-directory root fails without touching the
 // database.  Non-fatal parse errors are reported as warnings and the sync
 // still exits 0.
-
-// runSync performs an incremental library sync of dir and prints a one-line
-// summary.  A missing or non-directory root fails without touching the
-// database.  Non-fatal parse errors are reported as warnings and the sync
-// still exits 0.
 func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
 	added, updated, removed, syncErr, ok := syncLibraryCore(st, dir, stderr)
 	if !ok {
@@ -419,10 +391,6 @@ func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, removed)
 	return 0
 }
-
-// syncLibraryCore validates dir and runs one incremental sync.  ok is false
-// when the directory is invalid or the sync could not run (already reported
-// on stderr); syncErr is the first non-fatal scan error, if any.
 
 // syncLibraryCore validates dir and runs one incremental sync.  ok is false
 // when the directory is invalid or the sync could not run (already reported
@@ -449,9 +417,6 @@ type syncJSONResult struct {
 	Deleted int     `json:"deleted"`
 	Error   *string `json:"error"`
 }
-
-// runSyncJSON runs the same incremental sync as --sync and prints the counts
-// as a single JSON object.  Fatal directory errors exit 1 with no JSON.
 
 // runSyncJSON runs the same incremental sync as --sync and prints the counts
 // as a single JSON object.  Fatal directory errors exit 1 with no JSON.

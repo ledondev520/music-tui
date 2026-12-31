@@ -78,10 +78,6 @@ func runShufflePlaylist(st *store.Store, name string, dryRun bool, stdout, stder
 // runDedupePlaylist removes duplicate songs from the named playlist using the
 // lowercase artist/album/title identity of the lossless-first filter, keeping
 // the highest-quality copy of each song (first occurrence on ties).
-
-// runDedupePlaylist removes duplicate songs from the named playlist using the
-// lowercase artist/album/title identity of the lossless-first filter, keeping
-// the highest-quality copy of each song (first occurrence on ties).
 func runDedupePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
@@ -145,11 +141,6 @@ func runDedupePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr
 // playlist using the shared identity (lower-case artist, album, title, keeping
 // the highest-quality copy and the first occurrence on ties).  It returns the
 // kept IDs in their original relative order and the number of removed tracks.
-
-// dedupePlaylistTracks computes the deduplicated track-ID order for one
-// playlist using the shared identity (lower-case artist, album, title, keeping
-// the highest-quality copy and the first occurrence on ties).  It returns the
-// kept IDs in their original relative order and the number of removed tracks.
 func dedupePlaylistTracks(tracks []library.Track) (ids []string, removed int) {
 	type dedupeSlot struct {
 		pos     int
@@ -180,10 +171,6 @@ func dedupePlaylistTracks(tracks []library.Track) (ids []string, removed int) {
 	}
 	return ids, len(tracks) - len(ids)
 }
-
-// runDedupeAllPlaylists removes duplicate songs from every playlist (Favorites
-// first, in list order), printing one summary line per playlist followed by a
-// grand total.
 
 // runDedupeAllPlaylists removes duplicate songs from every playlist (Favorites
 // first, in list order), printing one summary line per playlist followed by a
@@ -290,10 +277,6 @@ type playlistDiffResult struct {
 // computePlaylistDiff loads both playlists, validates them and returns the
 // tracks selected by the comparison mode.  Errors are reported on stderr and
 // ok is false.
-
-// computePlaylistDiff loads both playlists, validates them and returns the
-// tracks selected by the comparison mode.  Errors are reported on stderr and
-// ok is false.
 func computePlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stderr io.Writer) (playlistDiffResult, bool) {
 	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
 	if !ok {
@@ -353,12 +336,6 @@ func computePlaylistDiff(st *store.Store, srcName, targetName string, common, on
 // common set it prints the common tracks and "<N> common tracks"; with
 // onlyInTarget set it prints the tracks only in the target playlist (in target
 // order) and "<N> tracks in <target> only".
-
-// runPlaylistDiff compares two playlists by library track ID.  By default it
-// prints the source-only tracks followed by "<N> tracks in <src> only"; with
-// common set it prints the common tracks and "<N> common tracks"; with
-// onlyInTarget set it prints the tracks only in the target playlist (in target
-// order) and "<N> tracks in <target> only".
 func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
 	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
 	if !ok {
@@ -392,9 +369,6 @@ type playlistDiffJSONResult struct {
 
 // runPlaylistDiffJSON prints the same comparison as --playlist-diff as a
 // single JSON object.  An empty selection prints "tracks": [].
-
-// runPlaylistDiffJSON prints the same comparison as --playlist-diff as a
-// single JSON object.  An empty selection prints "tracks": [].
 func runPlaylistDiffJSON(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
 	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
 	if !ok {
@@ -421,9 +395,6 @@ func runPlaylistDiffJSON(st *store.Store, srcName, targetName string, common, on
 
 // playlistTrackJSONFrom converts a track to the shared playlist track JSON
 // shape used by --playlist-tracks-json and --playlist-diff-json.
-
-// playlistTrackJSONFrom converts a track to the shared playlist track JSON
-// shape used by --playlist-tracks-json and --playlist-diff-json.
 func playlistTrackJSONFrom(tr *library.Track) playlistTrackJSON {
 	return playlistTrackJSON{
 		ID:       tr.ID,
@@ -434,11 +405,6 @@ func playlistTrackJSONFrom(tr *library.Track) playlistTrackJSON {
 		Format:   jsonTrackFormat(tr),
 	}
 }
-
-// runMergePlaylist appends the source playlist's tracks (still in the
-// library, in source order) to the destination playlist, skipping tracks
-// already there. When the destination does not exist it is created under
-// that name (unique suffix on collision) with all source tracks.
 
 // runMergePlaylist appends the source playlist's tracks (still in the
 // library, in source order) to the destination playlist, skipping tracks
@@ -534,9 +500,6 @@ func runMergePlaylist(st *store.Store, srcName, dstName string, dryRun bool, std
 
 // appendMissingPlaylistTracks appends tracks not yet in playlistID to its end
 // and returns how many were added, or -1 on a database error.
-
-// appendMissingPlaylistTracks appends tracks not yet in playlistID to its end
-// and returns how many were added, or -1 on a database error.
 func appendMissingPlaylistTracks(st *store.Store, playlistID string, tracks []library.Track) int {
 	added := 0
 	for i := range tracks {
@@ -560,10 +523,6 @@ func appendMissingPlaylistTracks(st *store.Store, playlistID string, tracks []li
 // countMissingPlaylistTracks returns how many of tracks are not yet in
 // playlistID, or -1 on a database error.  It performs the same lookups as
 // appendMissingPlaylistTracks without writing anything (used by --dry-run).
-
-// countMissingPlaylistTracks returns how many of tracks are not yet in
-// playlistID, or -1 on a database error.  It performs the same lookups as
-// appendMissingPlaylistTracks without writing anything (used by --dry-run).
 func countMissingPlaylistTracks(st *store.Store, playlistID string, tracks []library.Track) int {
 	added := 0
 	for i := range tracks {
@@ -580,9 +539,6 @@ func countMissingPlaylistTracks(st *store.Store, playlistID string, tracks []lib
 
 // uniqueCLIExportPath returns path unchanged when free, otherwise path with
 // "-2", "-3", ... inserted before the extension (mirrors the TUI batch export).
-
-// uniqueCLIExportPath returns path unchanged when free, otherwise path with
-// "-2", "-3", ... inserted before the extension (mirrors the TUI batch export).
 func uniqueCLIExportPath(path string) string {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return path
@@ -596,9 +552,6 @@ func uniqueCLIExportPath(path string) string {
 		}
 	}
 }
-
-// runExportAllPlaylists writes every playlist as its own M3U file under dir
-// (default: <data dir>/exports), never overwriting existing files.
 
 // runExportAllPlaylists writes every playlist as its own M3U file under dir
 // (default: <data dir>/exports), never overwriting existing files.
@@ -639,9 +592,6 @@ func runExportAllPlaylists(st *store.Store, dir string, absolute bool, stdout, s
 	_, _ = fmt.Fprintf(stdout, "Exported %d playlists to %s\n", count, dir)
 	return 0
 }
-
-// runImportAllPlaylists imports every .m3u file directly in dir (file-name
-// order, non-recursive) as a new playlist named after the file base name.
 
 // runImportAllPlaylists imports every .m3u file directly in dir (file-name
 // order, non-recursive) as a new playlist named after the file base name.
@@ -787,10 +737,6 @@ func runListPlaylistsJSON(st *store.Store, stdout, stderr io.Writer) int {
 // runImportPlaylist parses the M3U file at path and creates a new playlist
 // (named name, or derived from the file name when empty), printing a
 // one-line summary.  It returns the process exit code.
-
-// runImportPlaylist parses the M3U file at path and creates a new playlist
-// (named name, or derived from the file name when empty), printing a
-// one-line summary.  It returns the process exit code.
 func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Writer) int {
 	paths, err := library.ParseM3U(path)
 	if err != nil {
@@ -808,11 +754,6 @@ func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Wri
 	_, _ = fmt.Fprintf(stdout, "Imported %d tracks into %s\n", count, pl.Name)
 	return 0
 }
-
-// runPlaylistSearchMutation adds (add=true) or removes tracks matching query
-// in library default order to/from the named playlist, printing the change
-// count.  Already-present tracks are skipped when adding and absent tracks are
-// skipped when removing.
 
 // runPlaylistSearchMutation adds (add=true) or removes tracks matching query
 // in library default order to/from the named playlist, printing the change
@@ -893,14 +834,6 @@ func runPlaylistSearchMutation(st *store.Store, name, query string, add, dryRun 
 // modes.  The literal name "favorites" (case-insensitive) maps to the built-in
 // favorites playlist.  Returns ok=false (already reported on stderr) when no
 // playlist matches.
-
-// runExportPlaylist writes the named playlist to a M3U file and prints a
-// one-line summary.  It returns the process exit code.  The lookup accepts
-// the built-in Favorites name ("favorites") in addition to stored names.
-// lookupPlaylistForCLI resolves a playlist by name for the one-shot CLI
-// modes.  The literal name "favorites" (case-insensitive) maps to the built-in
-// favorites playlist.  Returns ok=false (already reported on stderr) when no
-// playlist matches.
 func lookupPlaylistForCLI(st *store.Store, name string, stderr io.Writer) (store.Playlist, bool) {
 	if strings.EqualFold(name, store.FavoritesPlaylistID) {
 		return store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}, true
@@ -912,10 +845,6 @@ func lookupPlaylistForCLI(st *store.Store, name string, stderr io.Writer) (store
 	}
 	return pl, true
 }
-
-// runRenamePlaylist renames a user playlist and prints a one-line summary.
-// The built-in favorites playlist and the reserved name "favorites" as the
-// new name are rejected.
 
 // runRenamePlaylist renames a user playlist and prints a one-line summary.
 // The built-in favorites playlist and the reserved name "favorites" as the
@@ -1085,11 +1014,6 @@ func runDeletePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr
 // order using the same path rules as --queue.  Any invalid, unsupported or
 // unknown path aborts the whole command (reported on stderr) before anything
 // is written.
-
-// resolveCLITrackIDs maps the --track paths to library track IDs in parameter
-// order using the same path rules as --queue.  Any invalid, unsupported or
-// unknown path aborts the whole command (reported on stderr) before anything
-// is written.
 func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]string, bool) {
 	tracks, err := st.AllTracks()
 	if err != nil {
@@ -1116,9 +1040,6 @@ func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]st
 	}
 	return ids, true
 }
-
-// runPlaylistTracks prints the tracks of the named playlist one
-// "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
 
 // runPlaylistTracks prints the tracks of the named playlist one
 // "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
@@ -1158,9 +1079,6 @@ type playlistTrackJSON struct {
 
 // runPlaylistTracksJSON prints the named playlist's tracks as a JSON array in
 // playlist order.  An empty playlist prints [].
-
-// runPlaylistTracksJSON prints the named playlist's tracks as a JSON array in
-// playlist order.  An empty playlist prints [].
 func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
@@ -1183,9 +1101,6 @@ func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Write
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
-
-// runPlaylistAddTracks appends the tracks matching paths to the named
-// playlist in parameter order, skipping tracks already in the playlist.
 
 // runPlaylistAddTracks appends the tracks matching paths to the named
 // playlist in parameter order, skipping tracks already in the playlist.
@@ -1242,9 +1157,6 @@ func runPlaylistAddTracks(st *store.Store, name string, paths []string, dryRun b
 	_, _ = fmt.Fprintf(stdout, "Added %d tracks to %s\n", added, pl.Name)
 	return 0
 }
-
-// runPlaylistRemoveTracks removes the tracks matching paths from the named
-// playlist, skipping tracks that are not in it.
 
 // runPlaylistRemoveTracks removes the tracks matching paths from the named
 // playlist, skipping tracks that are not in it.

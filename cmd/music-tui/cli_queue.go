@@ -86,9 +86,6 @@ func runQueueTracks(st *store.Store, paths []string, dryRun bool, stdout, stderr
 
 // appendQueueIDs appends ids to the persisted play queue in order, skipping
 // IDs already queued, and returns how many were added.
-
-// appendQueueIDs appends ids to the persisted play queue in order, skipping
-// IDs already queued, and returns how many were added.
 func appendQueueIDs(st *store.Store, ids []string) (int, error) {
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
 	existing := parseQueueIDs(raw)
@@ -219,10 +216,6 @@ func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stder
 // runImportQueue appends the library tracks listed in the M3U file at path to
 // the persisted play queue, in file order.  Paths that do not match a library
 // track are skipped silently.
-
-// runImportQueue appends the library tracks listed in the M3U file at path to
-// the persisted play queue, in file order.  Paths that do not match a library
-// track are skipped silently.
 func runImportQueue(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
 	paths, err := library.ParseM3U(path)
 	if err != nil {
@@ -321,9 +314,6 @@ func runSaveQueuePlaylist(st *store.Store, name string, stdout, stderr io.Writer
 
 // runClearQueue clears the persisted play queue and prints how many entries
 // were removed.  History, stats and playlists are untouched.
-
-// runClearQueue clears the persisted play queue and prints how many entries
-// were removed.  History, stats and playlists are untouched.
 func runClearQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
@@ -345,9 +335,6 @@ func runClearQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 
 // saveQueueIDs persists ids as the JSON queue_ids setting, storing an empty
 // array rather than null when ids is empty.
-
-// saveQueueIDs persists ids as the JSON queue_ids setting, storing an empty
-// array rather than null when ids is empty.
 func saveQueueIDs(st *store.Store, ids []string) error {
 	if ids == nil {
 		ids = []string{}
@@ -358,11 +345,6 @@ func saveQueueIDs(st *store.Store, ids []string) error {
 	}
 	return st.SetSetting(store.KeyQueueIDs, string(encoded))
 }
-
-// runQueueRemove drops every queued entry whose track path matches one of
-// paths (cleaned comparison against the library).  Paths that match no library
-// track or are not queued are skipped silently.  The printed count is the
-// number of queue entries removed.
 
 // runQueueRemove drops every queued entry whose track path matches one of
 // paths (cleaned comparison against the library).  Paths that match no library
@@ -449,9 +431,6 @@ func runDedupeQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int 
 
 // runQueuePrune removes queued IDs that no longer exist in the library while
 // keeping the remaining entries in order.
-
-// runQueuePrune removes queued IDs that no longer exist in the library while
-// keeping the remaining entries in order.
 func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
@@ -480,10 +459,6 @@ func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks from the queue\n", removed)
 	return 0
 }
-
-// runQueueMove moves the first queued entry matching path to the zero-based
-// target index (clamped to the queue bounds) and persists the new order.  It
-// prints a one-line summary with the track title and 1-based position.
 
 // runQueueMove moves the first queued entry matching path to the zero-based
 // target index (clamped to the queue bounds) and persists the new order.  It
@@ -563,9 +538,6 @@ func runQueueMove(st *store.Store, path string, toIndex int, dryRun bool, stdout
 
 // runQueueReverse reverses the persisted queue order and prints how many
 // entries it contains.
-
-// runQueueReverse reverses the persisted queue order and prints how many
-// entries it contains.
 func runQueueReverse(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
@@ -594,10 +566,6 @@ func runQueueReverse(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // shuffleIDsWithRand shuffles ids in place with Fisher-Yates using intn as
 // the random source (nil falls back to math/rand.Intn), matching the TUI
 // queue.shuffle semantics.  Slices of length < 2 are untouched.
-
-// shuffleIDsWithRand shuffles ids in place with Fisher-Yates using intn as
-// the random source (nil falls back to math/rand.Intn), matching the TUI
-// queue.shuffle semantics.  Slices of length < 2 are untouched.
 func shuffleIDsWithRand(ids []string, intn func(int) int) {
 	if len(ids) < 2 {
 		return
@@ -613,10 +581,6 @@ func shuffleIDsWithRand(ids []string, intn func(int) int) {
 		ids[i], ids[j] = ids[j], ids[i]
 	}
 }
-
-// runShuffleQueue randomly reorders every persisted queue entry (dangling IDs
-// included) using the same Fisher-Yates semantics as the TUI queue.shuffle.
-// With dryRun it only prints how many entries would be shuffled.
 
 // runShuffleQueue randomly reorders every persisted queue entry (dangling IDs
 // included) using the same Fisher-Yates semantics as the TUI queue.shuffle.
@@ -763,10 +727,6 @@ func runExportQueue(st *store.Store, path string, absolute bool, stdout, stderr 
 // queueTrackEntries returns the persisted queue IDs in order together with a
 // by-ID map of library tracks.  IDs missing from the library stay in the
 // returned slice but have no map entry.
-
-// queueTrackEntries returns the persisted queue IDs in order together with a
-// by-ID map of library tracks.  IDs missing from the library stay in the
-// returned slice but have no map entry.
 func queueTrackEntries(st *store.Store) ([]string, map[string]library.Track, error) {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
@@ -783,9 +743,6 @@ func queueTrackEntries(st *store.Store) ([]string, map[string]library.Track, err
 	}
 	return ids, byID, nil
 }
-
-// runQueueTracksList prints the persisted queue's library-present tracks in
-// queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
 
 // runQueueTracksList prints the persisted queue's library-present tracks in
 // queue order as "artist<TAB>title<TAB>path" lines followed by "<N> tracks".
@@ -824,9 +781,6 @@ type queueJSONMissing struct {
 	ID      string `json:"id"`
 	Missing bool   `json:"missing"`
 }
-
-// runQueueJSON prints the persisted queue as a JSON array in queue order.
-// Dangling IDs are kept with only id and missing=true.
 
 // runQueueJSON prints the persisted queue as a JSON array in queue order.
 // Dangling IDs are kept with only id and missing=true.

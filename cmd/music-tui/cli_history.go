@@ -81,9 +81,6 @@ func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stde
 
 // runClearStats removes cumulative play statistics and prints how many
 // tracks had recorded plays.  Play history is untouched.
-
-// runClearStats removes cumulative play statistics and prints how many
-// tracks had recorded plays.  Play history is untouched.
 func runClearStats(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
@@ -113,9 +110,6 @@ func validHistorySortField(f string) bool {
 	}
 	return false
 }
-
-// compareHistoryTracks compares two tracks by the shared recent / top-played
-// overlay sort field, matching the TUI comparators in internal/tui.
 
 // compareHistoryTracks compares two tracks by the shared recent / top-played
 // overlay sort field, matching the TUI comparators in internal/tui.
@@ -161,9 +155,6 @@ func compareHistoryTracks(field string, a, b library.Track) int {
 
 // sortHistoryEntries stably sorts entries by field in place; an empty field
 // leaves the default order untouched.
-
-// sortHistoryEntries stably sorts entries by field in place; an empty field
-// leaves the default order untouched.
 func sortHistoryEntries(entries []store.RecentEntry, field string) {
 	if strings.TrimSpace(field) == "" {
 		return
@@ -182,10 +173,6 @@ func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
 		return compareHistoryTracks(field, entries[i].Track, entries[j].Track) < 0
 	})
 }
-
-// runHistory prints the recently-played history newest first (or exports it
-// as M3U with --export-out).  A non-empty sortField re-orders entries by
-// that shared field first.
 
 // runHistory prints the recently-played history newest first (or exports it
 // as M3U with --export-out).  A non-empty sortField re-orders entries by
@@ -223,9 +210,6 @@ func runHistory(st *store.Store, outPath, sortField string, limit int, absolute 
 	_, _ = fmt.Fprintf(stdout, "%d history entries\n", len(entries))
 	return 0
 }
-
-// runTopPlayed prints the most-played tracks ordered by play count (or
-// exports them as M3U with --export-out).
 
 // runTopPlayed prints the most-played tracks ordered by play count (or
 // exports them as M3U with --export-out).
@@ -321,9 +305,6 @@ func runHistoryJSON(st *store.Store, sortField string, limit int, stdout, stderr
 
 // runTopPlayedJSON prints the most-played tracks as a JSON array in the same
 // play-count-descending order as --top-played.  No statistics prints [].
-
-// runTopPlayedJSON prints the most-played tracks as a JSON array in the same
-// play-count-descending order as --top-played.  No statistics prints [].
 func runTopPlayedJSON(st *store.Store, sortField string, limit int, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
@@ -371,9 +352,6 @@ func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
 
 // runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
 // line per history entry ordered oldest-first, followed by "<N> plays".
-
-// runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
-// line per history entry ordered oldest-first, followed by "<N> plays".
 func runScrobbleExport(st *store.Store, stdout, stderr io.Writer) int {
 	entries, err := scrobbleEntries(st)
 	if err != nil {
@@ -399,9 +377,6 @@ type scrobbleJSONEntry struct {
 	Album    string  `json:"album"`
 	PlayedAt *string `json:"played_at"`
 }
-
-// runScrobbleExportJSON prints the history entries as a JSON array ordered
-// oldest-first; empty history prints [].
 
 // runScrobbleExportJSON prints the history entries as a JSON array ordered
 // oldest-first; empty history prints [].
@@ -440,18 +415,12 @@ type sessionJSONTrack struct {
 
 // sessionSummary is the resolved playback session printed by --session and
 // --session-json.
-
-// sessionSummary is the resolved playback session printed by --session and
-// --session-json.
 type sessionSummary struct {
 	State      *tui.SessionState
 	Track      *library.Track
 	WasPlaying bool
 	QueueCount int
 }
-
-// resolveSession loads the saved session state and resolves the last track
-// against the current library (nil when absent or removed).
 
 // resolveSession loads the saved session state and resolves the last track
 // against the current library (nil when absent or removed).

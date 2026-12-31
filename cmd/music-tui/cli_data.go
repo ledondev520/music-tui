@@ -25,9 +25,6 @@ func runExportBackup(st *store.Store, path string, stdout, stderr io.Writer) int
 
 // runImportBackup validates backupPath and atomically replaces the database
 // file at dbPath with it, printing the restored track count.
-
-// runImportBackup validates backupPath and atomically replaces the database
-// file at dbPath with it, printing the restored track count.
 func runImportBackup(dbPath, backupPath string, stdout, stderr io.Writer) int {
 	tracks, err := store.CheckBackupFile(backupPath)
 	if err != nil {
@@ -52,9 +49,6 @@ type pathsInfo struct {
 	LyricsCacheDir string `json:"lyrics_cache_dir"`
 	MusicDir       string `json:"music_dir"`
 }
-
-// resolvePaths gathers the resolved data, database, cache and music
-// directories for --paths and --paths-json.
 
 // resolvePaths gathers the resolved data, database, cache and music
 // directories for --paths and --paths-json.
@@ -112,9 +106,6 @@ func runPathsJSON(st *store.Store, stdout, stderr io.Writer) int {
 
 // runGetSetting prints the raw value of a setting on its own line (an empty
 // line when the key is absent).
-
-// runGetSetting prints the raw value of a setting on its own line (an empty
-// line when the key is absent).
 func runGetSetting(st *store.Store, key string, stdout, stderr io.Writer) int {
 	val, err := st.GetSetting(key)
 	if err != nil {
@@ -124,9 +115,6 @@ func runGetSetting(st *store.Store, key string, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "%s\n", val)
 	return 0
 }
-
-// runSetSettings writes every key=value pair (later pairs win) in one
-// transaction and prints how many distinct keys were written.
 
 // runSetSettings writes every key=value pair (later pairs win) in one
 // transaction and prints how many distinct keys were written.
@@ -178,9 +166,6 @@ func runListSettingsJSON(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
-
-// runUnsetSettings deletes the listed setting keys and prints how many rows
-// were removed.  Unknown and duplicate keys do not count.
 
 // runUnsetSettings deletes the listed setting keys and prints how many rows
 // were removed.  Unknown and duplicate keys do not count.
@@ -268,9 +253,6 @@ func runCoverCacheInfo(_ *store.Store, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "Cover cache: %d files, %s\n", len(files), human)
 	return 0
 }
-
-// runClearCoverCache deletes every regular file under the cover cache dir
-// (subdirectories are kept).  With dryRun it only counts what would be deleted.
 
 // runClearCoverCache deletes every regular file under the cover cache dir
 // (subdirectories are kept).  With dryRun it only counts what would be deleted.

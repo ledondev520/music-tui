@@ -47,9 +47,6 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stder
 
 // formatLyricsTimestamp renders a lyric timestamp as MM:SS.CC (centiseconds),
 // the standard LRC tag precision.  Negative durations clamp to zero.
-
-// formatLyricsTimestamp renders a lyric timestamp as MM:SS.CC (centiseconds),
-// the standard LRC tag precision.  Negative durations clamp to zero.
 func formatLyricsTimestamp(d time.Duration) string {
 	if d < 0 {
 		d = 0
@@ -80,11 +77,6 @@ type lyricsExportLine struct {
 // lyrics (files next to the audio file, then embedded USLT) without touching
 // the online cache or network.  ok is false when the track is unknown or the
 // local lyrics file failed to parse (already reported on stderr).
-
-// loadLocalLyricsForCLI resolves a library track by path and loads its local
-// lyrics (files next to the audio file, then embedded USLT) without touching
-// the online cache or network.  ok is false when the track is unknown or the
-// local lyrics file failed to parse (already reported on stderr).
 func loadLocalLyricsForCLI(st *store.Store, path string, stderr io.Writer) (library.Track, []lyrics.Line, bool) {
 	t, ok := lookupTrackByPath(st, path, stderr)
 	if !ok {
@@ -100,9 +92,6 @@ func loadLocalLyricsForCLI(st *store.Store, path string, stderr io.Writer) (libr
 
 // lyricsAreSynced reports whether any lyric line carries a positive timestamp
 // (the same rule the TUI uses to choose highlighted vs plain rendering).
-
-// lyricsAreSynced reports whether any lyric line carries a positive timestamp
-// (the same rule the TUI uses to choose highlighted vs plain rendering).
 func lyricsAreSynced(lines []lyrics.Line) bool {
 	for i := range lines {
 		if lines[i].Time > 0 {
@@ -111,10 +100,6 @@ func lyricsAreSynced(lines []lyrics.Line) bool {
 	}
 	return false
 }
-
-// runLyricsExport prints the local lyrics for the track at path as text
-// ("[MM:SS.CC] text" per synced line, or plain lines) followed by "<N> lines",
-// or as a single JSON object when asJSON is set.
 
 // runLyricsExport prints the local lyrics for the track at path as text
 // ("[MM:SS.CC] text" per synced line, or plain lines) followed by "<N> lines",
@@ -158,9 +143,6 @@ func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr i
 
 // runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how
 // many offsets were removed.  Other settings are untouched.
-
-// runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how
-// many offsets were removed.  Other settings are untouched.
 func runClearLyricsOffsets(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	if dryRun {
 		offsets, err := st.SettingsWithPrefix(store.KeyLyricsOffsetPrefix)
@@ -182,18 +164,11 @@ func runClearLyricsOffsets(st *store.Store, dryRun bool, stdout, stderr io.Write
 
 // lyricsOffsetEntry is one saved lyrics offset resolved against the library.
 // Path is "" for keys whose track ID no longer exists in the library.
-
-// lyricsOffsetEntry is one saved lyrics offset resolved against the library.
-// Path is "" for keys whose track ID no longer exists in the library.
 type lyricsOffsetEntry struct {
 	TrackID  string
 	Path     string
 	OffsetMs int64
 }
-
-// lyricsOffsetEntries reads every lyrics_offset.* setting and resolves it to
-// the library path (when present).  Entries are sorted by path ascending with
-// orphaned keys (no path) last, ordered by track ID.
 
 // lyricsOffsetEntries reads every lyrics_offset.* setting and resolves it to
 // the library path (when present).  Entries are sorted by path ascending with
@@ -232,9 +207,6 @@ func lyricsOffsetEntries(st *store.Store) ([]lyricsOffsetEntry, error) {
 
 // runListLyricsOffsets prints every lyrics offset whose track still exists in
 // the library as "path<TAB>ms<TAB>+s.s" lines, followed by "<N> lyrics offsets".
-
-// runListLyricsOffsets prints every lyrics offset whose track still exists in
-// the library as "path<TAB>ms<TAB>+s.s" lines, followed by "<N> lyrics offsets".
 func runListLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
 	entries, err := lyricsOffsetEntries(st)
 	if err != nil {
@@ -262,9 +234,6 @@ type lyricsOffsetJSON struct {
 
 // runListLyricsOffsetsJSON prints every saved lyrics offset as a JSON array,
 // keeping orphaned keys with a null path.
-
-// runListLyricsOffsetsJSON prints every saved lyrics offset as a JSON array,
-// keeping orphaned keys with a null path.
 func runListLyricsOffsetsJSON(st *store.Store, stdout, stderr io.Writer) int {
 	entries, err := lyricsOffsetEntries(st)
 	if err != nil {
@@ -288,10 +257,6 @@ func runListLyricsOffsetsJSON(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
-
-// runClearLyricsCache deletes every cached online lyrics entry and prints how
-// many were removed.  The cache directory follows XDG_CACHE_HOME via
-// store.LyricsCacheDir.
 
 // runClearLyricsCache deletes every cached online lyrics entry and prints how
 // many were removed.  The cache directory follows XDG_CACHE_HOME via

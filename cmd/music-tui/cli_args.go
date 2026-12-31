@@ -1165,10 +1165,6 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 // flagProvided reports whether name was explicitly passed on the command line.
 // completionScript renders a shell completion script listing every long flag
 // name (without the leading dashes) for the given shell.
-
-// flagProvided reports whether name was explicitly passed on the command line.
-// completionScript renders a shell completion script listing every long flag
-// name (without the leading dashes) for the given shell.
 func completionScript(shell string, names []string) (string, error) {
 	sorted := append([]string(nil), names...)
 	sort.Strings(sorted)
@@ -1226,9 +1222,6 @@ func parseArgs(args []string, out, errOut io.Writer) (run bool, musicDir string,
 	res := parseArgsFull(args, out, errOut)
 	return res.run, res.musicDir, res.code
 }
-
-// defaultExportPath mirrors the TUI export location:
-// <data dir>/exports/<sanitized playlist name>.m3u.
 
 // defaultExportPath mirrors the TUI export location:
 // <data dir>/exports/<sanitized playlist name>.m3u.

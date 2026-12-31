@@ -60,9 +60,6 @@ func checkDatabase(st *store.Store) (dbCheckResult, error) {
 
 // runCheckDB prints the integrity check result and summary counts; a corrupt
 // database prints "Corrupt: ..." lines and exits 1.
-
-// runCheckDB prints the integrity check result and summary counts; a corrupt
-// database prints "Corrupt: ..." lines and exits 1.
 func runCheckDB(st *store.Store, stdout, stderr io.Writer) int {
 	res, err := checkDatabase(st)
 	if err != nil {
@@ -78,9 +75,6 @@ func runCheckDB(st *store.Store, stdout, stderr io.Writer) int {
 	_, _ = fmt.Fprintf(stdout, "Database OK\nTracks: %d\nPlaylists: %d\nHistory: %d\nSettings: %d\n", res.Tracks, res.Playlists, res.History, res.Settings)
 	return 0
 }
-
-// runCheckDBJSON prints the integrity check result as one JSON object; a
-// corrupt database still prints the object and exits 1.
 
 // runCheckDBJSON prints the integrity check result as one JSON object; a
 // corrupt database still prints the object and exits 1.
@@ -114,9 +108,6 @@ type duplicateTrackGroup struct {
 	BestIndex  int // index into Tracks of the highest-quality member
 	Tracks     []library.Track
 }
-
-// collectDuplicateGroups scans every library track and returns the groups with
-// two or more members, sorted by lower-cased artist, album and title.
 
 // collectDuplicateGroups scans every library track and returns the groups with
 // two or more members, sorted by lower-cased artist, album and title.
@@ -172,10 +163,6 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 // collectMissingFiles returns the library tracks whose file path does not
 // exist on disk, in library order.  A stat error other than NotExist also
 // counts as missing (the file cannot be played).
-
-// collectMissingFiles returns the library tracks whose file path does not
-// exist on disk, in library order.  A stat error other than NotExist also
-// counts as missing (the file cannot be played).
 func collectMissingFiles(st *store.Store) ([]library.Track, error) {
 	tracks, err := st.AllTracks()
 	if err != nil {
@@ -193,9 +180,6 @@ func collectMissingFiles(st *store.Store) ([]library.Track, error) {
 	}
 	return missing, nil
 }
-
-// runMissingFiles prints one "<artist>\t<title>\t<path>" line per missing
-// file followed by "<N> missing files".  Read-only.
 
 // runMissingFiles prints one "<artist>\t<title>\t<path>" line per missing
 // file followed by "<N> missing files".  Read-only.
@@ -257,11 +241,6 @@ func runMissingFilesJSON(st *store.Store, stdout, stderr io.Writer) int {
 // whose path is empty), mirroring the sync prune: playlist references, play
 // history, play stats and lyrics offsets for removed tracks are cleaned up.
 // With dryRun it only prints how many tracks would be removed.
-
-// runPruneMissing removes library tracks whose file is missing on disk (or
-// whose path is empty), mirroring the sync prune: playlist references, play
-// history, play stats and lyrics offsets for removed tracks are cleaned up.
-// With dryRun it only prints how many tracks would be removed.
 func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
@@ -294,9 +273,6 @@ func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 	_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks\n", removed)
 	return 0
 }
-
-// runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
-// line per duplicate group followed by "<N> duplicate groups".
 
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
 // line per duplicate group followed by "<N> duplicate groups".

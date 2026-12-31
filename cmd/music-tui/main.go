@@ -20,9 +20,6 @@ var version = "dev"
 
 // buildInfoVersion returns the module version from Go build info, or "" when
 // unavailable. It is a variable so tests can replace it.
-
-// buildInfoVersion returns the module version from Go build info, or "" when
-// unavailable. It is a variable so tests can replace it.
 var buildInfoVersion = func() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok || info == nil {
@@ -33,9 +30,6 @@ var buildInfoVersion = func() string {
 	}
 	return info.Main.Version
 }
-
-// resolveVersion prefers the build-time injected version, falling back to the
-// Go module build info (used by `go install ...@version`) and finally "dev".
 
 // resolveVersion prefers the build-time injected version, falling back to the
 // Go module build info (used by `go install ...@version`) and finally "dev".
@@ -581,9 +575,6 @@ func main() {
 
 	app.Cleanup()
 }
-
-// loadSession reads all persisted playback state from the DB.
-// Returns nil when there is no previous session to restore.
 
 // loadSession reads all persisted playback state from the DB.
 // Returns nil when there is no previous session to restore.
