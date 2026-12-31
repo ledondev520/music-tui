@@ -3302,3 +3302,112 @@ func TestRunQueueRemoveAndPrune(t *testing.T) {
 		t.Fatalf("queue_ids after empty prune = %q", raw)
 	}
 }
+
+func TestParseArgsQueueReorder(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--queue-move", "/m/a.mp3", "--to-index", "2"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.queueMove != "/m/a.mp3" || cli.toIndex != 2 || !cli.toIndexSet {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	cli = parseArgsFull([]string{"--queue-reverse"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.queueReverse {
+		t.Fatalf("reverse cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--queue-move", "--to-index", "--queue-reverse"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %s", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--queue-move", "/m/a.mp3"},
+		{"--to-index", "1"},
+		{"--queue-move", ""},
+		{"--queue-move", "/m/a.mp3", "--to-index", "-1"},
+		{"--queue-move", "/m/a.mp3", "--to-index", "0", "--clear-queue"},
+		{"--queue-reverse", "--queue-prune"},
+		{"--queue-reverse", "--stats"},
+		{"--queue-reverse", "--queue-move", "/m/a.mp3", "--to-index", "0"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunQueueMoveAndReverse(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","b","c"]`); err != nil {
+		t.Fatal(err)
+	}
+	// Move first to last.
+	if code := runQueueMove(st, "/m/a.mp3", 2, &out, &errOut); code != 0 || out.String() != "Moved Alpha to position 3\n" {
+		t.Fatalf("move code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
+		t.Fatalf("after move to end: %q", raw)
+	}
+	// Out-of-range index clamps to the last slot.
+	out.Reset()
+	if code := runQueueMove(st, "/m/b.mp3", 99, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 3\n" {
+		t.Fatalf("clamp code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["c","a","b"]` {
+		t.Fatalf("after clamp: %q", raw)
+	}
+	// Move to the front.
+	out.Reset()
+	if code := runQueueMove(st, "/m/b.mp3", 0, &out, &errOut); code != 0 || out.String() != "Moved Beta to position 1\n" {
+		t.Fatalf("front code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
+		t.Fatalf("after front: %q", raw)
+	}
+	// Not in queue exits 1 without changing the queue.
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d.mp3", Title: "Delta"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueMove(st, "/m/d.mp3", 0, &out, &errOut); code != 1 || out.Len() != 0 || errOut.Len() == 0 {
+		t.Fatalf("not queued code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["b","c","a"]` {
+		t.Fatalf("queue changed after failure: %q", raw)
+	}
+	// Unknown path exits 1.
+	out.Reset()
+	if code := runQueueMove(st, "/m/unknown.mp3", 0, &out, &errOut); code != 1 {
+		t.Fatalf("unknown path code=%d", code)
+	}
+	// Reverse.
+	out.Reset()
+	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 3 queued tracks\n" {
+		t.Fatalf("reverse code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","c","b"]` {
+		t.Fatalf("after reverse: %q", raw)
+	}
+	// Empty and single-entry queues keep their contents and still print the count.
+	if err := st.SetSetting(store.KeyQueueIDs, `[]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 0 queued tracks\n" {
+		t.Fatalf("empty reverse code=%d out=%q", code, out.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `[]` {
+		t.Fatalf("empty reverse wrote %q", raw)
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["a"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueReverse(st, &out, &errOut); code != 0 || out.String() != "Reversed 1 queued tracks\n" {
+		t.Fatalf("single reverse code=%d out=%q", code, out.String())
+	}
+}
