@@ -1,0 +1,103 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/lonsty/music-tui/internal/store"
+)
+
+func TestParseArgsListTracks(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--list-tracks"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.listTracks {
+		t.Fatalf("cli = %+v stderr=%q", cli, errOut.String())
+	}
+	cli = parseArgsFull([]string{"--list-tracks-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.listTracksJSON {
+		t.Fatalf("json cli = %+v stderr=%q", cli, errOut.String())
+	}
+	cli = parseArgsFull([]string{"--list-tracks", "--export-out", "/tmp/all.m3u", "--absolute"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.exportOut != "/tmp/all.m3u" || !cli.absoluteExport {
+		t.Fatalf("export cli = %+v stderr=%q", cli, errOut.String())
+	}
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--list-tracks-json") || !strings.Contains(out.String(), "--list-tracks") {
+		t.Fatalf("help missing --list-tracks flags")
+	}
+	for _, args := range [][]string{
+		{"--list-tracks", "--stats"},
+		{"--list-tracks-json", "--list-tracks"},
+		{"--list-tracks-json", "--search", "x"},
+		{"--list-tracks-json", "--export-out", "/tmp/x.m3u"},
+		{"--list-tracks", "--export-out", ""},
+		{"--list-tracks-json", "--absolute"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListTracks(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runListTracks(st, "", false, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	want := "Comp Artist\tGamma\t/m/c.mp3\nX\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\n3 tracks\n"
+	if out.String() != want {
+		t.Fatalf("stdout = %q, want %q", out.String(), want)
+	}
+	// Export the full library as M3U honouring --absolute.
+	dir := t.TempDir()
+	m3u := dir + "/all.m3u"
+	out.Reset()
+	if code := runListTracks(st, m3u, true, &out, &errOut); code != 0 {
+		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Exported 3 tracks to "+m3u+"\n" {
+		t.Fatalf("export stdout = %q", out.String())
+	}
+	data, err := os.ReadFile(m3u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "/m/a.mp3\n") || !strings.Contains(string(data), "/m/b.mp3\n") || !strings.Contains(string(data), "/m/c.mp3\n") {
+		t.Fatalf("m3u = %q", string(data))
+	}
+}
+
+func TestRunListTracksJSON(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runListTracksJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	var got []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("json error: %v\n%s", err, out.String())
+	}
+	if len(got) != 3 || got[0].ID != "c" || got[0].Artist != "Comp Artist" || got[1].ID != "a" || got[1].Artist != "X" || got[2].ID != "b" {
+		t.Fatalf("json = %+v", got)
+	}
+	// Empty library prints [].
+	empty, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = empty.Close() })
+	out.Reset()
+	if code := runListTracksJSON(empty, &out, &errOut); code != 0 {
+		t.Fatalf("empty code = %d", code)
+	}
+	if strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json = %q", out.String())
+	}
+}

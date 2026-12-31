@@ -558,6 +558,7 @@ pkill xbindkeys; xbindkeys
 | `--search-json <查询>` | 同上查询，输出 JSON 数组（含 `album` 字段） |
 | `--track-info <路径>` | 打印单曲完整元数据（标签、格式、时长、大小、音频属性、统计、时间戳） |
 | `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
+| `--list-tracks` / `--list-tracks-json` | 按曲库默认顺序列出全部曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> tracks` / JSON 数组）；`--list-tracks --export-out <路径>` 导出整库 M3U（支持 `--absolute`） |
 | `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
 | `--stats-json` | 同上，输出 JSON 对象 |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组），只读 |
@@ -569,7 +570,7 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--absolute` 写绝对路径） |
-| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` 的输出路径 |
+| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` 的输出路径 |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |

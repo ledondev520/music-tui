@@ -949,7 +949,7 @@ func TestParseArgsSearchExport(t *testing.T) {
 	}
 	out.Reset()
 	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
-	if !strings.Contains(out.String(), "output path for --export-playlist or --search") {
+	if !strings.Contains(out.String(), "output path for --export-playlist, --search or --list-tracks") {
 		t.Fatalf("help missing updated --export-out description: %q", out.String())
 	}
 	// --export-out alone or with --search-queue (no --search) still fails.
@@ -3306,7 +3306,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 	flags := []string{
 		"--help", "--version", "--export-playlist", "--export-out", "--import-playlist",
 		"--import-name", "--list-playlists", "--list-playlists-json", "--queue", "--queue-next", "--import-queue-next", "--search",
-		"--search-queue", "--stats", "--stats-json", "--export-queue", "--queue-tracks",
+		"--search-queue", "--stats", "--stats-json", "--list-tracks", "--list-tracks-json", "--export-queue", "--queue-tracks",
 		"--queue-json", "--rename-playlist", "--rename-to", "--delete-playlist", "--import-queue",
 		"--sync", "--playlist-tracks", "--playlist-tracks-json", "--playlist-add",
 		"--playlist-remove", "--track", "--history", "--history-json", "--top-played",
