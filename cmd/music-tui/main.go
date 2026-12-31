@@ -96,12 +96,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listPlaylists {
-		code := runListPlaylists(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListPlaylists(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listPlaylistsJSON {
-		code := runListPlaylistsJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListPlaylistsJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -171,12 +171,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.scrobbleExport {
-		code := runScrobbleExport(st, cli.exportQuery, os.Stdout, os.Stderr)
+		code := runScrobbleExport(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.scrobbleExportJSON {
-		code := runScrobbleExportJSON(st, cli.exportQuery, os.Stdout, os.Stderr)
+		code := runScrobbleExportJSON(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -206,12 +206,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.duplicateReport {
-		code := runDuplicateReport(st, os.Stdout, os.Stderr)
+		code := runDuplicateReport(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.duplicateReportJSON {
-		code := runDuplicateReportJSON(st, os.Stdout, os.Stderr)
+		code := runDuplicateReportJSON(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -491,12 +491,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listLyricsOffsets {
-		code := runListLyricsOffsets(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListLyricsOffsets(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listLyricsOffsetsJSON {
-		code := runListLyricsOffsetsJSON(st, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListLyricsOffsetsJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

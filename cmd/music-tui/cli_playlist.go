@@ -765,12 +765,13 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, query strin
 // runListPlaylists prints one tab-separated "name<TAB>track count" line per
 // playlist in display order (Favorites first), after the optional sort field
 // and limit, and returns the exit code.
-func runListPlaylists(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runListPlaylists(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
 		return 1
 	}
+	pls = filterPlaylistList(pls, query)
 	sortPlaylistList(pls, sortBy)
 	pls = applyLimitPlaylists(pls, limit)
 	for _, pl := range pls {
@@ -790,12 +791,13 @@ type playlistJSON struct {
 
 // runListPlaylistsJSON prints every playlist (Favorites first, optionally
 // sorted and limited) as a JSON array.
-func runListPlaylistsJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runListPlaylistsJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list playlists: %v\n", err)
 		return 1
 	}
+	pls = filterPlaylistList(pls, query)
 	sortPlaylistList(pls, sortBy)
 	pls = applyLimitPlaylists(pls, limit)
 	out := make([]playlistJSON, 0, len(pls))

@@ -132,6 +132,74 @@ func validPlaylistSortBy(field string) bool {
 	return false
 }
 
+// queryTerms returns the lower-cased search terms of query using the shared
+// tokenizer (whitespace AND, double-quote phrases, field prefixes stripped).
+func queryTerms(query string) []string {
+	tokens := library.TokenizeSearch(query)
+	if len(tokens) == 0 {
+		return nil
+	}
+	terms := make([]string, 0, len(tokens))
+	for _, tok := range tokens {
+		if t := strings.ToLower(strings.TrimSpace(tok.Term)); t != "" {
+			terms = append(terms, t)
+		}
+	}
+	return terms
+}
+
+// matchesAllTerms reports whether lower contains every term as a substring.
+func matchesAllTerms(lower string, terms []string) bool {
+	for _, t := range terms {
+		if !strings.Contains(lower, t) {
+			return false
+		}
+	}
+	return true
+}
+
+// filterPlaylistList keeps the playlists whose display name (Favorites for
+// the built-in playlist) matches every query term case-insensitively.
+func filterPlaylistList(pls []store.Playlist, query string) []store.Playlist {
+	terms := queryTerms(query)
+	if len(terms) == 0 {
+		return pls
+	}
+	out := make([]store.Playlist, 0, len(pls))
+	for i := range pls {
+		if matchesAllTerms(strings.ToLower(playlistDisplayName(pls[i])), terms) {
+			out = append(out, pls[i])
+		}
+	}
+	return out
+}
+
+// filterLyricsOffsetEntries keeps the entries whose path or track ID contains
+// every query term case-insensitively; orphan entries (empty path) match on
+// their track ID only.
+func filterLyricsOffsetEntries(entries []lyricsOffsetEntry, query string) []lyricsOffsetEntry {
+	terms := queryTerms(query)
+	if len(terms) == 0 {
+		return entries
+	}
+	out := make([]lyricsOffsetEntry, 0, len(entries))
+	for _, e := range entries {
+		hay := strings.ToLower(e.TrackID)
+		if e.Path != "" {
+			hay = strings.ToLower(e.Path)
+			if matchesAllTerms(hay, terms) {
+				out = append(out, e)
+				continue
+			}
+			continue
+		}
+		if matchesAllTerms(hay, terms) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // sortPlaylistList reorders playlists in place for --list-playlists[-json].
 // A blank field keeps the display order (Favorites first).  Ties keep the
 // display order because the sort is stable.

@@ -243,11 +243,12 @@ func lyricsOffsetPathLess(a, b lyricsOffsetEntry) bool {
 
 // filterListLyricsOffsets resolves the saved offsets, applies the requested
 // sort field and truncates to limit (limit <= 0 keeps every entry).
-func filterListLyricsOffsets(st *store.Store, sortBy string, limit int) ([]lyricsOffsetEntry, error) {
+func filterListLyricsOffsets(st *store.Store, query, sortBy string, limit int) ([]lyricsOffsetEntry, error) {
 	entries, err := lyricsOffsetEntries(st)
 	if err != nil {
 		return nil, err
 	}
+	entries = filterLyricsOffsetEntries(entries, query)
 	sortLyricsOffsetEntries(entries, sortBy)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
@@ -259,12 +260,13 @@ func filterListLyricsOffsets(st *store.Store, sortBy string, limit int) ([]lyric
 // the library as "path<TAB>ms<TAB>+s.s" lines, followed by "<N> lyrics offsets".
 // Orphaned keys are skipped before the limit is applied, so the count always
 // reflects the shown rows.
-func runListLyricsOffsets(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runListLyricsOffsets(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	entries, err := lyricsOffsetEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
 		return 1
 	}
+	entries = filterLyricsOffsetEntries(entries, query)
 	sortLyricsOffsetEntries(entries, sortBy)
 	shown := 0
 	for _, e := range entries {
@@ -290,8 +292,8 @@ type lyricsOffsetJSON struct {
 
 // runListLyricsOffsetsJSON prints every saved lyrics offset as a JSON array,
 // keeping orphaned keys with a null path.
-func runListLyricsOffsetsJSON(st *store.Store, sortBy string, limit int, stdout, stderr io.Writer) int {
-	entries, err := filterListLyricsOffsets(st, sortBy, limit)
+func runListLyricsOffsetsJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	entries, err := filterListLyricsOffsets(st, query, sortBy, limit)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
 		return 1

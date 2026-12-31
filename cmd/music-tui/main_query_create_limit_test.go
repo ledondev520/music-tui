@@ -738,11 +738,11 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	}
 	// Scrobble export filters to the one history entry for Alpha.
 	out.Reset()
-	if code := runScrobbleExport(st, "s:X", &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || !strings.Contains(out.String(), "Alpha") {
+	if code := runScrobbleExport(st, "s:X", 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || !strings.Contains(out.String(), "Alpha") {
 		t.Fatalf("scrobble code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "t:bet", &out, &errOut); code != 0 {
+	if code := runScrobbleExportJSON(st, "t:bet", 0, &out, &errOut); code != 0 {
 		t.Fatalf("scrobble json code=%d", code)
 	}
 	var sarr []scrobbleJSONEntry
@@ -792,7 +792,7 @@ func TestRunLyricsOffsetsSortLimit(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Sort by offset: b (-500), ghost (0, orphan), a (1500), c (3000);
 	// text mode skips orphans -> b, a, c. Limit 2 -> b, a.
-	if code := runListLyricsOffsets(st, "offset", 2, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsets(st, "", "offset", 2, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	want := "/m/b.mp3\t-500\t-0.5s\n/m/a.mp3\t1500\t+1.5s\n2 lyrics offsets\n"
@@ -801,7 +801,7 @@ func TestRunLyricsOffsetsSortLimit(t *testing.T) {
 	}
 	// Sort by id: a, b, c, ghost; limit 3 drops ghost in JSON too.
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, "id", 3, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsetsJSON(st, "", "id", 3, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []lyricsOffsetJSON
@@ -813,12 +813,12 @@ func TestRunLyricsOffsetsSortLimit(t *testing.T) {
 	}
 	// Default (blank / path) order with limit 1.
 	out.Reset()
-	if code := runListLyricsOffsets(st, "", 1, &out, &errOut); code != 0 || out.String() != "/m/a.mp3\t1500\t+1.5s\n1 lyrics offsets\n" {
+	if code := runListLyricsOffsets(st, "", "", 1, &out, &errOut); code != 0 || out.String() != "/m/a.mp3\t1500\t+1.5s\n1 lyrics offsets\n" {
 		t.Fatalf("default limit out=%q err=%q", out.String(), errOut.String())
 	}
 	// Offset sort without limit in JSON keeps orphans last by offset 0.
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, "offset", 0, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsetsJSON(st, "", "offset", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json offset code=%d", code)
 	}
 	got = nil
@@ -879,7 +879,7 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// Sort by tracks desc: Road (3), Favorites (1), Alpha (0).
-	if code := runListPlaylists(st, "tracks", 2, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", "tracks", 2, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	want := "Road\t3\nFavorites\t1\n"
@@ -888,7 +888,7 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	// Name sort: Favorites first, then Alpha, Road.
 	out.Reset()
-	if code := runListPlaylists(st, "name", 0, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", "name", 0, &out, &errOut); code != 0 {
 		t.Fatalf("name code=%d", code)
 	}
 	want = "Favorites\t1\nAlpha\t0\nRoad\t3\n"
@@ -897,7 +897,7 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	// Default order: Favorites first then creation order Road, Alpha.
 	out.Reset()
-	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("default code=%d", code)
 	}
 	want = "Favorites\t1\nRoad\t3\nAlpha\t0\n"
@@ -906,7 +906,7 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	// JSON sorted by name with limit 2.
 	out.Reset()
-	if code := runListPlaylistsJSON(st, "name", 2, &out, &errOut); code != 0 {
+	if code := runListPlaylistsJSON(st, "", "name", 2, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d", code)
 	}
 	var got []playlistJSON
@@ -915,7 +915,7 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	// Duration sort with equal durations keeps the stable display order.
 	out.Reset()
-	if code := runListPlaylistsJSON(st, "duration", 1, &out, &errOut); code != 0 {
+	if code := runListPlaylistsJSON(st, "", "duration", 1, &out, &errOut); code != 0 {
 		t.Fatalf("duration code=%d", code)
 	}
 	got = nil
@@ -924,12 +924,12 @@ func TestRunListPlaylistsSortLimit(t *testing.T) {
 	}
 	// Added sort returns the creation order with Favorites first (same timestamp ties are stable).
 	out.Reset()
-	if code := runListPlaylists(st, "added", 0, &out, &errOut); code != 0 || out.String() != "Favorites\t1\nRoad\t3\nAlpha\t0\n" {
+	if code := runListPlaylists(st, "", "added", 0, &out, &errOut); code != 0 || out.String() != "Favorites\t1\nRoad\t3\nAlpha\t0\n" {
 		t.Fatalf("added code=%d out=%q", code, out.String())
 	}
 	// Default JSON limit 1 keeps Favorites.
 	out.Reset()
-	if code := runListPlaylistsJSON(st, "", 1, &out, &errOut); code != 0 {
+	if code := runListPlaylistsJSON(st, "", "", 1, &out, &errOut); code != 0 {
 		t.Fatalf("default json code=%d", code)
 	}
 	got = nil

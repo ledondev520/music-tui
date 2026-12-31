@@ -569,7 +569,7 @@ pkill xbindkeys; xbindkeys
 | `--stats-json` | 同上，输出 JSON 对象 |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |
-| `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON），只读 |
+| `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON；可用 `--query <查询>` 保留任一成员匹配的组、`--limit <N>` 按组数截断），只读 |
 
 **歌单 / Playlists**
 
@@ -580,7 +580,7 @@ pkill xbindkeys; xbindkeys
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
-| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
+| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤、`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
@@ -634,7 +634,7 @@ pkill xbindkeys; xbindkeys
 | `--remove-stats <路径>…` | 从累计播放统计移除指定曲目（可重复；未知或无统计静默跳过；不改播放历史；支持 `--dry-run`） |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
 | `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |
-| `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），可配合 `--query <查询>` 过滤，只读 |
+| `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），可配合 `--query <查询>` 过滤与 `--limit <N>` 截断，只读 |
 
 **设置与数据 / Settings & data**
 
@@ -642,7 +642,7 @@ pkill xbindkeys; xbindkeys
 |------|------|
 | `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒；支持 `--dry-run`） |
 | `--lyrics-export <路径>` / `--lyrics-export-json <路径>` | 导出曲目的本地歌词（同目录 `.lrc` / `Lyrics/` / `lyrics/` / `.srt` / 内嵌 USLT；同步歌词带 `[MM:SS.CC]` 前缀，末尾 `<N> lines` / JSON 对象），只读 |
-| `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键；可用 `--sort-by path|offset|id` 排序、`--limit <N>` 截断，文本模式先跳过孤立键再截断） |
+| `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键；可用 `--query <查询>` 按路径或 ID 过滤、`--sort-by path|offset|id` 排序、`--limit <N>` 截断，文本模式先跳过孤立键再截断） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |

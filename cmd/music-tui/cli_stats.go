@@ -160,6 +160,30 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 	return dups, nil
 }
 
+// filterDuplicateGroups keeps the groups with at least one member matching
+// the shared search query; a blank query keeps every group.
+func filterDuplicateGroups(groups []duplicateTrackGroup, query string) []duplicateTrackGroup {
+	if strings.TrimSpace(query) == "" {
+		return groups
+	}
+	out := make([]duplicateTrackGroup, 0, len(groups))
+	for i := range groups {
+		if len(filterTracksByQuery(groups[i].Tracks, query)) > 0 {
+			out = append(out, groups[i])
+		}
+	}
+	return out
+}
+
+// applyLimitGroups keeps the first limit groups; a non-positive limit keeps
+// all of them.
+func applyLimitGroups(groups []duplicateTrackGroup, limit int) []duplicateTrackGroup {
+	if limit > 0 && limit < len(groups) {
+		return groups[:limit]
+	}
+	return groups
+}
+
 // collectMissingFiles returns the library tracks whose file path does not
 // exist on disk, in library order.  A stat error other than NotExist also
 // counts as missing (the file cannot be played).
@@ -282,12 +306,14 @@ func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
 // line per duplicate group followed by "<N> duplicate groups".
-func runDuplicateReport(st *store.Store, stdout, stderr io.Writer) int {
+func runDuplicateReport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
+	groups = filterDuplicateGroups(groups, query)
+	groups = applyLimitGroups(groups, limit)
 	for i := range groups {
 		g := &groups[i]
 		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%d\t%s\n", g.Artist, g.Album, g.Title, len(g.Tracks), g.BestFormat)
@@ -318,12 +344,14 @@ type duplicateReportJSONGroup struct {
 }
 
 // runDuplicateReportJSON prints the duplicate groups as a JSON array.
-func runDuplicateReportJSON(st *store.Store, stdout, stderr io.Writer) int {
+func runDuplicateReportJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
+	groups = filterDuplicateGroups(groups, query)
+	groups = applyLimitGroups(groups, limit)
 	out := make([]duplicateReportJSONGroup, 0, len(groups))
 	for i := range groups {
 		g := &groups[i]

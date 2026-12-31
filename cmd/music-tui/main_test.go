@@ -510,7 +510,7 @@ func TestRunListPlaylists(t *testing.T) {
 	}
 
 	var out, errOut bytes.Buffer
-	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, errOut.String())
 	}
 	want := "Favorites\t0\nRoad\t1\nEmpty\t0\n"
@@ -526,7 +526,7 @@ func TestRunListPlaylistsEmptyStore(t *testing.T) {
 	}
 	defer func() { _ = st.Close() }()
 	var out, errOut bytes.Buffer
-	if code := runListPlaylists(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListPlaylists(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d", code)
 	}
 	if out.Len() != 0 {
@@ -2773,7 +2773,7 @@ func TestRunListPlaylistsJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runListPlaylistsJSON(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListPlaylistsJSON(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []playlistJSON
@@ -2789,7 +2789,7 @@ func TestRunListPlaylistsJSON(t *testing.T) {
 	// Empty database yields an empty array, not null.
 	empty := openTestStore(t)
 	out.Reset()
-	if code := runListPlaylistsJSON(empty, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runListPlaylistsJSON(empty, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }
@@ -3802,11 +3802,11 @@ func TestRunListLyricsOffsets(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty: text prints 0 lyrics offsets, JSON prints [].
-	if code := runListLyricsOffsets(st, "", 0, &out, &errOut); code != 0 || out.String() != "0 lyrics offsets\n" {
+	if code := runListLyricsOffsets(st, "", "", 0, &out, &errOut); code != 0 || out.String() != "0 lyrics offsets\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runListLyricsOffsetsJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Seed offsets: b first so sorting is exercised; add an orphan and a bad value.
@@ -3820,7 +3820,7 @@ func TestRunListLyricsOffsets(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runListLyricsOffsets(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsets(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("text code=%d stderr=%q", code, errOut.String())
 	}
 	wantText := "/m/a.mp3\t1500\t+1.5s\n/m/b.mp3\t-500\t-0.5s\n/m/c.mp3\t0\t+0.0s\n3 lyrics offsets\n"
@@ -3828,7 +3828,7 @@ func TestRunListLyricsOffsets(t *testing.T) {
 		t.Fatalf("text out = %q, want %q", out.String(), wantText)
 	}
 	out.Reset()
-	if code := runListLyricsOffsetsJSON(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListLyricsOffsetsJSON(st, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []lyricsOffsetJSON
@@ -4306,11 +4306,11 @@ func TestRunDuplicateReport(t *testing.T) {
 	defer func() { _ = st.Close() }()
 	// No duplicates yet.
 	var out, errOut bytes.Buffer
-	if code := runDuplicateReport(st, &out, &errOut); code != 0 || out.String() != "0 duplicate groups\n" {
+	if code := runDuplicateReport(st, "", 0, &out, &errOut); code != 0 || out.String() != "0 duplicate groups\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runDuplicateReportJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runDuplicateReportJSON(st, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q", code, out.String())
 	}
 	tracks := []library.Track{
@@ -4327,7 +4327,7 @@ func TestRunDuplicateReport(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runDuplicateReport(st, &out, &errOut); code != 0 {
+	if code := runDuplicateReport(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	// Groups sorted by artist then album then title: Artist/Album/Song (3 tracks, FLAC best), Zed/Z/Zeta (2, WAV best).
@@ -4336,7 +4336,7 @@ func TestRunDuplicateReport(t *testing.T) {
 		t.Fatalf("text out = %q", lines)
 	}
 	out.Reset()
-	if code := runDuplicateReportJSON(st, &out, &errOut); code != 0 {
+	if code := runDuplicateReportJSON(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var groups []duplicateReportJSONGroup
@@ -4889,7 +4889,7 @@ func TestParseArgsScrobbleExport(t *testing.T) {
 		{"--scrobble-export", "--scrobble-export-json"},
 		{"--scrobble-export", "--history"},
 		{"--scrobble-export-json", "--stats"},
-		{"--scrobble-export", "--limit", "2"},
+		{"--scrobble-export", "--limit", "0"},
 	} {
 		var o, e bytes.Buffer
 		got := parseArgsFull(args, &o, &e)
@@ -4902,11 +4902,11 @@ func TestParseArgsScrobbleExport(t *testing.T) {
 func TestRunScrobbleExport(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runScrobbleExport(st, "", &out, &errOut); code != 0 || out.String() != "0 plays\n" {
+	if code := runScrobbleExport(st, "", 0, &out, &errOut); code != 0 || out.String() != "0 plays\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "", &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runScrobbleExportJSON(st, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q", code, out.String())
 	}
 	t1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -4918,7 +4918,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runScrobbleExport(st, "", &out, &errOut); code != 0 {
+	if code := runScrobbleExport(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	// Oldest first: a (t1) then c (t2).  Seed track c has AlbumArtist Comp Artist and no Album.
@@ -4929,7 +4929,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatalf("lines = %q", lines)
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "", &out, &errOut); code != 0 {
+	if code := runScrobbleExportJSON(st, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []scrobbleJSONEntry
@@ -4950,7 +4950,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	_ = runScrobbleExport(st, "", &out, &errOut)
+	_ = runScrobbleExport(st, "", 0, &out, &errOut)
 	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 	if len(lines) != 4 || lines[0] != "Y\tDelta\tZed\t2025-12-31T23:00:00Z" || lines[3] != "3 plays" {
 		t.Fatalf("lines with album = %q", lines)

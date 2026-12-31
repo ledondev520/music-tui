@@ -437,13 +437,16 @@ func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
 
 // runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
 // line per history entry ordered oldest-first, followed by "<N> plays".
-func runScrobbleExport(st *store.Store, query string, stdout, stderr io.Writer) int {
+func runScrobbleExport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	entries, err := scrobbleEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1
 	}
 	entries = filterRecentEntries(entries, query)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
 	for i := range entries {
 		tr := &entries[i].Track
 		played := "-"
@@ -466,13 +469,16 @@ type scrobbleJSONEntry struct {
 
 // runScrobbleExportJSON prints the history entries as a JSON array ordered
 // oldest-first; empty history prints [].
-func runScrobbleExportJSON(st *store.Store, query string, stdout, stderr io.Writer) int {
+func runScrobbleExportJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	entries, err := scrobbleEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1
 	}
 	entries = filterRecentEntries(entries, query)
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
 	out := make([]scrobbleJSONEntry, 0, len(entries))
 	for i := range entries {
 		tr := &entries[i].Track
