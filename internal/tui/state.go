@@ -358,6 +358,8 @@ const (
 	undoQueueDedupeOp
 	// undoQueueReverseOp restores the queue before a full-order reversal.
 	undoQueueReverseOp
+	// undoQueuePruneOp restores the queue before missing entries are removed.
+	undoQueuePruneOp
 )
 
 // undoQueueClear is the snapshot restored by queue.undo_clear: the full

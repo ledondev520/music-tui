@@ -136,6 +136,7 @@ const (
 	actionQueueSort              ActionID = "queue.sort"
 	actionQueueDedupe            ActionID = "queue.dedupe"
 	actionQueueReverse           ActionID = "queue.reverse"
+	actionQueuePrune             ActionID = "queue.prune"
 	actionQueueMoveDown          ActionID = "queue.move_down"
 	actionQueueMoveUp            ActionID = "queue.move_up"
 	actionQueuePlaySel           ActionID = "queue.play_selected"
@@ -435,6 +436,8 @@ var keyBindings = []Binding{
 	b(actionQueueDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_queue_dedupe", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueReverse, []string{"V"}, "V", "V", "hint_reverse", "action_queue_reverse", groupObject, 46,
+		allScopes(scopeOverlayQueue)),
+	b(actionQueuePrune, []string{"X"}, "X", "X", "hint_prune_missing", "action_queue_prune", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,
 		allScopes(scopeOverlayQueue)),

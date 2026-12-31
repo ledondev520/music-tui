@@ -491,6 +491,47 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 		a.statusMsg = fmt.Sprintf(T("queue_reversed"), len(a.ids))
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	case actionQueuePrune:
+		if len(a.ids) == 0 {
+			return nil
+		}
+		kept := make([]string, 0, len(a.ids))
+		for _, id := range a.ids {
+			if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
+				kept = append(kept, id)
+			}
+		}
+		removed := len(a.ids) - len(kept)
+		if removed == 0 {
+			return nil
+		}
+		realCursor := a.queueIndexOf(a.cursor)
+		if realCursor < 0 {
+			realCursor = 0
+		}
+		snap := &undoQueueClear{
+			kind:      undoQueuePruneOp,
+			ids:       append([]string(nil), a.ids...),
+			expected:  append([]string(nil), kept...),
+			cursor:    realCursor,
+			expiresAt: time.Now().Add(queueUndoWindow),
+		}
+		a.undoClear = snap
+		a.ids = kept
+		if a.qQuery != "" {
+			a.qFiltered = nil
+			a.qQuery = ""
+			a.searchInput.SetValue("")
+			a.searchInput.Blur()
+		}
+		a.cursor = a.queueViewLen() - 1
+		if a.cursor < 0 {
+			a.cursor = 0
+		}
+		a.ovlScrollRow = 0
+		a.keepQueueCursorVisible()
+		a.statusMsg = fmt.Sprintf(T("queue_pruned"), removed)
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionQueueClear:
 		if len(a.ids) > 0 {
 			realCursor := a.queueIndexOf(a.cursor)
@@ -618,7 +659,7 @@ func (a *App) undoQueueClear() tea.Cmd {
 	a.undoClear = nil
 	if !expired {
 		switch u.kind {
-		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp, undoQueueDedupeOp, undoQueueReverseOp:
+		case undoQueueRemoveOp, undoQueueShuffleOp, undoQueueMoveOp, undoQueueSortOp, undoQueueEnqueueOp, undoQueueDedupeOp, undoQueueReverseOp, undoQueuePruneOp:
 			expired = !equalQueueIDs(a.ids, u.expected)
 		default:
 			expired = len(a.ids) != 0
