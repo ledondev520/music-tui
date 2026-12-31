@@ -338,6 +338,16 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			}
 		}
 		return nil
+	case actionNavTop:
+		if len(a.addResults) > 0 {
+			a.addCursor = 0
+		}
+		return nil
+	case actionNavBottom:
+		if n := len(a.addResults); n > 0 {
+			a.addCursor = n - 1
+		}
+		return nil
 	}
 	return a.forwardToInput(msg, []Scope{scopeInputAddTracks})
 }

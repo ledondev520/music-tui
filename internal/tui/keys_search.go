@@ -99,6 +99,18 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.syncRowMarquee()
 		}
 		return nil
+	case actionNavTop:
+		if a.filteredLen() > 0 {
+			a.cursorPos = 0
+			a.syncRowMarquee()
+		}
+		return nil
+	case actionNavBottom:
+		if n := a.filteredLen(); n > 0 {
+			a.cursorPos = n - 1
+			a.syncRowMarquee()
+		}
+		return nil
 	}
 	return a.forwardToInput(msg, []Scope{scopeInputSearch})
 }
@@ -149,6 +161,18 @@ func (a *App) handlePlaylistSearchAction(action ActionID, msg tea.KeyMsg) tea.Cm
 			if a.trackCursor < 0 {
 				a.trackCursor = 0
 			}
+			a.syncPlaylistTrackMarquee()
+		}
+		return nil
+	case actionNavTop:
+		if a.playlistViewLen() > 0 {
+			a.trackCursor = 0
+			a.syncPlaylistTrackMarquee()
+		}
+		return nil
+	case actionNavBottom:
+		if n := a.playlistViewLen(); n > 0 {
+			a.trackCursor = n - 1
 			a.syncPlaylistTrackMarquee()
 		}
 		return nil
@@ -203,6 +227,18 @@ func (a *App) handlePlaylistListSearchAction(action ActionID, msg tea.KeyMsg) te
 			if a.listCursor < 0 {
 				a.listCursor = 0
 			}
+			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	case actionNavTop:
+		if a.playlistListViewLen() > 0 {
+			a.listCursor = 0
+			a.syncPlaylistRowMarquee()
+		}
+		return nil
+	case actionNavBottom:
+		if n := a.playlistListViewLen(); n > 0 {
+			a.listCursor = n - 1
 			a.syncPlaylistRowMarquee()
 		}
 		return nil
