@@ -46,11 +46,12 @@ func (a *App) cmdCreatePlaylist(name string) tea.Cmd {
 		if a.st == nil {
 			return playlistsLoadedMsg{}
 		}
-		if _, err := a.st.CreatePlaylist(name); err != nil {
+		pl, err := a.st.CreatePlaylist(name)
+		if err != nil {
 			return playlistsLoadedMsg{err: err}
 		}
 		pls, err := a.st.GetPlaylists()
-		return playlistsLoadedMsg{playlists: pls, err: err}
+		return playlistsLoadedMsg{playlists: pls, err: err, focusPlaylistID: pl.ID}
 	}
 }
 
@@ -535,9 +536,10 @@ func (a *App) cmdCreatePlaylistAndAdd(name, trackID string) tea.Cmd {
 		}
 		pls, err := a.st.GetPlaylists()
 		return playlistsLoadedMsg{
-			playlists:  pls,
-			err:        err,
-			successMsg: fmt.Sprintf(T("playlist_created_added"), name),
+			playlists:       pls,
+			err:             err,
+			focusPlaylistID: pl.ID,
+			successMsg:      fmt.Sprintf(T("playlist_created_added"), name),
 		}
 	}
 }
@@ -560,9 +562,10 @@ func (a *App) cmdCreatePlaylistAndAddMany(name string, ids []string) tea.Cmd {
 		}
 		pls, err := a.st.GetPlaylists()
 		return playlistsLoadedMsg{
-			playlists:  pls,
-			err:        err,
-			successMsg: fmt.Sprintf(T("playlist_created_added"), name),
+			playlists:       pls,
+			err:             err,
+			focusPlaylistID: pl.ID,
+			successMsg:      fmt.Sprintf(T("playlist_created_added"), name),
 		}
 	}
 }

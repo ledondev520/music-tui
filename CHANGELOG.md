@@ -435,8 +435,8 @@
 - **BREAKING**：删除运行时未使用的 `internal/provider`、`internal/provider/local` 包，以及 `library.ScanDir`、`audio.Player.PlayAt`、`store.Store.DeleteTrack`、`TrackListContext.ExtraHints`。仓库以应用形式发布，不承诺外部导入兼容。
 
 ### Fixed
+- **Playlist creation focuses the new playlist** — creating a playlist from the playlist list (`N`) or inline from the add-to-playlist overlay now moves the list cursor to the freshly created playlist (mapped through an active list filter, clamped when it does not match); blank names still create nothing and leave the cursor untouched. New TUI tests cover list creation, filtered creation and overlay creation.
 - **Playlist rename collisions** — renaming a playlist to a name already used by another playlist is now rejected (store `RenamePlaylist` and `--rename-playlist`, including `--dry-run`) instead of creating two identically named playlists; blank names, the reserved `favorites` name (case-insensitive) and renaming the built-in Favorites playlist are also rejected. The new name is trimmed, renaming to the current name succeeds as a no-op, case-only changes remain allowed, and the TUI shows a localized error while both playlists keep their names. Store, CLI and TUI tests added.
-
 - 设置面板切换语言时同步刷新歌单命名输入框与添加曲目面板的占位符（重命名流程使用重命名提示）。
 - 会话恢复保留静音状态：`loadSession` 用 `-1` 哨兵区分未保存音量，重启时 `volume=0` 恢复为静音而不是 1.0。
 - 设置面板 p2chip 选项编辑态按 `Ctrl+R` 重扫时先保存并持久化当前输入（值变化时清空 8-bit 缓存），与规格一致。
