@@ -143,7 +143,7 @@ func TestRunListModesLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runListTracks(st, "", false, "", "", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || len(strings.Split(strings.TrimRight(out.String(), "\n"), "\n")) != 2 {
+	if code := runListTracks(st, "", false, "", "", 1, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || len(strings.Split(strings.TrimRight(out.String(), "\n"), "\n")) != 2 {
 		t.Fatalf("list limit code=%d out=%q", code, out.String())
 	}
 	out.Reset()
@@ -158,7 +158,7 @@ func TestRunListModesLimit(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "one.m3u")
 	out.Reset()
-	if code := runListTracks(st, m3u, false, "", "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+	if code := runListTracks(st, m3u, false, "", "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
 		t.Fatalf("export code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(m3u)
@@ -282,7 +282,7 @@ func TestRunSortReadLists(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "s.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "a", m3u, false, "title", 0, &out, &errOut); code != 0 {
+	if code := runSearchExport(st, "a", m3u, false, "title", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("search export code=%d", code)
 	}
 	data, _ := os.ReadFile(m3u)
@@ -353,7 +353,7 @@ func TestRunListQueueQuerySort(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// --list-tracks --query filters by shared semantics.
-	if code := runListTracks(st, "", false, "t:alp", "", 0, &out, &errOut); code != 0 || out.String() != "X\tAlpha\t/m/a.mp3\n1 tracks\n" {
+	if code := runListTracks(st, "", false, "t:alp", "", 0, false, &out, &errOut); code != 0 || out.String() != "X\tAlpha\t/m/a.mp3\n1 tracks\n" {
 		t.Fatalf("list query out=%q err=%q", out.String(), errOut.String())
 	}
 	// --list-tracks-json query + sort + limit.
@@ -369,7 +369,7 @@ func TestRunListQueueQuerySort(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "one.m3u")
 	out.Reset()
-	if code := runListTracks(st, m3u, false, "t:alp", "", 0, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+	if code := runListTracks(st, m3u, false, "t:alp", "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
 		t.Fatalf("export out=%q err=%q", out.String(), errOut.String())
 	}
 	data, _ := os.ReadFile(m3u)
@@ -463,7 +463,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "top.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportPlaylist(st, "Road", outPath, "", "title", 2, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+	if code := runExportPlaylist(st, "Road", outPath, "", "title", 2, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, _ := os.ReadFile(outPath)
@@ -472,7 +472,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	}
 	// Query + sort + limit.
 	out.Reset()
-	if code := runExportPlaylist(st, "Road", outPath, "t:alp", "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
+	if code := runExportPlaylist(st, "Road", outPath, "t:alp", "title", 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
 		t.Fatalf("query code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(outPath)
@@ -485,7 +485,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	}
 	qPath := filepath.Join(dir, "q.m3u")
 	out.Reset()
-	if code := runExportQueue(st, qPath, "", false, "title", 0, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "", false, "title", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+qPath+"\n" {
 		t.Fatalf("queue code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, _ = os.ReadFile(qPath)
@@ -493,7 +493,7 @@ func TestRunExportSortLimit(t *testing.T) {
 		t.Fatalf("queue m3u=%q", string(data))
 	}
 	out.Reset()
-	if code := runExportQueue(st, qPath, "", false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "", false, "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
 		t.Fatalf("queue limit code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(qPath)
@@ -503,7 +503,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	// Search export limit.
 	sPath := filepath.Join(dir, "s.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "a", sPath, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+sPath+"\n" {
+	if code := runSearchExport(st, "a", sPath, false, "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+sPath+"\n" {
 		t.Fatalf("search export code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(sPath)
@@ -553,7 +553,7 @@ func TestRunExportAllSortLimit(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, "a", "title", 2, false, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "Exported ") {
+	if code := runExportAllPlaylists(st, dir, "a", "title", 2, false, false, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "Exported ") {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	entries, _ := os.ReadDir(dir)
@@ -573,7 +573,7 @@ func TestRunExportAllSortLimit(t *testing.T) {
 	// Query with no match in any playlist still writes header-only M3Us.
 	dir2 := t.TempDir()
 	out.Reset()
-	if code := runExportAllPlaylists(st, dir2, "zzz", "", 0, false, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir2, "zzz", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	entries, _ = os.ReadDir(dir2)
@@ -650,7 +650,7 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	// Export with query s:Y keeps Beta only; ghost entries never appear.
 	qPath := filepath.Join(dir, "q.m3u")
 	out.Reset()
-	if code := runExportQueue(st, qPath, "s:Y", false, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "s:Y", false, "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
 		t.Fatalf("export code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, _ := os.ReadFile(qPath)
@@ -659,7 +659,7 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	}
 	// Export with query + sort + limit: sorted title -> Alpha then Beta, limit 1.
 	out.Reset()
-	if code := runExportQueue(st, qPath, "a", false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "a", false, "title", 1, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
 		t.Fatalf("export sort code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(qPath)
@@ -711,7 +711,7 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runHistory(st, "", "s:X", "", 0, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 history entries\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+	if code := runHistory(st, "", "s:X", "", 0, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 history entries\n") || !strings.Contains(out.String(), "\tAlpha\t") {
 		t.Fatalf("history query code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
@@ -725,7 +725,7 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "h.m3u")
 	out.Reset()
-	if code := runHistory(st, m3u, "s:X", "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+	if code := runHistory(st, m3u, "s:X", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
 		t.Fatalf("history export code=%d out=%q", code, out.String())
 	}
 	data, _ := os.ReadFile(m3u)
@@ -734,7 +734,7 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	}
 	// Top played: query s:X keeps Alpha (2 plays); limit 1 still yields 1.
 	out.Reset()
-	if code := runTopPlayed(st, "", "s:X", "", 1, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+	if code := runTopPlayed(st, "", "s:X", "", 1, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
 		t.Fatalf("top query code=%d out=%q", code, out.String())
 	}
 	out.Reset()

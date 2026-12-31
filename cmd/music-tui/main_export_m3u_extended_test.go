@@ -67,7 +67,7 @@ func TestRunExportPlaylistQueryFilter(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "road.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportPlaylist(st, "Road", outPath, "t:alpha", "", 0, false, &out, &errOut); code != 0 {
+	if code := runExportPlaylist(st, "Road", outPath, "t:alpha", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 1 tracks to "+outPath+"\n" {
@@ -83,7 +83,7 @@ func TestRunExportPlaylistQueryFilter(t *testing.T) {
 
 	empty := filepath.Join(t.TempDir(), "none.m3u")
 	out.Reset()
-	if code := runExportPlaylist(st, "Road", empty, "t:nope", "", 0, false, &out, &errOut); code != 0 {
+	if code := runExportPlaylist(st, "Road", empty, "t:nope", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 0 tracks to "+empty+"\n" {
@@ -100,7 +100,7 @@ func TestRunExportPlaylistQueryFilter(t *testing.T) {
 	// A blank query keeps every track.
 	all := filepath.Join(t.TempDir(), "all.m3u")
 	out.Reset()
-	if code := runExportPlaylist(st, "Road", all, " ", "", 0, false, &out, &errOut); code != 0 {
+	if code := runExportPlaylist(st, "Road", all, " ", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+all+"\n" {
@@ -162,19 +162,19 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 		run  func(outPath string, absolute bool, out *bytes.Buffer, errOut *bytes.Buffer) int
 	}{
 		{"playlist", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runExportPlaylist(st, "Rel", p, "", "", 0, abs, o, e)
+			return runExportPlaylist(st, "Rel", p, "", "", 0, abs, false, o, e)
 		}},
 		{"search", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runSearchExport(st, "t:alpha", p, abs, "", 0, o, e)
+			return runSearchExport(st, "t:alpha", p, abs, "", 0, false, o, e)
 		}},
 		{"queue", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runExportQueue(st, p, "", abs, "", 0, o, e)
+			return runExportQueue(st, p, "", abs, "", 0, false, o, e)
 		}},
 		{"history", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runHistory(st, p, "", "", 0, abs, o, e)
+			return runHistory(st, p, "", "", 0, abs, false, o, e)
 		}},
 		{"top played", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runTopPlayed(st, p, "", "", 0, abs, o, e)
+			return runTopPlayed(st, p, "", "", 0, abs, false, o, e)
 		}},
 	}
 	if err := st.SetSetting(store.KeyQueueIDs, `["r1","r2"]`); err != nil {
@@ -196,7 +196,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 	// Export all playlists with --absolute.
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, "", "", 0, true, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, "", "", 0, true, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "Rel.m3u"))
@@ -227,7 +227,7 @@ func TestExportRelativeWithoutAbsoluteKeepsRelativePath(t *testing.T) {
 	st, _ := seedRelativeExportStore(t)
 	path := filepath.Join(t.TempDir(), "rel.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportPlaylist(st, "Rel", path, "", "", 0, false, &out, &errOut); code != 0 {
+	if code := runExportPlaylist(st, "Rel", path, "", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	data, err := os.ReadFile(path)

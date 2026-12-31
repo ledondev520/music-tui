@@ -584,7 +584,7 @@ func uniqueCLIExportPath(path string) string {
 
 // runExportAllPlaylists writes every playlist as its own M3U file under dir
 // (default: <data dir>/exports), never overwriting existing files.
-func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int, absolute bool, stdout, stderr io.Writer) int {
+func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
@@ -616,12 +616,20 @@ func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int
 		if pl.ID == store.FavoritesPlaylistID {
 			name = "Favorites"
 		}
+		if dryRun {
+			count++
+			continue
+		}
 		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(name)+".m3u"))
 		if err := writeM3U(trackExporter{label: "playlists", absolute: absolute}, path, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
 			return 1
 		}
 		count++
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d playlists to %s\n", count, dir)
+		return 0
 	}
 	_, _ = fmt.Fprintf(stdout, "Exported %d playlists to %s\n", count, dir)
 	return 0
@@ -1353,7 +1361,7 @@ func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRu
 	return 0
 }
 
-func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, limit int, absolute bool, stdout, stderr io.Writer) int {
+func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1370,6 +1378,10 @@ func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, lim
 	tracks = applyLimit(tracks, limit)
 	if outPath == "" {
 		outPath = defaultExportPath(name)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
+		return 0
 	}
 	if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)

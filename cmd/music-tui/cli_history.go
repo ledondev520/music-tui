@@ -258,7 +258,7 @@ func filterPlayStatEntries(entries []store.PlayStatEntry, query string) []store.
 // runHistory prints the recently-played history newest first (or exports it
 // as M3U with --export-out).  A non-empty query filters entries first and a
 // non-empty sortField re-orders them by that shared field.
-func runHistory(st *store.Store, outPath, query, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+func runHistory(st *store.Store, outPath, query, sortField string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
@@ -274,6 +274,10 @@ func runHistory(st *store.Store, outPath, query, sortField string, limit int, ab
 		tracks[i] = entries[i].Track
 	}
 	if outPath != "" {
+		if dryRun {
+			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
+			return 0
+		}
 		if err := writeM3U(trackExporter{label: "history", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export history: %v\n", err)
 			return 1
@@ -295,7 +299,7 @@ func runHistory(st *store.Store, outPath, query, sortField string, limit int, ab
 
 // runTopPlayed prints the most-played tracks ordered by play count (or
 // exports them as M3U with --export-out).
-func runTopPlayed(st *store.Store, outPath, query, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
+func runTopPlayed(st *store.Store, outPath, query, sortField string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
@@ -311,6 +315,10 @@ func runTopPlayed(st *store.Store, outPath, query, sortField string, limit int, 
 		tracks[i] = entries[i].Track
 	}
 	if outPath != "" {
+		if dryRun {
+			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
+			return 0
+		}
 		if err := writeM3U(trackExporter{label: "top played", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export top played: %v\n", err)
 			return 1
