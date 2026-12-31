@@ -2719,3 +2719,162 @@ func TestRunListPlaylistsJSON(t *testing.T) {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }
+
+func TestParseArgsHistoryJSON(t *testing.T) {
+	for _, tc := range []struct {
+		flag string
+		get  func(cliArgs) bool
+	}{
+		{"--history-json", func(c cliArgs) bool { return c.historyJSON }},
+		{"--top-played-json", func(c cliArgs) bool { return c.topPlayedJSON }},
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{tc.flag}, &out, &errOut)
+		if !cli.run || cli.code != 0 || !tc.get(cli) {
+			t.Fatalf("%s: cli = %+v", tc.flag, cli)
+		}
+		out.Reset()
+		_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+		if !strings.Contains(out.String(), tc.flag) {
+			t.Fatalf("help missing %s: %q", tc.flag, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--history-json", "--history"},
+		{"--history-json", "--stats"},
+		{"--history-json", "--top-played-json"},
+		{"--history-json", "--export-out", "/tmp/x.m3u"},
+		{"--top-played-json", "--top-played"},
+		{"--top-played-json", "--list-playlists"},
+		{"--top-played-json", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunHistoryJSON(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runHistoryJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	t1 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := st.RecordPlayAt("b", t1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", t1.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// A 60-second MP3 track with a known play time.
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Duration: 60 * time.Second, FileFormat: "MP3"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runHistoryJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got []historyJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("entries = %+v", got)
+	}
+	wantTime := t1.Add(time.Hour).Format(time.RFC3339)
+	first := got[0]
+	if first.ID != "a" || first.Artist != "X" || first.Title != "Alpha" || first.Path != "/m/a.mp3" ||
+		first.Duration != 60000 || first.Format != "MP3" || first.PlayedAt == nil || *first.PlayedAt != wantTime {
+		t.Fatalf("first = %+v", first)
+	}
+	if got[1].ID != "b" || got[1].Artist != "Y" || got[1].PlayedAt == nil || *got[1].PlayedAt != t1.Format(time.RFC3339) {
+		t.Fatalf("second = %+v", got[1])
+	}
+	// A path without a known audio extension renders its format as Unknown.
+	if got[1].Format != "MP3" {
+		t.Fatalf("second format = %q", got[1].Format)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d", Title: "Delta"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("d", t1.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runHistoryJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 3 || got[0].ID != "d" || got[0].Format != "Unknown" || got[0].Title != "Delta" {
+		t.Fatalf("entries = %+v", got)
+	}
+}
+
+func TestRunTopPlayedJSON(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 5; i++ {
+		if err := st.RecordPlayAt("a", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if err := st.RecordPlayAt("c", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got []topPlayedJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("entries = %+v", got)
+	}
+	if got[0].ID != "a" || got[0].Artist != "X" || got[0].PlayCount != 5 || got[0].LastPlayedAt == nil || *got[0].LastPlayedAt != base.Add(4*time.Minute).Format(time.RFC3339) {
+		t.Fatalf("first = %+v", got[0])
+	}
+	if got[1].ID != "c" || got[1].Artist != "Comp Artist" || got[1].PlayCount != 2 || got[1].Format != "MP3" {
+		t.Fatalf("second = %+v", got[1])
+	}
+	// Zero time renders as null, and a path without a known extension renders
+	// its format as Unknown.
+	if raw, _ := json.Marshal(jsonTimePtr(time.Time{})); string(raw) != "null" {
+		t.Fatalf("zero time = %s", raw)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d", Title: "Delta"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("d", base); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	foundUnknown := false
+	for _, e := range got {
+		if e.ID == "d" {
+			foundUnknown = e.Format == "Unknown" && e.PlayCount == 1
+		}
+	}
+	if !foundUnknown {
+		t.Fatalf("entries = %+v", got)
+	}
+}

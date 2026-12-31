@@ -260,6 +260,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.historyJSON {
+		code := runHistoryJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.topPlayedJSON {
+		code := runTopPlayedJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.syncLibrary {
 		dir, _ := st.GetSetting(store.KeyMusicDir)
 		if dir == "" {
@@ -423,6 +433,8 @@ type cliArgs struct {
 	playlistTrackPaths []string // audio paths for --playlist-add / --playlist-remove
 	history            bool     // print recently played tracks (or export with --export-out)
 	topPlayed          bool     // print most played tracks (or export with --export-out)
+	historyJSON        bool     // print recently played tracks as JSON and exit
+	topPlayedJSON      bool     // print most played tracks as JSON and exit
 	sortPlaylist       string   // playlist name to sort
 	sortBy             string   // sort field for --sort-playlist
 	copyPlaylist       string   // playlist name to duplicate
@@ -483,6 +495,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
 	history := fs.Bool("history", false, "print recently played tracks and exit")
 	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
+	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
+	topPlayedJSON := fs.Bool("top-played-json", false, "print most played tracks as JSON and exit")
 	sortPlaylist := fs.String("sort-playlist", "", "sort the named playlist's tracks and exit")
 	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist")
 	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
@@ -538,7 +552,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --playlist-remove <name>   remove --track paths from the named playlist and exit\n" +
 			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n" +
 			"  --history                  print recently played tracks and exit\n" +
+			"  --history-json             print recently played tracks as JSON and exit\n" +
 			"  --top-played               print most played tracks and exit\n" +
+			"  --top-played-json          print most played tracks as JSON and exit\n" +
 			"  --sort-playlist <name>     sort the named playlist's tracks and exit\n" +
 			"  --sort-by <field>          sort field for --sort-playlist (title, album, year, duration, format, added, artist_album)\n" +
 			"  --copy-playlist <name>     duplicate the named playlist and exit\n" +
@@ -584,6 +600,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	historySet := flagProvided(fs, "history")
 	topPlayedSet := flagProvided(fs, "top-played")
+	historyJSONSet := flagProvided(fs, "history-json")
+	topPlayedJSONSet := flagProvided(fs, "top-played-json")
 	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history or --top-played\n")
 		return cliArgs{code: 2}
@@ -803,7 +821,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet, dedupePlaylistSet, getSettingSet, setSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -854,6 +872,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with other modes\n")
 		case topPlayedSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played cannot be combined with other modes\n")
+		case historyJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --history-json cannot be combined with other modes\n")
+		case topPlayedJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played-json cannot be combined with other modes\n")
 		case sortPlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist cannot be combined with other modes\n")
 		case copyPlaylistSet:
@@ -902,7 +924,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, getSetting: *getSetting, setSettings: setSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1715,6 +1737,108 @@ func runTopPlayed(st *store.Store, outPath string, stdout, stderr io.Writer) int
 		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%d\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path, entries[i].PlayCount)
 	}
 	_, _ = fmt.Fprintf(stdout, "%d tracks\n", len(entries))
+	return 0
+}
+
+// historyJSONEntry is the per-track object printed by --history-json.
+type historyJSONEntry struct {
+	ID       string  `json:"id"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Path     string  `json:"path"`
+	Duration int64   `json:"duration_ms"`
+	Format   string  `json:"format"`
+	PlayedAt *string `json:"played_at"`
+}
+
+// topPlayedJSONEntry is the per-track object printed by --top-played-json.
+type topPlayedJSONEntry struct {
+	ID           string  `json:"id"`
+	Artist       string  `json:"artist"`
+	Title        string  `json:"title"`
+	Path         string  `json:"path"`
+	Duration     int64   `json:"duration_ms"`
+	Format       string  `json:"format"`
+	PlayCount    int     `json:"play_count"`
+	LastPlayedAt *string `json:"last_played_at"`
+}
+
+// jsonTrackFormat returns the track format for JSON output, using "Unknown"
+// when the format cannot be determined.
+func jsonTrackFormat(tr *library.Track) string {
+	if f := tr.Format(); f != "" {
+		return f
+	}
+	return "Unknown"
+}
+
+// jsonTimePtr renders a non-zero time as UTC RFC3339, or nil for zero times.
+func jsonTimePtr(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	s := t.UTC().Format(time.RFC3339)
+	return &s
+}
+
+// runHistoryJSON prints the recently played tracks as a JSON array in the
+// same newest-first order as --history.  An empty history prints [].
+func runHistoryJSON(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	out := make([]historyJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, historyJSONEntry{
+			ID:       tr.ID,
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Path:     tr.Path,
+			Duration: tr.Duration.Milliseconds(),
+			Format:   jsonTrackFormat(tr),
+			PlayedAt: jsonTimePtr(entries[i].PlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runTopPlayedJSON prints the most-played tracks as a JSON array in the same
+// play-count-descending order as --top-played.  No statistics prints [].
+func runTopPlayedJSON(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	out := make([]topPlayedJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, topPlayedJSONEntry{
+			ID:           tr.ID,
+			Artist:       cliTrackArtist(tr),
+			Title:        tr.DisplayTitle(),
+			Path:         tr.Path,
+			Duration:     tr.Duration.Milliseconds(),
+			Format:       jsonTrackFormat(tr),
+			PlayCount:    entries[i].PlayCount,
+			LastPlayedAt: jsonTimePtr(entries[i].LastPlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
 
