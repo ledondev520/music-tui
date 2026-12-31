@@ -39,6 +39,13 @@ func (s *Store) RecordPlayAt(trackID string, at time.Time) error {
 	); err != nil {
 		return fmt.Errorf("record play insert: %w", err)
 	}
+	// Append-only play log for listening statistics (never trimmed).
+	if _, err := tx.Exec(
+		`INSERT INTO play_log(track_id, played_at) VALUES (?, ?)`,
+		trackID, at.UnixNano(),
+	); err != nil {
+		return fmt.Errorf("record play log: %w", err)
+	}
 	if _, err := tx.Exec(
 		`DELETE FROM play_history WHERE id NOT IN (
 			SELECT id FROM play_history ORDER BY played_at DESC, id DESC LIMIT ?
@@ -353,4 +360,27 @@ func (s *Store) RestorePlayStats(entries []PlayStatEntry) error {
 		return err
 	}
 	return nil
+}
+
+// PlayLogRows returns every append-only play-log row newest first.  Tables
+// created before the play_log migration is applied simply report nil.
+func (s *Store) PlayLogRows() ([]PlayHistoryEntry, error) {
+	rows, err := s.db.Query(`SELECT track_id, played_at FROM play_log ORDER BY played_at DESC, id DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("play log rows: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []PlayHistoryEntry
+	for rows.Next() {
+		var e PlayHistoryEntry
+		var ns int64
+		if err := rows.Scan(&e.TrackID, &ns); err != nil {
+			return nil, fmt.Errorf("scan play log: %w", err)
+		}
+		if ns > 0 {
+			e.PlayedAt = time.Unix(0, ns)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

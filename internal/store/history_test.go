@@ -570,3 +570,37 @@ func TestRestorePlayStatsPreservesCountsAndHistory(t *testing.T) {
 		t.Fatalf("history count = %d, %v", n, err)
 	}
 }
+
+func TestPlayLogRecordsEveryPlayNewestFirst(t *testing.T) {
+	st := openHistoryStore(t)
+	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	if err := st.RecordPlayAt("a", t1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", t1.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", t1.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("play log rows = %d, want 3 (every play kept)", len(rows))
+	}
+	if rows[0].TrackID != "b" || rows[1].TrackID != "a" || rows[2].TrackID != "a" {
+		t.Fatalf("order = %+v", rows)
+	}
+	if !rows[0].PlayedAt.Equal(t1.Add(2 * time.Hour)) {
+		t.Fatalf("newest timestamp = %v", rows[0].PlayedAt)
+	}
+	// Clearing the recent history leaves the append-only log intact.
+	if err := st.ClearHistory(); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := st.PlayLogRows(); len(rows) != 3 {
+		t.Fatalf("play log after clear = %d, want 3", len(rows))
+	}
+}

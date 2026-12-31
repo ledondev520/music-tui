@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **CLI listening statistics** — new `--listening-stats` and `--listening-stats-json` aggregate the append-only `play_log` (new schema migration 10, written on every successful play) by UTC date: total plays, total listening time, busiest day, per-day plays/duration newest first (text / JSON `days`) and the top 5 played tracks; both accept `--query <q>` and `--limit <n>` (bounds day rows)
 - **TUI centered cover cache** — the mini player and fullscreen player now reuse the centred cover block per (cover, target width, colour profile) instead of re-measuring every cover line each frame; output is byte-identical (`BenchmarkViewNormal10K` ~40µs → ~36µs/op, fullscreen ~35µs → ~34µs/op)
 - **TUI duplicate report overlay** — new `library.duplicate_report` bound to `7` globally opens a read-only duplicate report listing every group sharing the duplicate identity (artist/album/title) with member count and best format; supports filtering (`/`), `Enter` to play the best member, `e` / `E` to enqueue the whole group at the back / next, and `Esc` to close. Duplicate grouping moved to `internal/library.DuplicateGroups` and is shared with the CLI `--duplicate-report`
 - **README repair** — remove the duplicated second copy of the document and the truncated command-table residue that polluted the license line; `go generate ./...` key table back to a single block; new `TestReadmeSingleDocumentStructure` guards single headings, intact license line and one generated key table

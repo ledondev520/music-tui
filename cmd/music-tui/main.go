@@ -170,6 +170,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listeningStats {
+		code := runListeningStats(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listeningStatsJSON {
+		code := runListeningStatsJSON(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.scrobbleExport {
 		code := runScrobbleExport(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()

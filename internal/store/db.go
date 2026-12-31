@@ -303,6 +303,17 @@ func migrate(db *sql.DB) error {
 			-- Audio file size in bytes, captured during scanning.
 			ALTER TABLE tracks ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0;
 		`},
+		{10, `
+			-- Append-only log of every successful play, used for listening
+			-- statistics.  play_history keeps only the newest row per track,
+			-- so per-day aggregation needs the full log.
+			CREATE TABLE IF NOT EXISTS play_log (
+				id        INTEGER PRIMARY KEY AUTOINCREMENT,
+				track_id  TEXT    NOT NULL,
+				played_at INTEGER NOT NULL DEFAULT 0
+			);
+			CREATE INDEX IF NOT EXISTS idx_play_log_played_at ON play_log(played_at DESC);
+		`},
 	}
 
 	for _, m := range migrations {
