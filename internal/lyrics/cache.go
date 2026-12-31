@@ -148,6 +148,26 @@ func (c *CachedProvider) save(path string, lines []Line) {
 	}
 }
 
+// CountCache returns how many cached *.json lyrics entries exist under the
+// cache directory without deleting anything.  Stray temporary files are not
+// counted.  A missing cache directory is treated as empty (0, nil).
+func (c *CachedProvider) CountCache() (int, error) {
+	entries, err := os.ReadDir(c.cacheDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("count lyrics cache: %w", err)
+	}
+	count := 0
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			count++
+		}
+	}
+	return count, nil
+}
+
 // ClearCache removes every cached lyrics entry under the cache directory and
 // returns how many *.json entries were deleted.  Stray temporary files left by
 // interrupted writes are removed as well but not counted.  A missing cache

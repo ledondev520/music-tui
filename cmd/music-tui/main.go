@@ -272,7 +272,7 @@ func main() {
 		os.Exit(code)
 	}
 	if len(cli.unsetSettings) > 0 {
-		code := runUnsetSettings(st, cli.unsetSettings, os.Stdout, os.Stderr)
+		code := runUnsetSettings(st, cli.unsetSettings, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -287,7 +287,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.clearQueue {
-		code := runClearQueue(st, os.Stdout, os.Stderr)
+		code := runClearQueue(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -312,12 +312,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.clearHistory {
-		code := runClearHistory(st, os.Stdout, os.Stderr)
+		code := runClearHistory(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.clearStats {
-		code := runClearStats(st, os.Stdout, os.Stderr)
+		code := runClearStats(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -327,12 +327,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.clearLyricsOffsets {
-		code := runClearLyricsOffsets(st, os.Stdout, os.Stderr)
+		code := runClearLyricsOffsets(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.clearLyricsCache {
-		code := runClearLyricsCache(os.Stdout, os.Stderr)
+		code := runClearLyricsCache(cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -576,6 +576,7 @@ type cliArgs struct {
 	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
 	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
 	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
+	dryRun                bool     // preview the effect of a clear/unset mode without changing data
 	listLyricsOffsets     bool     // print every saved lyrics offset and exit
 	listLyricsOffsetsJSON bool     // print every saved lyrics offset as JSON and exit
 	exportBackup          string   // write a consistent database snapshot to this path
@@ -663,6 +664,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
+	dryRun := fs.Bool("dry-run", false, "with a clear or --unset-setting mode print what would change and exit")
 	listLyricsOffsets := fs.Bool("list-lyrics-offsets", false, "print every saved lyrics offset and exit")
 	listLyricsOffsetsJSON := fs.Bool("list-lyrics-offsets-json", false, "print every saved lyrics offset as JSON and exit")
 	exportBackup := fs.String("export-backup", "", "write a consistent database snapshot to a path and exit")
@@ -690,6 +692,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  General:\n" +
 			"    -h, --help                     print this help and exit\n" +
 			"    -v, --version                  print version and exit\n" +
+			"    --dry-run                      preview a clear or --unset-setting mode without changing data\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
 			"    --sync-json                    sync the music library and print JSON and exit\n" +
@@ -906,6 +909,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
 	clearLyricsCacheSet := flagProvided(fs, "clear-lyrics-cache")
+	dryRunSet := flagProvided(fs, "dry-run")
 	listLyricsOffsetsSet := flagProvided(fs, "list-lyrics-offsets")
 	listLyricsOffsetsJSONSet := flagProvided(fs, "list-lyrics-offsets-json")
 	createPlaylistSet := flagProvided(fs, "create-playlist")
@@ -1121,6 +1125,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-queue requires a path\n")
 		return cliArgs{code: 2}
 	}
+	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires --clear-queue, --clear-history, --clear-stats, --clear-lyrics-offsets, --clear-lyrics-cache or --unset-setting\n")
+		return cliArgs{code: 2}
+	}
 	modeCount := 0
 	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
@@ -1265,7 +1273,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2289,7 +2297,31 @@ func runListSettingsJSON(st *store.Store, stdout, stderr io.Writer) int {
 
 // runUnsetSettings deletes the listed setting keys and prints how many rows
 // were removed.  Unknown and duplicate keys do not count.
-func runUnsetSettings(st *store.Store, keys []string, stdout, stderr io.Writer) int {
+func runUnsetSettings(st *store.Store, keys []string, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		all, err := st.AllSettings()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: unset setting: %v\n", err)
+			return 1
+		}
+		seen := make(map[string]struct{}, len(keys))
+		n := 0
+		for _, k := range keys {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			if _, dup := seen[k]; dup {
+				continue
+			}
+			seen[k] = struct{}{}
+			if _, ok := all[k]; ok {
+				n++
+			}
+		}
+		_, _ = fmt.Fprintf(stdout, "Would remove %d settings\n", n)
+		return 0
+	}
 	n, err := st.DeleteSettings(keys...)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: unset setting: %v\n", err)
@@ -2336,13 +2368,17 @@ func runSaveQueuePlaylist(st *store.Store, name string, stdout, stderr io.Writer
 
 // runClearQueue clears the persisted play queue and prints how many entries
 // were removed.  History, stats and playlists are untouched.
-func runClearQueue(st *store.Store, stdout, stderr io.Writer) int {
+func runClearQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	raw, err := st.GetSetting(store.KeyQueueIDs)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
 		return 1
 	}
 	n := len(parseQueueIDs(raw))
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d queued tracks\n", n)
+		return 0
+	}
 	if err := st.SetSetting(store.KeyQueueIDs, "[]"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
 		return 1
@@ -2526,11 +2562,15 @@ func runQueueReverse(st *store.Store, stdout, stderr io.Writer) int {
 
 // runClearHistory removes every play-history row and prints how many entries
 // were removed.  Cumulative play statistics are untouched.
-func runClearHistory(st *store.Store, stdout, stderr io.Writer) int {
+func runClearHistory(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	n, err := st.HistoryCount()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
 		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d history entries\n", n)
+		return 0
 	}
 	if err := st.ClearHistory(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
@@ -2542,11 +2582,15 @@ func runClearHistory(st *store.Store, stdout, stderr io.Writer) int {
 
 // runClearStats removes cumulative play statistics and prints how many
 // tracks had recorded plays.  Play history is untouched.
-func runClearStats(st *store.Store, stdout, stderr io.Writer) int {
+func runClearStats(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
 		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d play stats\n", len(entries))
+		return 0
 	}
 	if err := st.ClearPlayStats(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
@@ -2587,7 +2631,16 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, stdout, stder
 
 // runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how
 // many offsets were removed.  Other settings are untouched.
-func runClearLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
+func runClearLyricsOffsets(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		offsets, err := st.SettingsWithPrefix(store.KeyLyricsOffsetPrefix)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics offsets: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would clear %d lyrics offsets\n", len(offsets))
+		return 0
+	}
 	n, err := st.ClearSettingsWithPrefix(store.KeyLyricsOffsetPrefix)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics offsets: %v\n", err)
@@ -2696,13 +2749,23 @@ func runListLyricsOffsetsJSON(st *store.Store, stdout, stderr io.Writer) int {
 // runClearLyricsCache deletes every cached online lyrics entry and prints how
 // many were removed.  The cache directory follows XDG_CACHE_HOME via
 // store.LyricsCacheDir.
-func runClearLyricsCache(stdout, stderr io.Writer) int {
+func runClearLyricsCache(dryRun bool, stdout, stderr io.Writer) int {
 	dir, err := store.LyricsCacheDir()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics cache: %v\n", err)
 		return 1
 	}
-	n, err := lyrics.NewCachedProvider(nil, dir).ClearCache()
+	cp := lyrics.NewCachedProvider(nil, dir)
+	if dryRun {
+		n, err := cp.CountCache()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics cache: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would clear %d lyrics cache entries\n", n)
+		return 0
+	}
+	n, err := cp.ClearCache()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: clear lyrics cache: %v\n", err)
 		return 1

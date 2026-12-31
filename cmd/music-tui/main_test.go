@@ -2130,7 +2130,7 @@ func TestRunClearStateCommands(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// Clear queue only: history and stats stay.
-	if code := runClearQueue(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 queued tracks\n" {
+	if code := runClearQueue(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 2 queued tracks\n" {
 		t.Fatalf("clear queue code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "[]" {
@@ -2142,13 +2142,13 @@ func TestRunClearStateCommands(t *testing.T) {
 	if top, _ := st.TopPlayedTracks(0); len(top) != 2 {
 		t.Fatalf("stats after clear queue = %d, want 2", len(top))
 	}
-	if out.Reset(); runClearQueue(st, &out, &errOut) != 0 || out.String() != "Cleared 0 queued tracks\n" {
+	if out.Reset(); runClearQueue(st, false, &out, &errOut) != 0 || out.String() != "Cleared 0 queued tracks\n" {
 		t.Fatalf("second clear queue out=%q", out.String())
 	}
 
 	// Clear history: stats and playlists stay.
 	out.Reset()
-	if code := runClearHistory(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 history entries\n" {
+	if code := runClearHistory(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 2 history entries\n" {
 		t.Fatalf("clear history code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if n, _ := st.HistoryCount(); n != 0 {
@@ -2160,7 +2160,7 @@ func TestRunClearStateCommands(t *testing.T) {
 
 	// Clear stats: playlists stay.
 	out.Reset()
-	if code := runClearStats(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 play stats\n" {
+	if code := runClearStats(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 2 play stats\n" {
 		t.Fatalf("clear stats code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if top, _ := st.TopPlayedTracks(0); len(top) != 0 {
@@ -2171,11 +2171,11 @@ func TestRunClearStateCommands(t *testing.T) {
 	}
 	// Empty states print 0.
 	out.Reset()
-	if runClearHistory(st, &out, &errOut) != 0 || out.String() != "Cleared 0 history entries\n" {
+	if runClearHistory(st, false, &out, &errOut) != 0 || out.String() != "Cleared 0 history entries\n" {
 		t.Fatalf("empty clear history out=%q", out.String())
 	}
 	out.Reset()
-	if runClearStats(st, &out, &errOut) != 0 || out.String() != "Cleared 0 play stats\n" {
+	if runClearStats(st, false, &out, &errOut) != 0 || out.String() != "Cleared 0 play stats\n" {
 		t.Fatalf("empty clear stats out=%q", out.String())
 	}
 }
@@ -2249,7 +2249,7 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 	}
 	// Clear removes every offset but keeps other settings.
 	out.Reset()
-	if code := runClearLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics offsets\n" {
+	if code := runClearLyricsOffsets(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics offsets\n" {
 		t.Fatalf("clear code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyLyricsOffsetPrefix + "a"); raw != "" {
@@ -2259,7 +2259,7 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 		t.Fatalf("volume setting lost: %q", raw)
 	}
 	out.Reset()
-	if code := runClearLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics offsets\n" {
+	if code := runClearLyricsOffsets(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics offsets\n" {
 		t.Fatalf("second clear code=%d out=%q", code, out.String())
 	}
 }
@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -3741,7 +3741,7 @@ func TestRunClearLyricsCache(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", cacheHome)
 	var out, errOut bytes.Buffer
 	// No cache directory yet: zero entries, still prints the summary.
-	if code := runClearLyricsCache(&out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics cache entries\n" {
+	if code := runClearLyricsCache(false, &out, &errOut); code != 0 || out.String() != "Cleared 0 lyrics cache entries\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	dir, err := store.LyricsCacheDir()
@@ -3754,7 +3754,7 @@ func TestRunClearLyricsCache(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runClearLyricsCache(&out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics cache entries\n" {
+	if code := runClearLyricsCache(false, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics cache entries\n" {
 		t.Fatalf("clear code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	remaining, err := os.ReadDir(dir)
@@ -3851,6 +3851,128 @@ func TestRunListLyricsOffsets(t *testing.T) {
 	}
 	if got[2].OffsetMs != 0 {
 		t.Fatalf("bad value entry = %+v, want offset 0", got[2])
+	}
+}
+
+func TestParseArgsDryRun(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--clear-queue", "--dry-run"},
+		{"--clear-history", "--dry-run"},
+		{"--clear-stats", "--dry-run"},
+		{"--clear-lyrics-offsets", "--dry-run"},
+		{"--clear-lyrics-cache", "--dry-run"},
+		{"--unset-setting", "volume", "--dry-run"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || !cli.dryRun {
+			t.Fatalf("%v: cli = %+v", args, cli)
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--dry-run") {
+		t.Fatalf("help missing --dry-run: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--dry-run"},
+		{"--stats", "--dry-run"},
+		{"--history", "--dry-run"},
+		{"--clear-queue", "--stats", "--dry-run"},
+		{"--clear-queue", "--clear-history", "--dry-run"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunDryRunPreviewsWithoutChangingData(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := saveQueueIDs(st, []string{"a", "b", "missing"}); err != nil {
+		t.Fatal(err)
+	}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 3; i++ {
+		if err := st.RecordPlayAt("a", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RecordPlayAt("c", base.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSettings(map[string]string{
+		store.KeyLyricsOffsetPrefix + "a": "1500",
+		store.KeyLyricsOffsetPrefix + "b": "-500",
+		store.KeyVolume:                   "0.8",
+		store.KeyLanguage:                 "zh",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Queue dry run reports all 3 persisted IDs (including dangling).
+	if code := runClearQueue(st, true, &out, &errOut); code != 0 || out.String() != "Would clear 3 queued tracks\n" {
+		t.Fatalf("queue dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","b","missing"]` {
+		t.Fatalf("queue changed by dry run: %q", raw)
+	}
+	out.Reset()
+	if code := runClearHistory(st, true, &out, &errOut); code != 0 || out.String() != "Would clear 2 history entries\n" {
+		t.Fatalf("history dry code=%d out=%q", code, out.String())
+	}
+	if n, _ := st.HistoryCount(); n != 2 {
+		t.Fatalf("history changed by dry run: %d", n)
+	}
+	out.Reset()
+	if code := runClearStats(st, true, &out, &errOut); code != 0 || out.String() != "Would clear 2 play stats\n" {
+		t.Fatalf("stats dry code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runClearLyricsOffsets(st, true, &out, &errOut); code != 0 || out.String() != "Would clear 2 lyrics offsets\n" {
+		t.Fatalf("offsets dry code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runUnsetSettings(st, []string{"volume", "missing", "volume", " language "}, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 settings\n" {
+		t.Fatalf("unset dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	all, _ := st.AllSettings()
+	if all[store.KeyVolume] != "0.8" || all[store.KeyLanguage] != "zh" || all[store.KeyLyricsOffsetPrefix+"a"] != "1500" {
+		t.Fatalf("settings changed by dry run: %v", all)
+	}
+	// Real runs after dry run still see the full data.
+	out.Reset()
+	if code := runClearQueue(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 3 queued tracks\n" {
+		t.Fatalf("queue real code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runClearLyricsOffsets(st, false, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics offsets\n" {
+		t.Fatalf("offsets real code=%d out=%q", code, out.String())
+	}
+	// Lyrics cache dry run counts json entries and leaves the files in place.
+	cacheHome := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cacheHome)
+	dir, err := store.LyricsCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one.json", "two.json", ".cache-xyz.tmp"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runClearLyricsCache(true, &out, &errOut); code != 0 || out.String() != "Would clear 2 lyrics cache entries\n" {
+		t.Fatalf("cache dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "one.json")); err != nil {
+		t.Fatalf("cache file removed by dry run: %v", err)
+	}
+	out.Reset()
+	if code := runClearLyricsCache(false, &out, &errOut); code != 0 || out.String() != "Cleared 2 lyrics cache entries\n" {
+		t.Fatalf("cache real code=%d out=%q", code, out.String())
 	}
 }
 
@@ -4057,7 +4179,7 @@ func TestRunListAndUnsetSettings(t *testing.T) {
 	}
 	// Unset with duplicates and a missing key.
 	out.Reset()
-	if code := runUnsetSettings(st, []string{"volume", "missing", "volume"}, &out, &errOut); code != 0 || out.String() != "Removed 1 settings\n" {
+	if code := runUnsetSettings(st, []string{"volume", "missing", "volume"}, false, &out, &errOut); code != 0 || out.String() != "Removed 1 settings\n" {
 		t.Fatalf("unset code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	remaining, err := st.AllSettings()

@@ -220,6 +220,30 @@ func TestCachedProvider_ConcurrentSaveSameKey(t *testing.T) {
 	}
 }
 
+func TestCachedProvider_CountCache(t *testing.T) {
+	dir := t.TempDir()
+	cp := NewCachedProvider(nil, dir)
+	if n, err := cp.CountCache(); err != nil || n != 0 {
+		t.Fatalf("empty CountCache = (%d, %v), want (0, nil)", n, err)
+	}
+	for _, name := range []string{"a.json", "b.json", ".cache-123.tmp"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	n, err := cp.CountCache()
+	if err != nil || n != 2 {
+		t.Fatalf("CountCache = (%d, %v), want (2, nil)", n, err)
+	}
+	// CountCache must not delete anything: a following clear still finds both.
+	if n, err := cp.ClearCache(); err != nil || n != 2 {
+		t.Fatalf("ClearCache after CountCache = (%d, %v), want (2, nil)", n, err)
+	}
+}
+
 func TestCachedProvider_ClearCache(t *testing.T) {
 	dir := t.TempDir()
 	cp := NewCachedProvider(nil, dir)
@@ -249,6 +273,9 @@ func TestCachedProvider_ClearCache(t *testing.T) {
 	}
 	// Missing directory is treated as empty.
 	missing := NewCachedProvider(nil, filepath.Join(dir, "nope"))
+	if n, err := missing.CountCache(); err != nil || n != 0 {
+		t.Fatalf("missing CountCache = (%d, %v), want (0, nil)", n, err)
+	}
 	if n, err := missing.ClearCache(); err != nil || n != 0 {
 		t.Fatalf("missing ClearCache = (%d, %v), want (0, nil)", n, err)
 	}
