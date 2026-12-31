@@ -303,7 +303,7 @@ type playlistDiffResult struct {
 // computePlaylistDiff loads both playlists, validates them and returns the
 // tracks selected by the comparison mode.  Errors are reported on stderr and
 // ok is false.
-func computePlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stderr io.Writer) (playlistDiffResult, bool) {
+func computePlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, query, sortBy string, limit int, stderr io.Writer) (playlistDiffResult, bool) {
 	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
 	if !ok {
 		return playlistDiffResult{}, false
@@ -354,6 +354,9 @@ func computePlaylistDiff(st *store.Store, srcName, targetName string, common, on
 			}
 		}
 	}
+	res.tracks = filterTracksByQuery(res.tracks, query)
+	sortTracksByField(res.tracks, sortBy)
+	res.tracks = applyLimit(res.tracks, limit)
 	return res, true
 }
 
@@ -362,8 +365,8 @@ func computePlaylistDiff(st *store.Store, srcName, targetName string, common, on
 // common set it prints the common tracks and "<N> common tracks"; with
 // onlyInTarget set it prints the tracks only in the target playlist (in target
 // order) and "<N> tracks in <target> only".
-func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
-	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
+func runPlaylistDiff(st *store.Store, srcName, targetName string, common, onlyInTarget bool, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, query, sortBy, limit, stderr)
 	if !ok {
 		return 1
 	}
@@ -395,8 +398,8 @@ type playlistDiffJSONResult struct {
 
 // runPlaylistDiffJSON prints the same comparison as --playlist-diff as a
 // single JSON object.  An empty selection prints "tracks": [].
-func runPlaylistDiffJSON(st *store.Store, srcName, targetName string, common, onlyInTarget bool, stdout, stderr io.Writer) int {
-	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, stderr)
+func runPlaylistDiffJSON(st *store.Store, srcName, targetName string, common, onlyInTarget bool, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	res, ok := computePlaylistDiff(st, srcName, targetName, common, onlyInTarget, query, sortBy, limit, stderr)
 	if !ok {
 		return 1
 	}

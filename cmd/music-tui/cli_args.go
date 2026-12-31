@@ -320,7 +320,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next] / --history[-json] / --top-played[-json] / --scrobble-export[-json] / --missing-files[-json] / --list-settings[-json] / --list-playlists[-json] / --list-lyrics-offsets[-json] / --duplicate-report[-json]\n" +
+			"    --query <query>                search query for --export-playlist / --export-queue / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks[-json] / --queue-tracks[-json] / --queue-playlist[-next] / --history[-json] / --top-played[-json] / --scrobble-export[-json] / --missing-files[-json] / --list-settings[-json] / --list-playlists[-json] / --list-lyrics-offsets[-json] / --duplicate-report[-json] / --playlist-diff[-json]\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"                                   (also --move-playlist-track)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
@@ -373,7 +373,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --top-played                   print most played tracks and exit\n" +
 			"    --top-played-json              print most played tracks as JSON and exit\n" +
 			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
-			"    --limit <n>                    limit --history / --top-played / --scrobble-export / --duplicate-report, read-only list output or --missing-files / --list-settings to the first n entries\n" +
+			"    --limit <n>                    limit --history / --top-played / --scrobble-export / --playlist-diff, read-only list output or --missing-files / --list-settings to the first n entries\n" +
 			"    --remove-history <path>        remove a track path from the recently-played history (repeatable)\n" +
 			"    --remove-stats <path>          remove a track path from the cumulative play statistics (repeatable)\n" +
 			"    --clear-history                clear the recently-played history and exit\n" +
@@ -863,8 +863,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!searchSet && !searchJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
 		!queueTracksSet && !queueJSONSet && !exportPlaylistSet && !exportQueueSet && !exportAllSet &&
 		!listLyricsOffsetsSet && !listLyricsOffsetsJSONSet && !*listPlaylists && !*listPlaylistsJSON &&
-		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files or --list-settings (or their -json forms)\n")
+		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet &&
+		!playlistDiffSet && !playlistDiffJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files, --list-settings or --playlist-diff (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	listLimitSet := flagProvided(fs, "limit")
@@ -874,8 +875,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			!queueTracksSet && !queueJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
 			!exportPlaylistSet && !exportQueueSet && !exportAllSet && !listLyricsOffsetsSet && !listLyricsOffsetsJSONSet &&
 			!*listPlaylists && !*listPlaylistsJSON && !missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet &&
-			!scrobbleExportSet && !scrobbleExportJSONSet && !duplicateReportSet && !duplicateReportJSONSet {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files, --list-settings, --duplicate-report or --scrobble-export (or their -json forms)\n")
+			!scrobbleExportSet && !scrobbleExportJSONSet && !duplicateReportSet && !duplicateReportJSONSet &&
+			!playlistDiffSet && !playlistDiffJSONSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files, --list-settings, --duplicate-report, --scrobble-export or --playlist-diff (or their -json forms)\n")
 			return cliArgs{code: 2}
 		}
 		if *historyLimit <= 0 {
@@ -921,8 +923,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet &&
 		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet &&
 		!*listPlaylists && !*listPlaylistsJSON && !listLyricsOffsetsSet && !listLyricsOffsetsJSONSet &&
-		!duplicateReportSet && !duplicateReportJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks, --queue-playlist, --history, --top-played, --scrobble-export, --missing-files, --list-settings, --list-playlists, --list-lyrics-offsets or --duplicate-report (or their -json forms)\n")
+		!duplicateReportSet && !duplicateReportJSONSet && !playlistDiffSet && !playlistDiffJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --export-queue, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks, --queue-tracks, --queue-playlist, --history, --top-played, --scrobble-export, --missing-files, --list-settings, --list-playlists, --list-lyrics-offsets, --duplicate-report or --playlist-diff (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	if createPlaylistSet && playlistQuerySet && trackSet {

@@ -70,7 +70,7 @@ func TestRunPlaylistDiffJSONModes(t *testing.T) {
 	decode := func(common, onlyInTarget bool) (playlistDiffJSONResult, string) {
 		t.Helper()
 		var out, errOut bytes.Buffer
-		if code := runPlaylistDiffJSON(st, "A", "B", common, onlyInTarget, &out, &errOut); code != 0 {
+		if code := runPlaylistDiffJSON(st, "A", "B", common, onlyInTarget, "", "", 0, &out, &errOut); code != 0 {
 			t.Fatalf("code=%d stderr=%q", code, errOut.String())
 		}
 		var res playlistDiffJSONResult
@@ -110,7 +110,7 @@ func TestRunPlaylistDiffJSONModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runPlaylistDiffJSON(st, "A", empty.Name, true, false, &out, &errOut); code != 0 {
+	if code := runPlaylistDiffJSON(st, "A", empty.Name, true, false, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), `"tracks": []`) || !strings.Contains(out.String(), `"count": 0`) {
@@ -125,7 +125,7 @@ func TestRunPlaylistDiffJSONModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runPlaylistDiffJSON(st, "FAVORITES", "A", false, true, &out, &errOut); code != 0 {
+	if code := runPlaylistDiffJSON(st, "FAVORITES", "A", false, true, "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("favorites code=%d stderr=%q", code, errOut.String())
 	}
 	var fav playlistDiffJSONResult
@@ -138,11 +138,11 @@ func TestRunPlaylistDiffJSONModes(t *testing.T) {
 
 	// Missing playlist exits 1.
 	errOut.Reset()
-	if code := runPlaylistDiffJSON(st, "Missing", "A", false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistDiffJSON(st, "Missing", "A", false, false, "", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 	errOut.Reset()
-	if code := runPlaylistDiffJSON(st, "A", "Missing", false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistDiffJSON(st, "A", "Missing", false, false, "", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing target code=%d stderr=%q", code, errOut.String())
 	}
 }

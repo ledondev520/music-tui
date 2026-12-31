@@ -316,12 +316,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistDiff != "" {
-		code := runPlaylistDiff(st, cli.playlistDiff, cli.againstPlaylist, cli.diffCommon, cli.diffOnlyInTarget, os.Stdout, os.Stderr)
+		code := runPlaylistDiff(st, cli.playlistDiff, cli.againstPlaylist, cli.diffCommon, cli.diffOnlyInTarget, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistDiffJSON != "" {
-		code := runPlaylistDiffJSON(st, cli.playlistDiffJSON, cli.againstPlaylist, cli.diffCommon, cli.diffOnlyInTarget, os.Stdout, os.Stderr)
+		code := runPlaylistDiffJSON(st, cli.playlistDiffJSON, cli.againstPlaylist, cli.diffCommon, cli.diffOnlyInTarget, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
