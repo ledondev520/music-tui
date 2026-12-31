@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4154,6 +4154,116 @@ func TestRunSortQueue(t *testing.T) {
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
 	if raw != `["c","a","b"]` {
 		t.Fatalf("artist_album queue = %q", raw)
+	}
+}
+
+func TestParseArgsQueueFromPlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--queue-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.queuePlaylist != "Road" || cli.queuePlaylistNext != "" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--queue-playlist-next", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.queuePlaylistNext != "Road" || cli.queuePlaylist != "" {
+		t.Fatalf("next cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	help := out.String()
+	if !strings.Contains(help, "--queue-playlist <name>") || !strings.Contains(help, "--queue-playlist-next <name>") {
+		t.Fatalf("help missing queue-playlist: %q", help)
+	}
+	for _, args := range [][]string{
+		{"--queue-playlist", "  "},
+		{"--queue-playlist-next", ""},
+		{"--queue-playlist", "Road", "--queue-playlist-next", "Road"},
+		{"--queue-playlist", "Road", "--stats"},
+		{"--queue-playlist-next", "Road", "--queue-reverse"},
+		{"--queue-playlist", "Road", "--queue", "/m/a.mp3"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunQueueFromPlaylist(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	for _, id := range []string{"a", "b"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := saveQueueIDs(st, []string{"c"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Append: c, a, b.
+	if code := runQueueFromPlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+		t.Fatalf("append code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if raw != `["c","a","b"]` {
+		t.Fatalf("queue = %q, want [c,a,b]", raw)
+	}
+	// Second append: all already queued.
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Road\n" {
+		t.Fatalf("repeat code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["c","a","b"]` {
+		t.Fatalf("queue changed: %q", raw)
+	}
+	// Front insert with one fresh ID: queue [c, a] + playlist [a, b] -> [b, c, a].
+	if err := saveQueueIDs(st, []string{"c", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", true, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
+		t.Fatalf("front code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["b","c","a"]` {
+		t.Fatalf("queue = %q, want [b,c,a]", raw)
+	}
+	// Front insert on empty queue keeps playlist order.
+	if err := saveQueueIDs(st, nil); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", true, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+		t.Fatalf("front empty code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a","b"]` {
+		t.Fatalf("queue = %q, want [a,b]", raw)
+	}
+	// Favorites case-insensitive maps to display name Favorites.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "c", 0); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "FAVORITES", false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Favorites\n" {
+		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Empty playlist prints 0.
+	if _, err := st.CreatePlaylist("Empty"); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Empty", false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks from Empty\n" {
+		t.Fatalf("empty playlist code=%d out=%q", code, out.String())
+	}
+	// Unknown playlist exits 1 with readable error.
+	errOut.Reset()
+	if code := runQueueFromPlaylist(st, "Missing", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
 

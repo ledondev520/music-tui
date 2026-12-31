@@ -595,6 +595,8 @@ pkill xbindkeys; xbindkeys
 | `--queue-prune` | 移除队列中已不在曲库的条目（支持 `--dry-run`） |
 | `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛） |
 | `--queue-reverse` | 反转队列顺序 |
+| `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目 |
+| `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放） |
 | `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置 |
 | `--clear-queue` | 清空持久化队列 |
 

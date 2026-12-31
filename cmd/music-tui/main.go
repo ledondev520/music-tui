@@ -316,6 +316,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.queuePlaylist != "" {
+		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.queuePlaylistNext != "" {
+		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearHistory {
 		code := runClearHistory(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -595,6 +605,8 @@ type cliArgs struct {
 	unsetSettings         []string // setting keys to delete
 	setSettings           []string // key=value pairs to write
 	saveQueuePlaylist     string   // playlist name for saving the persisted queue
+	queuePlaylist         string   // playlist name to append to the saved queue
+	queuePlaylistNext     string   // playlist name to insert at the front of the saved queue
 	createPlaylist        string   // name of a new empty playlist to create
 }
 
@@ -684,6 +696,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	var unsetSettings stringListFlag
 	fs.Var(&unsetSettings, "unset-setting", "delete a setting key and exit (repeatable)")
 	saveQueuePlaylist := fs.String("save-queue-playlist", "", "save the persisted queue as a new playlist and exit")
+	queuePlaylist := fs.String("queue-playlist", "", "append the named playlist to the saved queue and exit")
+	queuePlaylistNext := fs.String("queue-playlist-next", "", "insert the named playlist at the front of the saved queue and exit")
 	createPlaylist := fs.String("create-playlist", "", "create an empty playlist and exit")
 	var setSettings stringListFlag
 	fs.Var(&setSettings, "set-setting", "write a setting as key=value and exit (repeatable)")
@@ -754,6 +768,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --queue-move <path>            move a track path within the saved queue (with --to-index)\n" +
 			"    --to-index <n>                 zero-based target index for --queue-move\n" +
 			"    --queue-reverse                reverse the saved play queue and exit\n" +
+			"    --queue-playlist <name>        append the named playlist to the saved queue and exit\n" +
+			"    --queue-playlist-next <name>   insert the named playlist at the front of the saved queue and exit\n" +
 			"    --sort-queue                   sort the saved play queue by --sort-by and exit\n" +
 			"    --clear-queue                  clear the saved play queue and exit\n" +
 			"  History & stats:\n" +
@@ -939,6 +955,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	saveQueuePlaylistSet := flagProvided(fs, "save-queue-playlist")
+	queuePlaylistSet := flagProvided(fs, "queue-playlist")
+	queuePlaylistNextSet := flagProvided(fs, "queue-playlist-next")
 	if queueRemoveSet {
 		if len(queueRemove) == 0 {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-remove requires a track path\n")
@@ -961,6 +979,14 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if toIndexSet && *toIndex < 0 {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --to-index must not be negative\n")
+		return cliArgs{code: 2}
+	}
+	if queuePlaylistSet && strings.TrimSpace(*queuePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if queuePlaylistNextSet && strings.TrimSpace(*queuePlaylistNext) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist-next requires a playlist name\n")
 		return cliArgs{code: 2}
 	}
 	if saveQueuePlaylistSet && strings.TrimSpace(*saveQueuePlaylist) == "" {
@@ -1152,7 +1178,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1279,6 +1305,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --set-setting cannot be combined with other modes\n")
 		case saveQueuePlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --save-queue-playlist cannot be combined with other modes\n")
+		case queuePlaylistSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist cannot be combined with other modes\n")
+		case queuePlaylistNextSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-playlist-next cannot be combined with other modes\n")
 		case createPlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist cannot be combined with other modes\n")
 		default:
@@ -1295,7 +1325,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2619,6 +2649,72 @@ func runQueueReverse(st *store.Store, stdout, stderr io.Writer) int {
 		}
 	}
 	_, _ = fmt.Fprintf(stdout, "Reversed %d queued tracks\n", len(ids))
+	return 0
+}
+
+// playlistDisplayName returns the user-facing name for a playlist, mapping
+// the built-in favorites ID to "Favorites".
+func playlistDisplayName(pl store.Playlist) string {
+	if pl.ID == store.FavoritesPlaylistID {
+		return "Favorites"
+	}
+	return pl.Name
+}
+
+// runQueueFromPlaylist queues the named playlist's tracks in playlist order,
+// skipping IDs already queued.  front=false appends to the tail; front=true
+// inserts the fresh IDs (in playlist order) at the head of the queue.  It
+// prints "Queued N tracks from <name>".
+func runQueueFromPlaylist(st *store.Store, name string, front bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	if !front {
+		ids := make([]string, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		added, err := appendQueueIDs(st, ids)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Queued %d tracks from %s\n", added, playlistDisplayName(pl))
+		return 0
+	}
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+		return 1
+	}
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(tracks))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	fresh := make([]string, 0, len(tracks))
+	for i := range tracks {
+		id := tracks[i].ID
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		fresh = append(fresh, id)
+	}
+	if len(fresh) > 0 {
+		combined := append(fresh, existing...)
+		if err := saveQueueIDs(st, combined); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: queue playlist: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks from %s\n", len(fresh), playlistDisplayName(pl))
 	return 0
 }
 
