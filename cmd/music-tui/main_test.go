@@ -711,7 +711,7 @@ func TestRunSearchJSON(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runSearchJSON(st, "t:night", 0, &out, &errOut); code != 0 {
+	if code := runSearchJSON(st, "t:night", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	var got []searchJSONTrack
@@ -733,7 +733,7 @@ func TestRunSearchJSON(t *testing.T) {
 	}
 	// No match prints [] and exits 0.
 	out.Reset()
-	if code := runSearchJSON(st, "zzz", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runSearchJSON(st, "zzz", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("no match code=%d out=%q", code, out.String())
 	}
 }
@@ -757,7 +757,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Title search "night" matches n1 and n2 in default library order
 	// (album artist Cole before Oscar).
-	if code := runSearchTracks(st, "t:night", false, false, 0, &out, &errOut); code != 0 {
+	if code := runSearchTracks(st, "t:night", false, false, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	wantLines := []string{
@@ -770,7 +770,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	}
 	// No match still exits 0 and prints the summary.
 	out.Reset()
-	if code := runSearchTracks(st, "zzz", false, false, 0, &out, &errOut); code != 0 || out.String() != "Matched 0 tracks\n" {
+	if code := runSearchTracks(st, "zzz", false, false, "", 0, &out, &errOut); code != 0 || out.String() != "Matched 0 tracks\n" {
 		t.Fatalf("no-match code=%d out=%q", code, out.String())
 	}
 	// Queue mode appends matching IDs in result order; existing IDs are skipped.
@@ -778,7 +778,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSearchTracks(st, "t:night", true, false, 0, &out, &errOut); code != 0 {
+	if code := runSearchTracks(st, "t:night", true, false, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("queue mode code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Queued 1 tracks\n" {
@@ -790,7 +790,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	}
 	// A query matching only queued tracks adds nothing.
 	out.Reset()
-	if code := runSearchTracks(st, "s:cole", true, false, 0, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
+	if code := runSearchTracks(st, "s:cole", true, false, "", 0, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
 		t.Fatalf("all-queued code=%d out=%q", code, out.String())
 	}
 }
@@ -985,7 +985,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "night.m3u")
 	var out, errOut bytes.Buffer
-	if code := runSearchExport(st, "t:night", path, false, &out, &errOut); code != 0 {
+	if code := runSearchExport(st, "t:night", path, false, "", &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1009,7 +1009,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	// No matches: header-only file, exit 0.
 	empty := filepath.Join(t.TempDir(), "none.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "zzz", empty, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+	if code := runSearchExport(st, "zzz", empty, false, "", &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
 		t.Fatalf("no-match code=%d out=%q", code, out.String())
 	}
 	data, err = os.ReadFile(empty)
@@ -1022,7 +1022,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), false, "", &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -1385,7 +1385,7 @@ func seedPlaylistCLIStore(t *testing.T) (*store.Store, store.Playlist) {
 func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistTracks(st, "Road", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 tracks\n" {
@@ -1397,7 +1397,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\nComp Artist\tGamma\t/m/c.mp3\n2 tracks\n"
@@ -1406,7 +1406,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	}
 	// Missing playlist fails with a readable error.
 	errOut.Reset()
-	if code := runPlaylistTracks(st, "Nope", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistTracks(st, "Nope", "", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -3128,7 +3128,7 @@ func TestParseArgsPlaylistTracksJSON(t *testing.T) {
 func TestRunPlaylistTracksJSON(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistTracksJSON(st, "Road", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runPlaylistTracksJSON(st, "Road", "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Duration: 125 * time.Second, FileFormat: "MP3"}, 1); err != nil {
@@ -3140,7 +3140,7 @@ func TestRunPlaylistTracksJSON(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runPlaylistTracksJSON(st, "Road", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracksJSON(st, "Road", "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []playlistTrackJSON
@@ -3165,7 +3165,7 @@ func TestRunPlaylistTracksJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runPlaylistTracksJSON(st, "Road", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracksJSON(st, "Road", "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	got = nil
@@ -3180,7 +3180,7 @@ func TestRunPlaylistTracksJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runPlaylistTracksJSON(st, "FAVORITES", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracksJSON(st, "FAVORITES", "", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("favorites code=%d stderr=%q", code, errOut.String())
 	}
 	var favs []playlistTrackJSON
@@ -3192,7 +3192,7 @@ func TestRunPlaylistTracksJSON(t *testing.T) {
 	}
 	// Missing playlist fails with exit 1 and a readable error.
 	out.Reset()
-	if code := runPlaylistTracksJSON(st, "Missing", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 || out.Len() != 0 {
+	if code := runPlaylistTracksJSON(st, "Missing", "", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 || out.Len() != 0 {
 		t.Fatalf("missing code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }

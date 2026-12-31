@@ -151,7 +151,7 @@ func TestDryRunQueueEnqueueModes(t *testing.T) {
 		t.Fatalf("import dry-run code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runSearchTracks(st, "s:Y", true, true, 0, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks\n" {
+	if code := runSearchTracks(st, "s:Y", true, true, "", 0, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks\n" {
 		t.Fatalf("search dry-run code=%d out=%q", code, out.String())
 	}
 	if queueIDsOf(t, st) != "a" {

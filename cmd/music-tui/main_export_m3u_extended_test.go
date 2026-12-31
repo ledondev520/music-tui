@@ -165,7 +165,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runExportPlaylist(st, "Rel", p, "", abs, o, e)
 		}},
 		{"search", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runSearchExport(st, "t:alpha", p, abs, o, e)
+			return runSearchExport(st, "t:alpha", p, abs, "", o, e)
 		}},
 		{"queue", func(p string, abs bool, o, e *bytes.Buffer) int {
 			return runExportQueue(st, p, abs, o, e)

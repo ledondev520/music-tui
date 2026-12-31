@@ -46,12 +46,13 @@ type searchJSONTrack struct {
 
 // runSearchJSON prints the tracks matching query (same semantics and order as
 // --search) as a JSON array; no match prints [].
-func runSearchJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
+func runSearchJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	sortTracksByField(matched, sortBy)
 	matched = applyLimit(matched, limit)
 	out := make([]searchJSONTrack, 0, len(matched))
 	for i := range matched {
@@ -135,9 +136,7 @@ func runListTracks(st *store.Store, outPath string, absolute bool, sortBy string
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
-	if strings.TrimSpace(sortBy) != "" {
-		library.SortTracks(tracks, library.ParseSortOrder(strings.TrimSpace(sortBy)))
-	}
+	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
 	if outPath != "" {
 		if err := writeM3U(trackExporter{label: "library", absolute: absolute}, outPath, tracks); err != nil {
@@ -163,9 +162,7 @@ func runListTracksJSON(st *store.Store, sortBy string, limit int, stdout, stderr
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
-	if strings.TrimSpace(sortBy) != "" {
-		library.SortTracks(tracks, library.ParseSortOrder(strings.TrimSpace(sortBy)))
-	}
+	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
 	out := make([]playlistTrackJSON, 0, len(tracks))
 	for i := range tracks {
@@ -182,12 +179,13 @@ func runListTracksJSON(st *store.Store, sortBy string, limit int, stdout, stderr
 
 // runSearchExport writes the tracks matching query as an extended M3U file
 // at path and prints a one-line summary.
-func runSearchExport(st *store.Store, query, path string, absolute bool, stdout, stderr io.Writer) int {
+func runSearchExport(st *store.Store, query, path string, absolute bool, sortBy string, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	sortTracksByField(matched, sortBy)
 	if err := writeM3U(trackExporter{label: "search", absolute: absolute}, path, matched); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
 		return 1
@@ -201,13 +199,14 @@ func runSearchExport(st *store.Store, query, path string, absolute bool, stdout,
 // library order followed by "Matched N tracks"; with queue set it appends
 // the matching track IDs to the persisted play queue (skipping IDs already
 // queued) and prints "Queued N tracks".
-func runSearchTracks(st *store.Store, query string, queue, dryRun bool, limit int, stdout, stderr io.Writer) int {
+func runSearchTracks(st *store.Store, query string, queue, dryRun bool, sortBy string, limit int, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
 	if !queue {
+		sortTracksByField(matched, sortBy)
 		matched = applyLimit(matched, limit)
 		for i := range matched {
 			tr := &matched[i]
@@ -458,4 +457,12 @@ func applyLimit(tracks []library.Track, limit int) []library.Track {
 		return tracks[:limit]
 	}
 	return tracks
+}
+
+// sortTracksByField sorts tracks in place by the shared library sort field;
+// a blank field keeps the original order.
+func sortTracksByField(tracks []library.Track, sortBy string) {
+	if field := strings.TrimSpace(sortBy); field != "" {
+		library.SortTracks(tracks, library.ParseSortOrder(field))
+	}
 }

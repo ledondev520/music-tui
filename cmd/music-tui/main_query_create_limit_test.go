@@ -160,11 +160,11 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Search text and JSON.
 	out.Reset()
-	if code := runSearchTracks(st, "s:X", false, false, 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "Matched 1 tracks\n") {
+	if code := runSearchTracks(st, "s:X", false, false, "", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "Matched 1 tracks\n") {
 		t.Fatalf("search limit code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runSearchJSON(st, "s:X", 1, &out, &errOut); code != 0 {
+	if code := runSearchJSON(st, "s:X", "", 1, &out, &errOut); code != 0 {
 		t.Fatalf("search json code=%d", code)
 	}
 	var sarr []searchJSONTrack
@@ -186,11 +186,11 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Playlist text and JSON limited after query filtering.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+	if code := runPlaylistTracks(st, "Road", "", "", 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
 		t.Fatalf("playlist text code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runPlaylistTracksJSON(st, "Road", "", 1, &out, &errOut); code != 0 {
+	if code := runPlaylistTracksJSON(st, "Road", "", "", 1, &out, &errOut); code != 0 {
 		t.Fatalf("playlist json code=%d", code)
 	}
 	var parr []playlistTrackJSON
@@ -199,7 +199,107 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Larger than available keeps everything.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", 99, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
+	if code := runPlaylistTracks(st, "Road", "", "", 99, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
 		t.Fatalf("playlist over limit code=%d out=%q", code, out.String())
+	}
+}
+
+func TestParseArgsSortReadLists(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--search", "s:X", "--sort-by", "title"},
+		{"--search-json", "s:X", "--sort-by", "duration"},
+		{"--search", "s:X", "--sort-by", "title", "--export-out", "/tmp/s.m3u"},
+		{"--playlist-tracks", "Road", "--sort-by", "title"},
+		{"--playlist-tracks-json", "Road", "--sort-by", "album"},
+		{"--playlist-tracks", "Road", "--query", "s:X", "--sort-by", "title", "--limit", "1"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.sortBy == "" {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--search", "x", "--sort-by", "nope"},
+		{"--search-queue", "x", "--sort-by", "title"},
+		{"--playlist-tracks", "Road", "--sort-by", "nope"},
+		{"--queue-tracks", "--sort-by", "title"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSortReadLists(t *testing.T) {
+	st := seedRoadQueryStore(t)
+	pls, _ := st.GetPlaylists()
+	var roadID string
+	for _, pl := range pls {
+		if pl.Name == "Road" {
+			roadID = pl.ID
+		}
+	}
+	if err := st.ReorderPlaylist(roadID, []string{"c", "b", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Search sorted by title: Alpha, Beta (X and Y artists).
+	if code := runSearchTracks(st, "a", false, false, "title", 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "Matched 3 tracks\n") {
+		t.Fatalf("search sort code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 4 || !strings.Contains(lines[0], "\tAlpha\t") || !strings.Contains(lines[1], "\tBeta\t") || !strings.Contains(lines[2], "\tGamma\t") {
+		t.Fatalf("search sort lines=%q", lines)
+	}
+	// Sort then limit keeps the first title.
+	out.Reset()
+	if code := runSearchTracks(st, "a", false, false, "title", 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "Matched 1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+		t.Fatalf("search sort limit out=%q", out.String())
+	}
+	// JSON sorted.
+	out.Reset()
+	if code := runSearchJSON(st, "a", "title", 0, &out, &errOut); code != 0 {
+		t.Fatalf("search json code=%d", code)
+	}
+	var sarr []searchJSONTrack
+	if err := json.Unmarshal(out.Bytes(), &sarr); err != nil || len(sarr) < 2 || sarr[0].Title != "Alpha" || sarr[1].Title != "Beta" {
+		t.Fatalf("search json=%+v err=%v", sarr, err)
+	}
+	// Export M3U sorted then limit.
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "s.m3u")
+	out.Reset()
+	if code := runSearchExport(st, "a", m3u, false, "title", &out, &errOut); code != 0 {
+		t.Fatalf("search export code=%d", code)
+	}
+	data, _ := os.ReadFile(m3u)
+	if strings.Count(string(data), "#EXTINF") != 3 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("m3u=%q", string(data))
+	}
+	// Playlist tracks: default order is c,b,a (added earlier via seedRoadQueryStore
+	// as a,b,c; after reorder it's c,b,a). Sorted by title -> Alpha,Beta,Gamma.
+	out.Reset()
+	if code := runPlaylistTracks(st, "Road", "", "title", 0, &out, &errOut); code != 0 {
+		t.Fatalf("playlist sort code=%d", code)
+	}
+	plines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(plines) != 4 || !strings.Contains(plines[0], "\tAlpha\t") || !strings.Contains(plines[1], "\tBeta\t") || !strings.Contains(plines[2], "\tGamma\t") {
+		t.Fatalf("playlist sort lines=%q", plines)
+	}
+	out.Reset()
+	if code := runPlaylistTracksJSON(st, "Road", "", "title", 2, &out, &errOut); code != 0 {
+		t.Fatalf("playlist json code=%d", code)
+	}
+	var parr []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &parr); err != nil || len(parr) != 2 || parr[0].ID != "a" || parr[1].ID != "b" {
+		t.Fatalf("playlist json=%+v err=%v", parr, err)
+	}
+	// Original playlist order unchanged.
+	tracks, _ := st.GetPlaylistTracks(roadID)
+	if len(tracks) != 3 || tracks[0].ID != "c" {
+		t.Fatalf("playlist order modified: %+v", tracks)
 	}
 }
