@@ -3317,7 +3317,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -5011,6 +5011,102 @@ func TestCompletionScriptMatchesHelpFlags(t *testing.T) {
 	zsh := parseArgsFull([]string{"--completion", "zsh"}, &out, &errOut)
 	if !strings.HasPrefix(zsh.completionScript, "#compdef music-tui\n") || !strings.Contains(zsh.completionScript, "compdef _music_tui music-tui") || !strings.Contains(zsh.completionScript, "'--queue-json'") {
 		t.Fatalf("zsh script wrong:\n%s", zsh.completionScript)
+	}
+}
+
+func TestParseArgsPlaylistSearchMutation(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--playlist-add-search", "Road", "--query", "s:X"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistAddSearch != "Road" || cli.playlistQuery != "s:X" || cli.playlistRemoveSearch != "" {
+		t.Fatalf("add-search cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--playlist-remove-search", "Road", "--query", "t:alpha"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistRemoveSearch != "Road" || cli.playlistQuery != "t:alpha" {
+		t.Fatalf("remove-search cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--playlist-add-search <name>", "--playlist-remove-search <name>", "--query <query>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--playlist-add-search", "Road"},
+		{"--playlist-remove-search", "Road"},
+		{"--query", "s:X"},
+		{"--playlist-add-search", "", "--query", "x"},
+		{"--playlist-remove-search", " ", "--query", "x"},
+		{"--playlist-add-search", "Road", "--query", "  "},
+		{"--playlist-add-search", "Road", "--playlist-remove-search", "Road", "--query", "x"},
+		{"--playlist-add-search", "Road", "--query", "x", "--stats"},
+		{"--playlist-add-search", "Road", "--query", "x", "--playlist-add", "Road"},
+		{"--query", "x", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunPlaylistSearchMutation(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	// Seed tracks: a (Artist X, Alpha), b (Artist Y, Beta), c (AlbumArtist Comp Artist, Gamma).
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Add query "s:X" matches a (already present) + nothing else? s:X matches Artist or AlbumArtist containing x.
+	// Use "s:y" which matches only b (Artist Y) — wait c has AlbumArtist "Comp Artist" no y.
+	if code := runPlaylistSearchMutation(st, "Road", "y", true, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Road\n" {
+		t.Fatalf("add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ := st.GetPlaylistTracks(pl.ID)
+	ids := make([]string, len(tracks))
+	for i := range tracks {
+		ids[i] = tracks[i].ID
+	}
+	if strings.Join(ids, ",") != "a,b" {
+		t.Fatalf("playlist = %v, want [a b]", ids)
+	}
+	// Repeat add: nothing new.
+	out.Reset()
+	if code := runPlaylistSearchMutation(st, "Road", "y", true, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+		t.Fatalf("repeat add code=%d out=%q", code, out.String())
+	}
+	// Remove query "t:alpha" removes only a.
+	out.Reset()
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, &out, &errOut); code != 0 || out.String() != "Removed 1 tracks from Road\n" {
+		t.Fatalf("remove code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	tracks, _ = st.GetPlaylistTracks(pl.ID)
+	if len(tracks) != 1 || tracks[0].ID != "b" {
+		t.Fatalf("playlist after remove = %+v", tracks)
+	}
+	// Remove non-matching: 0.
+	out.Reset()
+	if code := runPlaylistSearchMutation(st, "Road", "t:alpha", false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from Road\n" {
+		t.Fatalf("remove none code=%d out=%q", code, out.String())
+	}
+	// Add matching nothing: 0.
+	out.Reset()
+	if code := runPlaylistSearchMutation(st, "Road", "zzz", true, &out, &errOut); code != 0 || out.String() != "Added 0 tracks to Road\n" {
+		t.Fatalf("add none code=%d out=%q", code, out.String())
+	}
+	// Favorites maps case-insensitively and reports Favorites.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPlaylistSearchMutation(st, "FAVORITES", "t:alpha", true, &out, &errOut); code != 0 || out.String() != "Added 1 tracks to Favorites\n" {
+		t.Fatalf("favorites add code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Unknown playlist exits 1.
+	errOut.Reset()
+	if code := runPlaylistSearchMutation(st, "Missing", "t:alpha", true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
 

@@ -240,6 +240,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistAddSearch != "" {
+		code := runPlaylistSearchMutation(st, cli.playlistAddSearch, cli.playlistQuery, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.playlistRemoveSearch != "" {
+		code := runPlaylistSearchMutation(st, cli.playlistRemoveSearch, cli.playlistQuery, false, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.sortPlaylist != "" {
 		code := runSortPlaylist(st, cli.sortPlaylist, cli.sortBy, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -624,6 +634,9 @@ type cliArgs struct {
 	playlistTracksJSON    string   // print the named playlist's tracks as JSON and exit
 	playlistAdd           string   // playlist name to append --track paths to
 	playlistRemove        string   // playlist name to remove --track paths from
+	playlistAddSearch     string   // playlist name to append query matches to
+	playlistRemoveSearch  string   // playlist name to remove query matches from
+	playlistQuery         string   // query for --playlist-add-search / --playlist-remove-search
 	playlistTrackPaths    []string // audio paths for --playlist-add / --playlist-remove
 	history               bool     // print recently played tracks (or export with --export-out)
 	topPlayed             bool     // print most played tracks (or export with --export-out)
@@ -798,6 +811,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	playlistTracksJSON := fs.String("playlist-tracks-json", "", "print the named playlist's tracks as JSON and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
+	playlistAddSearch := fs.String("playlist-add-search", "", "append tracks matching --query to the named playlist and exit")
+	playlistRemoveSearch := fs.String("playlist-remove-search", "", "remove tracks matching --query from the named playlist and exit")
+	playlistQuery := fs.String("query", "", "search query for --playlist-add-search / --playlist-remove-search")
 	var playlistTrackPaths stringListFlag
 	fs.Var(&playlistTrackPaths, "track", "audio file for --playlist-add / --playlist-remove (repeatable)")
 	fs.Usage = func() {
@@ -836,6 +852,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --delete-playlist <name>       delete the named playlist and exit\n" +
 			"    --playlist-add <name>          append --track paths to the named playlist and exit\n" +
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
+			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
+			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
+			"    --query <query>                search query for --playlist-add-search / --playlist-remove-search\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove (repeatable)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
@@ -1260,6 +1279,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	playlistTracksJSONSet := flagProvided(fs, "playlist-tracks-json")
 	playlistAddSet := flagProvided(fs, "playlist-add")
 	playlistRemoveSet := flagProvided(fs, "playlist-remove")
+	playlistAddSearchSet := flagProvided(fs, "playlist-add-search")
+	playlistRemoveSearchSet := flagProvided(fs, "playlist-remove-search")
+	playlistQuerySet := flagProvided(fs, "query")
 	trackSet := flagProvided(fs, "track")
 	if playlistTracksSet && strings.TrimSpace(*playlistTracks) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks requires a playlist name\n")
@@ -1275,6 +1297,26 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if playlistAddSet && playlistRemoveSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with --playlist-remove\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSearchSet && playlistRemoveSearchSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search cannot be combined with --playlist-remove-search\n")
+		return cliArgs{code: 2}
+	}
+	if playlistAddSearchSet && strings.TrimSpace(*playlistAddSearch) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistRemoveSearchSet && strings.TrimSpace(*playlistRemoveSearch) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove-search requires a playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if playlistQuerySet != (playlistAddSearchSet || playlistRemoveSearchSet) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --playlist-add-search or --playlist-remove-search (and vice versa)\n")
+		return cliArgs{code: 2}
+	}
+	if playlistQuerySet && strings.TrimSpace(*playlistQuery) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires a non-empty query\n")
 		return cliArgs{code: 2}
 	}
 	if playlistAddSet && strings.TrimSpace(*playlistAdd) == "" {
@@ -1339,7 +1381,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, playlistAddSearchSet, playlistRemoveSearchSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sessionInfoSet, sessionInfoJSONSet, scrobbleExportSet, scrobbleExportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, printPathsSet, printPathsJSONSet, completionSet, checkDBSet, checkDBJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1412,6 +1454,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with other modes\n")
 		case playlistRemoveSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove cannot be combined with other modes\n")
+		case playlistAddSearchSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search cannot be combined with other modes\n")
+		case playlistRemoveSearchSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove-search cannot be combined with other modes\n")
 		case historySet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with other modes\n")
 		case topPlayedSet:
@@ -1510,7 +1556,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *playlistQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -4254,6 +4300,62 @@ func runImportPlaylist(st *store.Store, path, name string, stdout, stderr io.Wri
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Imported %d tracks into %s\n", count, pl.Name)
+	return 0
+}
+
+// runPlaylistSearchMutation adds (add=true) or removes tracks matching query
+// in library default order to/from the named playlist, printing the change
+// count.  Already-present tracks are skipped when adding and absent tracks are
+// skipped when removing.
+func runPlaylistSearchMutation(st *store.Store, name, query string, add bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	count, err := st.PlaylistTrackCount(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	changed := 0
+	for i := range matched {
+		id := matched[i].ID
+		in, err := st.IsTrackInPlaylist(pl.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist search: %v\n", err)
+			return 1
+		}
+		if add {
+			if in {
+				continue
+			}
+			if err := st.AddTrackToPlaylist(pl.ID, id, count); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: playlist search: %v\n", err)
+				return 1
+			}
+			count++
+			changed++
+			continue
+		}
+		if !in {
+			continue
+		}
+		if err := st.RemoveTrackFromPlaylist(pl.ID, id); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist search: %v\n", err)
+			return 1
+		}
+		changed++
+	}
+	verb, prep := "Removed", "from"
+	if add {
+		verb, prep = "Added", "to"
+	}
+	_, _ = fmt.Fprintf(stdout, "%s %d tracks %s %s\n", verb, changed, prep, playlistDisplayName(pl))
 	return 0
 }
 

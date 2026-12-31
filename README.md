@@ -575,6 +575,7 @@ pkill xbindkeys; xbindkeys
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单 |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
+| `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目） |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）重排并写回歌单 |
 | `--shuffle-playlist <名称>` | 随机重排歌单 |
 | `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单 |
