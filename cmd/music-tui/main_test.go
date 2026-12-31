@@ -665,6 +665,78 @@ func TestParseArgsSearch(t *testing.T) {
 	}
 }
 
+func TestParseArgsSearchJSON(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--search-json", "t:night"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.searchJSON != "t:night" || cli.searchQuery != "" || cli.searchQueue != "" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--search-json <query>") {
+		t.Fatalf("help missing --search-json: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--search-json", "  "},
+		{"--search-json"},
+		{"--search-json", "x", "--search", "y"},
+		{"--search-json", "x", "--search-queue", "y"},
+		{"--search-json", "x", "--export-out", "/tmp/x.m3u"},
+		{"--search-json", "x", "--stats"},
+		{"--search-json", "x", "--list-playlists"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSearchJSON(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "searchjson.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	tracks := []library.Track{
+		{ID: "n1", Path: "/m/night1.mp3", Title: "Night Train", Artist: "Oscar", AlbumArtist: "Oscar Peterson", Album: "Night", TrackNumber: "1", Year: "1962"},
+		{ID: "d1", Path: "/m/day.mp3", Title: "Daylight", Artist: "Other", Album: "Day", TrackNumber: "1", Year: "2000"},
+		{ID: "n2", Path: "/m/night2.mp3", Title: "Night and Day", AlbumArtist: "Cole", Album: "Night", TrackNumber: "2", Year: "1960"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runSearchJSON(st, "t:night", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	var got []searchJSONTrack
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2: %+v", len(got), got)
+	}
+	// Same order as --search: album artist Cole before Oscar.
+	if got[0].ID != "n2" || got[0].Artist != "Cole" || got[0].Title != "Night and Day" || got[0].Album != "Night" || got[0].Path != "/m/night2.mp3" || got[0].Format != "MP3" {
+		t.Fatalf("entry 0 = %+v", got[0])
+	}
+	if got[1].ID != "n1" || got[1].Artist != "Oscar" || got[1].Title != "Night Train" {
+		t.Fatalf("entry 1 = %+v", got[1])
+	}
+	if !strings.Contains(out.String(), `"duration_ms": 0`) {
+		t.Fatalf("missing duration_ms field: %s", out.String())
+	}
+	// No match prints [] and exits 0.
+	out.Reset()
+	if code := runSearchJSON(st, "zzz", &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("no match code=%d out=%q", code, out.String())
+	}
+}
+
 func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "search.db"))
 	if err != nil {
@@ -3098,7 +3170,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
