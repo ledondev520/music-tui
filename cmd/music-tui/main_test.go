@@ -2189,3 +2189,111 @@ func TestRunLyricsOffsetCommands(t *testing.T) {
 		t.Fatalf("second clear code=%d out=%q", code, out.String())
 	}
 }
+
+func TestParseArgsBackupRestore(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--export-backup", "/tmp/b.db"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.exportBackup != "/tmp/b.db" {
+		t.Fatalf("export cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--import-backup", "/tmp/b.db"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.importBackup != "/tmp/b.db" {
+		t.Fatalf("import cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--export-backup <path>", "--import-backup <path>"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--export-backup"},
+		{"--export-backup", "  "},
+		{"--import-backup"},
+		{"--import-backup", ""},
+		{"--export-backup", "/tmp/b.db", "--stats"},
+		{"--export-backup", "/tmp/b.db", "--import-backup", "/tmp/c.db"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunBackupRestoreRoundTrip(t *testing.T) {
+	src, pl := seedPlaylistCLIStore(t)
+	if err := src.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.AddTrackToPlaylist(pl.ID, "b", 1); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(t.TempDir(), "backup.db")
+	var out, errOut bytes.Buffer
+	if code := runExportBackup(src, backup, &out, &errOut); code != 0 || out.String() != "Backed up database to "+backup+"\n" {
+		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if n, err := store.CheckBackupFile(backup); err != nil || n != 3 {
+		t.Fatalf("CheckBackupFile = (%d, %v), want (3, nil)", n, err)
+	}
+	// Exporting onto an existing file fails without touching it.
+	out.Reset()
+	if code := runExportBackup(src, backup, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("overwrite code=%d stderr=%q", code, errOut.String())
+	}
+
+	// Restoring replaces an existing database with the backup contents.
+	dstPath := filepath.Join(t.TempDir(), "data", "music-tui.db")
+	dst, err := store.Open(dstPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.UpsertTrack(library.Track{ID: "zzz", Path: "/m/zzz.mp3", Title: "Zzz"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	_ = dst.Close()
+	out.Reset()
+	if code := runImportBackup(dstPath, backup, &out, &errOut); code != 0 || out.String() != "Restored database from "+backup+" (3 tracks)\n" {
+		t.Fatalf("import code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	restored, err := store.Open(dstPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = restored.Close() }()
+	tracks, err := restored.AllTracks()
+	if err != nil || len(tracks) != 3 {
+		t.Fatalf("restored tracks = %d, %v", len(tracks), err)
+	}
+	gotPl, err := restored.GetPlaylistByName("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plTracks, _ := restored.GetPlaylistTracks(gotPl.ID)
+	if len(plTracks) != 2 || plTracks[0].ID != "a" || plTracks[1].ID != "b" {
+		t.Fatalf("restored playlist tracks = %v", plTracks)
+	}
+
+	// Invalid backups leave the database untouched.
+	bad := filepath.Join(t.TempDir(), "bad.db")
+	if err := os.WriteFile(bad, []byte("not sqlite"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(t.TempDir(), "missing.db"), bad, t.TempDir()} {
+		errOut.Reset()
+		if code := runImportBackup(dstPath, path, &out, &errOut); code != 1 || errOut.Len() == 0 {
+			t.Fatalf("%s: code=%d stderr=%q", path, code, errOut.String())
+		}
+	}
+	again, err := store.Open(dstPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = again.Close() }()
+	if tracks, _ := again.AllTracks(); len(tracks) != 3 {
+		t.Fatalf("failed restore changed database: %d tracks", len(tracks))
+	}
+}

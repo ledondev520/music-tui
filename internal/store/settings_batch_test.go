@@ -1,8 +1,11 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
+
+	"github.com/lonsty/music-tui/internal/library"
 )
 
 func TestGetSettingsBatch(t *testing.T) {
@@ -89,5 +92,70 @@ func TestClearSettingsWithPrefix(t *testing.T) {
 	}
 	if _, err := st.ClearSettingsWithPrefix(""); err == nil {
 		t.Fatal("empty prefix should fail")
+	}
+}
+
+func TestVacuumIntoAndReplaceDatabase(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(filepath.Join(dir, "src.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "A"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if st.Path() == "" {
+		t.Fatal("Store.Path is empty")
+	}
+	snap := filepath.Join(t.TempDir(), "nested", "snap.db")
+	if err := st.VacuumInto(snap); err != nil {
+		t.Fatalf("VacuumInto: %v", err)
+	}
+	if n, err := CheckBackupFile(snap); err != nil || n != 1 {
+		t.Fatalf("CheckBackupFile = (%d, %v), want (1, nil)", n, err)
+	}
+	if err := st.VacuumInto(snap); err == nil {
+		t.Fatal("VacuumInto overwrote an existing destination")
+	}
+	if _, err := CheckBackupFile(filepath.Join(dir, "missing.db")); err == nil {
+		t.Fatal("CheckBackupFile accepted a missing file")
+	}
+	if _, err := CheckBackupFile(t.TempDir()); err == nil {
+		t.Fatal("CheckBackupFile accepted a directory")
+	}
+	// A valid SQLite database without music-tui tables is rejected.
+	other, err := sql.Open("sqlite3", filepath.Join(dir, "other.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Exec(`CREATE TABLE foo(x INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = other.Close()
+	if _, err := CheckBackupFile(filepath.Join(dir, "other.db")); err == nil {
+		t.Fatal("CheckBackupFile accepted a foreign database")
+	}
+	// Replace an existing database (with WAL files from an open connection).
+	target := filepath.Join(dir, "target.db")
+	dst, err := Open(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.UpsertTrack(library.Track{ID: "old", Path: "/m/old.mp3", Title: "Old"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	_ = dst.Close()
+	if err := ReplaceDatabase(target, snap); err != nil {
+		t.Fatalf("ReplaceDatabase: %v", err)
+	}
+	reopened, err := Open(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reopened.Close() }()
+	all, err := reopened.AllTracks()
+	if err != nil || len(all) != 1 || all[0].ID != "a" {
+		t.Fatalf("replaced tracks = %+v, %v", all, err)
 	}
 }

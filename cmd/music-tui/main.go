@@ -70,12 +70,23 @@ func main() {
 		fmt.Fprintf(os.Stderr, "failed to resolve data dir: %v\n", err)
 		os.Exit(1)
 	}
-	st, err := store.Open(filepath.Join(dataDir, "music-tui.db"))
+	dbPath := filepath.Join(dataDir, "music-tui.db")
+	if cli.importBackup != "" {
+		code := runImportBackup(dbPath, cli.importBackup, os.Stdout, os.Stderr)
+		os.Exit(code)
+	}
+	st, err := store.Open(dbPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to open database: %v\n", err)
 		os.Exit(1)
 	}
 	defer func() { _ = st.Close() }()
+
+	if cli.exportBackup != "" {
+		code := runExportBackup(st, cli.exportBackup, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── One-shot M3U export mode: write the file and exit before any audio
 	// or session work starts.
@@ -390,6 +401,8 @@ type cliArgs struct {
 	lyricsOffset       string   // track path to set a lyrics offset for
 	offsetMs           int64    // lyrics offset in milliseconds for --lyrics-offset
 	clearLyricsOffsets bool     // delete every saved lyrics offset and exit
+	exportBackup       string   // write a consistent database snapshot to this path
+	importBackup       string   // replace the database with this backup file
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -441,6 +454,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	lyricsOffset := fs.String("lyrics-offset", "", "set the lyrics offset for a track path and exit")
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
+	exportBackup := fs.String("export-backup", "", "write a consistent database snapshot to a path and exit")
+	importBackup := fs.String("import-backup", "", "replace the database with a backup file and exit")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -486,7 +501,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --clear-stats              clear cumulative play statistics and exit\n" +
 			"  --lyrics-offset <path>     set the lyrics offset for a track path and exit\n" +
 			"  --offset-ms <ms>           lyrics offset in milliseconds for --lyrics-offset\n" +
-			"  --clear-lyrics-offsets     clear every saved lyrics offset and exit\n"
+			"  --clear-lyrics-offsets     clear every saved lyrics offset and exit\n" +
+			"  --export-backup <path>     write a consistent database snapshot to a path and exit\n" +
+			"  --import-backup <path>     replace the database with a backup file and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -578,6 +595,16 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	lyricsOffsetSet := flagProvided(fs, "lyrics-offset")
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
+	exportBackupSet := flagProvided(fs, "export-backup")
+	importBackupSet := flagProvided(fs, "import-backup")
+	if exportBackupSet && strings.TrimSpace(*exportBackup) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-backup requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if importBackupSet && strings.TrimSpace(*importBackup) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-backup requires a path\n")
+		return cliArgs{code: 2}
+	}
 	if lyricsOffsetSet && strings.TrimSpace(*lyricsOffset) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset requires a track path\n")
 		return cliArgs{code: 2}
@@ -679,7 +706,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, exportBackupSet, importBackupSet} {
 		if set {
 			modeCount++
 		}
@@ -746,6 +773,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --lyrics-offset cannot be combined with other modes\n")
 		case clearLyricsOffsetsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
+		case exportBackupSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --export-backup cannot be combined with other modes\n")
+		case importBackupSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-backup cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -760,7 +791,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, exportBackup: *exportBackup, importBackup: *importBackup}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1273,6 +1304,32 @@ func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 		tracks += count
 	}
 	_, _ = fmt.Fprintf(stdout, "Imported %d playlists (%d tracks)\n", playlists, tracks)
+	return 0
+}
+
+// runExportBackup writes a consistent snapshot of st to path.
+func runExportBackup(st *store.Store, path string, stdout, stderr io.Writer) int {
+	if err := st.VacuumInto(path); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export backup: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Backed up database to %s\n", path)
+	return 0
+}
+
+// runImportBackup validates backupPath and atomically replaces the database
+// file at dbPath with it, printing the restored track count.
+func runImportBackup(dbPath, backupPath string, stdout, stderr io.Writer) int {
+	tracks, err := store.CheckBackupFile(backupPath)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import backup: %v\n", err)
+		return 1
+	}
+	if err := store.ReplaceDatabase(dbPath, backupPath); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: import backup: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Restored database from %s (%d tracks)\n", backupPath, tracks)
 	return 0
 }
 

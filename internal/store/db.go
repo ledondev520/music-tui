@@ -27,7 +27,8 @@ import (
 
 // Store wraps a SQLite connection and provides typed access to the database.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 // Open opens (or creates) the SQLite database at dbPath.
@@ -50,7 +51,98 @@ func Open(dbPath string) (*Store, error) {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 
-	return &Store{db: db}, nil
+	return &Store{db: db, path: dbPath}, nil
+}
+
+// Path returns the filesystem path of the database file.
+func (s *Store) Path() string { return s.path }
+
+// VacuumInto writes a consistent snapshot of the database to dst, which must
+// not already exist. Missing parent directories are created.
+func (s *Store) VacuumInto(dst string) error {
+	if strings.TrimSpace(dst) == "" {
+		return fmt.Errorf("vacuum into: empty destination")
+	}
+	if _, err := os.Stat(dst); err == nil {
+		return fmt.Errorf("vacuum into: %s already exists", dst)
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return fmt.Errorf("vacuum into: %w", err)
+	}
+	if _, err := s.db.Exec(`VACUUM INTO ?`, dst); err != nil {
+		return fmt.Errorf("vacuum into: %w", err)
+	}
+	return nil
+}
+
+// requiredBackupTables are the tables a backup file must contain to be
+// accepted as a music-tui database.
+var requiredBackupTables = []string{"tracks", "playlists", "settings"}
+
+// CheckBackupFile verifies that path is a readable SQLite database containing
+// the core music-tui tables.  It opens the file read-only and returns the
+// number of tracks stored in it.
+func CheckBackupFile(path string) (int, error) {
+	if strings.TrimSpace(path) == "" {
+		return 0, fmt.Errorf("empty backup path")
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	if info.IsDir() {
+		return 0, fmt.Errorf("%s is a directory", path)
+	}
+	db, err := sql.Open("sqlite3", "file:"+path+"?mode=ro")
+	if err != nil {
+		return 0, fmt.Errorf("open backup: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+	for _, table := range requiredBackupTables {
+		var n int
+		if err := db.QueryRow(
+			`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table,
+		).Scan(&n); err != nil {
+			return 0, fmt.Errorf("read backup: %w", err)
+		}
+		if n != 1 {
+			return 0, fmt.Errorf("not a music-tui database: missing table %s", table)
+		}
+	}
+	var tracks int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM tracks`).Scan(&tracks); err != nil {
+		return 0, fmt.Errorf("read backup tracks: %w", err)
+	}
+	return tracks, nil
+}
+
+// ReplaceDatabase atomically replaces the database file at dbPath with the
+// contents of backupPath.  The backup is first normalised into a fresh
+// snapshot beside dbPath, then renamed into place; stale WAL/SHM sidecar
+// files of the old database are removed.  Existing data stays untouched when
+// the backup cannot be read.
+func ReplaceDatabase(dbPath, backupPath string) error {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+		return fmt.Errorf("replace database: %w", err)
+	}
+	src, err := sql.Open("sqlite3", "file:"+backupPath+"?mode=ro")
+	if err != nil {
+		return fmt.Errorf("replace database: %w", err)
+	}
+	defer func() { _ = src.Close() }()
+	tmp := dbPath + ".restore.tmp"
+	_ = os.Remove(tmp)
+	if _, err := src.Exec(`VACUUM INTO ?`, tmp); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("replace database: %w", err)
+	}
+	if err := os.Rename(tmp, dbPath); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("replace database: %w", err)
+	}
+	_ = os.Remove(dbPath + "-wal")
+	_ = os.Remove(dbPath + "-shm")
+	return nil
 }
 
 // Close closes the underlying database connection.
