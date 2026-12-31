@@ -572,7 +572,7 @@ pkill xbindkeys; xbindkeys
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写） |
-| `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（支持 `--dry-run`） |
+| `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
 | `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；支持 `--dry-run`） |

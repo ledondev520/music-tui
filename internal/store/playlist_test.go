@@ -1751,3 +1751,58 @@ func TestUniquePlaylistNameAndCopyName(t *testing.T) {
 		t.Fatalf("default copy name = %q, want Road (copy)", got)
 	}
 }
+
+func TestRenamePlaylistRejectsDuplicatesAndReserved(t *testing.T) {
+	st := openTestStore(t)
+	if _, err := st.CreatePlaylist("Road"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist("Highway"); err != nil {
+		t.Fatal(err)
+	}
+	road, err := st.GetPlaylistByName("Road")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Conflict: renaming Road to Highway fails and changes nothing.
+	if err := st.RenamePlaylist(road.ID, "Highway"); err == nil {
+		t.Fatal("duplicate rename accepted")
+	}
+	if _, err := st.GetPlaylistByName("Road"); err != nil {
+		t.Fatalf("Road lost after rejected rename: %v", err)
+	}
+	if _, err := st.GetPlaylistByName("Highway"); err != nil {
+		t.Fatalf("Highway changed after rejected rename: %v", err)
+	}
+	// Reserved names (any case) and blank names are rejected.
+	for _, bad := range []string{"favorites", "FAVORITES", "  Favorites ", "", "   "} {
+		if err := st.RenamePlaylist(road.ID, bad); err == nil {
+			t.Fatalf("rename to %q accepted", bad)
+		}
+	}
+	if _, err := st.GetPlaylistByName("Road"); err != nil {
+		t.Fatalf("Road lost after rejected reserved rename: %v", err)
+	}
+	// Favorites itself cannot be renamed.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RenamePlaylist(FavoritesPlaylistID, "Mine"); err == nil {
+		t.Fatal("favorites renamed")
+	}
+	// Renaming to the same name (with whitespace) is a no-op success.
+	if err := st.RenamePlaylist(road.ID, "  Road  "); err != nil {
+		t.Fatalf("self rename failed: %v", err)
+	}
+	// Case-only change is allowed (exact-match uniqueness).
+	if err := st.RenamePlaylist(road.ID, "ROAD"); err != nil {
+		t.Fatalf("case rename failed: %v", err)
+	}
+	if _, err := st.GetPlaylistByName("ROAD"); err != nil {
+		t.Fatalf("ROAD missing: %v", err)
+	}
+	// Unknown ID still errors.
+	if err := st.RenamePlaylist("missing", "X"); err == nil {
+		t.Fatal("missing id accepted")
+	}
+}

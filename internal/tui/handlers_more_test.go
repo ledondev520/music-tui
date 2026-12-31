@@ -1588,3 +1588,48 @@ func TestAddPanelCheckMarksReflectDeltaAndPlaylist(t *testing.T) {
 		t.Error("t3 check mark missing after toggle add")
 	}
 }
+
+func TestRenamePlaylistConflictKeepsBothNames(t *testing.T) {
+	restoreLangIcons(t)
+	SetLang(LangEN)
+	st, err := store.Open(filepath.Join(t.TempDir(), "conflict.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	plA, err := st.CreatePlaylist("Alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist("Beta"); err != nil {
+		t.Fatal(err)
+	}
+	a := testApp()
+	a.st = st
+	a.activeTab = tabPlaylist
+	a.playlists = []store.Playlist{plA, {ID: "b", Name: "Beta"}}
+	a.listCursor = 0
+	a.nameInput = textinput.New()
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	a.handlePlaylistKey(tea.KeyMsg{Type: tea.KeyF2})
+	a.nameInput.SetValue("Beta")
+	cmd := a.handleNameInputAction(actionCommitName, tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("commit returned no command")
+	}
+	msg := cmd().(playlistsLoadedMsg)
+	if msg.err == nil {
+		t.Fatal("conflict rename returned no error")
+	}
+	a.Update(msg)
+	if a.statusMsg == "" || !strings.Contains(a.statusMsg, "Failed to load playlists") {
+		t.Fatalf("status = %q, want localized error", a.statusMsg)
+	}
+	// Both playlists keep their names.
+	if got, err := st.GetPlaylistByName("Alpha"); err != nil || got.ID != plA.ID {
+		t.Fatalf("Alpha lookup = (%+v, %v)", got, err)
+	}
+	if _, err := st.GetPlaylistByName("Beta"); err != nil {
+		t.Fatalf("Beta lookup: %v", err)
+	}
+}

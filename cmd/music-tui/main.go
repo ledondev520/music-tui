@@ -4547,8 +4547,19 @@ func runRenamePlaylist(st *store.Store, oldName, newName string, dryRun bool, st
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename the built-in favorites playlist\n")
 		return 1
 	}
+	newName = strings.TrimSpace(newName)
 	if strings.EqualFold(newName, store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename a playlist to the reserved name %s\n", newName)
+		return 1
+	}
+	if newName == "" {
+		_, _ = fmt.Fprintf(stderr, "music-tui: --rename-to requires a non-empty name\n")
+		return 1
+	}
+	// Dry-run validates the target name exactly like a real rename: renaming
+	// to another playlist's name is rejected without printing a preview.
+	if existing, err := st.GetPlaylistByName(newName); err == nil && existing.ID != pl.ID {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cannot rename playlist to an existing name: %s\n", newName)
 		return 1
 	}
 	if dryRun {

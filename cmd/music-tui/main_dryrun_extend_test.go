@@ -146,3 +146,43 @@ func TestRunDryRunExtendedPreviewsDoNotWrite(t *testing.T) {
 		t.Fatalf("rename to favorites code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestRenamePlaylistValidatesTargetName(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if _, err := st.CreatePlaylist("Highway"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Conflict is rejected both for real and dry-run, with no preview printed.
+	for _, dry := range []bool{true, false} {
+		out.Reset()
+		errOut.Reset()
+		if code := runRenamePlaylist(st, "Road", " Highway ", dry, &out, &errOut); code != 1 || errOut.Len() == 0 || out.Len() != 0 {
+			t.Fatalf("dry=%v conflict: code=%d out=%q err=%q", dry, code, out.String(), errOut.String())
+		}
+	}
+	road, _ := st.GetPlaylistByName("Road")
+	if road.ID == "" {
+		t.Fatal("Road vanished after rejected renames")
+	}
+	// Names are trimmed in both the preview and the real rename.
+	out.Reset()
+	if code := runRenamePlaylist(st, "Road", "  Road Trip  ", true, &out, &errOut); code != 0 || out.String() != "Would rename Road to Road Trip\n" {
+		t.Fatalf("dry rename: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if _, err := st.GetPlaylistByName("Road"); err != nil {
+		t.Fatalf("dry rename changed playlist: %v", err)
+	}
+	out.Reset()
+	if code := runRenamePlaylist(st, "Road", "  Road Trip  ", false, &out, &errOut); code != 0 || out.String() != "Renamed Road to Road Trip\n" {
+		t.Fatalf("real rename: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if _, err := st.GetPlaylistByName("Road Trip"); err != nil {
+		t.Fatalf("trimmed name missing: %v", err)
+	}
+	// Self rename is allowed.
+	out.Reset()
+	if code := runRenamePlaylist(st, "Road Trip", "Road Trip", false, &out, &errOut); code != 0 || out.String() != "Renamed Road Trip to Road Trip\n" {
+		t.Fatalf("self rename: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}

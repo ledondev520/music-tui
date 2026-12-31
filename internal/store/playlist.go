@@ -789,15 +789,44 @@ func (s *Store) ReorderPlaylists(ids []string) error {
 	return tx.Commit()
 }
 
-// RenamePlaylist updates the name of an existing playlist.
+// RenamePlaylist updates the name of an existing playlist.  The new name is
+// trimmed; blank names, the reserved name "favorites" (case-insensitive), the
+// built-in Favorites playlist and names already used by another playlist are
+// rejected without changing any data.  Renaming a playlist to its current
+// name succeeds as a no-op.
 func (s *Store) RenamePlaylist(id, name string) error {
-	res, err := s.db.Exec(`UPDATE playlists SET name = ? WHERE id = ?`, name, id)
-	if err != nil {
-		return fmt.Errorf("rename playlist: %w", err)
+	name = strings.TrimSpace(name)
+	if id == FavoritesPlaylistID {
+		return fmt.Errorf("rename playlist: cannot rename the built-in favorites playlist")
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	if name == "" {
+		return fmt.Errorf("rename playlist: empty name")
+	}
+	if strings.EqualFold(name, FavoritesPlaylistID) {
+		return fmt.Errorf("rename playlist: reserved name %s", name)
+	}
+	var current string
+	err := s.db.QueryRow(`SELECT name FROM playlists WHERE id = ?`, id).Scan(&current)
+	if err == sql.ErrNoRows {
 		return fmt.Errorf("rename playlist: id %q not found", id)
+	}
+	if err != nil {
+		return fmt.Errorf("rename playlist: lookup: %w", err)
+	}
+	if current == name {
+		return nil
+	}
+	var taken int
+	if err := s.db.QueryRow(
+		`SELECT COUNT(*) FROM playlists WHERE name = ? AND id != ?`, name, id,
+	).Scan(&taken); err != nil {
+		return fmt.Errorf("rename playlist: name check: %w", err)
+	}
+	if taken > 0 {
+		return fmt.Errorf("rename playlist: name %q already exists", name)
+	}
+	if _, err := s.db.Exec(`UPDATE playlists SET name = ? WHERE id = ?`, name, id); err != nil {
+		return fmt.Errorf("rename playlist: %w", err)
 	}
 	return nil
 }
