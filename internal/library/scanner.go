@@ -91,22 +91,25 @@ func parseTrack(path string) (Track, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	fileFormat := strings.ToUpper(strings.TrimPrefix(ext, "."))
 
-	duration := readDuration(path)
+	duration, sampleRate, channels, bitsPerSample := readDuration(path)
 
 	return Track{
-		ID:          path, // overwritten by ParseTrackWithCover
-		Title:       title,
-		Artist:      artist,
-		AlbumArtist: albumArtist,
-		Album:       album,
-		Year:        year,
-		TrackNumber: trackNum,
-		Genre:       genre,
-		Comment:     comment,
-		Duration:    duration,
-		FileFormat:  fileFormat,
-		Path:        path,
-		CoverArt:    coverArt,
+		ID:            path, // overwritten by ParseTrackWithCover
+		Title:         title,
+		Artist:        artist,
+		AlbumArtist:   albumArtist,
+		Album:         album,
+		Year:          year,
+		TrackNumber:   trackNum,
+		Genre:         genre,
+		Comment:       comment,
+		Duration:      duration,
+		SampleRate:    sampleRate,
+		Channels:      channels,
+		BitsPerSample: bitsPerSample,
+		FileFormat:    fileFormat,
+		Path:          path,
+		CoverArt:      coverArt,
 	}, nil
 }
 
@@ -158,30 +161,32 @@ var scannerDecoders = map[string]scannerDecoderFn{
 	},
 }
 
-// readDuration opens path, decodes enough of the stream to determine length,
-// and returns the track duration.  Returns 0 on any error.
+// readDuration opens path, decodes enough of the stream to determine length
+// and the audio properties (sample rate, channels, bits per sample).  All
+// values are 0 on any error.
 //
 // The format is detected from the file extension via scannerDecoders.
 // This function is intentionally separate from the tag-reading path so that
 // a missing or malformed tag does not prevent the duration from being read.
-func readDuration(path string) time.Duration {
+func readDuration(path string) (time.Duration, int, int, int) {
 	ext := strings.ToLower(filepath.Ext(path))
 	dec, ok := scannerDecoders[ext]
 	if !ok {
-		return 0
+		return 0, 0, 0, 0
 	}
 
 	f, err := os.Open(path)
 	if err != nil {
-		return 0
+		return 0, 0, 0, 0
 	}
 	defer func() { _ = f.Close() }()
 
 	streamer, format, err := dec(f)
 	if err != nil {
-		return 0
+		return 0, 0, 0, 0
 	}
 	defer func() { _ = streamer.Close() }()
 
-	return format.SampleRate.D(streamer.Len())
+	d := format.SampleRate.D(streamer.Len())
+	return d, int(format.SampleRate), format.NumChannels, format.Precision * 8
 }

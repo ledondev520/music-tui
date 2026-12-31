@@ -122,7 +122,8 @@ func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 	rows, err := s.db.Query(`
 		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
 		       t.year, t.track_number, t.genre, t.comment,
-		       t.duration_ms, t.cover_path, t.format, t.added_at, MAX(ph.played_at)
+		       t.duration_ms, t.cover_path, t.format, t.added_at,
+		       t.sample_rate, t.channels, t.bits_per_sample, MAX(ph.played_at)
 		FROM play_history ph
 		INNER JOIN tracks t ON t.id = ph.track_id
 		GROUP BY ph.track_id
@@ -141,7 +142,8 @@ func (s *Store) RecentTrackEntries(limit int) ([]RecentEntry, error) {
 		if err := rows.Scan(
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
-			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt, &playedNs,
+			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt,
+			&t.SampleRate, &t.Channels, &t.BitsPerSample, &playedNs,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent track: %w", err)
 		}
@@ -255,6 +257,7 @@ func (s *Store) TopPlayedTracks(limit int) ([]PlayStatEntry, error) {
 		SELECT t.id, t.path, t.title, t.artist, t.album_artist, t.album,
 		       t.year, t.track_number, t.genre, t.comment,
 		       t.duration_ms, t.cover_path, t.format, t.added_at,
+		       t.sample_rate, t.channels, t.bits_per_sample,
 		       ts.play_count, ts.last_played_at
 		FROM track_stats ts
 		INNER JOIN tracks t ON t.id = ts.track_id
@@ -276,6 +279,7 @@ func (s *Store) TopPlayedTracks(limit int) ([]PlayStatEntry, error) {
 			&e.Track.AlbumArtist, &e.Track.Album, &e.Track.Year,
 			&e.Track.TrackNumber, &e.Track.Genre, &e.Track.Comment,
 			&durationMs, &e.Track.CoverPath, &e.Track.FileFormat, &addedAt,
+			&e.Track.SampleRate, &e.Track.Channels, &e.Track.BitsPerSample,
 			&count, &lastNs,
 		); err != nil {
 			return nil, fmt.Errorf("scan top played track: %w", err)

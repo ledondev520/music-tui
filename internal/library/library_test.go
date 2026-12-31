@@ -406,6 +406,31 @@ func writeTestWAV(t *testing.T, path string, samples, sampleRate int) {
 	}
 }
 
+func TestParseTrackWithCoverReadsAudioProperties(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "stereo.wav")
+	writeTestWAV(t, path, 8000, 8000)
+	track, err := ParseTrackWithCover(path, "")
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover: %v", err)
+	}
+	if track.SampleRate != 8000 || track.Channels != 1 || track.BitsPerSample != 16 {
+		t.Fatalf("audio properties = (%d,%d,%d), want (8000,1,16)", track.SampleRate, track.Channels, track.BitsPerSample)
+	}
+	// Corrupt audio: properties stay zero.
+	bad := filepath.Join(dir, "broken.mp3")
+	if err := os.WriteFile(bad, []byte("not audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bt, err := ParseTrackWithCover(bad, "")
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover(bad): %v", err)
+	}
+	if bt.SampleRate != 0 || bt.Channels != 0 || bt.BitsPerSample != 0 {
+		t.Fatalf("broken audio properties = (%d,%d,%d), want zeros", bt.SampleRate, bt.Channels, bt.BitsPerSample)
+	}
+}
+
 func TestParseTrackWithCoverReadsWAVDuration(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "Ambient Track.wav")

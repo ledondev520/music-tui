@@ -20,6 +20,12 @@ type Track struct {
 	Genre       string // TCON tag
 	Comment     string // COMM tag
 	Duration    time.Duration
+	// SampleRate is the audio sample rate in Hz (0 when unknown).
+	SampleRate int
+	// Channels is the number of audio channels (0 when unknown).
+	Channels int
+	// BitsPerSample is the decoded precision in bits per sample (0 when unknown).
+	BitsPerSample int
 	// FileFormat is the upper-case audio format string (e.g. "MP3", "FLAC").
 	// It is stored in the database (migration v4) so queries can filter by
 	// format without parsing file extensions.  Use the Format() method to

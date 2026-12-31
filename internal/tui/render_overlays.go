@@ -310,6 +310,37 @@ func (a *App) renderHelpOverlay() string {
 
 // formatInfoTimestamp renders t in the local timezone as "YYYY-MM-DD HH:MM";
 // the zero time renders as "" (the info overlay omits the row).
+// formatAudioInfo renders the track's decoded audio properties as a compact
+// "44.1 kHz · Stereo · 16-bit" summary.  Unknown (zero) attributes are
+// omitted; an entirely unknown track yields "".
+func formatAudioInfo(t *library.Track) string {
+	if t == nil {
+		return ""
+	}
+	var parts []string
+	if t.SampleRate > 0 {
+		khz := float64(t.SampleRate) / 1000
+		if khz == float64(int(khz)) {
+			parts = append(parts, strconv.Itoa(int(khz))+" kHz")
+		} else {
+			parts = append(parts, strconv.FormatFloat(khz, 'f', 1, 64)+" kHz")
+		}
+	}
+	switch t.Channels {
+	case 0:
+	case 1:
+		parts = append(parts, "Mono")
+	case 2:
+		parts = append(parts, "Stereo")
+	default:
+		parts = append(parts, strconv.Itoa(t.Channels)+" ch")
+	}
+	if t.BitsPerSample > 0 {
+		parts = append(parts, strconv.Itoa(t.BitsPerSample)+"-bit")
+	}
+	return strings.Join(parts, " · ")
+}
+
 func formatInfoTimestamp(t time.Time) string {
 	if t.IsZero() {
 		return ""
@@ -434,6 +465,7 @@ func (a *App) renderInfoOverlay() string {
 			row(T("label_comment"), library.SanitizeDisplayText(t.Comment)),
 			row(T("label_duration"), formatDuration(t.Duration)),
 			row(T("label_format"), t.Format()),
+			row(T("label_audio"), formatAudioInfo(t)),
 			row(T("label_path"), library.SanitizeDisplayText(t.Path)),
 		}
 		fields = append(fields, statRows...)

@@ -67,3 +67,40 @@ func TestFormatInfoTimestampZeroAndLocal(t *testing.T) {
 		t.Fatalf("timestamp = %q, want 2025-12-31 23:59", got)
 	}
 }
+
+func TestFormatAudioInfo(t *testing.T) {
+	cases := []struct {
+		name string
+		tr   library.Track
+		want string
+	}{
+		{"cd", library.Track{SampleRate: 44100, Channels: 2, BitsPerSample: 16}, "44.1 kHz · Stereo · 16-bit"},
+		{"48k", library.Track{SampleRate: 48000, Channels: 1, BitsPerSample: 24}, "48 kHz · Mono · 24-bit"},
+		{"multi", library.Track{SampleRate: 96000, Channels: 6}, "96 kHz · 6 ch"},
+		{"unknown", library.Track{}, ""},
+		{"partial", library.Track{BitsPerSample: 16}, "16-bit"},
+	}
+	for _, tc := range cases {
+		if got := formatAudioInfo(&tc.tr); got != tc.want {
+			t.Errorf("%s: formatAudioInfo = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if formatAudioInfo(nil) != "" {
+		t.Error("formatAudioInfo(nil) should be empty")
+	}
+}
+
+func TestInfoOverlayShowsAudioRow(t *testing.T) {
+	tr := library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One", FileFormat: "FLAC", SampleRate: 44100, Channels: 2, BitsPerSample: 16}
+	a := infoTimestampsApp(t, tr)
+	out := auditANSI.ReplaceAllString(a.renderInfoOverlay(), "")
+	if !strings.Contains(out, T("label_audio")) || !strings.Contains(out, "44.1 kHz · Stereo · 16-bit") {
+		t.Fatalf("info overlay missing audio row:\n%s", out)
+	}
+	// Unknown properties omit the row entirely.
+	b := infoTimestampsApp(t, library.Track{ID: "t2", Path: "/m/2.mp3", Title: "Two", FileFormat: "MP3"})
+	out = auditANSI.ReplaceAllString(b.renderInfoOverlay(), "")
+	if strings.Contains(out, T("label_audio")) {
+		t.Fatalf("info overlay should omit audio row when unknown:\n%s", out)
+	}
+}

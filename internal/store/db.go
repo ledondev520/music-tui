@@ -200,6 +200,13 @@ func migrate(db *sql.DB) error {
 			-- created_at / rowid order is preserved until the user reorders.
 			ALTER TABLE playlists ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
 		`},
+		{8, `
+			-- Audio properties decoded during scanning.  Existing rows default
+			-- to 0 (unknown) and are filled in when the file is re-parsed.
+			ALTER TABLE tracks ADD COLUMN sample_rate INTEGER NOT NULL DEFAULT 0;
+			ALTER TABLE tracks ADD COLUMN channels INTEGER NOT NULL DEFAULT 0;
+			ALTER TABLE tracks ADD COLUMN bits_per_sample INTEGER NOT NULL DEFAULT 0;
+		`},
 	}
 
 	for _, m := range migrations {
@@ -334,7 +341,8 @@ func (s *Store) SetSettings(pairs map[string]string) error {
 const allTracksQuery = `
 		SELECT id, path, title, artist, album_artist, album,
 		       year, track_number, genre, comment,
-		       duration_ms, cover_path, format, added_at
+		       duration_ms, cover_path, format, added_at,
+		       sample_rate, channels, bits_per_sample
 		FROM tracks
 		ORDER BY
 			LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
@@ -363,6 +371,7 @@ func (s *Store) AllTracks() ([]library.Track, error) {
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
 			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt,
+			&t.SampleRate, &t.Channels, &t.BitsPerSample,
 		); err != nil {
 			return nil, err
 		}
@@ -415,22 +424,26 @@ const upsertTrackSQL = `
 		INSERT INTO tracks
 			(id, path, title, artist, album_artist, album,
 			 year, track_number, genre, comment,
-			 duration_ms, cover_path, format, mtime, added_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+			 duration_ms, cover_path, format, mtime, added_at,
+			 sample_rate, channels, bits_per_sample)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(path) DO UPDATE SET
-			id           = excluded.id,
-			title        = excluded.title,
-			artist       = excluded.artist,
-			album_artist = excluded.album_artist,
-			album        = excluded.album,
-			year         = excluded.year,
-			track_number = excluded.track_number,
-			genre        = excluded.genre,
-			comment      = excluded.comment,
-			duration_ms  = excluded.duration_ms,
-			cover_path   = excluded.cover_path,
-			format       = excluded.format,
-			mtime        = excluded.mtime
+			id             = excluded.id,
+			title          = excluded.title,
+			artist         = excluded.artist,
+			album_artist   = excluded.album_artist,
+			album          = excluded.album,
+			year           = excluded.year,
+			track_number   = excluded.track_number,
+			genre          = excluded.genre,
+			comment        = excluded.comment,
+			duration_ms    = excluded.duration_ms,
+			cover_path     = excluded.cover_path,
+			format         = excluded.format,
+			mtime          = excluded.mtime,
+			sample_rate    = excluded.sample_rate,
+			channels       = excluded.channels,
+			bits_per_sample = excluded.bits_per_sample
 	`
 
 func upsertTrackArgs(t library.Track, mtime int64) []any {
@@ -439,6 +452,7 @@ func upsertTrackArgs(t library.Track, mtime int64) []any {
 		t.Year, t.TrackNumber, t.Genre, t.Comment,
 		t.Duration.Milliseconds(), t.CoverPath,
 		t.FileFormat, mtime, time.Now().Unix(),
+		t.SampleRate, t.Channels, t.BitsPerSample,
 	}
 }
 

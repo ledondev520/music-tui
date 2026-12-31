@@ -543,3 +543,85 @@ func TestAllTracksAndPlaylistTracksExposeAddedAt(t *testing.T) {
 		t.Fatalf("playlist AddedAt = %v, want unix %d", pl[0].AddedAt, wantAdded)
 	}
 }
+
+func TestTracksExposeAudioProperties(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	tr := library.Track{ID: "t1", Path: "/m/1.flac", Title: "One", SampleRate: 44100, Channels: 2, BitsPerSample: 16}
+	if err := st.UpsertTrack(tr, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(FavoritesPlaylistID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("t1"); err != nil {
+		t.Fatal(err)
+	}
+	check := func(label string, got library.Track) {
+		t.Helper()
+		if got.SampleRate != 44100 || got.Channels != 2 || got.BitsPerSample != 16 {
+			t.Fatalf("%s audio properties = (%d,%d,%d)", label, got.SampleRate, got.Channels, got.BitsPerSample)
+		}
+	}
+	all, err := st.AllTracks()
+	if err != nil || len(all) != 1 {
+		t.Fatalf("AllTracks = %+v, %v", all, err)
+	}
+	check("AllTracks", all[0])
+	pl, err := st.GetPlaylistTracks(FavoritesPlaylistID)
+	if err != nil || len(pl) != 1 {
+		t.Fatalf("GetPlaylistTracks = %+v, %v", pl, err)
+	}
+	check("GetPlaylistTracks", pl[0])
+	recent, err := st.RecentTracks(0)
+	if err != nil || len(recent) != 1 {
+		t.Fatalf("RecentTracks = %+v, %v", recent, err)
+	}
+	check("RecentTracks", recent[0])
+	top, err := st.TopPlayedTracks(0)
+	if err != nil || len(top) != 1 {
+		t.Fatalf("TopPlayedTracks = %+v, %v", top, err)
+	}
+	check("TopPlayedTracks", top[0].Track)
+}
+
+func TestMigrationUpgradeFromV7AddsAudioColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "music.db")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "old", Path: "/m/old.mp3", Title: "Old"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	// Roll back to the v7 shape: drop new columns is not supported in SQLite,
+	// so rebuild a v7 tracks table and re-mark migration 8 as pending.
+	if _, err := st.db.Exec(`
+		CREATE TABLE tracks_v7 AS
+			SELECT id, path, title, artist, album_artist, album, year, track_number,
+			       genre, comment, duration_ms, cover_path, format, provider_id,
+			       mtime, added_at FROM tracks;
+		DROP TABLE tracks;
+		ALTER TABLE tracks_v7 RENAME TO tracks;
+		DELETE FROM schema_migrations WHERE version = 8;
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	up, err := Open(path)
+	if err != nil {
+		t.Fatalf("upgrade open: %v", err)
+	}
+	t.Cleanup(func() { _ = up.Close() })
+	all, err := up.AllTracks()
+	if err != nil || len(all) != 1 || all[0].ID != "old" {
+		t.Fatalf("AllTracks after upgrade = %+v, %v", all, err)
+	}
+	if all[0].SampleRate != 0 || all[0].Channels != 0 || all[0].BitsPerSample != 0 {
+		t.Fatalf("legacy row audio properties = (%d,%d,%d), want zeros", all[0].SampleRate, all[0].Channels, all[0].BitsPerSample)
+	}
+}
