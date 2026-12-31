@@ -40,6 +40,7 @@ type App struct {
 	QueueState
 	RecentState
 	TopPlayedState
+	DuplicatesState
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model

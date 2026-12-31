@@ -364,6 +364,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.clampTopPlayedCursor()
 		a.keepTopPlayedCursorVisible()
 		return a.cmdLoadTopPlayed(), true
+	case actionDuplicatesOpen:
+		a.openDuplicatesOverlay()
+		return nil, true
 	case actionSettingsOpen:
 		a.openSettings()
 		return nil, true
@@ -426,6 +429,19 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			switch {
 			case a.tpQuery != "":
 				a.searchInput.SetValue(a.tpQuery)
+			case a.searchInput.Value() != "":
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
+		if a.activeOvl == overlayDuplicates {
+			a.activeOvl = overlayDuplicatesSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.dupQuery != "":
+				a.searchInput.SetValue(a.dupQuery)
 			case a.searchInput.Value() != "":
 				a.searchInput.SetValue("")
 			}
@@ -564,6 +580,8 @@ func (a *App) dispatchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.handleRecentAction(action, msg)
 	case top == scopeOverlayTopPlayed:
 		return a.handleTopPlayedAction(action, msg)
+	case top == scopeOverlayDuplicates:
+		return a.handleDuplicatesAction(action, msg)
 	case top == scopeOverlayHelp, top == scopeOverlayInfo:
 		return a.handleOverlayScrollAction(action, msg)
 	case top == scopeOverlayAddList, top == scopeOverlayAddCreate:
@@ -609,6 +627,11 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		if a.topPlayedSearchScope() {
 			a.applyTopPlayedFilter()
 			a.keepTopPlayedCursorVisible()
+			break
+		}
+		if a.duplicatesSearchScope() {
+			a.applyDuplicatesFilter()
+			a.keepDuplicatesCursorVisible()
 			break
 		}
 		if a.playlistSearchScope() {

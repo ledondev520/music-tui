@@ -116,47 +116,20 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 	if err != nil {
 		return nil, err
 	}
-	byKey := make(map[string]int, len(tracks))
-	groups := make([]duplicateTrackGroup, 0)
-	for i := range tracks {
-		tr := tracks[i]
-		key := library.DuplicateIdentity(tr)
-		gi, ok := byKey[key]
-		if !ok {
-			byKey[key] = len(groups)
-			groups = append(groups, duplicateTrackGroup{
-				Artist:     library.SanitizeDisplayText(tr.DisplayArtist()),
-				Album:      library.SanitizeDisplayText(tr.Album),
-				Title:      tr.DisplayTitle(),
-				BestFormat: jsonTrackFormat(&tr),
-				BestIndex:  0,
-				Tracks:     []library.Track{tr},
-			})
-			continue
-		}
-		g := &groups[gi]
-		g.Tracks = append(g.Tracks, tr)
-		if library.QualityOf(tr.Format()) > library.QualityOf(g.Tracks[g.BestIndex].Format()) {
-			g.BestIndex = len(g.Tracks) - 1
-			g.BestFormat = jsonTrackFormat(&tr)
-		}
+	shared := library.DuplicateGroups(tracks)
+	dups := make([]duplicateTrackGroup, 0, len(shared))
+	for _, g := range shared {
+		first := g.Tracks[0]
+		best := g.Tracks[g.BestIndex]
+		dups = append(dups, duplicateTrackGroup{
+			Artist:     library.SanitizeDisplayText(first.DisplayArtist()),
+			Album:      library.SanitizeDisplayText(first.Album),
+			Title:      first.DisplayTitle(),
+			BestFormat: jsonTrackFormat(&best),
+			BestIndex:  g.BestIndex,
+			Tracks:     g.Tracks,
+		})
 	}
-	dups := make([]duplicateTrackGroup, 0, len(groups))
-	for i := range groups {
-		if len(groups[i].Tracks) >= 2 {
-			dups = append(dups, groups[i])
-		}
-	}
-	sort.SliceStable(dups, func(i, j int) bool {
-		a, b := &dups[i], &dups[j]
-		if ka, kb := strings.ToLower(a.Artist), strings.ToLower(b.Artist); ka != kb {
-			return ka < kb
-		}
-		if ka, kb := strings.ToLower(a.Album), strings.ToLower(b.Album); ka != kb {
-			return ka < kb
-		}
-		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
-	})
 	return dups, nil
 }
 

@@ -696,7 +696,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -718,6 +718,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.topPlayedSearchScope() {
 				a.applyTopPlayedFilter()
 				a.keepTopPlayedCursorVisible()
+			} else if a.duplicatesSearchScope() {
+				a.applyDuplicatesFilter()
+				a.keepDuplicatesCursorVisible()
 			} else {
 				a.applyFilter()
 			}

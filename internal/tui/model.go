@@ -239,19 +239,21 @@ func iconSetDisplayLabel(s iconSet) string {
 type overlay int
 
 const (
-	overlayNone            overlay = iota
-	overlayHelp                    // ? key
-	overlaySearch                  // / key
-	overlayInfo                    // i key — track detail
-	overlaySettings                // , key — settings
-	overlayAddToPlaylist           // a key in Library tab — add cursor track to a playlist
-	overlayDeletePlaylist          // d key in Playlist list — confirm delete
-	overlayQueue                   // Q key — temporary play queue
-	overlayRecent                  // 5 key — recently played history
-	overlayQueueSearch             // / inside the queue overlay — filter the queue
-	overlayRecentSearch            // / inside the recent overlay — filter history
-	overlayTopPlayed               // 6 key — most played tracks
-	overlayTopPlayedSearch         // / inside the top-played overlay — filter stats
+	overlayNone             overlay = iota
+	overlayHelp                     // ? key
+	overlaySearch                   // / key
+	overlayInfo                     // i key — track detail
+	overlaySettings                 // , key — settings
+	overlayAddToPlaylist            // a key in Library tab — add cursor track to a playlist
+	overlayDeletePlaylist           // d key in Playlist list — confirm delete
+	overlayQueue                    // Q key — temporary play queue
+	overlayRecent                   // 5 key — recently played history
+	overlayQueueSearch              // / inside the queue overlay — filter the queue
+	overlayRecentSearch             // / inside the recent overlay — filter history
+	overlayTopPlayed                // 6 key — most played tracks
+	overlayTopPlayedSearch          // / inside the top-played overlay — filter stats
+	overlayDuplicates               // 7 key — duplicate report
+	overlayDuplicatesSearch         // / inside the duplicate report — filter groups
 )
 
 // ── Tab ───────────────────────────────────────────────────────────────────────

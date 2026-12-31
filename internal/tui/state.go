@@ -502,6 +502,16 @@ type TopPlayedState struct {
 	tpSortUndo *undoOverlaySort
 }
 
+// DuplicatesState holds the duplicate report overlay computed from the
+// in-memory library when the overlay opens.
+type DuplicatesState struct {
+	dupGroups   []library.DuplicateGroup
+	dupCursor   int
+	dupLoaded   bool
+	dupFiltered []int // positions into dupGroups passing dupQuery; nil = unfiltered
+	dupQuery    string
+}
+
 // undoOverlaySort snapshots a recent/top-played overlay sort so u can put
 // the previous display order back within the undo window.
 type undoOverlaySort struct {

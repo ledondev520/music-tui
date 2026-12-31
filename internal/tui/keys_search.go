@@ -43,6 +43,9 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	if a.topPlayedSearchScope() {
 		return a.handleTopPlayedSearchAction(action, msg)
 	}
+	if a.duplicatesSearchScope() {
+		return a.handleDuplicatesSearchAction(action, msg)
+	}
 	switch action {
 	case actionSearchPlay:
 		// Play cursor track and close search. Keep lastQuery in sync with the

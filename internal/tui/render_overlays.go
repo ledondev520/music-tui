@@ -1820,3 +1820,119 @@ func (a *App) renderTopPlayedOverlay() string {
 
 	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
 }
+
+// renderDuplicatesOverlay renders the duplicate report overlay (7 key):
+// one row per duplicate group with its best format and member count.
+func (a *App) renderDuplicatesOverlay() string {
+	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
+	div := dividerRow(innerW, overlay0)
+
+	searchActive := a.activeOvl == overlayDuplicatesSearch
+	var titleRows []string
+	if searchActive {
+		titleRows = make([]string, 0, 3)
+		a.syncSearchInputWidth(innerW)
+		view := a.searchInput.View()
+		prof := lipgloss.ColorProfile().Name()
+		if prof == "TrueColor" || prof == "Ascii" {
+			var rb strings.Builder
+			rb.Grow(innerW + 64)
+			if prof == "TrueColor" {
+				writeStyledOpen(&rb, yellow, "", true)
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+				rb.WriteString("\x1b[0m")
+			} else {
+				rb.WriteString(iconSearch())
+				rb.WriteByte(' ')
+			}
+			rb.WriteString(view)
+			row := rb.String()
+			if strWidth(row) > innerW {
+				row = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+			}
+			titleRows = append(titleRows, row)
+		} else {
+			prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+			titleRows = append(titleRows, clipToWidth(prompt+view, innerW))
+		}
+		titleRows = append(titleRows, clipToWidth(a.renderFooterChips(scopeInputSearch), innerW), div)
+	} else {
+		var title string
+		{
+			var b strings.Builder
+			if writeOverlayTitleRow(&b, iconWithSpace(iconLibrary()), T("duplicates_title")) {
+				title = b.String()
+			} else {
+				title = ansiStyled(iconWithSpace(iconLibrary())+T("duplicates_title"), mauve, "", true)
+			}
+		}
+		if a.dupQuery != "" {
+			title += a.searchFilterChip(a.dupQuery)
+		}
+		titleRows = []string{title, div}
+	}
+
+	groupLen := len(a.dupGroups)
+	viewLen := a.duplicatesViewLen()
+	rowAt := func(i int) string {
+		if groupLen == 0 {
+			return centerEmptyLines([]string{T("duplicates_empty")}, innerW, 1)
+		}
+		if viewLen == 0 {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.dupQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
+		realIdx := a.duplicatesIndexOf(i)
+		g := a.dupGroups[realIdx]
+		first := g.Tracks[0]
+		best := g.Tracks[g.BestIndex]
+		label := library.SanitizeDisplayText(first.DisplayArtist()) + " · " +
+			library.SanitizeDisplayText(first.Album) + " · " + first.DisplayTitle()
+		stats := fmt.Sprintf("%dx %s", len(g.Tracks), best.Format())
+		num := realIdx + 1
+		numW := digitsWidth(num)
+		if numW < 2 {
+			numW = 2
+		}
+		statsW := strWidth(stats)
+		labelW := strWidth(label)
+		textW := numW + 2 + labelW
+		rowW := textW + 2 + statsW
+		selected := i == a.dupCursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		writeRow := func(b *strings.Builder) {
+			writeQueueNum(b, num)
+			b.WriteString("  ")
+			b.WriteString(label)
+			if pad := innerW - rowW; pad > 0 {
+				writeSpaces(b, pad)
+			} else {
+				b.WriteString("  ")
+			}
+			b.WriteString(stats)
+		}
+		profile := lipgloss.ColorProfile().Name()
+		var row strings.Builder
+		row.Grow(innerW + 64)
+		if profile == "TrueColor" {
+			writeStyledOpen(&row, fg, bg, selected)
+		}
+		writeRow(&row)
+		switch profile {
+		case "TrueColor":
+			row.WriteString("\x1b[0m")
+			return row.String()
+		case "Ascii":
+			return clipOverlayRow(row.String(), innerW, lipgloss.NewStyle().MaxWidth(innerW))
+		}
+		return ansiStyled(row.String(), fg, bg, selected)
+	}
+
+	hintRows := []string{div, a.renderFooterChips(scopeOverlayDuplicates)}
+	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
+}

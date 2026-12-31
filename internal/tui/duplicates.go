@@ -1,0 +1,262 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/library"
+)
+
+// ── Duplicate report overlay ─────────────────────────────────────────────────
+
+// duplicatesViewLen returns the number of rows shown in the duplicate report
+// overlay (filtered count while a filter is active).
+func (a *App) duplicatesViewLen() int {
+	if a.dupFiltered != nil {
+		return len(a.dupFiltered)
+	}
+	return len(a.dupGroups)
+}
+
+// duplicatesIndexOf maps a displayed row position to the real index in
+// dupGroups.  Returns -1 when pos is out of range.
+func (a *App) duplicatesIndexOf(pos int) int {
+	if a.dupFiltered != nil {
+		if pos < 0 || pos >= len(a.dupFiltered) {
+			return -1
+		}
+		return a.dupFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.dupGroups) {
+		return -1
+	}
+	return pos
+}
+
+// duplicatesAt returns the group at displayed position pos.
+func (a *App) duplicatesAt(pos int) (library.DuplicateGroup, bool) {
+	idx := a.duplicatesIndexOf(pos)
+	if idx < 0 {
+		return library.DuplicateGroup{}, false
+	}
+	return a.dupGroups[idx], true
+}
+
+// duplicatesFilterVisible reports whether a duplicate-report filter is active.
+func (a *App) duplicatesFilterVisible() bool {
+	return a.dupQuery != ""
+}
+
+// duplicatesSearchScope reports whether the shared search input currently
+// drives the duplicate-report filter.
+func (a *App) duplicatesSearchScope() bool {
+	return a.activeOvl == overlayDuplicatesSearch
+}
+
+// duplicatesMatches reports whether the group at real index idx matches the
+// raw query: any member track matches using the shared search semantics.
+func (a *App) duplicatesMatches(idx int, raw string) bool {
+	if idx < 0 || idx >= len(a.dupGroups) {
+		return false
+	}
+	for i := range a.dupGroups[idx].Tracks {
+		if matchTrackQuery(a.dupGroups[idx].Tracks[i], raw) {
+			return true
+		}
+	}
+	return false
+}
+
+// applyDuplicatesFilter rebuilds dupFiltered from the shared search input.
+func (a *App) applyDuplicatesFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		a.dupFiltered = nil
+		a.dupQuery = ""
+		a.clampDuplicatesCursor()
+		return
+	}
+	idxs := make([]int, 0, len(a.dupGroups))
+	for i := range a.dupGroups {
+		if a.duplicatesMatches(i, raw) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.dupFiltered = idxs
+	a.dupQuery = raw
+	a.dupCursor = 0
+	a.clampDuplicatesCursor()
+}
+
+// clearDuplicatesFilter resets the filter and the shared search input.
+func (a *App) clearDuplicatesFilter() {
+	a.dupFiltered = nil
+	a.dupQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	a.clampDuplicatesCursor()
+}
+
+// clampDuplicatesCursor keeps dupCursor inside the displayed range.
+func (a *App) clampDuplicatesCursor() {
+	n := a.duplicatesViewLen()
+	if a.dupCursor >= n {
+		a.dupCursor = n - 1
+	}
+	if a.dupCursor < 0 {
+		a.dupCursor = 0
+	}
+}
+
+// keepDuplicatesCursorVisible scrolls the overlay body so the cursor stays
+// inside the visible rows.
+func (a *App) keepDuplicatesCursorVisible() {
+	a.scrollOverlayToCursor(a.dupCursor)
+}
+
+// openDuplicatesOverlay recomputes the duplicate groups from the current
+// library and opens the overlay.
+func (a *App) openDuplicatesOverlay() {
+	a.dupGroups = library.DuplicateGroups(a.tracks)
+	a.dupLoaded = true
+	a.activeOvl = overlayDuplicates
+	a.ovlScrollRow = 0
+	a.dupCursor = 0
+	if a.dupQuery != "" {
+		a.searchInput.SetValue(a.dupQuery)
+	}
+	a.applyDuplicatesFilter()
+	a.keepDuplicatesCursorVisible()
+}
+
+// handleDuplicatesKey is the test-facing entry point for the overlay.
+func (a *App) handleDuplicatesKey(msg tea.KeyMsg) tea.Cmd {
+	return a.runAction([]Scope{scopeOverlayDuplicates, scopeGlobal}, msg, a.handleDuplicatesAction)
+}
+
+// handleDuplicatesAction handles duplicate-report overlay actions.
+func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionDuplicatesClose, actionCancel:
+		a.closeOverlay()
+	case actionClearFilter:
+		a.clearDuplicatesFilter()
+		a.keepDuplicatesCursorVisible()
+	case actionNavDown:
+		if a.dupCursor < a.duplicatesViewLen()-1 {
+			a.dupCursor++
+			a.keepDuplicatesCursorVisible()
+		}
+	case actionNavUp:
+		if a.dupCursor > 0 {
+			a.dupCursor--
+			a.keepDuplicatesCursorVisible()
+		}
+	case actionNavTop:
+		a.dupCursor = 0
+		a.keepDuplicatesCursorVisible()
+	case actionNavBottom:
+		if n := a.duplicatesViewLen(); n > 0 {
+			a.dupCursor = n - 1
+			a.keepDuplicatesCursorVisible()
+		}
+	case actionNavPageDown:
+		if n := a.duplicatesViewLen(); n > 0 {
+			a.dupCursor += a.overlayBodyAvail()
+			if a.dupCursor >= n {
+				a.dupCursor = n - 1
+			}
+			a.keepDuplicatesCursorVisible()
+		}
+	case actionNavPageUp:
+		if n := a.duplicatesViewLen(); n > 0 {
+			a.dupCursor -= a.overlayBodyAvail()
+			if a.dupCursor < 0 {
+				a.dupCursor = 0
+			}
+			a.keepDuplicatesCursorVisible()
+		}
+	case actionDuplicatesPlaySel:
+		g, ok := a.duplicatesAt(a.dupCursor)
+		if !ok || g.BestIndex < 0 || g.BestIndex >= len(g.Tracks) {
+			return nil
+		}
+		best := g.Tracks[g.BestIndex]
+		a.closeOverlay()
+		return a.cmdPlayTrackByID(best.ID)
+	case actionDuplicatesQueueAppend, actionDuplicatesQueueInsert:
+		g, ok := a.duplicatesAt(a.dupCursor)
+		if !ok {
+			return nil
+		}
+		front := action == actionDuplicatesQueueInsert
+		snap := a.captureQueueUndo(undoQueueEnqueueOp)
+		added := 0
+		skipped := 0
+		for i := range g.Tracks {
+			idx := i
+			if front {
+				// Front inserts each shift earlier, so insert in reverse to
+				// keep the group's member order at the head of the queue.
+				idx = len(g.Tracks) - 1 - i
+			}
+			if a.enqueue(g.Tracks[idx].ID, front) {
+				added++
+			} else {
+				skipped++
+			}
+		}
+		if added == 0 {
+			a.statusMsg = T("queue_duplicate")
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+			return nil
+		}
+		a.commitQueueUndo(snap)
+		if front {
+			a.statusMsg = fmt.Sprintf(T("queue_group_added_next"), added)
+		} else {
+			a.statusMsg = fmt.Sprintf(T("queue_group_added_back"), added)
+		}
+		_ = skipped
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	}
+	return nil
+}
+
+// handleDuplicatesSearchAction routes actions resolved in the overlay's
+// search input.
+func (a *App) handleDuplicatesSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchCancel:
+		a.activeOvl = overlayDuplicates
+		a.clearDuplicatesFilter()
+		a.keepDuplicatesCursorVisible()
+		return nil
+	case actionNavDown:
+		if a.dupCursor < a.duplicatesViewLen()-1 {
+			a.dupCursor++
+			a.keepDuplicatesCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.dupCursor > 0 {
+			a.dupCursor--
+			a.keepDuplicatesCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.dupCursor = 0
+		a.keepDuplicatesCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.duplicatesViewLen(); n > 0 {
+			a.dupCursor = n - 1
+			a.keepDuplicatesCursorVisible()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
