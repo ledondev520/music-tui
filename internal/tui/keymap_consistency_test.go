@@ -491,3 +491,46 @@ func TestConsistencyCommentsHaveNoStaleKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestReadmeSingleDocumentStructure guards against accidentally duplicating
+// the README body or truncating its license line (a past merge appended a
+// second full copy of the document).
+func TestReadmeSingleDocumentStructure(t *testing.T) {
+	data, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(data)
+	count := func(prefix string) int {
+		n := 0
+		for _, line := range strings.Split(doc, "\n") {
+			if line == prefix {
+				n++
+			}
+		}
+		return n
+	}
+	for _, heading := range []string{
+		"# music-tui",
+		"## 功能特性 / Features",
+		"## 快捷键 / Keyboard Shortcuts",
+		"## 命令行 / Command Line",
+		"## 许可证 / License",
+	} {
+		if got := count(heading); got != 1 {
+			t.Fatalf("README heading %q appears %d times, want 1", heading, got)
+		}
+	}
+	lines := strings.Split(strings.TrimRight(doc, "\n"), "\n")
+	if len(lines) == 0 || lines[len(lines)-1] != "MIT，详见 [LICENSE](./LICENSE)。" {
+		t.Fatalf("README last line = %q, want the license line", lines[len(lines)-1])
+	}
+	for _, marker := range []string{"预览）le Tea", "`--sort-by-field` 排序、`--limit` 截断；`--export-out` 配合 `--dry-run` 预览）le"} {
+		if strings.Contains(doc, marker) {
+			t.Fatalf("README contains truncated table residue %q", marker)
+		}
+	}
+	if n := strings.Count(doc, "<!-- BEGIN GENERATED KEYS -->"); n != 1 {
+		t.Fatalf("README generated key table markers = %d, want 1", n)
+	}
+}

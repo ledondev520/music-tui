@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **README repair** — remove the duplicated second copy of the document and the truncated command-table residue that polluted the license line; `go generate ./...` key table back to a single block; new `TestReadmeSingleDocumentStructure` guards single headings, intact license line and one generated key table
 - **TUI overlay M3U export** — new `queue.export_m3u`, `replay.export_m3u` and `top_played.export_m3u` bound to `w` in the queue, recently-played and most-played overlays write the displayed tracks in order to `<data dir>/exports/<name>.m3u` (queue skips entries missing from the library) and report the path in the status bar; failures show `Export failed: <reason>`
 - **CLI `--dry-run` for sync and backups** — `--sync --dry-run` walks the music directory and compares stored mtimes without parsing audio or writing (`Would sync: A added, U updated, R removed`); `--export-backup <path> --dry-run` validates the destination is free and prints `Would back up database to <path>`; `--import-backup <path> --dry-run` validates the backup and prints `Would restore database from <path> (N tracks)` without replacing the database
 - **CLI `--dry-run` for M3U export modes** — `--export-playlist`, `--export-queue`, `--export-all-playlists`, `--search --export-out`, `--list-tracks --export-out`, `--history --export-out` and `--top-played --export-out` now accept `--dry-run`, printing `Would export N tracks to <path>` (or `Would export N playlists to <dir>`) without creating files
