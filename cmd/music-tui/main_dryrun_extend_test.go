@@ -33,6 +33,8 @@ func TestParseArgsDryRunExtendedModes(t *testing.T) {
 		{"--dedupe-queue", "--dry-run"},
 		{"--remove-history", "/m/a.mp3", "--dry-run"},
 		{"--move-playlist-track", "Road", "--track", "/m/a.mp3", "--to-position", "1", "--dry-run"},
+		{"--queue-next", "/m/a.mp3", "--dry-run"},
+		{"--import-queue-next", "/tmp/q.m3u", "--dry-run"},
 	}
 	for _, args := range accept {
 		cli := parseArgsFull(args, &out, &errOut)

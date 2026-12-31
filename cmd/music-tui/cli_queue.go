@@ -112,6 +112,105 @@ func appendQueueIDs(st *store.Store, ids []string) (int, error) {
 	return added, nil
 }
 
+// prependQueueIDs inserts the fresh IDs of ids (not already queued, deduped
+// in parameter order) at the front of the persisted play queue and returns
+// how many were added.
+// freshQueueIDs returns the IDs of ids that are not already queued, deduped
+// in parameter order, together with the existing persisted queue IDs.
+func freshQueueIDs(st *store.Store, ids []string) (fresh, existing []string) {
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing = parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(ids))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	fresh = make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		fresh = append(fresh, id)
+	}
+	return fresh, existing
+}
+
+// prependQueueIDs inserts the fresh IDs of ids (not already queued, deduped
+// in parameter order) at the front of the persisted play queue and returns
+// how many were added.
+func prependQueueIDs(st *store.Store, ids []string) (int, error) {
+	fresh, existing := freshQueueIDs(st, ids)
+	if len(fresh) == 0 {
+		return 0, nil
+	}
+	combined := make([]string, 0, len(fresh)+len(existing))
+	combined = append(combined, fresh...)
+	combined = append(combined, existing...)
+	if err := saveQueueIDs(st, combined); err != nil {
+		return 0, err
+	}
+	return len(fresh), nil
+}
+
+// runQueueNext inserts the library tracks matching paths at the front of the
+// persisted play queue (skipping IDs already queued, keeping parameter order).
+// Any unknown or unsupported path fails the whole command without writing.
+func runQueueNext(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	fresh, _ := freshQueueIDs(st, ids)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks\n", len(fresh))
+		return 0
+	}
+	if _, err := prependQueueIDs(st, ids); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", len(fresh))
+	return 0
+}
+
+// runImportQueueNext inserts the library tracks listed in the M3U file at
+// path at the front of the persisted play queue, in file order.  Paths that do
+// not match a library track are skipped silently.
+func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	byPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		byPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	ids := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if id, ok := byPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			ids = append(ids, id)
+		}
+	}
+	if dryRun {
+		fresh, _ := freshQueueIDs(st, ids)
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks\n", len(fresh))
+		return 0
+	}
+	added, err := prependQueueIDs(st, ids)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Queued %d tracks\n", added)
+	return 0
+}
+
 // runImportQueue appends the library tracks listed in the M3U file at path to
 // the persisted play queue, in file order.  Paths that do not match a library
 // track are skipped silently.

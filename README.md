@@ -599,6 +599,8 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--queue <路径>` | 向持久化队列追加曲目（可重复） |
+| `--queue-next <路径>` | 把曲目插入持久化队列头部（可重复，跳过已排队 ID；支持 `--dry-run`） |
+| `--import-queue-next <路径>` | 把 M3U 曲目插入持久化队列头部（跳过已排队 ID 与未知路径；支持 `--dry-run`） |
 | `--import-queue <路径>` | 把 M3U 曲目追加到持久化队列 |
 | `--export-queue <路径>` | 把持久化队列导出为 M3U |
 | `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记） |

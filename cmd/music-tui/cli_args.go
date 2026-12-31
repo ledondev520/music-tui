@@ -30,6 +30,8 @@ type cliArgs struct {
 	listPlaylists         bool     // print playlists and exit
 	listPlaylistsJSON     bool     // print playlists as JSON and exit
 	queuePaths            []string // audio paths to append to the persisted queue
+	queueNextPaths        []string // audio paths to insert at the front of the persisted queue
+	importQueueNext       string   // M3U path whose tracks are inserted at the front of the persisted queue
 	searchQuery           string   // print matching tracks and exit
 	searchQueue           string   // append matching tracks to the queue and exit
 	searchJSON            string   // print matching tracks as JSON and exit
@@ -159,6 +161,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listPlaylistsJSON := fs.Bool("list-playlists-json", false, "print playlists as JSON and exit")
 	var queuePaths stringListFlag
 	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
+	var queueNextPaths stringListFlag
+	fs.Var(&queueNextPaths, "queue-next", "insert an audio file at the front of the persisted play queue and exit (repeatable)")
+	importQueueNext := fs.String("import-queue-next", "", "insert the tracks of an M3U file at the front of the saved queue and exit")
 	search := fs.String("search", "", "print tracks matching a query and exit")
 	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
 	searchJSON := fs.String("search-json", "", "print tracks matching a query as JSON and exit")
@@ -331,6 +336,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --save-queue-playlist <name>   save the persisted queue as a new playlist and exit\n" +
 			"  Play queue:\n" +
 			"    --queue <path>                 append an audio file to the saved queue (repeatable)\n" +
+			"    --queue-next <path>            insert an audio file at the front of the saved queue (repeatable)\n" +
+			"    --import-queue-next <path>     insert the tracks of an M3U file at the front of the saved queue and exit\n" +
 			"    --export-queue <path>          export the saved play queue to M3U and exit\n" +
 			"    --queue-tracks                 print the saved play queue's tracks and exit\n" +
 			"    --queue-json                   print the saved play queue as JSON and exit\n" +
@@ -784,6 +791,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --queue cannot be combined with other modes\n")
 		return cliArgs{code: 2}
 	}
+	queueNextSet := flagProvided(fs, "queue-next")
+	importQueueNextSet := flagProvided(fs, "import-queue-next")
+	if importQueueNextSet && strings.TrimSpace(*importQueueNext) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue-next requires a path\n")
+		return cliArgs{code: 2}
+	}
 	searchSet := flagProvided(fs, "search")
 	trackInfoSet := flagProvided(fs, "track-info")
 	trackInfoJSONSet := flagProvided(fs, "track-info-json")
@@ -922,7 +935,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet &&
 		!sortPlaylistSet && !shufflePlaylistSet && !copyPlaylistSet && !mergeSet && !renameSet &&
 		!dedupePlaylistSet && !dedupeAllPlaylistsSet && !queuePlaylistSet && !queuePlaylistNextSet &&
-		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !dedupeQueueSet && !historyRemoveSet && !movePlaylistSet && !movePlaylistTrackSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet {
+		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !dedupeQueueSet && !historyRemoveSet && !movePlaylistSet && !movePlaylistTrackSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet && !queueNextSet && !importQueueNextSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
 		return cliArgs{code: 2}
 	}
@@ -946,6 +959,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		legacyCount++
 	}
 	if len(queuePaths) > 0 {
+		legacyCount++
+	}
+	if len(queueNextPaths) > 0 {
+		legacyCount++
+	}
+	if importQueueNextSet {
 		legacyCount++
 	}
 	if modeCount+legacyCount > 1 {
@@ -1040,6 +1059,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists cannot be combined with other modes\n")
 		case clearQueueSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-queue cannot be combined with other modes\n")
+		case queueNextSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-next cannot be combined with other modes\n")
+		case importQueueNextSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue-next cannot be combined with other modes\n")
 		case queueRemoveSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --queue-remove cannot be combined with other modes\n")
 		case queuePruneSet:
@@ -1124,7 +1147,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, queueNextPaths: queueNextPaths, importQueueNext: *importQueueNext, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.

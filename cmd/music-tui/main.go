@@ -116,6 +116,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.queueNextPaths) > 0 {
+		code := runQueueNext(st, cli.queueNextPaths, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.importQueueNext != "" {
+		code := runImportQueueNext(st, cli.importQueueNext, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.searchQuery != "" {
 		var code int
 		if cli.exportOut != "" {

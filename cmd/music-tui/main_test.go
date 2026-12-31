@@ -3305,7 +3305,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 	// at least one option line.
 	flags := []string{
 		"--help", "--version", "--export-playlist", "--export-out", "--import-playlist",
-		"--import-name", "--list-playlists", "--list-playlists-json", "--queue", "--search",
+		"--import-name", "--list-playlists", "--list-playlists-json", "--queue", "--queue-next", "--import-queue-next", "--search",
 		"--search-queue", "--stats", "--stats-json", "--export-queue", "--queue-tracks",
 		"--queue-json", "--rename-playlist", "--rename-to", "--delete-playlist", "--import-queue",
 		"--sync", "--playlist-tracks", "--playlist-tracks-json", "--playlist-add",
