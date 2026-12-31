@@ -675,6 +675,18 @@ func (a *App) renderSettingsOverlay() string {
 	sortLabel := fieldLabel(T("settings_sort_label"), sortPad, sortActive)
 	sortLine := buildFieldLine(sortLabel, fieldValue(sortOrderLabel(a.sortOrder), sortActive), sortActive)
 
+	onlineActive := a.settingsActive == settingsFieldOnlineLyrics
+	onlinePad := labelColW - 2 - strWidth(T("settings_online_lyrics_label"))
+	if onlinePad < 0 {
+		onlinePad = 0
+	}
+	onlineLabel := fieldLabel(T("settings_online_lyrics_label"), onlinePad, onlineActive)
+	onlineValue := T("settings_online_lyrics_off")
+	if a.lyricsOnline {
+		onlineValue = T("settings_online_lyrics_on")
+	}
+	onlineLine := buildFieldLine(onlineLabel, fieldValue(onlineValue, onlineActive), onlineActive)
+
 	// ── Footer ────────────────────────────────────────────────────────────
 	footerScope := scopeOverlaySettingsBrowse
 	if a.settingsEditing {
@@ -720,6 +732,8 @@ func (a *App) renderSettingsOverlay() string {
 			return collapsedLine
 		case settingsRowSort:
 			return sortLine
+		case settingsRowOnlineLyrics:
+			return onlineLine
 		default:
 			return ""
 		}

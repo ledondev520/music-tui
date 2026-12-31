@@ -58,6 +58,15 @@ const (
 	// KeyLyricsOffsetPrefix is the prefix for per-track lyrics timing offsets,
 	// stored in milliseconds.  Append the Track.ID to form the full key.
 	KeyLyricsOffsetPrefix = "lyrics_offset."
+	// KeyLyricsOnline toggles the online lyrics fallback ("1" on, "0" off;
+	// missing means on).
+	KeyLyricsOnline = "lyrics_online"
+)
+
+// Settings value constants for the lyrics_online toggle.
+const (
+	ValLyricsOnlineYes = "1"
+	ValLyricsOnlineNo  = "0"
 )
 
 // Settings value constants for keys with a fixed set of valid values.

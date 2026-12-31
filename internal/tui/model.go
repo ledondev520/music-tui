@@ -60,15 +60,16 @@ type groupRef struct {
 type settingsField int
 
 const (
-	settingsFieldMusicDir  settingsField = iota // music library directory input
-	settingsFieldChipOpts                       // p2chip options input
-	settingsFieldLanguage                       // language toggle (no text input)
-	settingsFieldFormat                         // format preference toggle (no text input)
-	settingsFieldIconSet                        // icon set toggle (no text input)
-	settingsFieldRightMode                      // right panel mode toggle (player / lyrics)
-	settingsFieldCollapsed                      // collapse right panel toggle (on / off)
-	settingsFieldSort                           // local library sort order cycle
-	settingsFieldCount                          // sentinel — must be last
+	settingsFieldMusicDir     settingsField = iota // music library directory input
+	settingsFieldChipOpts                          // p2chip options input
+	settingsFieldLanguage                          // language toggle (no text input)
+	settingsFieldFormat                            // format preference toggle (no text input)
+	settingsFieldIconSet                           // icon set toggle (no text input)
+	settingsFieldRightMode                         // right panel mode toggle (player / lyrics)
+	settingsFieldCollapsed                         // collapse right panel toggle (on / off)
+	settingsFieldSort                              // local library sort order cycle
+	settingsFieldOnlineLyrics                      // online lyrics fallback on / off
+	settingsFieldCount                             // sentinel — must be last
 )
 
 // ── Right panel mode ─────────────────────────────────────────────────────────
@@ -127,6 +128,7 @@ const (
 	settingsRowRightMode
 	settingsRowCollapsed
 	settingsRowSort
+	settingsRowOnlineLyrics
 )
 
 var settingsBodyPlan = []settingsRow{
@@ -160,6 +162,7 @@ var settingsBodyPlan = []settingsRow{
 	settingsRowRightMode,
 	settingsRowCollapsed,
 	settingsRowSort,
+	settingsRowOnlineLyrics,
 }
 
 // settingsFieldRows returns the body row index of each settings field.
@@ -183,6 +186,8 @@ func settingsFieldRows() [settingsFieldCount]int {
 			rows[settingsFieldCollapsed] = i
 		case settingsRowSort:
 			rows[settingsFieldSort] = i
+		case settingsRowOnlineLyrics:
+			rows[settingsFieldOnlineLyrics] = i
 		}
 	}
 	return rows

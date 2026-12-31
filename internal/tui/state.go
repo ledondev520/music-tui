@@ -488,9 +488,12 @@ type LyricsState struct {
 	trackID       string          // Track.ID for which lines was loaded (stale-check)
 	provider      lyrics.Provider // chain of local + online providers; set in NewApp
 	lyricsLoading bool            // true while a background fetch is in-flight
-	synced        bool            // true when at least one line has a non-zero timestamp
-	offset        time.Duration   // per-track timing offset; positive delays lyrics
-	maxTextW      int             // widest lyric line, computed once per load
+	// lyricsOnline controls whether the lyrics provider chain includes the
+	// cached lrclib.net online fallback (settings key lyrics_online).
+	lyricsOnline bool
+	synced       bool          // true when at least one line has a non-zero timestamp
+	offset       time.Duration // per-track timing offset; positive delays lyrics
+	maxTextW     int           // widest lyric line, computed once per load
 
 	// lyricsGen is a monotonic generation counter incremented by
 	// clearLyricsState whenever the per-track lyrics state is reset (track

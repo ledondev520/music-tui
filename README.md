@@ -27,7 +27,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
 | 搜索过滤 | `/` 键实时搜索，支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 `g:` 流派 `y:` 年份 前缀；空格分隔多个词项按 AND 匹配，双引号保留短语（如 `a:"kind of blue"`）；本地曲库、歌单、队列浮层、最近播放浮层与最常播放浮层使用同一套搜索语义 |
 | 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（`--export-playlist` / `--import-playlist` 命令行同功能，`--list-playlists` 列出歌单，`--queue <path>` 预置播放队列，`--search <查询>` / `--search-queue <查询>` 按与 TUI 相同的搜索语义检索曲库或把匹配曲目加入队列，`--stats` 打印曲库统计，`--export-queue <路径>` 导出持久化队列为 M3U，`--search <查询> --export-out <路径>` 把搜索结果导出为 M3U，`--rename-playlist <旧名> --rename-to <新名>` 与 `--delete-playlist <名称>` 管理歌单，`--import-queue <m3u>` 从 M3U 恢复队列，`--sync [目录]` 执行增量曲库同步，`--playlist-tracks <名称>` 列出歌单曲目，`--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` 增减歌单曲目，`--history` / `--top-played` 打印最近播放 / 最常播放并可配合 `--export-out` 导出 M3U）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`S` 随机重排、`o` 按字段排序（写回歌单）、移除与删除撤销（`u`，5 秒内）、内置收藏歌单 |
-| 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好、图标集、右面板模式与折叠状态，`Ctrl+R` 触发增量扫描 |
+| 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好、图标集、右面板模式与折叠状态、曲库排序与在线歌词开关，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 |
 | 睡眠定时 | `t` 在 15 / 30 / 60 分钟与关闭之间循环，`T` 取消；状态栏显示剩余分钟倒计时，到期自动暂停并保留播放位置 |
 | 状态反馈 | 音量、播放模式、Lo-Fi、歌词偏移与快进快退在状态栏显示本地化瞬态提示（2 秒自动清除） |
@@ -546,7 +546,7 @@ XDG 环境变量 `XDG_DATA_HOME` / `XDG_CACHE_HOME` 受支持。
 
 1. 音频同目录的 `<文件名>.lrc`、`Lyrics/<文件名>.lrc`、`lyrics/<文件名>.lrc` 或 `<文件名>.srt`
 2. 内嵌 USLT 歌词标签
-3. 在线歌词（lrclib.net），结果缓存到 `~/.cache/music-tui/lyrics/`，有效期 30 天；无歌词的空结果同样缓存
+3. 在线歌词（lrclib.net），结果缓存到 `~/.cache/music-tui/lyrics/`，有效期 30 天；无歌词的空结果同样缓存；可在设置面板「在线歌词 / Online lyrics」字段关闭（设置键 `lyrics_online=0`，关闭后只查本地 `.lrc`，不读取缓存也不发起在线请求）
 
 同步歌词按时间轴逐行高亮；纯文本歌词静态显示，不参与偏移。
 

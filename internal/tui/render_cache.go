@@ -324,7 +324,17 @@ func (a *App) syncLyricsActive() {
 // If the lyrics cache directory cannot be resolved, the chain falls back to
 // local-only so that offline usage is unaffected.
 func buildLyricsProvider() lyrics.Provider {
+	return buildLyricsProviderFor(true)
+}
+
+// buildLyricsProviderFor builds the provider chain for the given online
+// toggle.  With online=false only local .lrc files are consulted (no cache
+// reads, no network requests).
+func buildLyricsProviderFor(onlineOn bool) lyrics.Provider {
 	base := lyrics.LocalLRCProvider{}
+	if !onlineOn {
+		return base
+	}
 	cacheDir, err := store.LyricsCacheDir()
 	if err != nil {
 		return base

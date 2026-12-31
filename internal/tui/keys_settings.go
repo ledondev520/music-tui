@@ -164,8 +164,32 @@ func (a *App) settingsActivateField() tea.Cmd {
 
 	case settingsFieldSort:
 		return a.cycleSortOrder()
+
+	case settingsFieldOnlineLyrics:
+		return a.toggleLyricsOnline()
 	}
 	return nil
+}
+
+// toggleLyricsOnline flips the online lyrics fallback, persists the setting,
+// rebuilds the provider chain and reloads the current track's lyrics without
+// touching playback state.
+func (a *App) toggleLyricsOnline() tea.Cmd {
+	a.lyricsOnline = !a.lyricsOnline
+	if a.st != nil {
+		val := store.ValLyricsOnlineNo
+		if a.lyricsOnline {
+			val = store.ValLyricsOnlineYes
+		}
+		a.saveSetting(store.KeyLyricsOnline, val)
+	}
+	a.provider = buildLyricsProviderFor(a.lyricsOnline)
+	if a.currentTrack == nil {
+		return nil
+	}
+	a.clearLyricsState()
+	a.lyricsLoading = true
+	return a.cmdLoadLyrics(*a.currentTrack)
 }
 
 // settingsCommitField saves the current text-field value and exits editing mode.

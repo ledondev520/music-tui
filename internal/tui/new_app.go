@@ -68,8 +68,15 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 	}
 
 	// Build the lyrics provider chain using the factory function so it can be
-	// rebuilt later when the user changes provider settings.
-	lyricsProvider := buildLyricsProvider()
+	// rebuilt later when the user changes provider settings.  The persisted
+	// lyrics_online setting turns the online fallback on (default) or off.
+	lyricsOnline := true
+	if st != nil {
+		if raw, err := st.GetSetting(store.KeyLyricsOnline); err == nil && raw == store.ValLyricsOnlineNo {
+			lyricsOnline = false
+		}
+	}
+	lyricsProvider := buildLyricsProviderFor(lyricsOnline)
 
 	vol := 1.0
 	mode := playModeLoop
@@ -136,6 +143,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 			prevActiveIdx:   -1,
 			browseCenterIdx: -1,
 			provider:        lyricsProvider,
+			lyricsOnline:    lyricsOnline,
 		},
 		restoreLocalCursor: prefs.localCursor,
 	}

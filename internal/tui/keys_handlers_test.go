@@ -61,10 +61,10 @@ func TestSettingsOverlayNavigationAndToggle(t *testing.T) {
 	if a.settingsActive != settingsFieldMusicDir {
 		t.Fatalf("settingsActive = %v, want music dir after wrap", a.settingsActive)
 	}
-	// Up from the first field wraps to the last field (collapsed panel).
+	// Up from the first field wraps to the last field (online lyrics).
 	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")})
-	if a.settingsActive != settingsFieldSort {
-		t.Fatalf("settingsActive = %v, want library sort on wrap", a.settingsActive)
+	if a.settingsActive != settingsFieldOnlineLyrics {
+		t.Fatalf("settingsActive = %v, want online lyrics on wrap", a.settingsActive)
 	}
 	// Pressing Down from the wrapped last field returns to the first field.
 	a.handleSettingsKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})

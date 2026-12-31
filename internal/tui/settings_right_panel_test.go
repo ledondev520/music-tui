@@ -80,12 +80,19 @@ func TestSettingsRightPanelNavigationReachesNewFields(t *testing.T) {
 		t.Fatalf("scroll row = %d, want %d", a.ovlScrollRow, rows[settingsFieldSort])
 	}
 	a.settingsMoveNext()
+	if a.settingsActive != settingsFieldOnlineLyrics {
+		t.Fatalf("next after sort = %v, want online lyrics", a.settingsActive)
+	}
+	if a.ovlScrollRow != rows[settingsFieldOnlineLyrics] {
+		t.Fatalf("scroll row = %d, want %d", a.ovlScrollRow, rows[settingsFieldOnlineLyrics])
+	}
+	a.settingsMoveNext()
 	if a.settingsActive != settingsFieldMusicDir {
-		t.Fatalf("next after sort = %v, want wrap to music dir", a.settingsActive)
+		t.Fatalf("next after online lyrics = %v, want wrap to music dir", a.settingsActive)
 	}
 	a.settingsMovePrev()
-	if a.settingsActive != settingsFieldSort {
-		t.Fatalf("prev from music dir = %v, want library sort", a.settingsActive)
+	if a.settingsActive != settingsFieldOnlineLyrics {
+		t.Fatalf("prev from music dir = %v, want online lyrics", a.settingsActive)
 	}
 }
 
