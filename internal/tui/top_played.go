@@ -344,8 +344,31 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.undoTopPlayedRestore()
 	case actionTopPlayedSort:
 		a.handleTopPlayedSort()
+	case actionJumpPlaying:
+		a.jumpTopPlayedToPlaying()
 	}
 	return nil
+}
+
+// jumpTopPlayedToPlaying moves the top-played overlay cursor to the currently
+// playing track (through an active filter when present).
+func (a *App) jumpTopPlayedToPlaying() {
+	if a.currentTrack == nil {
+		a.statusMsg = T("no_track_selected")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	id := a.currentTrack.ID
+	for pos := 0; pos < a.topPlayedViewLen(); pos++ {
+		idx := a.topPlayedIndexOf(pos)
+		if idx >= 0 && idx < len(a.tpEntries) && a.tpEntries[idx].Track.ID == id {
+			a.tpCursor = pos
+			a.keepTopPlayedCursorVisible()
+			return
+		}
+	}
+	a.statusMsg = T("track_not_in_list")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // topPlayedCursorTrack returns the track under the overlay cursor when it

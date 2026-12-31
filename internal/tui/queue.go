@@ -447,6 +447,8 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 		a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	case actionJumpPlaying:
+		a.jumpQueueToPlaying()
 	case actionQueueSavePlaylist:
 		if len(a.ids) == 0 {
 			a.statusMsg = T("queue_empty")
@@ -634,4 +636,26 @@ func (a *App) playSelectedQueueItem() tea.Cmd {
 	a.keepQueueCursorVisible()
 	a.closeOverlay()
 	return a.cmdPlayTrackByID(id)
+}
+
+// jumpQueueToPlaying moves the queue-overlay cursor to the row of the
+// currently playing track (through an active filter when present).  With no
+// playing track or a track not in the queue it leaves the cursor alone and
+// shows a localized message.
+func (a *App) jumpQueueToPlaying() {
+	if a.currentTrack == nil {
+		a.statusMsg = T("no_track_selected")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	id := a.currentTrack.ID
+	for pos := 0; pos < a.queueViewLen(); pos++ {
+		if a.queueIDAt(pos) == id {
+			a.cursor = pos
+			a.keepQueueCursorVisible()
+			return
+		}
+	}
+	a.statusMsg = T("track_not_in_list")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }

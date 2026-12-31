@@ -319,7 +319,7 @@ var keyBindings = []Binding{
 	b(actionNavPageUp, []string{"pgup", "ctrl+u"}, "PgUp / Ctrl+U", "PgUp", "action_page_up", "action_page_up", groupNav, 67,
 		allScopes(scopeTracklist, scopeGroup, scopePlaylistList, scopeOverlayQueue, scopeOverlayHelp, scopeOverlayInfo, scopeOverlayAddList, scopeInputSearch, scopeInputAddTracks, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionJumpPlaying, []string{"c"}, "c", "c", "hint_jump_playing", "action_jump_playing", groupNav, 66,
-		allScopes(scopeTracklist, scopeGroup)),
+		allScopes(scopeTracklist, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed)),
 	b(actionBrowseUp, []string{"up", "k"}, "↑ / k", "↑/↓", "hint_browse", "action_browse_up", groupNav, 78,
 		allScopes(scopeFullscreen)),
 	b(actionBrowseDown, []string{"down", "j"}, "↓ / j", "↑/↓", "hint_browse", "action_browse_down", groupNav, 77,

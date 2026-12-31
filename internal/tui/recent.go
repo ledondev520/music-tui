@@ -482,8 +482,31 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.undoRecentRestore()
 	case actionReplaySort:
 		a.handleRecentSort()
+	case actionJumpPlaying:
+		a.jumpRecentToPlaying()
 	}
 	return nil
+}
+
+// jumpRecentToPlaying moves the recent-overlay cursor to the currently
+// playing track (through an active filter when present).
+func (a *App) jumpRecentToPlaying() {
+	if a.currentTrack == nil {
+		a.statusMsg = T("no_track_selected")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	id := a.currentTrack.ID
+	for pos := 0; pos < a.recentViewLen(); pos++ {
+		idx := a.recentIndexOf(pos)
+		if idx >= 0 && idx < len(a.recentTracks) && a.recentTracks[idx].ID == id {
+			a.recentCursor = pos
+			a.keepRecentCursorVisible()
+			return
+		}
+	}
+	a.statusMsg = T("track_not_in_list")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // recentCursorTrack returns the history track under the recent-overlay cursor
