@@ -476,6 +476,36 @@ func (s *Store) DeleteSettings(keys ...string) (int, error) {
 	return removed, nil
 }
 
+// SettingsWithPrefix returns every setting whose key starts with prefix.  LIKE
+// wildcards in prefix are escaped so characters such as "_" match literally.
+// An empty prefix is rejected.
+func (s *Store) SettingsWithPrefix(prefix string) (map[string]string, error) {
+	if prefix == "" {
+		return nil, fmt.Errorf("settings with prefix: empty prefix")
+	}
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix)
+	rows, err := s.db.Query(
+		`SELECT key, value FROM settings WHERE key LIKE ? ESCAPE '\' ORDER BY key`,
+		escaped+"%",
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[string]string)
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ClearSettingsWithPrefix deletes every setting whose key starts with prefix
 // and returns the number of deleted rows.  LIKE wildcards in prefix are
 // escaped so characters such as "_" match literally.

@@ -200,3 +200,43 @@ func TestAllSettingsAndDeleteSettings(t *testing.T) {
 		t.Fatalf("after delete = %v, want only sort_order", got)
 	}
 }
+
+func TestSettingsWithPrefix(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "prefix.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if _, err := st.SettingsWithPrefix(""); err == nil {
+		t.Fatal("empty prefix must error")
+	}
+	if got, err := st.SettingsWithPrefix("lyrics_offset."); err != nil || len(got) != 0 {
+		t.Fatalf("empty result = (%v, %v)", got, err)
+	}
+	if err := st.SetSettings(map[string]string{
+		"lyrics_offset.a": "1500",
+		"lyrics_offset.b": "-500",
+		"lyrics_offsetX":  "1",
+		"other":           "2",
+		"weird_%_k":       "3",
+		"weird_axk":       "4",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.SettingsWithPrefix("lyrics_offset.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["lyrics_offset.a"] != "1500" || got["lyrics_offset.b"] != "-500" {
+		t.Fatalf("prefix result = %v", got)
+	}
+	// LIKE wildcards in the prefix are literal: "weird_%_" matches only
+	// "weird_%_k" (the "_" and "%" must not act as wildcards).
+	got, err = st.SettingsWithPrefix("weird_%_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got["weird_%_k"] != "3" {
+		t.Fatalf("escaped prefix result = %v", got)
+	}
+}

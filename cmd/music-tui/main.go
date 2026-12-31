@@ -331,6 +331,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listLyricsOffsets {
+		code := runListLyricsOffsets(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listLyricsOffsetsJSON {
+		code := runListLyricsOffsetsJSON(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -498,78 +508,80 @@ func parseQueueIDs(raw string) []string {
 // or an invalid option). On success musicDir is the optional positional
 // music directory argument (empty when absent).
 type cliArgs struct {
-	run                bool
-	musicDir           string
-	code               int
-	exportPlaylist     string   // playlist name for --export-playlist mode
-	exportOut          string   // output path for --export-out
-	importPlaylist     string   // M3U path for --import-playlist mode
-	importName         string   // optional playlist name for --import-name
-	listPlaylists      bool     // print playlists and exit
-	listPlaylistsJSON  bool     // print playlists as JSON and exit
-	queuePaths         []string // audio paths to append to the persisted queue
-	searchQuery        string   // print matching tracks and exit
-	searchQueue        string   // append matching tracks to the queue and exit
-	trackInfo          string   // track path to describe and exit
-	trackInfoJSON      string   // track path to describe as JSON and exit
-	stats              bool     // print library statistics and exit
-	statsJSON          bool     // print library statistics as JSON and exit
-	exportQueue        string   // write the saved queue as M3U and exit
-	queueTracks        bool     // print the saved queue's tracks and exit
-	queueJSON          bool     // print the saved queue as JSON and exit
-	renamePlaylist     string   // playlist name to rename
-	renameTo           string   // new name for --rename-playlist
-	deletePlaylist     string   // playlist name to delete
-	importQueue        string   // M3U path whose tracks are appended to the saved queue
-	syncLibrary        bool     // run an incremental library sync and exit
-	syncJSON           bool     // run an incremental library sync and print JSON and exit
-	playlistTracks     string   // print the named playlist's tracks and exit
-	playlistTracksJSON string   // print the named playlist's tracks as JSON and exit
-	playlistAdd        string   // playlist name to append --track paths to
-	playlistRemove     string   // playlist name to remove --track paths from
-	playlistTrackPaths []string // audio paths for --playlist-add / --playlist-remove
-	history            bool     // print recently played tracks (or export with --export-out)
-	topPlayed          bool     // print most played tracks (or export with --export-out)
-	historyJSON        bool     // print recently played tracks as JSON and exit
-	topPlayedJSON      bool     // print most played tracks as JSON and exit
-	sortPlaylist       string   // playlist name to sort
-	shufflePlaylist    string   // playlist name to shuffle
-	sortBy             string   // sort field for --sort-playlist
-	copyPlaylist       string   // playlist name to duplicate
-	copyTo             string   // optional new name for --copy-playlist
-	mergePlaylist      string   // source playlist name for --merge-playlist
-	playlistDiff       string   // source playlist name for --playlist-diff
-	againstPlaylist    string   // target playlist name for --playlist-diff
-	diffCommon         bool     // show common tracks for --playlist-diff
-	diffOnlyInTarget   bool     // show tracks only in the target playlist for --playlist-diff
-	intoPlaylist       string   // destination playlist name for --merge-playlist
-	exportAllPlaylists bool     // export every playlist as M3U and exit
-	exportDir          string   // output directory for --export-all-playlists
-	importAllPlaylists string   // directory of M3U files to import as playlists
-	clearQueue         bool     // clear the persisted play queue and exit
-	queueRemove        []string // track paths to remove from the persisted queue
-	queuePrune         bool     // remove dangling IDs from the persisted queue
-	queueMove          string   // track path to move within the persisted queue
-	toIndex            int      // zero-based target index for --queue-move
-	queueReverse       bool     // reverse the persisted queue order
-	toIndexSet         bool     // whether --to-index was explicitly provided
-	clearHistory       bool     // clear the recently-played history and exit
-	clearStats         bool     // clear cumulative play statistics and exit
-	lyricsOffset       string   // track path to set a lyrics offset for
-	offsetMs           int64    // lyrics offset in milliseconds for --lyrics-offset
-	clearLyricsOffsets bool     // delete every saved lyrics offset and exit
-	clearLyricsCache   bool     // delete every cached online lyrics entry and exit
-	exportBackup       string   // write a consistent database snapshot to this path
-	importBackup       string   // replace the database with this backup file
-	dedupePlaylist     string   // playlist name to deduplicate
-	dedupeAllPlaylists bool     // deduplicate every playlist and exit
-	getSetting         string   // setting key to print
-	listSettings       bool     // print all settings as key<TAB>value lines and exit
-	listSettingsJSON   bool     // print all settings as a JSON object and exit
-	unsetSettings      []string // setting keys to delete
-	setSettings        []string // key=value pairs to write
-	saveQueuePlaylist  string   // playlist name for saving the persisted queue
-	createPlaylist     string   // name of a new empty playlist to create
+	run                   bool
+	musicDir              string
+	code                  int
+	exportPlaylist        string   // playlist name for --export-playlist mode
+	exportOut             string   // output path for --export-out
+	importPlaylist        string   // M3U path for --import-playlist mode
+	importName            string   // optional playlist name for --import-name
+	listPlaylists         bool     // print playlists and exit
+	listPlaylistsJSON     bool     // print playlists as JSON and exit
+	queuePaths            []string // audio paths to append to the persisted queue
+	searchQuery           string   // print matching tracks and exit
+	searchQueue           string   // append matching tracks to the queue and exit
+	trackInfo             string   // track path to describe and exit
+	trackInfoJSON         string   // track path to describe as JSON and exit
+	stats                 bool     // print library statistics and exit
+	statsJSON             bool     // print library statistics as JSON and exit
+	exportQueue           string   // write the saved queue as M3U and exit
+	queueTracks           bool     // print the saved queue's tracks and exit
+	queueJSON             bool     // print the saved queue as JSON and exit
+	renamePlaylist        string   // playlist name to rename
+	renameTo              string   // new name for --rename-playlist
+	deletePlaylist        string   // playlist name to delete
+	importQueue           string   // M3U path whose tracks are appended to the saved queue
+	syncLibrary           bool     // run an incremental library sync and exit
+	syncJSON              bool     // run an incremental library sync and print JSON and exit
+	playlistTracks        string   // print the named playlist's tracks and exit
+	playlistTracksJSON    string   // print the named playlist's tracks as JSON and exit
+	playlistAdd           string   // playlist name to append --track paths to
+	playlistRemove        string   // playlist name to remove --track paths from
+	playlistTrackPaths    []string // audio paths for --playlist-add / --playlist-remove
+	history               bool     // print recently played tracks (or export with --export-out)
+	topPlayed             bool     // print most played tracks (or export with --export-out)
+	historyJSON           bool     // print recently played tracks as JSON and exit
+	topPlayedJSON         bool     // print most played tracks as JSON and exit
+	sortPlaylist          string   // playlist name to sort
+	shufflePlaylist       string   // playlist name to shuffle
+	sortBy                string   // sort field for --sort-playlist
+	copyPlaylist          string   // playlist name to duplicate
+	copyTo                string   // optional new name for --copy-playlist
+	mergePlaylist         string   // source playlist name for --merge-playlist
+	playlistDiff          string   // source playlist name for --playlist-diff
+	againstPlaylist       string   // target playlist name for --playlist-diff
+	diffCommon            bool     // show common tracks for --playlist-diff
+	diffOnlyInTarget      bool     // show tracks only in the target playlist for --playlist-diff
+	intoPlaylist          string   // destination playlist name for --merge-playlist
+	exportAllPlaylists    bool     // export every playlist as M3U and exit
+	exportDir             string   // output directory for --export-all-playlists
+	importAllPlaylists    string   // directory of M3U files to import as playlists
+	clearQueue            bool     // clear the persisted play queue and exit
+	queueRemove           []string // track paths to remove from the persisted queue
+	queuePrune            bool     // remove dangling IDs from the persisted queue
+	queueMove             string   // track path to move within the persisted queue
+	toIndex               int      // zero-based target index for --queue-move
+	queueReverse          bool     // reverse the persisted queue order
+	toIndexSet            bool     // whether --to-index was explicitly provided
+	clearHistory          bool     // clear the recently-played history and exit
+	clearStats            bool     // clear cumulative play statistics and exit
+	lyricsOffset          string   // track path to set a lyrics offset for
+	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
+	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
+	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
+	listLyricsOffsets     bool     // print every saved lyrics offset and exit
+	listLyricsOffsetsJSON bool     // print every saved lyrics offset as JSON and exit
+	exportBackup          string   // write a consistent database snapshot to this path
+	importBackup          string   // replace the database with this backup file
+	dedupePlaylist        string   // playlist name to deduplicate
+	dedupeAllPlaylists    bool     // deduplicate every playlist and exit
+	getSetting            string   // setting key to print
+	listSettings          bool     // print all settings as key<TAB>value lines and exit
+	listSettingsJSON      bool     // print all settings as a JSON object and exit
+	unsetSettings         []string // setting keys to delete
+	setSettings           []string // key=value pairs to write
+	saveQueuePlaylist     string   // playlist name for saving the persisted queue
+	createPlaylist        string   // name of a new empty playlist to create
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -642,6 +654,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
+	listLyricsOffsets := fs.Bool("list-lyrics-offsets", false, "print every saved lyrics offset and exit")
+	listLyricsOffsetsJSON := fs.Bool("list-lyrics-offsets-json", false, "print every saved lyrics offset as JSON and exit")
 	exportBackup := fs.String("export-backup", "", "write a consistent database snapshot to a path and exit")
 	importBackup := fs.String("import-backup", "", "replace the database with a backup file and exit")
 	dedupePlaylist := fs.String("dedupe-playlist", "", "remove duplicate tracks from the named playlist and exit")
@@ -733,6 +747,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
 			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
 			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
+			"    --list-lyrics-offsets          print every saved lyrics offset and exit\n" +
+			"    --list-lyrics-offsets-json     print every saved lyrics offset as JSON and exit\n" +
 			"    --get-setting <key>            print the value of a setting and exit\n" +
 			"    --set-setting <key>=<val>      write a setting and exit (repeatable)\n" +
 			"    --list-settings                print all settings as key<TAB>value lines and exit\n" +
@@ -868,6 +884,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
 	clearLyricsCacheSet := flagProvided(fs, "clear-lyrics-cache")
+	listLyricsOffsetsSet := flagProvided(fs, "list-lyrics-offsets")
+	listLyricsOffsetsJSONSet := flagProvided(fs, "list-lyrics-offsets-json")
 	createPlaylistSet := flagProvided(fs, "create-playlist")
 	if createPlaylistSet && strings.TrimSpace(*createPlaylist) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --create-playlist requires a playlist name\n")
@@ -1077,7 +1095,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1178,6 +1196,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
 		case clearLyricsCacheSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-cache cannot be combined with other modes\n")
+		case listLyricsOffsetsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-lyrics-offsets cannot be combined with other modes\n")
+		case listLyricsOffsetsJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --list-lyrics-offsets-json cannot be combined with other modes\n")
 		case exportBackupSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-backup cannot be combined with other modes\n")
 		case importBackupSet:
@@ -1214,7 +1236,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2502,6 +2524,102 @@ func runClearLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Cleared %d lyrics offsets\n", n)
+	return 0
+}
+
+// lyricsOffsetEntry is one saved lyrics offset resolved against the library.
+// Path is "" for keys whose track ID no longer exists in the library.
+type lyricsOffsetEntry struct {
+	TrackID  string
+	Path     string
+	OffsetMs int64
+}
+
+// lyricsOffsetEntries reads every lyrics_offset.* setting and resolves it to
+// the library path (when present).  Entries are sorted by path ascending with
+// orphaned keys (no path) last, ordered by track ID.
+func lyricsOffsetEntries(st *store.Store) ([]lyricsOffsetEntry, error) {
+	settings, err := st.SettingsWithPrefix(store.KeyLyricsOffsetPrefix)
+	if err != nil {
+		return nil, err
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	pathByID := make(map[string]string, len(tracks))
+	for i := range tracks {
+		pathByID[tracks[i].ID] = tracks[i].Path
+	}
+	out := make([]lyricsOffsetEntry, 0, len(settings))
+	for key, raw := range settings {
+		id := strings.TrimPrefix(key, store.KeyLyricsOffsetPrefix)
+		ms, _ := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		out = append(out, lyricsOffsetEntry{TrackID: id, Path: pathByID[id], OffsetMs: ms})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Path == "") != (b.Path == "") {
+			return a.Path != ""
+		}
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		return a.TrackID < b.TrackID
+	})
+	return out, nil
+}
+
+// runListLyricsOffsets prints every lyrics offset whose track still exists in
+// the library as "path<TAB>ms<TAB>+s.s" lines, followed by "<N> lyrics offsets".
+func runListLyricsOffsets(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := lyricsOffsetEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
+		return 1
+	}
+	shown := 0
+	for _, e := range entries {
+		if e.Path == "" {
+			continue
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%+.1fs\n", e.Path, e.OffsetMs, float64(e.OffsetMs)/1000)
+		shown++
+	}
+	_, _ = fmt.Fprintf(stdout, "%d lyrics offsets\n", shown)
+	return 0
+}
+
+// lyricsOffsetJSON is the per-entry object printed by --list-lyrics-offsets-json.
+type lyricsOffsetJSON struct {
+	TrackID  string  `json:"track_id"`
+	Path     *string `json:"path"`
+	OffsetMs int64   `json:"offset_ms"`
+}
+
+// runListLyricsOffsetsJSON prints every saved lyrics offset as a JSON array,
+// keeping orphaned keys with a null path.
+func runListLyricsOffsetsJSON(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := lyricsOffsetEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
+		return 1
+	}
+	out := make([]lyricsOffsetJSON, 0, len(entries))
+	for _, e := range entries {
+		item := lyricsOffsetJSON{TrackID: e.TrackID, OffsetMs: e.OffsetMs}
+		if e.Path != "" {
+			p := e.Path
+			item.Path = &p
+		}
+		out = append(out, item)
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list lyrics offsets: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
 

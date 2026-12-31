@@ -3098,6 +3098,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -3544,6 +3545,94 @@ func TestRunClearLyricsCache(t *testing.T) {
 	}
 	if len(remaining) != 1 || remaining[0].Name() != "notes.txt" {
 		t.Fatalf("remaining = %v, want only notes.txt", remaining)
+	}
+}
+
+func TestParseArgsListLyricsOffsets(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--list-lyrics-offsets"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.listLyricsOffsets || cli.listLyricsOffsetsJSON {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--list-lyrics-offsets-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.listLyricsOffsets || !cli.listLyricsOffsetsJSON {
+		t.Fatalf("json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--list-lyrics-offsets ", "--list-lyrics-offsets-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--list-lyrics-offsets", "--list-lyrics-offsets-json"},
+		{"--list-lyrics-offsets", "--stats"},
+		{"--list-lyrics-offsets-json", "--list-settings-json"},
+		{"--list-lyrics-offsets", "--clear-lyrics-offsets"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunListLyricsOffsets(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Empty: text prints 0 lyrics offsets, JSON prints [].
+	if code := runListLyricsOffsets(st, &out, &errOut); code != 0 || out.String() != "0 lyrics offsets\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Seed offsets: b first so sorting is exercised; add an orphan and a bad value.
+	if err := st.SetSettings(map[string]string{
+		store.KeyLyricsOffsetPrefix + "b":     "-500",
+		store.KeyLyricsOffsetPrefix + "a":     "1500",
+		store.KeyLyricsOffsetPrefix + "ghost": "700",
+		store.KeyLyricsOffsetPrefix + "c":     "oops",
+		store.KeyVolume:                       "0.8",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runListLyricsOffsets(st, &out, &errOut); code != 0 {
+		t.Fatalf("text code=%d stderr=%q", code, errOut.String())
+	}
+	wantText := "/m/a.mp3\t1500\t+1.5s\n/m/b.mp3\t-500\t-0.5s\n/m/c.mp3\t0\t+0.0s\n3 lyrics offsets\n"
+	if out.String() != wantText {
+		t.Fatalf("text out = %q, want %q", out.String(), wantText)
+	}
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got []lyricsOffsetJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 4 {
+		t.Fatalf("json = %+v, want 4 entries", got)
+	}
+	wantIDs := []string{"a", "b", "c", "ghost"}
+	for i, id := range wantIDs {
+		if got[i].TrackID != id {
+			t.Fatalf("entry %d = %+v, want track %s", i, got[i], id)
+		}
+	}
+	if got[0].Path == nil || *got[0].Path != "/m/a.mp3" || got[0].OffsetMs != 1500 {
+		t.Fatalf("entry a = %+v", got[0])
+	}
+	if got[3].Path != nil || got[3].OffsetMs != 700 {
+		t.Fatalf("orphan entry = %+v, want path nil offset 700", got[3])
+	}
+	if got[2].OffsetMs != 0 {
+		t.Fatalf("bad value entry = %+v, want offset 0", got[2])
 	}
 }
 
