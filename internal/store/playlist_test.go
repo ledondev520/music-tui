@@ -1806,3 +1806,49 @@ func TestRenamePlaylistRejectsDuplicatesAndReserved(t *testing.T) {
 		t.Fatal("missing id accepted")
 	}
 }
+
+func TestCreatePlaylistRejectsBlankAndReservedFallback(t *testing.T) {
+	st := openTestStore(t)
+	if _, err := st.CreatePlaylist("   "); err == nil {
+		t.Fatal("blank playlist name accepted")
+	}
+	// CreatePlaylist trims surrounding whitespace.
+	pl, err := st.CreatePlaylist("  Trimmed  ")
+	if err != nil || pl.Name != "Trimmed" {
+		t.Fatalf("trimmed create = (%+v, %v)", pl, err)
+	}
+	// Import naming the reserved Favorites list falls into the " (2)" family.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		want string
+	}{
+		{"favorites", "favorites (2)"},
+		{"FAVORITES", "FAVORITES (2)"},
+	} {
+		got, _, err := st.ImportPlaylist(tc.name, nil)
+		if err != nil || got.Name != tc.want {
+			t.Fatalf("ImportPlaylist(%q) = (%+v, %v), want %q", tc.name, got, err, tc.want)
+		}
+	}
+	// A third reserved-name import collides with the existing "(2)".
+	got, _, err := st.ImportPlaylist("favorites", nil)
+	if err != nil || got.Name != "favorites (3)" {
+		t.Fatalf("third reserved import = (%+v, %v)", got, err)
+	}
+	// CreatePlaylistFromTrackIDs applies the same reserved-name fallback.
+	if err := st.UpsertTrack(library.Track{ID: "t1", Path: "/m/t1.mp3", Title: "T"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	got, n, err := st.CreatePlaylistFromTrackIDs("favorites", []string{"t1"})
+	if err != nil || n != 1 || got.Name != "favorites (4)" {
+		t.Fatalf("CreatePlaylistFromTrackIDs reserved = (%+v, %d, %v)", got, n, err)
+	}
+	// The built-in Favorites row and its name stay untouched.
+	var favCount int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM playlists WHERE id = ?`, FavoritesPlaylistID).Scan(&favCount); err != nil || favCount != 1 {
+		t.Fatalf("Favorites row count = (%d, %v)", favCount, err)
+	}
+}

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -184,5 +186,36 @@ func TestRenamePlaylistValidatesTargetName(t *testing.T) {
 	out.Reset()
 	if code := runRenamePlaylist(st, "Road Trip", "Road Trip", false, &out, &errOut); code != 0 || out.String() != "Renamed Road Trip to Road Trip\n" {
 		t.Fatalf("self rename: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestSaveQueuePlaylistUniqueAndReserved(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveQueueIDs(st, []string{"a", "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreatePlaylist("Saved"); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runSaveQueuePlaylist(st, "Saved", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to Saved (2)\n" {
+		t.Fatalf("duplicate save code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runSaveQueuePlaylist(st, "favorites", &out, &errOut); code != 0 || out.String() != "Saved 2 tracks to favorites (2)\n" {
+		t.Fatalf("reserved save code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	// Importing under the reserved name also lands in the (2) family.
+	dir := t.TempDir()
+	m3u := filepath.Join(dir, "favorites.m3u")
+	if err := os.WriteFile(m3u, []byte("/m/a.mp3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runImportPlaylist(st, m3u, "", &out, &errOut); code != 0 || out.String() != "Imported 1 tracks into favorites (3)\n" {
+		t.Fatalf("reserved import code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

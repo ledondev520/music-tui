@@ -66,6 +66,10 @@ func (s *Store) IsTrackInPlaylist(playlistID, trackID string) (bool, error) {
 // The ID is derived from the name and creation timestamp so it is stable for
 // a given (name, time) pair but does not require an external UUID library.
 func (s *Store) CreatePlaylist(name string) (Playlist, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Playlist{}, fmt.Errorf("create playlist: empty name")
+	}
 	now := time.Now()
 	key := fmt.Sprintf("%s\x00%d", name, now.UnixNano())
 	h := sha256.Sum256([]byte(key))
@@ -297,8 +301,6 @@ func (s *Store) GetPlaylistByName(name string) (Playlist, error) {
 	return p, nil
 }
 
-// uniquePlaylistName returns base when no playlist uses that name, otherwise
-// the first of "base (2)", "base (3)"... that is free.
 // CreateUniquePlaylist creates an empty playlist named name, appending a
 // numeric " (2)", " (3)"... suffix when the name is already taken.  The
 // reserved favorites name (case-insensitive) and blank names are rejected.
@@ -317,6 +319,34 @@ func (s *Store) CreateUniquePlaylist(name string) (Playlist, error) {
 	return s.CreatePlaylist(unique)
 }
 
+// uniquePlaylistNameAvoidingFavorites returns base when free and not the
+// reserved Favorites name; otherwise it returns the first free
+// "base (2)", "base (3)"... so the built-in Favorites playlist name stays
+// exclusive.
+func (s *Store) uniquePlaylistNameAvoidingFavorites(base string) (string, error) {
+	start := 1
+	if strings.EqualFold(base, FavoritesPlaylistID) {
+		start = 2
+	}
+	for n := start; ; n++ {
+		name := base
+		if n > 1 {
+			name = fmt.Sprintf("%s (%d)", base, n)
+		}
+		var count int
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM playlists WHERE name = ?`, name,
+		).Scan(&count); err != nil {
+			return "", fmt.Errorf("playlist name check: %w", err)
+		}
+		if count == 0 {
+			return name, nil
+		}
+	}
+}
+
+// uniquePlaylistName returns base when no playlist uses that name, otherwise
+// the first of "base (2)", "base (3)"... that is free.
 func (s *Store) uniquePlaylistName(base string) (string, error) {
 	name := base
 	for n := 2; ; n++ {
@@ -359,7 +389,9 @@ func (s *Store) CreatePlaylistFromTrackIDs(name string, ids []string) (Playlist,
 		}
 		valid = append(valid, id)
 	}
-	newName, err := s.uniquePlaylistName(name)
+	// Never create a user playlist named like the built-in Favorites list:
+	// start the "(2)", "(3)" suffix family so the reserved name stays unique.
+	newName, err := s.uniquePlaylistNameAvoidingFavorites(name)
 	if err != nil {
 		return Playlist{}, 0, err
 	}
@@ -440,7 +472,9 @@ func (s *Store) ImportPlaylist(name string, paths []string) (Playlist, int, erro
 		ids = append(ids, id)
 	}
 
-	newName, err := s.uniquePlaylistName(name)
+	// Keep the reserved Favorites name free: a playlist imported under that
+	// name gets the "(2)", "(3)" suffix family instead.
+	newName, err := s.uniquePlaylistNameAvoidingFavorites(name)
 	if err != nil {
 		return Playlist{}, 0, err
 	}

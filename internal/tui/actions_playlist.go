@@ -46,7 +46,7 @@ func (a *App) cmdCreatePlaylist(name string) tea.Cmd {
 		if a.st == nil {
 			return playlistsLoadedMsg{}
 		}
-		pl, err := a.st.CreatePlaylist(name)
+		pl, err := a.st.CreateUniquePlaylist(name)
 		if err != nil {
 			return playlistsLoadedMsg{err: err}
 		}
@@ -525,7 +525,7 @@ func (a *App) cmdCreatePlaylistAndAdd(name, trackID string) tea.Cmd {
 		if a.st == nil {
 			return playlistsLoadedMsg{}
 		}
-		pl, err := a.st.CreatePlaylist(name)
+		pl, err := a.st.CreateUniquePlaylist(name)
 		if err != nil {
 			return playlistsLoadedMsg{err: err}
 		}
@@ -539,7 +539,7 @@ func (a *App) cmdCreatePlaylistAndAdd(name, trackID string) tea.Cmd {
 			playlists:       pls,
 			err:             err,
 			focusPlaylistID: pl.ID,
-			successMsg:      fmt.Sprintf(T("playlist_created_added"), name),
+			successMsg:      fmt.Sprintf(T("playlist_created_added"), pl.Name),
 		}
 	}
 }
@@ -551,7 +551,7 @@ func (a *App) cmdCreatePlaylistAndAddMany(name string, ids []string) tea.Cmd {
 		if a.st == nil {
 			return playlistsLoadedMsg{}
 		}
-		pl, err := a.st.CreatePlaylist(name)
+		pl, err := a.st.CreateUniquePlaylist(name)
 		if err != nil {
 			return playlistsLoadedMsg{err: err}
 		}
@@ -565,7 +565,7 @@ func (a *App) cmdCreatePlaylistAndAddMany(name string, ids []string) tea.Cmd {
 			playlists:       pls,
 			err:             err,
 			focusPlaylistID: pl.ID,
-			successMsg:      fmt.Sprintf(T("playlist_created_added"), name),
+			successMsg:      fmt.Sprintf(T("playlist_created_added"), pl.Name),
 		}
 	}
 }

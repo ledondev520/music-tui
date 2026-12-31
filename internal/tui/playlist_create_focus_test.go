@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -177,5 +178,65 @@ func TestCreatePlaylistAndAddFocusesNewPlaylist(t *testing.T) {
 	a.Update(msg)
 	if pl := a.currentPlaylistForTest(); pl == nil || pl.Name != "Group" {
 		t.Fatalf("focused playlist after many = %+v, want Group", pl)
+	}
+}
+
+func TestCreatePlaylistUniqueNamesAndReservedRejected(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "create-unique.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	if _, err := st.CreatePlaylist("Road"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	a := testApp()
+	a.st = st
+	a.activeTab = tabPlaylist
+	a.mqPlRow = NewMarquee("", marqueeSep)
+	// Creating "Road" again yields "Road (2)".
+	msg := a.cmdCreatePlaylist("  Road  ")().(playlistsLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if msg.focusPlaylistID == "" {
+		t.Fatal("no focus id")
+	}
+	var created string
+	for _, p := range msg.playlists {
+		if p.ID == msg.focusPlaylistID {
+			created = p.Name
+		}
+	}
+	if created != "Road (2)" {
+		t.Fatalf("duplicate create name = %q, want Road (2)", created)
+	}
+	// Reserved name is rejected and creates nothing.
+	before, _ := st.GetPlaylists()
+	msg = a.cmdCreatePlaylist("Favorites")().(playlistsLoadedMsg)
+	if msg.err == nil {
+		t.Fatal("reserved name accepted")
+	}
+	after, _ := st.GetPlaylists()
+	if len(after) != len(before) {
+		t.Fatalf("playlist count changed on rejected create: %d -> %d", len(before), len(after))
+	}
+	// Inline create-and-add uses the actual suffixed name in its message.
+	msg = a.cmdCreatePlaylistAndAdd("Road", "")().(playlistsLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if msg.successMsg != fmt.Sprintf(T("playlist_created_added"), "Road (3)") {
+		t.Fatalf("successMsg = %q, want %q", msg.successMsg, fmt.Sprintf(T("playlist_created_added"), "Road (3)"))
+	}
+	msg = a.cmdCreatePlaylistAndAddMany("Road", nil)().(playlistsLoadedMsg)
+	if msg.err != nil {
+		t.Fatal(msg.err)
+	}
+	if msg.successMsg != fmt.Sprintf(T("playlist_created_added"), "Road (4)") {
+		t.Fatalf("many successMsg = %q, want %q", msg.successMsg, fmt.Sprintf(T("playlist_created_added"), "Road (4)"))
 	}
 }
