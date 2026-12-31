@@ -3545,3 +3545,124 @@ func TestRunClearLyricsCache(t *testing.T) {
 		t.Fatalf("remaining = %v, want only notes.txt", remaining)
 	}
 }
+
+func TestParseArgsPlaylistDiff(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--playlist-diff", "A", "--against-playlist", "B", "--common"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.playlistDiff != "A" || cli.againstPlaylist != "B" || !cli.diffCommon {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--playlist-diff", "--against-playlist", "--common", "--only-in-target"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %s: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--playlist-diff", "A"},
+		{"--against-playlist", "B"},
+		{"--playlist-diff", ""},
+		{"--playlist-diff", "A", "--against-playlist", ""},
+		{"--playlist-diff", "A", "--against-playlist", "B", "--common", "--only-in-target"},
+		{"--common", "--against-playlist", "B"},
+		{"--only-in-target"},
+		{"--playlist-diff", "A", "--against-playlist", "B", "--stats"},
+		{"--playlist-diff", "A", "--against-playlist", "B", "--common", "--list-playlists"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunPlaylistDiff(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	if err := st.RenamePlaylist(road.ID, "A"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := st.GetPlaylistByName("A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := st.CreatePlaylist("B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(a.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, id := range []string{"c", "b", "a"} {
+		if err := st.AddTrackToPlaylist(b.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Add a track only in B (d) to make the diff non-empty.
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d.mp3", Title: "Delta", Artist: "Z"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(b.ID, "d", 3); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Remove a from B so A-only = a, common = b,c, only-in-B = d.
+	if err := st.RemoveTrackFromPlaylist(b.ID, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if code := runPlaylistDiff(st, "A", "B", false, false, &out, &errOut); code != 0 {
+		t.Fatalf("diff code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "X\tAlpha\t/m/a.mp3\n1 tracks in A only\n" {
+		t.Fatalf("diff out = %q", out.String())
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "A", "B", true, false, &out, &errOut); code != 0 {
+		t.Fatalf("common code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Y\tBeta\t/m/b.mp3\nComp Artist\tGamma\t/m/c.mp3\n2 common tracks\n" {
+		t.Fatalf("common out = %q", out.String())
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "A", "B", false, true, &out, &errOut); code != 0 {
+		t.Fatalf("only-in-target code=%d stderr=%q", code, errOut.String())
+	}
+	// B order is c,b,d after removing a: only d is in B only.
+	if out.String() != "Z\tDelta\t/m/d.mp3\n1 tracks in B only\n" {
+		t.Fatalf("only-in-target out = %q", out.String())
+	}
+	// Empty diff still prints the summary.
+	empty, err := st.CreatePlaylist("Empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "A", empty.Name, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "X\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\nComp Artist\tGamma\t/m/c.mp3\n3 tracks in A only\n" {
+		t.Fatalf("empty out = %q", out.String())
+	}
+	// Favorites is matched case-insensitively; missing playlist exits 1.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "FAVORITES", "A", false, true, &out, &errOut); code != 0 {
+		t.Fatalf("favorites code=%d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "X\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\nComp Artist\tGamma\t/m/c.mp3\n3 tracks in A only\n" {
+		t.Fatalf("favorites out = %q", out.String())
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "Missing", "A", false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
+	}
+	out.Reset()
+	if code := runPlaylistDiff(st, "A", "Missing", false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing target code=%d stderr=%q", code, errOut.String())
+	}
+}
