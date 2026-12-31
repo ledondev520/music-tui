@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -3758,5 +3759,105 @@ func TestRunListAndUnsetSettings(t *testing.T) {
 	}
 	if len(remaining) != 2 || remaining["language"] != "zh" || remaining["sort_order"] != "title" {
 		t.Fatalf("after unset = %v", remaining)
+	}
+}
+
+func TestParseArgsSyncJSON(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--sync-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.syncJSON {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--sync-json") {
+		t.Fatalf("help missing --sync-json: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--sync-json", "--sync"},
+		{"--sync-json", "--stats"},
+		{"--sync-json", "--list-playlists"},
+		{"--sync-json", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSyncJSON(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "syncjson.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runSyncJSON(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
+	}
+	var got syncJSONResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.Added != 0 || got.Updated != 0 || got.Deleted != 0 || got.Error != nil {
+		t.Fatalf("empty sync result = %+v", got)
+	}
+	// Write a minimal valid WAV track so the sync adds one file.
+	writeCLITestWAV(t, filepath.Join(dir, "tone.wav"))
+	out.Reset()
+	if code := runSyncJSON(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("add code=%d stderr=%q", code, errOut.String())
+	}
+	got = syncJSONResult{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.Added != 1 || got.Updated != 0 || got.Deleted != 0 || got.Error != nil {
+		t.Fatalf("first sync result = %+v", got)
+	}
+	out.Reset()
+	if code := runSyncJSON(st, dir, &out, &errOut); code != 0 {
+		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
+	}
+	got = syncJSONResult{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.Added != 0 || got.Updated != 0 || got.Deleted != 0 {
+		t.Fatalf("second sync result = %+v", got)
+	}
+	// Missing directory exits 1 with no JSON output.
+	out.Reset()
+	if code := runSyncJSON(st, filepath.Join(dir, "nope"), &out, &errOut); code != 1 || out.Len() != 0 {
+		t.Fatalf("missing code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+}
+
+// writeCLITestWAV writes a minimal valid 16-bit mono PCM WAV file.
+func writeCLITestWAV(t *testing.T, path string) {
+	t.Helper()
+	const samples, sampleRate = 400, 8000
+	var b bytes.Buffer
+	b.WriteString("RIFF")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(36+samples*2))
+	b.WriteString("WAVE")
+	b.WriteString("fmt ")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(16))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(1))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(1))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate))
+	_ = binary.Write(&b, binary.LittleEndian, uint32(sampleRate*2))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(2))
+	_ = binary.Write(&b, binary.LittleEndian, uint16(16))
+	b.WriteString("data")
+	_ = binary.Write(&b, binary.LittleEndian, uint32(samples*2))
+	for i := 0; i < samples; i++ {
+		_ = binary.Write(&b, binary.LittleEndian, int16(0))
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatalf("write wav: %v", err)
 	}
 }

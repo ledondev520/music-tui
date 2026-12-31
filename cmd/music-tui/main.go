@@ -351,6 +351,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.syncJSON {
+		dir, _ := st.GetSetting(store.KeyMusicDir)
+		if dir == "" {
+			dir = resolveMusicDir(musicDirArg)
+			_ = st.SetSetting(store.KeyMusicDir, dir)
+		}
+		code := runSyncJSON(st, dir, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 
 	// ── Load persisted settings ───────────────────────────────────────────
 	musicDir, _ := st.GetSetting(store.KeyMusicDir)
@@ -500,6 +510,7 @@ type cliArgs struct {
 	deletePlaylist     string   // playlist name to delete
 	importQueue        string   // M3U path whose tracks are appended to the saved queue
 	syncLibrary        bool     // run an incremental library sync and exit
+	syncJSON           bool     // run an incremental library sync and print JSON and exit
 	playlistTracks     string   // print the named playlist's tracks and exit
 	playlistTracksJSON string   // print the named playlist's tracks as JSON and exit
 	playlistAdd        string   // playlist name to append --track paths to
@@ -585,6 +596,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
 	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
+	syncJSON := fs.Bool("sync-json", false, "sync the music library and print the result as JSON and exit")
 	history := fs.Bool("history", false, "print recently played tracks and exit")
 	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
 	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
@@ -643,6 +655,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    -v, --version                  print version and exit\n" +
 			"  Library:\n" +
 			"    --sync                         sync the music library and exit\n" +
+			"    --sync-json                    sync the music library and print JSON and exit\n" +
 			"    --search <query>               print tracks matching the TUI search query and exit\n" +
 			"    --search-queue <query>         append matching tracks to the saved queue and exit\n" +
 			"    --stats                        print library statistics and exit\n" +
@@ -971,6 +984,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	deleteSet := flagProvided(fs, "delete-playlist")
 	importQueueSet := flagProvided(fs, "import-queue")
 	syncSet := flagProvided(fs, "sync")
+	syncJSONSet := flagProvided(fs, "sync-json")
 	playlistTracksSet := flagProvided(fs, "playlist-tracks")
 	playlistTracksJSONSet := flagProvided(fs, "playlist-tracks-json")
 	playlistAddSet := flagProvided(fs, "playlist-add")
@@ -1037,7 +1051,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, sortPlaylistSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1082,6 +1096,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-queue cannot be combined with other modes\n")
 		case syncSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --sync cannot be combined with other modes\n")
+		case syncJSONSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sync-json cannot be combined with other modes\n")
 		case playlistTracksSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-tracks cannot be combined with other modes\n")
 		case playlistTracksJSONSet:
@@ -1168,7 +1184,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, statsJSON: *statsJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, sortPlaylist: *sortPlaylist, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1408,17 +1424,10 @@ func formatTotalDuration(d time.Duration) string {
 // database.  Non-fatal parse errors are reported as warnings and the sync
 // still exits 0.
 func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
-	info, err := os.Stat(dir)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+	added, updated, removed, syncErr, ok := syncLibraryCore(st, dir, stderr)
+	if !ok {
 		return 1
 	}
-	if !info.IsDir() {
-		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %s is not a directory\n", dir)
-		return 1
-	}
-	coverDir, _ := store.CoverCacheDir()
-	added, updated, deleted, syncErr := store.SyncDir(context.Background(), dir, st, coverDir, nil)
 	if syncErr != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: sync warning: %v\n", syncErr)
 	}
@@ -1427,7 +1436,54 @@ func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, deleted)
+	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, removed)
+	return 0
+}
+
+// syncLibraryCore validates dir and runs one incremental sync.  ok is false
+// when the directory is invalid or the sync could not run (already reported
+// on stderr); syncErr is the first non-fatal scan error, if any.
+func syncLibraryCore(st *store.Store, dir string, stderr io.Writer) (added, updated, deleted int, syncErr error, ok bool) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 0, 0, 0, nil, false
+	}
+	if !info.IsDir() {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %s is not a directory\n", dir)
+		return 0, 0, 0, nil, false
+	}
+	coverDir, _ := store.CoverCacheDir()
+	added, updated, deleted, syncErr = store.SyncDir(context.Background(), dir, st, coverDir, nil)
+	return added, updated, deleted, syncErr, true
+}
+
+// syncJSONResult is the JSON shape printed by --sync-json.
+type syncJSONResult struct {
+	Added   int     `json:"added"`
+	Updated int     `json:"updated"`
+	Deleted int     `json:"deleted"`
+	Error   *string `json:"error"`
+}
+
+// runSyncJSON runs the same incremental sync as --sync and prints the counts
+// as a single JSON object.  Fatal directory errors exit 1 with no JSON.
+func runSyncJSON(st *store.Store, dir string, stdout, stderr io.Writer) int {
+	added, updated, deleted, syncErr, ok := syncLibraryCore(st, dir, stderr)
+	if !ok {
+		return 1
+	}
+	res := syncJSONResult{Added: added, Updated: updated, Deleted: deleted}
+	if syncErr != nil {
+		msg := syncErr.Error()
+		res.Error = &msg
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sync: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
 
