@@ -433,6 +433,7 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		if idx < len(a.recentTimes) {
 			a.recentTimes = append(a.recentTimes[:idx], a.recentTimes[idx+1:]...)
 		}
+		a.recentSortUndo = nil
 		a.undoRecent = &undoRecent{
 			kind:      undoRecentRemove,
 			entries:   []undoRecentEntry{entry},
@@ -468,6 +469,7 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.searchInput.Blur()
 		a.recentCursor = 0
 		a.ovlScrollRow = 0
+		a.recentSortUndo = nil
 		a.undoRecent = &undoRecent{
 			kind:      undoRecentClear,
 			entries:   entries,
@@ -479,6 +481,9 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a.cmdClearHistory()
 	case actionReplayUndo:
+		if a.undoRecentSort() {
+			return nil
+		}
 		return a.undoRecentRestore()
 	case actionReplaySort:
 		a.handleRecentSort()

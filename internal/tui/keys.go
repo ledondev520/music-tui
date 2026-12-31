@@ -98,11 +98,13 @@ func (a *App) closeOverlay() {
 			a.recentSort = recentSortRecent
 			a.applyRecentSortDefault()
 		}
+		a.recentSortUndo = nil
 	case overlayTopPlayed:
 		if a.tpSort != topPlayedSortCount {
 			a.tpSort = topPlayedSortCount
 			a.applyTopPlayedSortDefault()
 		}
+		a.tpSortUndo = nil
 	}
 	// Drop any add-to-playlist target captured for the closed overlay.
 	a.ovlTrackID = ""

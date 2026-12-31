@@ -295,10 +295,20 @@ func (a *App) focusTopPlayedTrackID(id string) {
 	a.clampTopPlayedCursor()
 }
 
-// handleRecentSort advances the recent overlay sort cycle and re-sorts.
+// handleRecentSort advances the recent overlay sort cycle and re-sorts.  The
+// pre-sort order and cursor are captured for the 5-second undo (replay.undo)
+// and a pending clear/remove undo snapshot is superseded.
 func (a *App) handleRecentSort() {
 	if len(a.recentTracks) == 0 {
 		return
+	}
+	order := make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		order[i] = a.recentTracks[i].ID
+	}
+	cursorID := ""
+	if cur, ok := a.recentTrackAtCursor(); ok {
+		cursorID = cur.ID
 	}
 	next := a.recentSort + 1
 	if next >= recentSortOrderCount {
@@ -306,15 +316,36 @@ func (a *App) handleRecentSort() {
 	}
 	a.recentSort = next
 	a.applyRecentSort(next)
+	after := make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		after[i] = a.recentTracks[i].ID
+	}
+	a.recentSortUndo = &undoOverlaySort{
+		order:     order,
+		after:     after,
+		cursorID:  cursorID,
+		expiresAt: time.Now().Add(recentUndoWindow),
+	}
+	a.undoRecent = nil
 	a.keepRecentCursorVisible()
 	a.statusMsg = fmt.Sprintf(T("sort_status"), recentSortLabel(next))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // handleTopPlayedSort advances the top-played overlay sort cycle and re-sorts.
+// The pre-sort order and cursor are captured for the 5-second undo and a
+// pending stats-clear undo snapshot is superseded.
 func (a *App) handleTopPlayedSort() {
 	if len(a.tpEntries) == 0 {
 		return
+	}
+	order := make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		order[i] = a.tpEntries[i].Track.ID
+	}
+	cursorID := ""
+	if cur, ok := a.topPlayedTrackAtCursor(); ok {
+		cursorID = cur.ID
 	}
 	next := a.tpSort + 1
 	if next >= topPlayedSortOrderCount {
@@ -322,9 +353,133 @@ func (a *App) handleTopPlayedSort() {
 	}
 	a.tpSort = next
 	a.applyTopPlayedSort(next)
+	after := make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		after[i] = a.tpEntries[i].Track.ID
+	}
+	a.tpSortUndo = &undoOverlaySort{
+		order:     order,
+		after:     after,
+		cursorID:  cursorID,
+		expiresAt: time.Now().Add(topPlayedUndoWindow),
+	}
+	a.undoTopPlay = nil
 	a.keepTopPlayedCursorVisible()
 	a.statusMsg = fmt.Sprintf(T("sort_status"), topPlayedSortLabel(next))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
+// undoOverlaySortRestore applies snap against the current overlay IDs: when
+// the snapshot is missing, expired or the list no longer matches the
+// post-sort order (another sort, remove or clear happened) the snapshot is
+// dropped and undo_expired is reported.  Returns the restored order and
+// cursor track ID when valid.
+func (a *App) undoOverlaySortRestore(snap *undoOverlaySort, currentIDs []string) (order []string, cursorID string, ok bool) {
+	if snap == nil {
+		return nil, "", false
+	}
+	expired := time.Now().After(snap.expiresAt) || !sameStringSequence(currentIDs, snap.after)
+	if expired {
+		a.statusMsg = T("undo_expired")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil, "", false
+	}
+	return snap.order, snap.cursorID, true
+}
+
+func sameStringSequence(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// undoRecentSort restores the order before the last replay.sort.  Returns
+// true when it handled the undo (successfully or as expired).
+func (a *App) undoRecentSort() bool {
+	if a.recentSortUndo == nil {
+		return false
+	}
+	snap := a.recentSortUndo
+	a.recentSortUndo = nil
+	current := make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		current[i] = a.recentTracks[i].ID
+	}
+	order, cursorID, ok := a.undoOverlaySortRestore(snap, current)
+	if !ok {
+		return true
+	}
+	byID := make(map[string]int, len(a.recentTracks))
+	for i := range a.recentTracks {
+		byID[a.recentTracks[i].ID] = i
+	}
+	tracks := make([]library.Track, 0, len(order))
+	times := make([]time.Time, 0, len(order))
+	haveTimes := len(a.recentTimes) == len(a.recentTracks)
+	for _, id := range order {
+		idx, present := byID[id]
+		if !present {
+			continue
+		}
+		tracks = append(tracks, a.recentTracks[idx])
+		if haveTimes {
+			times = append(times, a.recentTimes[idx])
+		}
+	}
+	a.recentTracks = tracks
+	if haveTimes {
+		a.recentTimes = times
+	}
+	a.recentSort = recentSortRecent
+	a.refreshRecentFilter()
+	a.focusRecentTrackID(cursorID)
+	a.keepRecentCursorVisible()
+	a.statusMsg = T("sort_restored")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return true
+}
+
+// undoTopPlayedSort restores the order before the last top_played.sort.
+func (a *App) undoTopPlayedSort() bool {
+	if a.tpSortUndo == nil {
+		return false
+	}
+	snap := a.tpSortUndo
+	a.tpSortUndo = nil
+	current := make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		current[i] = a.tpEntries[i].Track.ID
+	}
+	order, cursorID, ok := a.undoOverlaySortRestore(snap, current)
+	if !ok {
+		return true
+	}
+	byID := make(map[string]int, len(a.tpEntries))
+	for i := range a.tpEntries {
+		byID[a.tpEntries[i].Track.ID] = i
+	}
+	entries := make([]store.PlayStatEntry, 0, len(order))
+	for _, id := range order {
+		idx, present := byID[id]
+		if !present {
+			continue
+		}
+		entries = append(entries, a.tpEntries[idx])
+	}
+	a.tpEntries = entries
+	a.tpSort = topPlayedSortCount
+	a.refreshTopPlayedFilter()
+	a.focusTopPlayedTrackID(cursorID)
+	a.keepTopPlayedCursorVisible()
+	a.statusMsg = T("sort_restored")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return true
 }
 
 // applyRecentSortDefault restores the stored recent-first order when the

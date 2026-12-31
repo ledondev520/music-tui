@@ -331,6 +331,7 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.searchInput.Blur()
 		a.tpCursor = 0
 		a.ovlScrollRow = 0
+		a.tpSortUndo = nil
 		a.undoTopPlay = &undoTopPlayed{
 			entries:   entries,
 			cursor:    savedCursor,
@@ -341,6 +342,9 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a.cmdClearPlayStats()
 	case actionTopPlayedUndoClear:
+		if a.undoTopPlayedSort() {
+			return nil
+		}
 		return a.undoTopPlayedRestore()
 	case actionTopPlayedSort:
 		a.handleTopPlayedSort()
