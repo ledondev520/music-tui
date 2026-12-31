@@ -164,6 +164,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.mergePlaylist != "" {
+		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -339,6 +344,8 @@ type cliArgs struct {
 	sortBy             string   // sort field for --sort-playlist
 	copyPlaylist       string   // playlist name to duplicate
 	copyTo             string   // optional new name for --copy-playlist
+	mergePlaylist      string   // source playlist name for --merge-playlist
+	intoPlaylist       string   // destination playlist name for --merge-playlist
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -379,6 +386,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist")
 	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
 	copyTo := fs.String("copy-to", "", "new name for --copy-playlist")
+	mergePlaylist := fs.String("merge-playlist", "", "append the named playlist's tracks into --into-playlist and exit")
+	intoPlaylist := fs.String("into-playlist", "", "destination playlist for --merge-playlist")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -413,7 +422,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --sort-playlist <name>     sort the named playlist's tracks and exit\n" +
 			"  --sort-by <field>          sort field for --sort-playlist (title, album, year, duration, format, added, artist_album)\n" +
 			"  --copy-playlist <name>     duplicate the named playlist and exit\n" +
-			"  --copy-to <name>           new name for --copy-playlist\n"
+			"  --copy-to <name>           new name for --copy-playlist\n" +
+			"  --merge-playlist <name>    append the named playlist's tracks into --into-playlist and exit\n" +
+			"  --into-playlist <name>     destination playlist for --merge-playlist\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -471,6 +482,24 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	}
 	if copyToSet && strings.TrimSpace(*copyTo) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --copy-to requires a non-empty name\n")
+		return cliArgs{code: 2}
+	}
+	mergeSet := flagProvided(fs, "merge-playlist")
+	intoSet := flagProvided(fs, "into-playlist")
+	if mergeSet && strings.TrimSpace(*mergePlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist requires a source playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if mergeSet != intoSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist requires --into-playlist\n")
+		return cliArgs{code: 2}
+	}
+	if intoSet && strings.TrimSpace(*intoPlaylist) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --into-playlist requires a destination playlist name\n")
+		return cliArgs{code: 2}
+	}
+	if mergeSet && strings.EqualFold(strings.TrimSpace(*mergePlaylist), strings.TrimSpace(*intoPlaylist)) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist and --into-playlist must differ\n")
 		return cliArgs{code: 2}
 	}
 	if *importName != "" && *importPlaylist == "" {
@@ -555,7 +584,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet} {
 		if set {
 			modeCount++
 		}
@@ -606,6 +635,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-playlist cannot be combined with other modes\n")
 		case copyPlaylistSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --copy-playlist cannot be combined with other modes\n")
+		case mergeSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --merge-playlist cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -620,7 +651,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -956,6 +987,88 @@ func runCopyPlaylist(st *store.Store, name, copyTo string, stdout, stderr io.Wri
 	}
 	_, _ = fmt.Fprintf(stdout, "Copied %s to %s\n", pl.Name, cp.Name)
 	return 0
+}
+
+// runMergePlaylist appends the source playlist's tracks (still in the
+// library, in source order) to the destination playlist, skipping tracks
+// already there. When the destination does not exist it is created under
+// that name (unique suffix on collision) with all source tracks.
+func runMergePlaylist(st *store.Store, srcName, dstName string, stdout, stderr io.Writer) int {
+	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
+	if !ok {
+		return 1
+	}
+	if src.ID == store.FavoritesPlaylistID {
+		if err := st.EnsureFavorites(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
+			return 1
+		}
+	}
+	srcTracks, err := st.GetPlaylistTracks(src.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	dstNameTrim := strings.TrimSpace(dstName)
+	if strings.EqualFold(dstNameTrim, store.FavoritesPlaylistID) {
+		if err := st.EnsureFavorites(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
+			return 1
+		}
+		dst := store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}
+		added := appendMissingPlaylistTracks(st, dst.ID, srcTracks)
+		if added < 0 {
+			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: write failed\n")
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Merged %d tracks into %s\n", added, dst.Name)
+		return 0
+	}
+	dst, ok := lookupPlaylistForCLI(st, dstNameTrim, stderr)
+	if !ok {
+		// Create a new playlist with all source tracks under the requested
+		// name (numeric suffix when taken).
+		ids := make([]string, len(srcTracks))
+		for i := range srcTracks {
+			ids[i] = srcTracks[i].ID
+		}
+		pl, count, err := st.CreatePlaylistFromTrackIDs(dstNameTrim, ids)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Merged %d tracks into %s\n", count, pl.Name)
+		return 0
+	}
+	added := appendMissingPlaylistTracks(st, dst.ID, srcTracks)
+	if added < 0 {
+		_, _ = fmt.Fprintf(stderr, "music-tui: merge playlist: write failed\n")
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Merged %d tracks into %s\n", added, dst.Name)
+	return 0
+}
+
+// appendMissingPlaylistTracks appends tracks not yet in playlistID to its end
+// and returns how many were added, or -1 on a database error.
+func appendMissingPlaylistTracks(st *store.Store, playlistID string, tracks []library.Track) int {
+	added := 0
+	for i := range tracks {
+		id := tracks[i].ID
+		in, err := st.IsTrackInPlaylist(playlistID, id)
+		if err != nil {
+			return -1
+		}
+		if in {
+			continue
+		}
+		count, _ := st.PlaylistTrackCount(playlistID)
+		if err := st.AddTrackToPlaylist(playlistID, id, count); err != nil {
+			return -1
+		}
+		added++
+	}
+	return added
 }
 
 // runHistory prints the recently-played history newest first (or exports it
