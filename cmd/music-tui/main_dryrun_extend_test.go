@@ -16,6 +16,7 @@ func TestParseArgsDryRunExtendedModes(t *testing.T) {
 	accept := [][]string{
 		{"--sort-playlist", "Road", "--sort-by", "title", "--dry-run"},
 		{"--shuffle-playlist", "Road", "--dry-run"},
+		{"--reverse-playlist", "Road", "--dry-run"},
 		{"--copy-playlist", "Road", "--dry-run"},
 		{"--copy-playlist", "Road", "--copy-to", "Backup", "--dry-run"},
 		{"--merge-playlist", "A", "--into-playlist", "B", "--dry-run"},

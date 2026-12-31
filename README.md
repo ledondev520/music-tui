@@ -591,6 +591,7 @@ pkill xbindkeys; xbindkeys
 | `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
 | `--move-playlist-track <名称> --track <路径> --to-position <下标>` | 把歌单中指定曲目移动到 0 起始位置（越界夹紧；支持 `--dry-run`） |
 | `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
+| `--reverse-playlist <名称>` | 反转歌单曲目顺序（支持 `--dry-run`） |
 | `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单（支持 `--dry-run`） |
 | `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复；支持 `--dry-run`） |
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目 |

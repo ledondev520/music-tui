@@ -300,6 +300,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.reversePlaylist != "" {
+		code := runReversePlaylist(st, cli.reversePlaylist, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.copyPlaylist != "" {
 		code := runCopyPlaylist(st, cli.copyPlaylist, cli.copyTo, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

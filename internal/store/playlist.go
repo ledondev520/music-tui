@@ -1148,6 +1148,47 @@ func (s *Store) ShufflePlaylistWithRand(playlistID string, intn func(int) int) e
 	return nil
 }
 
+// ReversePlaylist reverses the order of the playlist's valid tracks (tracks
+// still present in the library) and rewrites their positions contiguously.
+// Playlists with fewer than two valid tracks or unknown IDs are no-ops.
+func (s *Store) ReversePlaylist(playlistID string) error {
+	if playlistID == "" {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("reverse playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := orderedValidTrackIDs(tx, playlistID)
+	if err != nil {
+		return err
+	}
+	n := len(ids)
+	if n < 2 {
+		return nil
+	}
+	for i, j := 0, n-1; i < j; i, j = i+1, j-1 {
+		ids[i], ids[j] = ids[j], ids[i]
+	}
+	stmt, err := tx.Prepare(
+		`UPDATE playlist_tracks SET position = ? WHERE playlist_id = ? AND track_id = ?`,
+	)
+	if err != nil {
+		return fmt.Errorf("reverse playlist prepare: %w", err)
+	}
+	defer func() { _ = stmt.Close() }()
+	for i, id := range ids {
+		if _, err := stmt.Exec(i, playlistID, id); err != nil {
+			return fmt.Errorf("reverse playlist update: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("reverse playlist commit: %w", err)
+	}
+	return nil
+}
+
 // MoveTrackToPosition moves trackID to the zero-based target position among
 // playlistID's valid tracks (clamped to the valid range), rewriting positions
 // contiguously.  Unknown playlists/tracks and tracks already at the target

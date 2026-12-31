@@ -75,6 +75,32 @@ func runShufflePlaylist(st *store.Store, name string, dryRun bool, stdout, stder
 	return 0
 }
 
+// runReversePlaylist reverses the order of the named playlist's library
+// tracks with the same semantics as the TUI playlist.reverse action and
+// prints a one-line summary.
+func runReversePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	display := playlistDisplayName(pl)
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would reverse %d tracks in %s\n", len(tracks), display)
+		return 0
+	}
+	if err := st.ReversePlaylist(pl.ID); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: reverse playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Reversed %d tracks in %s\n", len(tracks), display)
+	return 0
+}
+
 // runDedupePlaylist removes duplicate songs from the named playlist using the
 // lowercase artist/album/title identity of the lossless-first filter, keeping
 // the highest-quality copy of each song (first occurrence on ties).
