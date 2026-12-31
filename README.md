@@ -561,6 +561,7 @@ pkill xbindkeys; xbindkeys
 | `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
 | `--stats-json` | 同上，输出 JSON 对象 |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组），只读 |
+| `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |
 | `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON），只读 |
 
 **歌单 / Playlists**
