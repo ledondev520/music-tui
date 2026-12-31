@@ -1043,7 +1043,7 @@ func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]st
 
 // runPlaylistTracks prints the tracks of the named playlist one
 // "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
-func runPlaylistTracks(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runPlaylistTracks(st *store.Store, name, query string, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1053,6 +1053,7 @@ func runPlaylistTracks(st *store.Store, name string, stdout, stderr io.Writer) i
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	tracks = filterTracksByQuery(tracks, query)
 	for i := range tracks {
 		tr := &tracks[i]
 		artist := ""
@@ -1079,7 +1080,7 @@ type playlistTrackJSON struct {
 
 // runPlaylistTracksJSON prints the named playlist's tracks as a JSON array in
 // playlist order.  An empty playlist prints [].
-func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Writer) int {
+func runPlaylistTracksJSON(st *store.Store, name, query string, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1089,6 +1090,7 @@ func runPlaylistTracksJSON(st *store.Store, name string, stdout, stderr io.Write
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	tracks = filterTracksByQuery(tracks, query)
 	out := make([]playlistTrackJSON, 0, len(tracks))
 	for i := range tracks {
 		out = append(out, playlistTrackJSONFrom(&tracks[i]))

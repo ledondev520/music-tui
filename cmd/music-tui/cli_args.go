@@ -156,7 +156,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
-	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-add-search / --playlist-remove-search")
+	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
@@ -315,7 +315,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --export-playlist / --playlist-add-search / --playlist-remove-search\n" +
+			"    --query <query>                search query for --export-playlist / --playlist-tracks[-json] / --playlist-add-search / --playlist-remove-search\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove / --create-playlist (repeatable)\n" +
 			"                                   (also --move-playlist-track)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
@@ -866,8 +866,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search and --playlist-remove-search require --query\n")
 		return cliArgs{code: 2}
 	}
-	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-add-search or --playlist-remove-search\n")
+	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-tracks, --playlist-tracks-json, --playlist-add-search or --playlist-remove-search\n")
 		return cliArgs{code: 2}
 	}
 	if playlistQuerySet && strings.TrimSpace(*exportQuery) == "" {

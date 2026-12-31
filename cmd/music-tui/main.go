@@ -246,12 +246,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistTracks != "" {
-		code := runPlaylistTracks(st, cli.playlistTracks, os.Stdout, os.Stderr)
+		code := runPlaylistTracks(st, cli.playlistTracks, cli.exportQuery, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playlistTracksJSON != "" {
-		code := runPlaylistTracksJSON(st, cli.playlistTracksJSON, os.Stdout, os.Stderr)
+		code := runPlaylistTracksJSON(st, cli.playlistTracksJSON, cli.exportQuery, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
