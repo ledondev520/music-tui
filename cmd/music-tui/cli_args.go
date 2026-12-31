@@ -943,7 +943,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet &&
 		!sortPlaylistSet && !shufflePlaylistSet && !copyPlaylistSet && !mergeSet && !renameSet &&
 		!dedupePlaylistSet && !dedupeAllPlaylistsSet && !queuePlaylistSet && !queuePlaylistNextSet &&
-		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !dedupeQueueSet && !historyRemoveSet && !movePlaylistSet && !movePlaylistTrackSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet && !queueNextSet && !importQueueNextSet {
+		!queueMoveSet && !queueReverseSet && !shuffleQueueSet && !dedupeQueueSet && !historyRemoveSet && !movePlaylistSet && !movePlaylistTrackSet && !sortQueueSet && !playlistAddSearchSet && !playlistRemoveSearchSet && !queueNextSet && !importQueueNextSet && len(queuePaths) == 0 && !importQueueSet && !searchQueueSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
 		return cliArgs{code: 2}
 	}

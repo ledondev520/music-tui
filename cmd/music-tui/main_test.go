@@ -573,7 +573,7 @@ func TestRunQueueTracksAppendsAndSkipsExisting(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	code := runQueueTracks(st, []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, &out, &errOut)
+	code := runQueueTracks(st, []string{"/m/a.mp3", "/m/b.mp3", "/m/a.mp3"}, false, &out, &errOut)
 	if code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, errOut.String())
 	}
@@ -587,7 +587,7 @@ func TestRunQueueTracksAppendsAndSkipsExisting(t *testing.T) {
 	}
 	// Second run skips the already queued track and appends only new ones.
 	out.Reset()
-	code = runQueueTracks(st, []string{"/m/a.mp3"}, &out, &errOut)
+	code = runQueueTracks(st, []string{"/m/a.mp3"}, false, &out, &errOut)
 	if code != 0 || out.String() != "Queued 0 tracks\n" {
 		t.Fatalf("second run code=%d out=%q", code, out.String())
 	}
@@ -610,14 +610,14 @@ func TestRunQueueTracksRejectsUnknownPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runQueueTracks(st, []string{"/m/a.mp3", "/m/missing.mp3"}, &out, &errOut); code != 1 {
+	if code := runQueueTracks(st, []string{"/m/a.mp3", "/m/missing.mp3"}, false, &out, &errOut); code != 1 {
 		t.Fatalf("missing path code = %d", code)
 	}
 	if !strings.Contains(errOut.String(), "not in library") {
 		t.Fatalf("stderr = %q", errOut.String())
 	}
 	errOut.Reset()
-	if code := runQueueTracks(st, []string{"/m/notes.txt"}, &out, &errOut); code != 1 {
+	if code := runQueueTracks(st, []string{"/m/notes.txt"}, false, &out, &errOut); code != 1 {
 		t.Fatalf("non-audio code = %d", code)
 	}
 	if !strings.Contains(errOut.String(), "not an audio file") {
@@ -757,7 +757,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Title search "night" matches n1 and n2 in default library order
 	// (album artist Cole before Oscar).
-	if code := runSearchTracks(st, "t:night", false, &out, &errOut); code != 0 {
+	if code := runSearchTracks(st, "t:night", false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	wantLines := []string{
@@ -770,7 +770,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	}
 	// No match still exits 0 and prints the summary.
 	out.Reset()
-	if code := runSearchTracks(st, "zzz", false, &out, &errOut); code != 0 || out.String() != "Matched 0 tracks\n" {
+	if code := runSearchTracks(st, "zzz", false, false, &out, &errOut); code != 0 || out.String() != "Matched 0 tracks\n" {
 		t.Fatalf("no-match code=%d out=%q", code, out.String())
 	}
 	// Queue mode appends matching IDs in result order; existing IDs are skipped.
@@ -778,7 +778,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSearchTracks(st, "t:night", true, &out, &errOut); code != 0 {
+	if code := runSearchTracks(st, "t:night", true, false, &out, &errOut); code != 0 {
 		t.Fatalf("queue mode code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Queued 1 tracks\n" {
@@ -790,7 +790,7 @@ func TestRunSearchTracksPrintsAndQueues(t *testing.T) {
 	}
 	// A query matching only queued tracks adds nothing.
 	out.Reset()
-	if code := runSearchTracks(st, "s:cole", true, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
+	if code := runSearchTracks(st, "s:cole", true, false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
 		t.Fatalf("all-queued code=%d out=%q", code, out.String())
 	}
 }
@@ -1201,7 +1201,7 @@ func TestRunImportQueueFromM3U(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runImportQueue(st, m3u, &out, &errOut); code != 0 {
+	if code := runImportQueue(st, m3u, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Queued 2 tracks\n" {
@@ -1213,7 +1213,7 @@ func TestRunImportQueueFromM3U(t *testing.T) {
 	}
 	// Re-importing skips everything already queued.
 	out.Reset()
-	if code := runImportQueue(st, m3u, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
+	if code := runImportQueue(st, m3u, false, &out, &errOut); code != 0 || out.String() != "Queued 0 tracks\n" {
 		t.Fatalf("reimport code=%d out=%q", code, out.String())
 	}
 	// Relative paths resolve against the M3U directory.
@@ -1230,13 +1230,13 @@ func TestRunImportQueueFromM3U(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runImportQueue(st, relM3U, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks\n" {
+	if code := runImportQueue(st, relM3U, false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks\n" {
 		t.Fatalf("relative import code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Missing file fails and leaves the queue unchanged.
 	rawBefore, _ := st.GetSetting(store.KeyQueueIDs)
 	errOut.Reset()
-	if code := runImportQueue(st, filepath.Join(dir, "nope.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runImportQueue(st, filepath.Join(dir, "nope.m3u"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("missing file code=%d", code)
 	}
 	rawAfter, _ := st.GetSetting(store.KeyQueueIDs)

@@ -129,3 +129,65 @@ func TestRunImportQueueNext(t *testing.T) {
 		t.Fatalf("missing m3u code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestDryRunQueueEnqueueModes(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := saveQueueIDs(st, []string{"a"}); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runQueueTracks(st, []string{"/m/a.mp3", "/m/b.mp3"}, true, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks\n" {
+		t.Fatalf("queue dry-run code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if queueIDsOf(t, st) != "a" {
+		t.Fatalf("queue changed: %s", queueIDsOf(t, st))
+	}
+	m3u := filepath.Join(t.TempDir(), "q.m3u")
+	if err := os.WriteFile(m3u, []byte("/m/b.mp3\n/m/c.mp3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runImportQueue(st, m3u, true, &out, &errOut); code != 0 || out.String() != "Would queue 2 tracks\n" {
+		t.Fatalf("import dry-run code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runSearchTracks(st, "s:Y", true, true, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks\n" {
+		t.Fatalf("search dry-run code=%d out=%q", code, out.String())
+	}
+	if queueIDsOf(t, st) != "a" {
+		t.Fatalf("queue changed by dry-runs: %s", queueIDsOf(t, st))
+	}
+	// Errors still exit 1 in dry-run.
+	out.Reset()
+	errOut.Reset()
+	if code := runQueueTracks(st, []string{"/m/missing.mp3"}, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("unknown dry-run code=%d stderr=%q", code, errOut.String())
+	}
+	if code := runImportQueue(st, filepath.Join(t.TempDir(), "nope.m3u"), true, &out, &errOut); code != 1 {
+		t.Fatalf("missing m3u dry-run code=%d", code)
+	}
+}
+
+func TestParseArgsDryRunQueueEnqueueModes(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--queue", "/m/a.mp3", "--dry-run"},
+		{"--import-queue", "/tmp/q.m3u", "--dry-run"},
+		{"--search-queue", "x", "--dry-run"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || !cli.dryRun {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--search", "x", "--dry-run"},
+		{"--queue-tracks", "--dry-run"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}

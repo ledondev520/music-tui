@@ -215,7 +215,7 @@ func runSearchExport(st *store.Store, query, path string, absolute bool, stdout,
 // library order followed by "Matched N tracks"; with queue set it appends
 // the matching track IDs to the persisted play queue (skipping IDs already
 // queued) and prints "Queued N tracks".
-func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr io.Writer) int {
+func runSearchTracks(st *store.Store, query string, queue, dryRun bool, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -233,6 +233,15 @@ func runSearchTracks(st *store.Store, query string, queue bool, stdout, stderr i
 			_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\n", artist, tr.DisplayTitle(), tr.Path)
 		}
 		_, _ = fmt.Fprintf(stdout, "Matched %d tracks\n", len(matched))
+		return 0
+	}
+	matchedIDs := make([]string, len(matched))
+	for i := range matched {
+		matchedIDs[i] = matched[i].ID
+	}
+	if dryRun {
+		fresh, _ := freshQueueIDs(st, matchedIDs)
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks\n", len(fresh))
 		return 0
 	}
 	raw, _ := st.GetSetting(store.KeyQueueIDs)

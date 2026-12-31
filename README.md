@@ -554,7 +554,7 @@ pkill xbindkeys; xbindkeys
 | `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量 |
 | `--sync-json [目录]` | 同上，输出 `{added, updated, deleted, error}` JSON |
 | `--search <查询>` | 按与 TUI 相同的搜索语义匹配曲库，打印 `艺术家<TAB>标题<TAB>路径` 与 `Matched N tracks`；配合 `--export-out` 导出 M3U |
-| `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks` |
+| `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks`；支持 `--dry-run` |
 | `--search-json <查询>` | 同上查询，输出 JSON 数组（含 `album` 字段） |
 | `--track-info <路径>` | 打印单曲完整元数据（标签、格式、时长、大小、音频属性、统计、时间戳） |
 | `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
@@ -599,10 +599,10 @@ pkill xbindkeys; xbindkeys
 
 | 选项 | 说明 |
 |------|------|
-| `--queue <路径>` | 向持久化队列追加曲目（可重复） |
+| `--queue <路径>` | 向持久化队列追加曲目（可重复；支持 `--dry-run`） |
 | `--queue-next <路径>` | 把曲目插入持久化队列头部（可重复，跳过已排队 ID；支持 `--dry-run`） |
 | `--import-queue-next <路径>` | 把 M3U 曲目插入持久化队列头部（跳过已排队 ID 与未知路径；支持 `--dry-run`） |
-| `--import-queue <路径>` | 把 M3U 曲目追加到持久化队列 |
+| `--import-queue <路径>` | 把 M3U 曲目追加到持久化队列（支持 `--dry-run`） |
 | `--export-queue <路径>` | 把持久化队列导出为 M3U |
 | `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记） |
 | `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |

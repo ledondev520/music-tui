@@ -112,7 +112,7 @@ func main() {
 		os.Exit(code)
 	}
 	if len(cli.queuePaths) > 0 {
-		code := runQueueTracks(st, cli.queuePaths, os.Stdout, os.Stderr)
+		code := runQueueTracks(st, cli.queuePaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -131,13 +131,13 @@ func main() {
 		if cli.exportOut != "" {
 			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, os.Stdout, os.Stderr)
 		} else {
-			code = runSearchTracks(st, cli.searchQuery, false, os.Stdout, os.Stderr)
+			code = runSearchTracks(st, cli.searchQuery, false, false, os.Stdout, os.Stderr)
 		}
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.searchQueue != "" {
-		code := runSearchTracks(st, cli.searchQueue, true, os.Stdout, os.Stderr)
+		code := runSearchTracks(st, cli.searchQueue, true, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -247,7 +247,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.importQueue != "" {
-		code := runImportQueue(st, cli.importQueue, os.Stdout, os.Stderr)
+		code := runImportQueue(st, cli.importQueue, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

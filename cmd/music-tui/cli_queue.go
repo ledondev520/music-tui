@@ -42,7 +42,7 @@ func parseQueueIDs(raw string) []string {
 // runQueueTracks appends the library tracks matching paths to the persisted
 // play queue (skipping IDs already queued, keeping parameter order).  Any
 // unknown or unsupported path fails the whole command without writing.
-func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) int {
+func runQueueTracks(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	cleanPaths := make([]string, len(paths))
 	for i, p := range paths {
 		cleanPaths[i] = filepath.Clean(strings.TrimSpace(p))
@@ -70,6 +70,11 @@ func runQueueTracks(st *store.Store, paths []string, stdout, stderr io.Writer) i
 		ids = append(ids, id)
 	}
 
+	if dryRun {
+		fresh, _ := freshQueueIDs(st, ids)
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks\n", len(fresh))
+		return 0
+	}
 	added, err := appendQueueIDs(st, ids)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
@@ -218,7 +223,7 @@ func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stder
 // runImportQueue appends the library tracks listed in the M3U file at path to
 // the persisted play queue, in file order.  Paths that do not match a library
 // track are skipped silently.
-func runImportQueue(st *store.Store, path string, stdout, stderr io.Writer) int {
+func runImportQueue(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
 	paths, err := library.ParseM3U(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
@@ -238,6 +243,11 @@ func runImportQueue(st *store.Store, path string, stdout, stderr io.Writer) int 
 		if id, ok := byPath[filepath.Clean(strings.TrimSpace(p))]; ok {
 			ids = append(ids, id)
 		}
+	}
+	if dryRun {
+		fresh, _ := freshQueueIDs(st, ids)
+		_, _ = fmt.Fprintf(stdout, "Would queue %d tracks\n", len(fresh))
+		return 0
 	}
 	added, err := appendQueueIDs(st, ids)
 	if err != nil {
