@@ -617,6 +617,8 @@ pkill xbindkeys; xbindkeys
 | `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒） |
 | `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
+| `--cover-cache-info` | 打印封面缓存文件数与总大小 |
+| `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复） |
 | `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |

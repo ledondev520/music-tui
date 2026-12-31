@@ -361,6 +361,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.coverCacheInfo {
+		code := runCoverCacheInfo(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.clearCoverCache {
+		code := runClearCoverCache(cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.listLyricsOffsets {
 		code := runListLyricsOffsets(st, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -604,6 +614,8 @@ type cliArgs struct {
 	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
 	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
 	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
+	coverCacheInfo        bool     // print cover cache file count and size
+	clearCoverCache       bool     // delete every cached cover-art file
 	dryRun                bool     // preview the effect of a clear/unset mode without changing data
 	listLyricsOffsets     bool     // print every saved lyrics offset and exit
 	listLyricsOffsetsJSON bool     // print every saved lyrics offset as JSON and exit
@@ -697,6 +709,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
+	coverCacheInfo := fs.Bool("cover-cache-info", false, "print cover cache file count and size and exit")
+	clearCoverCache := fs.Bool("clear-cover-cache", false, "clear every cached cover-art file and exit")
 	dryRun := fs.Bool("dry-run", false, "with a clear or --unset-setting mode print what would change and exit")
 	listLyricsOffsets := fs.Bool("list-lyrics-offsets", false, "print every saved lyrics offset and exit")
 	listLyricsOffsetsJSON := fs.Bool("list-lyrics-offsets-json", false, "print every saved lyrics offset as JSON and exit")
@@ -801,6 +815,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
 			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
 			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
+			"    --cover-cache-info             print cover cache file count and size and exit\n" +
+			"    --clear-cover-cache            clear every cached cover-art file and exit\n" +
 			"    --list-lyrics-offsets          print every saved lyrics offset and exit\n" +
 			"    --list-lyrics-offsets-json     print every saved lyrics offset as JSON and exit\n" +
 			"    --get-setting <key>            print the value of a setting and exit\n" +
@@ -962,6 +978,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	offsetMsSet := flagProvided(fs, "offset-ms")
 	clearLyricsOffsetsSet := flagProvided(fs, "clear-lyrics-offsets")
 	clearLyricsCacheSet := flagProvided(fs, "clear-lyrics-cache")
+	coverCacheInfoSet := flagProvided(fs, "cover-cache-info")
+	clearCoverCacheSet := flagProvided(fs, "clear-cover-cache")
 	dryRunSet := flagProvided(fs, "dry-run")
 	listLyricsOffsetsSet := flagProvided(fs, "list-lyrics-offsets")
 	listLyricsOffsetsJSONSet := flagProvided(fs, "list-lyrics-offsets-json")
@@ -1191,12 +1209,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	if dryRunSet && !clearQueueSet && !clearHistorySet && !clearStatsSet && !clearLyricsOffsetsSet && !clearLyricsCacheSet && !unsetSettingsSet &&
-		!deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet {
+		!clearCoverCacheSet && !deleteSet && !queueRemoveSet && !queuePruneSet && !playlistAddSet && !playlistRemoveSet {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a clear, unset, delete, prune or playlist add/remove mode\n")
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, searchJSONSet, trackInfoSet, trackInfoJSONSet, statsSet, statsJSONSet, listPlaylistsJSONSet, exportQueueSet, queueTracksSet, queueJSONSet, renameSet, deleteSet, importQueueSet, syncSet, syncJSONSet, playlistTracksSet, playlistTracksJSONSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, historyJSONSet, topPlayedJSONSet, duplicateReportSet, duplicateReportJSONSet, sortPlaylistSet, sortQueueSet, shufflePlaylistSet, copyPlaylistSet, mergeSet, playlistDiffSet, exportAllSet, importAllSet, clearQueueSet, queueRemoveSet, queuePruneSet, queueMoveSet, queueReverseSet, clearHistorySet, clearStatsSet, lyricsOffsetSet, clearLyricsOffsetsSet, clearLyricsCacheSet, listLyricsOffsetsSet, listLyricsOffsetsJSONSet, coverCacheInfoSet, clearCoverCacheSet, exportBackupSet, importBackupSet, dedupePlaylistSet, dedupeAllPlaylistsSet, getSettingSet, setSettingsSet, listSettingsSet, listSettingsJSONSet, unsetSettingsSet, saveQueuePlaylistSet, queuePlaylistSet, queuePlaylistNextSet, createPlaylistSet} {
 		if set {
 			modeCount++
 		}
@@ -1303,6 +1321,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-offsets cannot be combined with other modes\n")
 		case clearLyricsCacheSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-lyrics-cache cannot be combined with other modes\n")
+		case coverCacheInfoSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --cover-cache-info cannot be combined with other modes\n")
+		case clearCoverCacheSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-cover-cache cannot be combined with other modes\n")
 		case listLyricsOffsetsSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --list-lyrics-offsets cannot be combined with other modes\n")
 		case listLyricsOffsetsJSONSet:
@@ -1347,7 +1369,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -2947,6 +2969,80 @@ func runClearLyricsCache(dryRun bool, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Cleared %d lyrics cache entries\n", n)
+	return 0
+}
+
+// coverCacheFiles lists the regular files directly under the cover cache
+// directory.  A missing directory is treated as empty.
+func coverCacheFiles(dir string) ([]os.DirEntry, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	out := make([]os.DirEntry, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// runCoverCacheInfo prints "Cover cache: N files, X" for the cover cache dir.
+func runCoverCacheInfo(_ *store.Store, stdout, stderr io.Writer) int {
+	dir, err := store.CoverCacheDir()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cover cache: %v\n", err)
+		return 1
+	}
+	files, err := coverCacheFiles(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: cover cache: %v\n", err)
+		return 1
+	}
+	var size int64
+	for _, e := range files {
+		if info, err := e.Info(); err == nil {
+			size += info.Size()
+		}
+	}
+	human := library.FormatFileSize(size)
+	if human == "" {
+		human = "0 B"
+	}
+	_, _ = fmt.Fprintf(stdout, "Cover cache: %d files, %s\n", len(files), human)
+	return 0
+}
+
+// runClearCoverCache deletes every regular file under the cover cache dir
+// (subdirectories are kept).  With dryRun it only counts what would be deleted.
+func runClearCoverCache(dryRun bool, stdout, stderr io.Writer) int {
+	dir, err := store.CoverCacheDir()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear cover cache: %v\n", err)
+		return 1
+	}
+	files, err := coverCacheFiles(dir)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear cover cache: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d cover cache entries\n", len(files))
+		return 0
+	}
+	removed := 0
+	for _, e := range files {
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !os.IsNotExist(err) {
+			_, _ = fmt.Fprintf(stderr, "music-tui: clear cover cache: %v\n", err)
+			return 1
+		}
+		removed++
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d cover cache entries\n", removed)
 	return 0
 }
 

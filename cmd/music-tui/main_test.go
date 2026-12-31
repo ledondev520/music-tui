@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4372,6 +4372,87 @@ func TestRunDuplicateReport(t *testing.T) {
 	_, removed := dedupePlaylistTracks([]library.Track{tracks[0], tracks[1], tracks[2]})
 	if removed != 1 {
 		t.Fatalf("dedupe removed = %d, want 1", removed)
+	}
+}
+
+func TestParseArgsCoverCache(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--cover-cache-info"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.coverCacheInfo || cli.clearCoverCache {
+		t.Fatalf("info cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--clear-cover-cache", "--dry-run"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.clearCoverCache || !cli.dryRun {
+		t.Fatalf("clear cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--cover-cache-info", "--clear-cover-cache"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--cover-cache-info", "--dry-run"},
+		{"--cover-cache-info", "--stats"},
+		{"--clear-cover-cache", "--clear-lyrics-cache"},
+		{"--clear-cover-cache", "--list-settings"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunCoverCacheInfoAndClear(t *testing.T) {
+	st := openTestStore(t)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	dir, err := store.CoverCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runCoverCacheInfo(st, &out, &errOut); code != 0 || out.String() != "Cover cache: 0 files, 0 B\n" {
+		t.Fatalf("empty info code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	for _, name := range []string{"a.jpg", "b.jpg"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte{1}, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runCoverCacheInfo(st, &out, &errOut); code != 0 || out.String() != "Cover cache: 2 files, 2 B\n" {
+		t.Fatalf("info code=%d out=%q", code, out.String())
+	}
+	// Dry run counts files, deletes nothing.
+	out.Reset()
+	if code := runClearCoverCache(true, &out, &errOut); code != 0 || out.String() != "Would clear 2 cover cache entries\n" {
+		t.Fatalf("dry code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a.jpg")); err != nil {
+		t.Fatalf("file removed by dry run: %v", err)
+	}
+	out.Reset()
+	if code := runClearCoverCache(false, &out, &errOut); code != 0 || out.String() != "Cleared 2 cover cache entries\n" {
+		t.Fatalf("clear code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || entries[0].Name() != "sub" {
+		t.Fatalf("remaining = %v, want only sub dir", entries)
+	}
+	// Larger size formats with KB.
+	big := make([]byte, 1536)
+	if err := os.WriteFile(filepath.Join(dir, "big.jpg"), big, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runCoverCacheInfo(st, &out, &errOut); code != 0 || out.String() != "Cover cache: 1 files, 1.5 KB\n" {
+		t.Fatalf("kb info code=%d out=%q", code, out.String())
 	}
 }
 
