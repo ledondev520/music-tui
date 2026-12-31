@@ -332,6 +332,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"clear_search_first":   "Clear the search first",
 	// library_count: single format arg = total filtered track count
 	"library_count": "%d tracks",
+	// track_list_total_duration: single %s arg = formatted total duration
+	"track_list_total_duration": " · %s",
 	// library_count_playing: two format args = current position, total
 	// shown when a track from the filtered list is playing.
 	"library_count_playing": "%d/%d tracks",
@@ -721,13 +723,14 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"tab_playlist": "歌单",
 
 		// ── Library panel header ──────────────────────────────────────────────
-		"library_title":         "音乐库",
-		"library_view_albums":   "专辑",
-		"library_view_artists":  "艺术家",
-		"unknown_album":         "未知专辑",
-		"clear_search_first":    "请先清除搜索",
-		"library_count":         "%d 首",
-		"library_count_playing": "%d/%d 首",
+		"library_title":             "音乐库",
+		"library_view_albums":       "专辑",
+		"library_view_artists":      "艺术家",
+		"unknown_album":             "未知专辑",
+		"clear_search_first":        "请先清除搜索",
+		"library_count":             "%d 首",
+		"track_list_total_duration": " · %s",
+		"library_count_playing":     "%d/%d 首",
 
 		// ── App messages ─────────────────────────────────────────────────────
 		"track_removed":        "当前播放曲目已从音乐库中移除",

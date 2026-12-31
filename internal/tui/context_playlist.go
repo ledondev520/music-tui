@@ -38,6 +38,13 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		HeaderRight: func() string {
 			return ansiStyled(" "+T("playlist_back_hint"), overlay0, "", false)
 		},
+		TotalDuration: func() time.Duration {
+			var d time.Duration
+			for i := 0; i < a.playlistViewLen(); i++ {
+				d += a.playlistTrackAt(i).Duration
+			}
+			return d
+		},
 		// Enable marquee so the selected track row scrolls just like Local tab.
 		UseMarquee:    true,
 		ShowSearchBar: true,

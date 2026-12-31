@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -41,6 +43,10 @@ type TrackListContext struct {
 	// the track count (e.g. "  ← Playlists" for the Playlist track level).
 	// Return "" to omit.
 	HeaderRight func() string
+
+	// TotalDuration returns the summed duration of the currently displayed
+	// tracks; zero (or a nil callback) omits the header total-duration suffix.
+	TotalDuration func() time.Duration
 
 	// UseMarquee controls whether the selected row scrolls via mqRow.Render()
 	// (true = Local) or is statically truncated (false = Playlist / Online).

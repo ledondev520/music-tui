@@ -105,6 +105,14 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			playPos = ctx.PlayingPos(a.currentTrack.ID)
 		}
 		countW := trackListCountWidth(playPos, total)
+		var durText string
+		durW := 0
+		if ctx.TotalDuration != nil {
+			if label := formatQueueTotalDuration(ctx.TotalDuration()); label != "" {
+				durText = fmt.Sprintf(T("track_list_total_duration"), label)
+				durW = strWidth(durText)
+			}
+		}
 
 		// Active search filter: keep it visible after the input closes so the
 		// shortened list is never unexplained.
@@ -124,12 +132,12 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			titleW := strWidth(title)
 			filterW := strWidth(filterChip)
 			rightAnnotationW := strWidth(rightAnnotation)
-			remainW := innerW - titleW - countW - filterW - rightAnnotationW - 2
+			remainW := innerW - titleW - countW - durW - filterW - rightAnnotationW - 2
 			playStatus = a.buildCollapsedPlayStatus(remainW)
 		}
 
 		if playStatus != "" {
-			usedW := strWidth(title) + countW + strWidth(filterChip) + strWidth(rightAnnotation)
+			usedW := strWidth(title) + countW + durW + strWidth(filterChip) + strWidth(rightAnnotation)
 			gap := innerW - usedW - strWidth(playStatus)
 			if gap < 1 {
 				gap = 1
@@ -142,15 +150,17 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 				!strings.ContainsAny(playStatus, "\n\t\r") {
 				sb.WriteString(title)
 				writeTrackListCount(&sb, playPos, total, overlay0)
+				writeTrackListDuration(&sb, durText)
 				sb.WriteString(filterChip)
 				sb.WriteString(rightAnnotation)
 				writeSpaces(&sb, gap)
 				sb.WriteString(playStatus)
 			} else {
 				var hb strings.Builder
-				hb.Grow(len(title) + countW + len(filterChip) + len(rightAnnotation) + gap + len(playStatus) + 128)
+				hb.Grow(len(title) + countW + len(durText) + len(filterChip) + len(rightAnnotation) + gap + len(playStatus) + 128)
 				hb.WriteString(title)
 				writeTrackListCount(&hb, playPos, total, overlay0)
+				writeTrackListDuration(&hb, durText)
 				hb.WriteString(filterChip)
 				hb.WriteString(rightAnnotation)
 				writeSpaces(&hb, gap)
@@ -159,20 +169,22 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			}
 			sb.WriteByte('\n')
 		} else {
-			if innerW > 0 && strWidth(title)+countW+strWidth(filterChip)+strWidth(rightAnnotation) <= innerW &&
+			if innerW > 0 && strWidth(title)+countW+durW+strWidth(filterChip)+strWidth(rightAnnotation) <= innerW &&
 				!strings.ContainsAny(title, "\n\t\r") &&
 				!countHasControl(playPos) &&
 				!strings.ContainsAny(filterChip, "\n\t\r") &&
 				!strings.ContainsAny(rightAnnotation, "\n\t\r") {
 				sb.WriteString(title)
 				writeTrackListCount(&sb, playPos, total, overlay0)
+				writeTrackListDuration(&sb, durText)
 				sb.WriteString(filterChip)
 				sb.WriteString(rightAnnotation)
 			} else {
 				var hb strings.Builder
-				hb.Grow(len(title) + countW + len(filterChip) + len(rightAnnotation) + 128)
+				hb.Grow(len(title) + countW + len(durText) + len(filterChip) + len(rightAnnotation) + 128)
 				hb.WriteString(title)
 				writeTrackListCount(&hb, playPos, total, overlay0)
+				writeTrackListDuration(&hb, durText)
 				hb.WriteString(filterChip)
 				hb.WriteString(rightAnnotation)
 				sb.WriteString(clipToWidth(hb.String(), innerW))
@@ -434,6 +446,26 @@ func writeTrackListCount(sb *strings.Builder, playPos, total int, fg string) {
 		return
 	}
 	sb.WriteString(ansiStyled(trackListCountText(playPos, total), fg, "", false))
+}
+
+// writeTrackListDuration writes the header total-duration suffix, styled like
+// the track-count annotation.  An empty text writes nothing.
+func writeTrackListDuration(sb *strings.Builder, text string) {
+	if text == "" {
+		return
+	}
+	profile := lipgloss.ColorProfile().Name()
+	if profile == "TrueColor" || profile == "Ascii" {
+		if profile == "TrueColor" {
+			writeStyledOpen(sb, overlay0, "", false)
+		}
+		sb.WriteString(text)
+		if profile == "TrueColor" {
+			sb.WriteString("\x1b[0m")
+		}
+		return
+	}
+	sb.WriteString(ansiStyled(text, overlay0, "", false))
 }
 
 // countHasControl reports whether any part of the localized track-count
