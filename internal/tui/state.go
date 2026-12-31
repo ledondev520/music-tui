@@ -276,6 +276,37 @@ type PlaylistState struct {
 	// plListAnchor is the real playlist index selected before the list-level
 	// filter was applied; clearing the filter returns the cursor to it.
 	plListAnchor int
+
+	// plListSort is the last playlist-list sort field chosen with
+	// playlist.list_sort; the default (0) means no cycle position yet.
+	plListSort playlistListSortOrder
+}
+
+// playlistListSortOrder selects the playlist-list sort field cycled by
+// playlist.list_sort (o).
+type playlistListSortOrder int
+
+const (
+	playlistListSortDefault playlistListSortOrder = iota
+	playlistListSortName
+	playlistListSortTracks
+	playlistListSortDuration
+	playlistListSortAdded
+	playlistListSortOrderCount
+)
+
+// playlistListSortLabel returns the localized label for a list sort order.
+func playlistListSortLabel(o playlistListSortOrder) string {
+	switch o {
+	case playlistListSortTracks:
+		return T("sort_playlist_tracks")
+	case playlistListSortDuration:
+		return T("sort_playlist_duration")
+	case playlistListSortAdded:
+		return T("sort_playlist_added")
+	default:
+		return T("sort_name")
+	}
 }
 
 // OverlayState holds transient UI state for panels layered over the playlist

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -210,6 +211,8 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		return a.cmdMovePlaylist(pl.ID, delta)
 	case actionPlaylistListReverse:
 		return a.reversePlaylistList()
+	case actionPlaylistListSort:
+		return a.sortPlaylistList()
 	case actionPause:
 		return a.cmdTogglePause()
 	}
@@ -272,6 +275,88 @@ func (a *App) reversePlaylistList() tea.Cmd {
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	a.syncPlaylistRowMarquee()
 	return a.cmdReorderPlaylistsWithStatus(reversed, selectedID, "playlist_list_reversed")
+}
+
+// sortPlaylistList cycles the playlist-list sort field (name, tracks,
+// duration, added), reorders the non-Favorites playlists, keeps the cursor on
+// the previously selected playlist and records a 5-second undo snapshot.
+func (a *App) sortPlaylistList() tea.Cmd {
+	order := a.playlistListOrderIDs()
+	if len(order) < 2 {
+		return nil
+	}
+	selectedID := a.currentPlaylist().ID
+	selectedCursor := a.listCursor
+	next := a.plListSort + 1
+	if next >= playlistListSortOrderCount {
+		next = playlistListSortName
+	}
+	a.plListSort = next
+	byID := make(map[string]store.Playlist, len(a.playlists))
+	var fav *store.Playlist
+	nonFav := make([]store.Playlist, 0, len(order))
+	for i := range a.playlists {
+		pl := a.playlists[i]
+		if pl.ID == store.FavoritesPlaylistID {
+			cp := pl
+			fav = &cp
+			continue
+		}
+		byID[pl.ID] = pl
+		nonFav = append(nonFav, pl)
+	}
+	switch next {
+	case playlistListSortName:
+		sort.SliceStable(nonFav, func(i, j int) bool {
+			return strings.ToLower(nonFav[i].Name) < strings.ToLower(nonFav[j].Name)
+		})
+	case playlistListSortTracks:
+		sort.SliceStable(nonFav, func(i, j int) bool {
+			return nonFav[i].TrackCount > nonFav[j].TrackCount
+		})
+	case playlistListSortDuration:
+		sort.SliceStable(nonFav, func(i, j int) bool {
+			return nonFav[i].TotalDuration > nonFav[j].TotalDuration
+		})
+	case playlistListSortAdded:
+		sort.SliceStable(nonFav, func(i, j int) bool {
+			ca, cb := nonFav[i].CreatedAt, nonFav[j].CreatedAt
+			if ca.IsZero() != cb.IsZero() {
+				return cb.IsZero()
+			}
+			return ca.Before(cb)
+		})
+	}
+	reordered := make([]store.Playlist, 0, len(a.playlists))
+	if fav != nil {
+		reordered = append(reordered, *fav)
+	}
+	reordered = append(reordered, nonFav...)
+	newOrder := make([]string, 0, len(nonFav))
+	for i := range nonFav {
+		newOrder = append(newOrder, nonFav[i].ID)
+	}
+	a.playlists = reordered
+	if a.plListFiltered != nil {
+		a.plListFiltered = nil
+		a.refreshPlaylistListFilter(selectedID)
+	}
+	if idx := a.playlistListIndexOfForID(selectedID); idx >= 0 {
+		a.listCursor = idx
+	}
+	a.clampPlaylistCursor()
+	a.undoDelete = &undoPlaylistDelete{
+		kind:          undoPlaylistKindMove,
+		order:         order,
+		target:        newOrder,
+		movedID:       selectedID,
+		restoreCursor: selectedCursor,
+		expiresAt:     time.Now().Add(playlistUndoWindow),
+	}
+	a.statusMsg = fmt.Sprintf(T("sort_status"), playlistListSortLabel(next))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	a.syncPlaylistRowMarquee()
+	return a.cmdReorderPlaylistsWithStatus(newOrder, selectedID, "playlist_list_sorted")
 }
 
 // handlePlaylistTracksKey is the test-facing entry point for playlist tracks.

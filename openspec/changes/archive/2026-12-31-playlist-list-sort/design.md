@@ -1,0 +1,7 @@
+# Design
+- 键位：`actionPlaylistListSort ActionID = "playlist.list_sort"`，绑定 `o`（`scopePlaylistList`，`groupObject`，rank 38），label `hint_sort`，desc 新增 `action_playlist_list_sort`。`o` 在 `playlist.list` 作用域未占用。
+- 状态：`PlaylistState` 增加 `plListSort playlistListSortOrder`（`playlistListSortDefault`, `Name`, `Tracks`, `Duration`, `Added`, count）。枚举默认值 0 表示尚未排序，第一次按 `o` 进入 `name`。
+- `keys_playlist.go` 新增 `sortPlaylistList()`：`order := a.playlistListOrderIDs()`；`len(order) < 2` 返回 nil；`next := a.plListSort + 1`，超出 `added` 回到 `name`；按字段稳定排序非收藏歌单切片（name 小写升序、tracks 降序、duration 降序、added 零时间最后）；重建本地缓存（Favorites 在前）；重算过滤；光标跟随 `selectedID`；记录 `undoDelete = &undoPlaylistDelete{kind: undoPlaylistKindMove, order: order, target: newOrder, movedID: selectedID, restoreCursor: selectedCursor, expiresAt}`；立即显示 `fmt.Sprintf(T("sort_status"), playlistListSortLabel(next))`；返回 `a.cmdReorderPlaylistsWithStatus(newOrder, selectedID, "playlist_list_sorted")`。
+- `cmdReorderPlaylistsWithStatus` 增加 `playlist_list_sorted` 分支：`msg.successMsg = fmt.Sprintf(T("playlist_list_sorted"), len(order))`（动态 T 仍为静态字面量，通过 i18n 覆盖测试）。
+- i18n 新增：`action_playlist_list_sort`（Sort playlist list / 排序歌单列表）、`playlist_list_sorted`（Sorted %d playlists / 已排序 %d 个歌单）、`sort_name`（Name / 名称）。`playlistListSortLabel` 返回 `sort_name` / `sort_tracks`? 复用已有标签：检查 `sort_duration` 标签为 "Duration (shortest)" 语义不符——新增 `sort_playlist_tracks`（Tracks / 曲目数）、`sort_playlist_duration`（Duration / 时长）、`sort_playlist_added`（Added / 创建时间）。
+- 重生成 README 键位表与 golden 帮助 fixtures。

@@ -81,6 +81,7 @@
            [95m│[0m    [1;94m❮K❯[0m             [95mMove playlist up[0m                                        [95m│[0m           
            [95m│[0m    [1;94m❮V❯[0m             [95mReverse playlist order[0m                                  [95m│[0m           
            [95m│[0m    [1;94m❮y❯[0m             [95mDuplicate playlist[0m                                      [95m│[0m           
+           [95m│[0m    [1;94m❮o❯[0m             [95mSort playlist list[0m                                      [95m│[0m           
            [95m│[0m    [1;94m❮w❯[0m             [95mExport playlist to M3U[0m                                  [95m│[0m           
            [95m│[0m    [1;94m❮W❯[0m             [95mExport filtered playlists to M3U[0m                        [95m│[0m           
            [95m│[0m    [1;94m❮b❯[0m             [95mImport playlist from M3U[0m                                [95m│[0m           
@@ -110,7 +111,6 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

@@ -179,7 +179,15 @@ func (a *App) cmdReorderPlaylists(order []string, focusID string) tea.Cmd {
 // cmdReorderPlaylistsWithStatus is cmdReorderPlaylists with a custom success
 // status translation key.
 func (a *App) cmdReorderPlaylistsWithStatus(order []string, focusID, successKey string) tea.Cmd {
-	restore := successKey == "playlist_order_restored"
+	var successMsg string
+	switch successKey {
+	case "playlist_order_restored":
+		successMsg = T("playlist_order_restored")
+	case "playlist_list_sorted":
+		successMsg = fmt.Sprintf(T("playlist_list_sorted"), len(order))
+	default:
+		successMsg = fmt.Sprintf(T("playlist_list_reversed"), len(order))
+	}
 	return func() tea.Msg {
 		if a.st == nil {
 			return playlistsLoadedMsg{err: errors.New("no store")}
@@ -189,17 +197,12 @@ func (a *App) cmdReorderPlaylistsWithStatus(order []string, focusID, successKey 
 			return playlistsLoadedMsg{playlists: pls, err: errors.Join(err, loadErr), successMsg: T("undo_expired")}
 		}
 		pls, err := a.st.GetPlaylists()
-		msg := playlistsLoadedMsg{
+		return playlistsLoadedMsg{
 			playlists:       pls,
 			err:             err,
 			focusPlaylistID: focusID,
+			successMsg:      successMsg,
 		}
-		if restore {
-			msg.successMsg = T("playlist_order_restored")
-		} else {
-			msg.successMsg = fmt.Sprintf(T("playlist_list_reversed"), len(order))
-		}
-		return msg
 	}
 }
 
