@@ -3411,3 +3411,81 @@ func TestRunQueueMoveAndReverse(t *testing.T) {
 		t.Fatalf("single reverse code=%d out=%q", code, out.String())
 	}
 }
+
+func TestParseArgsDedupeAllPlaylists(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--dedupe-all-playlists"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.dedupeAllPlaylists {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--dedupe-all-playlists") {
+		t.Fatalf("help missing --dedupe-all-playlists: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--dedupe-all-playlists", "--dedupe-playlist", "Road"},
+		{"--dedupe-all-playlists", "--stats"},
+		{"--dedupe-all-playlists", "--list-playlists"},
+		{"--dedupe-all-playlists", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunDedupeAllPlaylists(t *testing.T) {
+	st, road := seedPlaylistCLIStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertTrack(library.Track{ID: "flac", Path: "/m/flac.flac", Title: "Alpha", Artist: "X", FileFormat: "FLAC"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	// Road: a (MP3 Alpha X/A) and flac (FLAC Alpha X/A) duplicate -> keep flac.
+	for i, id := range []string{"a", "flac", "b"} {
+		if err := st.AddTrackToPlaylist(road.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chill, err := st.CreatePlaylist("Chill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(chill.ID, "c", 0); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runDedupeAllPlaylists(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	want := "Deduplicated Favorites: removed 0 tracks\n" +
+		"Deduplicated Road: removed 1 tracks\n" +
+		"Deduplicated Chill: removed 0 tracks\n" +
+		"Deduplicated 3 playlists: removed 1 tracks\n"
+	if out.String() != want {
+		t.Fatalf("stdout = %q, want %q", out.String(), want)
+	}
+	got, err := st.GetPlaylistTracks(road.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].ID != "flac" || got[1].ID != "b" {
+		t.Fatalf("Road after dedupe = %+v", got)
+	}
+	// Second run reports zero removals and leaves playlists unchanged.
+	out.Reset()
+	if code := runDedupeAllPlaylists(st, &out, &errOut); code != 0 {
+		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
+	}
+	want2 := "Deduplicated Favorites: removed 0 tracks\n" +
+		"Deduplicated Road: removed 0 tracks\n" +
+		"Deduplicated Chill: removed 0 tracks\n" +
+		"Deduplicated 3 playlists: removed 0 tracks\n"
+	if out.String() != want2 {
+		t.Fatalf("second stdout = %q, want %q", out.String(), want2)
+	}
+}
