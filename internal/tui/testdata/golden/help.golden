@@ -6,7 +6,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -93,6 +92,7 @@
            │    ❮K❯             Move track up                                           │           
            │    ❮S❯             Shuffle playlist order                                  │           
            │    ❮o❯             Sort playlist tracks                                    │           
+           │    ❮D❯             Remove duplicate playlist tracks                        │           
            │    ❮Enter❯         Confirm                                                 │           
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           

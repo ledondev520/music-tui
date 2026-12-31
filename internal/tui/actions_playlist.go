@@ -433,6 +433,42 @@ func playlistIDSequence(tracks []library.Track) []string {
 	return ids
 }
 
+// dedupePlaylistTracksOrder removes duplicate songs from tracks in place
+// order using the shared duplicate identity (lower-cased artist, album,
+// title), keeping the highest-quality copy and the first occurrence on ties.
+// It returns the kept tracks in their original relative order and the number
+// removed (same rules as the CLI --dedupe-playlist).
+func dedupePlaylistTracksOrder(tracks []library.Track) (kept []library.Track, removed int) {
+	type dedupeSlot struct {
+		pos     int
+		quality int
+	}
+	slots := make(map[string]dedupeSlot, len(tracks))
+	for i := range tracks {
+		key := library.DuplicateIdentity(tracks[i])
+		q := library.QualityOf(tracks[i].Format())
+		slot, ok := slots[key]
+		if !ok {
+			slots[key] = dedupeSlot{pos: i, quality: q}
+			continue
+		}
+		if q > slot.quality {
+			slots[key] = dedupeSlot{pos: i, quality: q}
+		}
+	}
+	keepPos := make(map[int]bool, len(slots))
+	for _, slot := range slots {
+		keepPos[slot.pos] = true
+	}
+	kept = make([]library.Track, 0, len(slots))
+	for i := range tracks {
+		if keepPos[i] {
+			kept = append(kept, tracks[i])
+		}
+	}
+	return kept, len(tracks) - len(kept)
+}
+
 // playlistOrderMatches reports whether the open playlist still has the track
 // sequence recorded as target and still contains every track of order, i.e.
 // the playlist has not been changed since the shuffle/sort snapshot.
@@ -458,6 +494,60 @@ func (a *App) playlistOrderMatches(undo *undoRemove) bool {
 		}
 	}
 	return true
+}
+
+// restoredPlaylistOrder returns the pre-operation track sequence for an
+// order undo.  Shuffle/sort keep exactly the same track set and are verified
+// by playlistOrderMatches; a dedupe removed tracks, so its target is shorter
+// and the removed tracks are appended from a fresh store load (if the store
+// is available) while the current tracks are matched by ID.
+func (a *App) restoredPlaylistOrder(undo *undoRemove) ([]library.Track, bool) {
+	if len(undo.target) == len(undo.order) {
+		if !a.playlistOrderMatches(undo) {
+			return nil, false
+		}
+		byID := make(map[string]library.Track, len(a.plTracks))
+		for _, tr := range a.plTracks {
+			byID[tr.ID] = tr
+		}
+		restored := make([]library.Track, 0, len(a.plTracks))
+		for _, id := range undo.order {
+			restored = append(restored, byID[id])
+		}
+		return restored, true
+	}
+	if len(a.plTracks) != len(undo.target) {
+		return nil, false
+	}
+	for i := range undo.target {
+		if a.plTracks[i].ID != undo.target[i] {
+			return nil, false
+		}
+	}
+	byID := make(map[string]library.Track, len(undo.order))
+	for _, tr := range a.plTracks {
+		byID[tr.ID] = tr
+	}
+	if a.st != nil && len(byID) < len(undo.order) {
+		stored, err := a.st.GetPlaylistTracks(undo.playlistID)
+		if err != nil {
+			return nil, false
+		}
+		for _, tr := range stored {
+			if _, ok := byID[tr.ID]; !ok {
+				byID[tr.ID] = tr
+			}
+		}
+	}
+	restored := make([]library.Track, 0, len(undo.order))
+	for _, id := range undo.order {
+		tr, ok := byID[id]
+		if !ok {
+			return nil, false
+		}
+		restored = append(restored, tr)
+	}
+	return restored, true
 }
 
 // playlistQueuedMsg carries the valid track IDs of a playlist queued from

@@ -165,6 +165,11 @@ type undoRemove struct {
 	order    []string
 	target   []string
 	cursorID string
+	// orderPos is the cursor position to restore for an order undo when
+	// orderPosSet is true (used by dedupe, where the previously selected
+	// track may have been removed); otherwise cursorID is looked up.
+	orderPos    int
+	orderPosSet bool
 }
 
 // undoPlaylistKind selects what a playlist-list undo snapshot restores.
