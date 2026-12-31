@@ -475,7 +475,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	}
 	qPath := filepath.Join(dir, "q.m3u")
 	out.Reset()
-	if code := runExportQueue(st, qPath, false, "title", 0, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "", false, "title", 0, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+qPath+"\n" {
 		t.Fatalf("queue code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, _ = os.ReadFile(qPath)
@@ -483,7 +483,7 @@ func TestRunExportSortLimit(t *testing.T) {
 		t.Fatalf("queue m3u=%q", string(data))
 	}
 	out.Reset()
-	if code := runExportQueue(st, qPath, false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "", false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
 		t.Fatalf("queue limit code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(qPath)
@@ -576,5 +576,84 @@ func TestRunExportAllSortLimit(t *testing.T) {
 	}
 	if !foundHeaderOnly {
 		t.Fatalf("expected a header-only M3U for playlists without matches")
+	}
+}
+
+func TestParseArgsQueuePlaylistQuery(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--queue-playlist", "Road", "--query", "s:X"},
+		{"--queue-playlist-next", "Road", "--query", "t:alp", "--dry-run"},
+		{"--export-queue", "/tmp/q.m3u", "--query", "s:X"},
+		{"--export-queue", "/tmp/q.m3u", "--query", "a", "--sort-by", "title", "--limit", "1"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--queue-playlist", "Road", "--query", " "},
+		{"--export-queue", "/tmp/q.m3u", "--query", " "},
+		{"--export-queue", "/tmp/q.m3u", "--query", "x", "--stats"},
+		{"--queue-playlist-next", "Road", "--query", "x", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
+	st := seedRoadQueryStore(t)
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	// Dry-run append: s:X matches only Alpha (a). Queue is empty.
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", false, "s:X", true, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks from Road\n" {
+		t.Fatalf("dry-run code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if raw != "" {
+		t.Fatalf("dry-run modified queue: %q", raw)
+	}
+	// Real append: only Alpha queued.
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", false, "s:X", false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
+		t.Fatalf("append code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a"]` {
+		t.Fatalf("queue = %q, want [\"a\"]", raw)
+	}
+	// Next: inserts the remaining fresh tracks at the front; Alpha already queued is skipped.
+	out.Reset()
+	if code := runQueueFromPlaylist(st, "Road", true, "", false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+		t.Fatalf("next code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["b","c","a"]` {
+		t.Fatalf("queue after next = %q", raw)
+	}
+	// Export with query s:Y keeps Beta only; ghost entries never appear.
+	qPath := filepath.Join(dir, "q.m3u")
+	out.Reset()
+	if code := runExportQueue(st, qPath, "s:Y", false, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+		t.Fatalf("export code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, _ := os.ReadFile(qPath)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Beta") {
+		t.Fatalf("q m3u=%q", string(data))
+	}
+	// Export with query + sort + limit: sorted title -> Alpha then Beta, limit 1.
+	out.Reset()
+	if code := runExportQueue(st, qPath, "a", false, "title", 1, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+qPath+"\n" {
+		t.Fatalf("export sort code=%d out=%q", code, out.String())
+	}
+	data, _ = os.ReadFile(qPath)
+	if strings.Count(string(data), "#EXTINF") != 1 || !strings.Contains(string(data), "Alpha") {
+		t.Fatalf("q sorted m3u=%q", string(data))
 	}
 }

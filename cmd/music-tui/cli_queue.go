@@ -642,7 +642,7 @@ func runShuffleQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // skipping IDs already queued.  front=false appends to the tail; front=true
 // inserts the fresh IDs (in playlist order) at the head of the queue.  It
 // prints "Queued N tracks from <name>".
-func runQueueFromPlaylist(st *store.Store, name string, front bool, dryRun bool, stdout, stderr io.Writer) int {
+func runQueueFromPlaylist(st *store.Store, name string, front bool, query string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -652,6 +652,7 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, dryRun bool,
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	tracks = filterTracksByQuery(tracks, query)
 	if !front {
 		ids := make([]string, len(tracks))
 		for i := range tracks {
@@ -725,13 +726,13 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, dryRun bool,
 
 // runExportQueue writes the persisted play queue as an extended M3U file in
 // queue order (missing tracks skipped) and prints a one-line summary.
-func runExportQueue(st *store.Store, path string, absolute bool, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runExportQueue(st *store.Store, path, query string, absolute bool, sortBy string, limit int, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
 		return 1
 	}
-	entries := queueListEntries(ids, byID, "", sortBy)
+	entries := queueListEntries(ids, byID, query, sortBy)
 	queue := make([]library.Track, 0, len(entries))
 	for i := range entries {
 		if entries[i].present {

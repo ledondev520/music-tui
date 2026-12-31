@@ -216,7 +216,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportQueue != "" {
-		code := runExportQueue(st, cli.exportQueue, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runExportQueue(st, cli.exportQueue, cli.exportQuery, cli.absoluteExport, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -426,12 +426,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.queuePlaylist != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.dryRun, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queuePlaylistNext != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, cli.dryRun, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

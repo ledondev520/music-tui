@@ -168,7 +168,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runSearchExport(st, "t:alpha", p, abs, "", 0, o, e)
 		}},
 		{"queue", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runExportQueue(st, p, abs, "", 0, o, e)
+			return runExportQueue(st, p, "", abs, "", 0, o, e)
 		}},
 		{"history", func(p string, abs bool, o, e *bytes.Buffer) int {
 			return runHistory(st, p, "", 0, abs, o, e)
