@@ -111,8 +111,8 @@ func TestRunDryRunExtendedPreviewsDoNotWrite(t *testing.T) {
 	run("dedupe", func() int { return runDedupePlaylist(st, "Dup", true, &out, &errOut) }, "Would deduplicate Dup: remove 1 tracks\n")
 	run("dedupe-all", func() int { return runDedupeAllPlaylists(st, true, &out, &errOut) },
 		"Would deduplicate Road: remove 0 tracks\nWould deduplicate Dup: remove 1 tracks\nWould deduplicate 2 playlists: remove 1 tracks\n")
-	run("queue-playlist", func() int { return runQueueFromPlaylist(st, "Road", false, "", true, &out, &errOut) }, "Would queue 1 tracks from Road\n")
-	run("queue-playlist-next", func() int { return runQueueFromPlaylist(st, "Road", true, "", true, &out, &errOut) }, "Would queue 1 tracks from Road\n")
+	run("queue-playlist", func() int { return runQueueFromPlaylist(st, "Road", false, "", "", 0, true, &out, &errOut) }, "Would queue 1 tracks from Road\n")
+	run("queue-playlist-next", func() int { return runQueueFromPlaylist(st, "Road", true, "", "", 0, true, &out, &errOut) }, "Would queue 1 tracks from Road\n")
 	run("queue-move", func() int { return runQueueMove(st, "/m/a.mp3", 1, true, &out, &errOut) }, "Would move Alpha to position 2\n")
 	run("queue-reverse", func() int { return runQueueReverse(st, true, &out, &errOut) }, "Would reverse 2 queued tracks\n")
 	run("sort-queue", func() int { return runSortQueue(st, "title", true, &out, &errOut) }, "Would sort 2 queued tracks\n")

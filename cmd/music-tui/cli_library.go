@@ -208,9 +208,9 @@ func runSearchTracks(st *store.Store, query string, queue, dryRun bool, sortBy s
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
+	sortTracksByField(matched, sortBy)
+	matched = applyLimit(matched, limit)
 	if !queue {
-		sortTracksByField(matched, sortBy)
-		matched = applyLimit(matched, limit)
 		for i := range matched {
 			tr := &matched[i]
 			artist := ""

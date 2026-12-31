@@ -642,7 +642,7 @@ func runShuffleQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // skipping IDs already queued.  front=false appends to the tail; front=true
 // inserts the fresh IDs (in playlist order) at the head of the queue.  It
 // prints "Queued N tracks from <name>".
-func runQueueFromPlaylist(st *store.Store, name string, front bool, query string, dryRun bool, stdout, stderr io.Writer) int {
+func runQueueFromPlaylist(st *store.Store, name string, front bool, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -653,6 +653,8 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, query string
 		return 1
 	}
 	tracks = filterTracksByQuery(tracks, query)
+	sortTracksByField(tracks, sortBy)
+	tracks = applyLimit(tracks, limit)
 	if !front {
 		ids := make([]string, len(tracks))
 		for i := range tracks {

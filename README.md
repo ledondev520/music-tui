@@ -562,7 +562,7 @@ pkill xbindkeys; xbindkeys
 | `--sync [目录]` | 增量扫描并同步曲库，打印新增 / 更新 / 删除数量 |
 | `--sync-json [目录]` | 同上，输出 `{added, updated, deleted, error}` JSON |
 | `--search <查询>` / `--search-json <查询>` | 按与 TUI 相同的搜索语义匹配曲库，打印 `艺术家<TAB>标题<TAB>路径` 与 `Matched N tracks` / JSON 数组；配合 `--export-out` 导出 M3U；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断 |
-| `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks`；支持 `--dry-run` |
+| `--search-queue <查询>` | 把匹配曲目追加到持久化队列（跳过已排队 ID），打印 `Queued N tracks`；支持 `--dry-run`；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断后再入队 |
 | `--search-json <查询>` | 同上查询，输出 JSON 数组（含 `album` 字段） |
 | `--track-info <路径>` | 打印单曲完整元数据（标签、格式、时长、大小、音频属性、统计、时间戳） |
 | `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
@@ -601,7 +601,7 @@ pkill xbindkeys; xbindkeys
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断每个歌单） |
 | `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
-| `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
+| `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--query` 模式可用 `--sort-by <字段>` 排序、`--limit <N>` 截断，`--track` 模式不受影响；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |
 
 **播放队列 / Play queue**
@@ -620,8 +620,8 @@ pkill xbindkeys; xbindkeys
 | `--queue-reverse` | 反转队列顺序（支持 `--dry-run`） |
 | `--shuffle-queue` | 随机重排持久化队列（含缺失条目，Fisher-Yates；支持 `--dry-run`） |
 | `--dedupe-queue` | 移除持久化队列中的重复条目（保留首次出现顺序，含悬空 ID；支持 `--dry-run`） |
-| `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目（支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目） |
-| `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放；支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目） |
+| `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目（支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断） |
+| `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放；支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置（支持 `--dry-run`） |
 | `--clear-queue` | 清空持久化队列 |
 

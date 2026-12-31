@@ -712,7 +712,7 @@ func countM3ULibraryTracks(st *store.Store, paths []string) (int, error) {
 // against the library first (any unknown path aborts without creating the
 // playlist) and the matching tracks are appended in parameter order, each
 // track at most once; the summary then reports the track count.
-func runCreatePlaylist(st *store.Store, name string, paths []string, query string, dryRun bool, stdout, stderr io.Writer) int {
+func runCreatePlaylist(st *store.Store, name string, paths []string, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	if strings.EqualFold(strings.TrimSpace(name), store.FavoritesPlaylistID) {
 		_, _ = fmt.Fprintf(stderr, "music-tui: cannot create the reserved name %s\n", store.FavoritesPlaylistID)
 		return 1
@@ -723,6 +723,10 @@ func runCreatePlaylist(st *store.Store, name string, paths []string, query strin
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 			return 1
+		}
+		if len(paths) == 0 {
+			sortTracksByField(matched, sortBy)
+			matched = applyLimit(matched, limit)
 		}
 		ids = make([]string, len(matched))
 		for i := range matched {

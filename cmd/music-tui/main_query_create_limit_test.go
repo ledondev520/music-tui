@@ -44,7 +44,7 @@ func TestParseArgsCreatePlaylistQuery(t *testing.T) {
 func TestRunCreatePlaylistQuery(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runCreatePlaylist(st, "Road", nil, "t:alp", false, &out, &errOut); code != 0 || out.String() != "Created playlist Road (2) (1 tracks)\n" {
+	if code := runCreatePlaylist(st, "Road", nil, "t:alp", "", 0, false, &out, &errOut); code != 0 || out.String() != "Created playlist Road (2) (1 tracks)\n" {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	pls, err := st.GetPlaylists()
@@ -69,7 +69,7 @@ func TestRunCreatePlaylistQuery(t *testing.T) {
 	}
 	// Duplicate name gets a numeric suffix; dry-run does not write anything.
 	out.Reset()
-	if code := runCreatePlaylist(st, "Road", nil, "s:X", true, &out, &errOut); code != 0 || out.String() != "Would create playlist Road (3) (1 tracks)\n" {
+	if code := runCreatePlaylist(st, "Road", nil, "s:X", "", 0, true, &out, &errOut); code != 0 || out.String() != "Would create playlist Road (3) (1 tracks)\n" {
 		t.Fatalf("dry-run code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	pls2, _ := st.GetPlaylists()
@@ -78,12 +78,12 @@ func TestRunCreatePlaylistQuery(t *testing.T) {
 	}
 	// No match creates an empty playlist.
 	out.Reset()
-	if code := runCreatePlaylist(st, "Empty", nil, "zzz", false, &out, &errOut); code != 0 || out.String() != "Created playlist Empty (0 tracks)\n" {
+	if code := runCreatePlaylist(st, "Empty", nil, "zzz", "", 0, false, &out, &errOut); code != 0 || out.String() != "Created playlist Empty (0 tracks)\n" {
 		t.Fatalf("empty code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	// Reserved name rejected.
 	out.Reset()
-	if code := runCreatePlaylist(st, "favorites", nil, "t:alp", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runCreatePlaylist(st, "favorites", nil, "t:alp", "", 0, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("reserved code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
@@ -107,8 +107,17 @@ func TestParseArgsListLimit(t *testing.T) {
 			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
 		}
 	}
-	rejected := [][]string{
+	accepted2 := [][]string{
 		{"--search-queue", "x", "--limit", "2"},
+	}
+	for _, args := range accepted2 {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.historyLimit != 2 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	rejected := [][]string{
+		{"--search-queue", "x", "--limit", "0"},
 		{"--export-playlist", "Road", "--limit", "2", "--stats"},
 		{"--list-tracks", "--limit", "0"},
 		{"--search", "x", "--limit", "-3"},
@@ -222,7 +231,7 @@ func TestParseArgsSortReadLists(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"--search", "x", "--sort-by", "nope"},
-		{"--search-queue", "x", "--sort-by", "title"},
+		{"--search-queue", "x", "--sort-by", "nope"},
 		{"--playlist-tracks", "Road", "--sort-by", "nope"},
 		{"--export-queue", "/tmp/q.m3u", "--sort-by", "title", "--stats"},
 	} {
@@ -613,7 +622,7 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Dry-run append: s:X matches only Alpha (a). Queue is empty.
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", false, "s:X", true, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", false, "s:X", "", 0, true, &out, &errOut); code != 0 || out.String() != "Would queue 1 tracks from Road\n" {
 		t.Fatalf("dry-run code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
@@ -622,7 +631,7 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	}
 	// Real append: only Alpha queued.
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", false, "s:X", false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", false, "s:X", "", 0, false, &out, &errOut); code != 0 || out.String() != "Queued 1 tracks from Road\n" {
 		t.Fatalf("append code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)
@@ -631,7 +640,7 @@ func TestRunQueuePlaylistAndExportQueueQuery(t *testing.T) {
 	}
 	// Next: inserts the remaining fresh tracks at the front; Alpha already queued is skipped.
 	out.Reset()
-	if code := runQueueFromPlaylist(st, "Road", true, "", false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
+	if code := runQueueFromPlaylist(st, "Road", true, "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Queued 2 tracks from Road\n" {
 		t.Fatalf("next code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	raw, _ = st.GetSetting(store.KeyQueueIDs)

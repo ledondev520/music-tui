@@ -131,7 +131,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.searchQueue != "" {
-		code := runSearchTracks(st, cli.searchQueue, true, cli.dryRun, "", 0, os.Stdout, os.Stderr)
+		code := runSearchTracks(st, cli.searchQueue, true, cli.dryRun, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -396,7 +396,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.createPlaylist != "" {
-		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
+		code := runCreatePlaylist(st, cli.createPlaylist, cli.playlistTrackPaths, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -431,12 +431,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.queuePlaylist != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.queuePlaylistNext != "" {
-		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, cli.exportQuery, cli.dryRun, os.Stdout, os.Stderr)
+		code := runQueueFromPlaylist(st, cli.queuePlaylistNext, true, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
