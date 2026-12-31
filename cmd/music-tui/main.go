@@ -151,12 +151,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listTracks {
-		code := runListTracks(st, cli.exportOut, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.sortBy, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listTracksJSON {
-		code := runListTracksJSON(st, os.Stdout, os.Stderr)
+		code := runListTracksJSON(st, cli.sortBy, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

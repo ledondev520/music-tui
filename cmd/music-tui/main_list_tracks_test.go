@@ -48,7 +48,7 @@ func TestParseArgsListTracks(t *testing.T) {
 func TestRunListTracks(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runListTracks(st, "", false, &out, &errOut); code != 0 {
+	if code := runListTracks(st, "", false, "", &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "Comp Artist\tGamma\t/m/c.mp3\nX\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\n3 tracks\n"
@@ -59,7 +59,7 @@ func TestRunListTracks(t *testing.T) {
 	dir := t.TempDir()
 	m3u := dir + "/all.m3u"
 	out.Reset()
-	if code := runListTracks(st, m3u, true, &out, &errOut); code != 0 {
+	if code := runListTracks(st, m3u, true, "", &out, &errOut); code != 0 {
 		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 3 tracks to "+m3u+"\n" {
@@ -77,7 +77,7 @@ func TestRunListTracks(t *testing.T) {
 func TestRunListTracksJSON(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runListTracksJSON(st, &out, &errOut); code != 0 {
+	if code := runListTracksJSON(st, "", &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	var got []playlistTrackJSON
@@ -94,10 +94,78 @@ func TestRunListTracksJSON(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = empty.Close() })
 	out.Reset()
-	if code := runListTracksJSON(empty, &out, &errOut); code != 0 {
+	if code := runListTracksJSON(empty, "", &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d", code)
 	}
 	if strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json = %q", out.String())
+	}
+}
+
+func TestListTracksSortBy(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Default library order: Comp Artist/Gamma, X/Alpha, Y/Beta.
+	// Title sort: Alpha(a), Beta(b), Gamma(c).
+	if code := runListTracks(st, "", false, "title", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	want := "X\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\nComp Artist\tGamma\t/m/c.mp3\n3 tracks\n"
+	if out.String() != want {
+		t.Fatalf("title-sorted stdout = %q, want %q", out.String(), want)
+	}
+	// JSON sorted by title.
+	out.Reset()
+	if code := runListTracksJSON(st, "title", &out, &errOut); code != 0 {
+		t.Fatalf("json code = %d stderr=%q", code, errOut.String())
+	}
+	var got []playlistTrackJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].ID != "a" || got[1].ID != "b" || got[2].ID != "c" {
+		t.Fatalf("sorted json = %+v", got)
+	}
+	// M3U export sorted by title.
+	m3u := filepath.Join(t.TempDir(), "sorted.m3u")
+	out.Reset()
+	if code := runListTracks(st, m3u, false, "title", &out, &errOut); code != 0 {
+		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
+	}
+	data, err := os.ReadFile(m3u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ia := strings.Index(string(data), "/m/a.mp3")
+	ib := strings.Index(string(data), "/m/b.mp3")
+	ic := strings.Index(string(data), "/m/c.mp3")
+	if ia < 0 || ib < 0 || ic < 0 || ia >= ib || ib >= ic {
+		t.Fatalf("m3u order wrong: %q", string(data))
+	}
+}
+
+func TestParseArgsListTracksSortBy(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--list-tracks", "--sort-by", "title"},
+		{"--list-tracks-json", "--sort-by", "artist_album"},
+		{"--list-tracks", "--sort-by", "title", "--export-out", "/tmp/x.m3u"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.sortBy == "" {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--list-tracks", "--sort-by", "nope"},
+		{"--list-tracks-json", "--sort-by", "genre"},
+		{"--sort-by", "title", "--stats"},
+		{"--sort-by", "title"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
 	}
 }
