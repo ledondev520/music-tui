@@ -3129,3 +3129,78 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		}
 	}
 }
+
+func TestParseArgsShufflePlaylist(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--shuffle-playlist", "Road"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || cli.shufflePlaylist != "Road" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--shuffle-playlist") {
+		t.Fatalf("help missing --shuffle-playlist: %q", out.String())
+	}
+	for _, args := range [][]string{
+		{"--shuffle-playlist", ""},
+		{"--shuffle-playlist", "Road", "--list-playlists"},
+		{"--shuffle-playlist", "Road", "--sort-playlist", "Road", "--sort-by", "title"},
+		{"--shuffle-playlist", "Road", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunShufflePlaylist(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Empty playlist is a no-op summary.
+	if code := runShufflePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Shuffled 0 tracks in Road\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	for i, id := range []string{"a", "b", "c"} {
+		if err := st.AddTrackToPlaylist(pl.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runShufflePlaylist(st, "Road", &out, &errOut); code != 0 || out.String() != "Shuffled 3 tracks in Road\n" {
+		t.Fatalf("code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	got, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("tracks = %v", got)
+	}
+	seen := map[string]bool{}
+	for _, tr := range got {
+		seen[tr.ID] = true
+	}
+	for _, id := range []string{"a", "b", "c"} {
+		if !seen[id] {
+			t.Fatalf("missing track %s in %v", id, got)
+		}
+	}
+	// Favorites is matched case-insensitively and reported as Favorites.
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runShufflePlaylist(st, "FAVORITES", &out, &errOut); code != 0 || out.String() != "Shuffled 1 tracks in Favorites\n" {
+		t.Fatalf("favorites code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	// Missing playlist exits 1 with a readable error.
+	out.Reset()
+	if code := runShufflePlaylist(st, "Missing", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
+	}
+}
