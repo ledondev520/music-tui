@@ -3316,7 +3316,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4053,6 +4053,107 @@ func TestRunDryRunPlaylistAndQueue(t *testing.T) {
 	out.Reset()
 	if code := runDeletePlaylist(st, "Road", false, &out, &errOut); code != 0 || out.String() != "Deleted playlist Road\n" {
 		t.Fatalf("delete real code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestParseArgsSortQueue(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--sort-queue", "--sort-by", "title"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.sortQueue || cli.sortBy != "title" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--sort-queue", "--sort-by", "artist_album"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.sortQueue || cli.sortBy != "artist_album" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	help := out.String()
+	if !strings.Contains(help, "--sort-queue") || !strings.Contains(help, "sort field for --sort-playlist / --sort-queue") {
+		t.Fatalf("help missing sort-queue: %q", help)
+	}
+	for _, args := range [][]string{
+		{"--sort-queue"},
+		{"--sort-queue", "--sort-by", "genre"},
+		{"--sort-queue", "--sort-by", ""},
+		{"--sort-queue", "--sort-by", "title", "--sort-playlist", "Road"},
+		{"--sort-playlist", "Road", "--sort-by", "title", "--sort-queue"},
+		{"--sort-queue", "--sort-by", "title", "--stats"},
+		{"--sort-queue", "--sort-by", "title", "--queue-reverse"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunSortQueue(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Empty queue: no change, prints 0.
+	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 0 queued tracks\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "" {
+		t.Fatalf("empty queue setting changed: %q", raw)
+	}
+	// Single entry: prints 1 and leaves queue alone.
+	if err := saveQueueIDs(st, []string{"b"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 1 queued tracks\n" {
+		t.Fatalf("single code=%d out=%q", code, out.String())
+	}
+	// [b, ghost, a] by title -> [a, ghost, b]; titles Alpha(a) < Beta(b) < Gamma(c).
+	if err := saveQueueIDs(st, []string{"b", "ghost", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 2 queued tracks\n" {
+		t.Fatalf("sort code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a","ghost","b"]` {
+		t.Fatalf("queue = %q, want [a, ghost, b]", raw)
+	}
+	// Missing entry keeps slot even when multiple are missing: [b, ghost1, c, ghost2, a] by title -> [a, ghost1, b, ghost2, c].
+	if err := saveQueueIDs(st, []string{"b", "ghost1", "c", "ghost2", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+		t.Fatalf("multi code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a","ghost1","b","ghost2","c"]` {
+		t.Fatalf("queue = %q", raw)
+	}
+	// Already sorted stays the same.
+	if err := saveQueueIDs(st, []string{"a", "b", "c"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortQueue(st, "title", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+		t.Fatalf("idempotent code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["a","b","c"]` {
+		t.Fatalf("sorted queue = %q", raw)
+	}
+	// artist_album: a (X) vs b (Y) vs c (Comp Artist) -> c, a, b.
+	if err := saveQueueIDs(st, []string{"b", "a", "c"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runSortQueue(st, "artist_album", &out, &errOut); code != 0 || out.String() != "Sorted 3 queued tracks\n" {
+		t.Fatalf("artist_album code=%d out=%q", code, out.String())
+	}
+	raw, _ = st.GetSetting(store.KeyQueueIDs)
+	if raw != `["c","a","b"]` {
+		t.Fatalf("artist_album queue = %q", raw)
 	}
 }
 
