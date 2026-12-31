@@ -2005,3 +2005,103 @@ func TestRunImportAllPlaylists(t *testing.T) {
 		t.Fatalf("bad m3u code=%d stderr=%q", code, errOut.String())
 	}
 }
+
+func TestParseArgsClearStateCommands(t *testing.T) {
+	for name, check := range map[string]func(cliArgs) bool{
+		"clear-queue":   func(c cliArgs) bool { return c.clearQueue && !c.clearHistory && !c.clearStats },
+		"clear-history": func(c cliArgs) bool { return c.clearHistory && !c.clearQueue && !c.clearStats },
+		"clear-stats":   func(c cliArgs) bool { return c.clearStats && !c.clearQueue && !c.clearHistory },
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{"--" + name}, &out, &errOut)
+		if !cli.run || cli.code != 0 || !check(cli) {
+			t.Fatalf("%s: cli = %+v", name, cli)
+		}
+	}
+	var out, errOut bytes.Buffer
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--clear-queue", "--clear-history", "--clear-stats"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--clear-queue", "--clear-history"},
+		{"--clear-queue", "--clear-stats"},
+		{"--clear-history", "--clear-stats"},
+		{"--clear-stats", "--stats"},
+		{"--clear-queue", "--history"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunClearStateCommands(t *testing.T) {
+	st, pl := seedPlaylistCLIStore(t)
+	if err := st.AddTrackToPlaylist(pl.ID, "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","b"]`); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	// Clear queue only: history and stats stay.
+	if code := runClearQueue(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 queued tracks\n" {
+		t.Fatalf("clear queue code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "[]" {
+		t.Fatalf("queue setting = %q, want []", raw)
+	}
+	if n, _ := st.HistoryCount(); n != 2 {
+		t.Fatalf("history count after clear queue = %d, want 2", n)
+	}
+	if top, _ := st.TopPlayedTracks(0); len(top) != 2 {
+		t.Fatalf("stats after clear queue = %d, want 2", len(top))
+	}
+	if out.Reset(); runClearQueue(st, &out, &errOut) != 0 || out.String() != "Cleared 0 queued tracks\n" {
+		t.Fatalf("second clear queue out=%q", out.String())
+	}
+
+	// Clear history: stats and playlists stay.
+	out.Reset()
+	if code := runClearHistory(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 history entries\n" {
+		t.Fatalf("clear history code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if n, _ := st.HistoryCount(); n != 0 {
+		t.Fatalf("history count after clear = %d, want 0", n)
+	}
+	if top, _ := st.TopPlayedTracks(0); len(top) != 2 {
+		t.Fatalf("stats after clear history = %d, want 2", len(top))
+	}
+
+	// Clear stats: playlists stay.
+	out.Reset()
+	if code := runClearStats(st, &out, &errOut); code != 0 || out.String() != "Cleared 2 play stats\n" {
+		t.Fatalf("clear stats code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if top, _ := st.TopPlayedTracks(0); len(top) != 0 {
+		t.Fatalf("stats after clear = %d, want 0", len(top))
+	}
+	if tracks, _ := st.GetPlaylistTracks(pl.ID); len(tracks) != 1 {
+		t.Fatalf("playlist tracks after clears = %v", tracks)
+	}
+	// Empty states print 0.
+	out.Reset()
+	if runClearHistory(st, &out, &errOut) != 0 || out.String() != "Cleared 0 history entries\n" {
+		t.Fatalf("empty clear history out=%q", out.String())
+	}
+	out.Reset()
+	if runClearStats(st, &out, &errOut) != 0 || out.String() != "Cleared 0 play stats\n" {
+		t.Fatalf("empty clear stats out=%q", out.String())
+	}
+}

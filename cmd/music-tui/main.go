@@ -179,6 +179,21 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.clearQueue {
+		code := runClearQueue(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.clearHistory {
+		code := runClearHistory(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.clearStats {
+		code := runClearStats(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.history {
 		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -359,6 +374,9 @@ type cliArgs struct {
 	exportAllPlaylists bool     // export every playlist as M3U and exit
 	exportDir          string   // output directory for --export-all-playlists
 	importAllPlaylists string   // directory of M3U files to import as playlists
+	clearQueue         bool     // clear the persisted play queue and exit
+	clearHistory       bool     // clear the recently-played history and exit
+	clearStats         bool     // clear cumulative play statistics and exit
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -404,6 +422,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportAllPlaylists := fs.Bool("export-all-playlists", false, "export every playlist to M3U files and exit")
 	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists")
 	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U file in a directory as playlists and exit")
+	clearQueue := fs.Bool("clear-queue", false, "clear the saved play queue and exit")
+	clearHistory := fs.Bool("clear-history", false, "clear the recently-played history and exit")
+	clearStats := fs.Bool("clear-stats", false, "clear cumulative play statistics and exit")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -443,7 +464,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --into-playlist <name>     destination playlist for --merge-playlist\n" +
 			"  --export-all-playlists     export every playlist to M3U files and exit\n" +
 			"  --export-dir <dir>         output directory for --export-all-playlists\n" +
-			"  --import-all-playlists <dir> import every M3U file in a directory as playlists and exit\n"
+			"  --import-all-playlists <dir> import every M3U file in a directory as playlists and exit\n" +
+			"  --clear-queue              clear the saved play queue and exit\n" +
+			"  --clear-history            clear the recently-played history and exit\n" +
+			"  --clear-stats              clear cumulative play statistics and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -531,6 +555,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-dir requires a non-empty path\n")
 		return cliArgs{code: 2}
 	}
+	clearQueueSet := flagProvided(fs, "clear-queue")
+	clearHistorySet := flagProvided(fs, "clear-history")
+	clearStatsSet := flagProvided(fs, "clear-stats")
 	importAllSet := flagProvided(fs, "import-all-playlists")
 	if importAllSet && strings.TrimSpace(*importAllPlaylists) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists requires a directory\n")
@@ -618,7 +645,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet, sortPlaylistSet, copyPlaylistSet, mergeSet, exportAllSet, importAllSet, clearQueueSet, clearHistorySet, clearStatsSet} {
 		if set {
 			modeCount++
 		}
@@ -675,6 +702,12 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --export-all-playlists cannot be combined with other modes\n")
 		case importAllSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists cannot be combined with other modes\n")
+		case clearQueueSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-queue cannot be combined with other modes\n")
+		case clearHistorySet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-history cannot be combined with other modes\n")
+		case clearStatsSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --clear-stats cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -689,7 +722,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, sortPlaylist: *sortPlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, clearHistory: *clearHistory, clearStats: *clearStats}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1202,6 +1235,55 @@ func runImportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 		tracks += count
 	}
 	_, _ = fmt.Fprintf(stdout, "Imported %d playlists (%d tracks)\n", playlists, tracks)
+	return 0
+}
+
+// runClearQueue clears the persisted play queue and prints how many entries
+// were removed.  History, stats and playlists are untouched.
+func runClearQueue(st *store.Store, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
+		return 1
+	}
+	n := len(parseQueueIDs(raw))
+	if err := st.SetSetting(store.KeyQueueIDs, "[]"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear queue: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d queued tracks\n", n)
+	return 0
+}
+
+// runClearHistory removes every play-history row and prints how many entries
+// were removed.  Cumulative play statistics are untouched.
+func runClearHistory(st *store.Store, stdout, stderr io.Writer) int {
+	n, err := st.HistoryCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
+		return 1
+	}
+	if err := st.ClearHistory(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear history: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d history entries\n", n)
+	return 0
+}
+
+// runClearStats removes cumulative play statistics and prints how many
+// tracks had recorded plays.  Play history is untouched.
+func runClearStats(st *store.Store, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
+		return 1
+	}
+	if err := st.ClearPlayStats(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear stats: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d play stats\n", len(entries))
 	return 0
 }
 
