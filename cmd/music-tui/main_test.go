@@ -3861,3 +3861,122 @@ func writeCLITestWAV(t *testing.T, path string) {
 		t.Fatalf("write wav: %v", err)
 	}
 }
+
+func TestParseArgsTrackInfo(t *testing.T) {
+	for _, tc := range []struct {
+		flag string
+		get  func(cliArgs) string
+	}{
+		{"--track-info", func(c cliArgs) string { return c.trackInfo }},
+		{"--track-info-json", func(c cliArgs) string { return c.trackInfoJSON }},
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{tc.flag, "/m/a.mp3"}, &out, &errOut)
+		if !cli.run || cli.code != 0 || tc.get(cli) != "/m/a.mp3" {
+			t.Fatalf("%s: cli = %+v", tc.flag, cli)
+		}
+		out.Reset()
+		_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+		if !strings.Contains(out.String(), tc.flag) {
+			t.Fatalf("help missing %s", tc.flag)
+		}
+	}
+	for _, args := range [][]string{
+		{"--track-info", ""},
+		{"--track-info-json", "  "},
+		{"--track-info", "/m/a.mp3", "--stats"},
+		{"--track-info-json", "/m/a.mp3", "--list-playlists"},
+		{"--track-info", "/m/a.mp3", "--track-info-json", "/m/a.mp3"},
+		{"--track-info-json", "/m/a.mp3", "--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunTrackInfo(t *testing.T) {
+	st := openTestStore(t)
+	added := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := st.UpsertTrack(library.Track{
+		ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", AlbumArtist: "AA",
+		Album: "Kind of Blue", Year: "1959", TrackNumber: "3", Genre: "Jazz",
+		FileFormat: "MP3", Duration: 125 * time.Second, Size: 1024 * 1024,
+		SampleRate: 44100, Channels: 2, BitsPerSample: 16, AddedAt: added,
+	}, 1); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.AllTracks()
+	if err != nil || len(all) != 1 {
+		t.Fatalf("AllTracks = %v, %v", all, err)
+	}
+	added = all[0].AddedAt.UTC()
+	if added.IsZero() {
+		t.Fatal("expected AddedAt to be recorded")
+	}
+	var out, errOut bytes.Buffer
+	if code := runTrackInfo(st, "/m/a.mp3", &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	want := "Title: Alpha\n" +
+		"Artist: X\n" +
+		"Album artist: AA\n" +
+		"Album: Kind of Blue\n" +
+		"Year: 1959\n" +
+		"Track: 3\n" +
+		"Genre: Jazz\n" +
+		"Format: MP3\n" +
+		"Duration: 0:02:05\n" +
+		"Size: 1 MB\n" +
+		"Audio: 44.1 kHz · Stereo · 16-bit\n" +
+		"ID: a\n" +
+		"Path: /m/a.mp3\n" +
+		"Added: " + added.Format(time.RFC3339) + "\n" +
+		"Play count: 0\n" +
+		"Last played: \n"
+	if out.String() != want {
+		t.Fatalf("text = %q, want %q", out.String(), want)
+	}
+	out.Reset()
+	if code := runTrackInfoJSON(st, "/m/a.mp3", &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got trackInfoJSON
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if got.ID != "a" || got.Artist != "X" || got.AlbumArtist != "AA" || got.Title != "Alpha" ||
+		got.Album != "Kind of Blue" || got.Year != "1959" || got.TrackNumber != "3" || got.Genre != "Jazz" ||
+		got.Path != "/m/a.mp3" || got.Format != "MP3" || got.DurationMs != 125000 || got.SizeBytes != 1048576 ||
+		got.SampleRate != 44100 || got.Channels != 2 || got.BitsPerSample != 16 || got.PlayCount != 0 ||
+		got.LastPlayedAt != nil || got.AddedAt == nil || *got.AddedAt != added.Format(time.RFC3339) {
+		t.Fatalf("json = %+v", got)
+	}
+	// Played track: stats and last-played show up.
+	playedAt := time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)
+	if err := st.RecordPlayAt("a", playedAt); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runTrackInfoJSON(st, "/m/a.mp3", &out, &errOut); code != 0 {
+		t.Fatalf("json played code=%d", code)
+	}
+	got = trackInfoJSON{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.PlayCount != 1 || got.LastPlayedAt == nil || *got.LastPlayedAt != playedAt.Format(time.RFC3339) {
+		t.Fatalf("json played = %+v", got)
+	}
+	// Missing path exits 1 in both modes.
+	out.Reset()
+	if code := runTrackInfo(st, "/m/missing.mp3", &out, &errOut); code != 1 || errOut.Len() == 0 {
+		t.Fatalf("missing text code=%d stderr=%q", code, errOut.String())
+	}
+	out.Reset()
+	if code := runTrackInfoJSON(st, "/m/missing.mp3", &out, &errOut); code != 1 || out.Len() != 0 {
+		t.Fatalf("missing json code=%d out=%q", code, out.String())
+	}
+}
