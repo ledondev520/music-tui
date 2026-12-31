@@ -2976,3 +2976,86 @@ func TestRunPlaylistTracksJSON(t *testing.T) {
 		t.Fatalf("missing code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }
+
+func TestParseArgsQueueListing(t *testing.T) {
+	for _, tc := range []struct {
+		flag string
+		get  func(cliArgs) bool
+	}{
+		{"--queue-tracks", func(c cliArgs) bool { return c.queueTracks }},
+		{"--queue-json", func(c cliArgs) bool { return c.queueJSON }},
+	} {
+		var out, errOut bytes.Buffer
+		cli := parseArgsFull([]string{tc.flag}, &out, &errOut)
+		if !cli.run || cli.code != 0 || !tc.get(cli) {
+			t.Fatalf("%s: cli = %+v", tc.flag, cli)
+		}
+		out.Reset()
+		_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+		if !strings.Contains(out.String(), tc.flag) {
+			t.Fatalf("help missing %s: %q", tc.flag, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--queue-tracks", "--export-queue", "/tmp/q.m3u"},
+		{"--queue-tracks", "--queue", "/m/a.mp3"},
+		{"--queue-tracks", "--queue-json"},
+		{"--queue-json", "--stats"},
+		{"--queue-json", "--export-out", "/tmp/x.m3u"},
+		{"--queue-json", "--list-playlists"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunQueueListing(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runQueueTracksList(st, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+		t.Fatalf("empty list code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runQueueJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	if err := st.UpsertTrack(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "X", Duration: 90 * time.Second, FileFormat: "MP3"}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(store.KeyQueueIDs, `["a","ghost","b"]`); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runQueueTracksList(st, &out, &errOut); code != 0 {
+		t.Fatalf("list code=%d stderr=%q", code, errOut.String())
+	}
+	want := "X\tAlpha\t/m/a.mp3\nY\tBeta\t/m/b.mp3\n2 tracks\n"
+	if out.String() != want {
+		t.Fatalf("list stdout = %q, want %q", out.String(), want)
+	}
+	out.Reset()
+	if code := runQueueJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var raw []map[string]any
+	if err := json.Unmarshal(out.Bytes(), &raw); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(raw) != 3 {
+		t.Fatalf("entries = %+v", raw)
+	}
+	if raw[0]["id"] != "a" || raw[0]["artist"] != "X" || raw[0]["title"] != "Alpha" ||
+		raw[0]["path"] != "/m/a.mp3" || raw[0]["duration_ms"] != float64(90000) ||
+		raw[0]["format"] != "MP3" || raw[0]["missing"] != false {
+		t.Fatalf("first = %+v", raw[0])
+	}
+	if len(raw[1]) != 2 || raw[1]["id"] != "ghost" || raw[1]["missing"] != true {
+		t.Fatalf("ghost = %+v", raw[1])
+	}
+	if raw[2]["id"] != "b" || raw[2]["artist"] != "Y" || raw[2]["missing"] != false {
+		t.Fatalf("last = %+v", raw[2])
+	}
+}
