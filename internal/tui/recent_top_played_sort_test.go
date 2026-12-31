@@ -369,3 +369,19 @@ func TestOverlaySortKeymapAndReadme(t *testing.T) {
 		t.Fatal("README key tables missing overlay sort entries")
 	}
 }
+
+func TestRecentSortDefaultPutsUnknownTimesLast(t *testing.T) {
+	a := recentSortAllFieldsApp()
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	a.recentTracks = []library.Track{
+		{ID: "old", Title: "Old"},
+		{ID: "zero", Title: "Zero"},
+		{ID: "new", Title: "New"},
+	}
+	a.recentTimes = []time.Time{base, time.Time{}, base.Add(time.Hour)}
+	a.recentSort = recentSortTitle
+	a.applyRecentSort(recentSortRecent)
+	if got := recentSortIDs(a); got != "new,old,zero" {
+		t.Fatalf("default order = %s, want new,old,zero", got)
+	}
+}

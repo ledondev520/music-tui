@@ -64,6 +64,42 @@ func sortDurationCmp(a, b library.Track) int {
 	return 0
 }
 
+// compareRecentPlayedAt compares two play timestamps for the default
+// newest-first recent order: newer first, zero times last, equal returns 0.
+func compareRecentPlayedAt(tx, ty time.Time) int {
+	switch {
+	case tx.IsZero() && ty.IsZero():
+		return 0
+	case tx.IsZero():
+		return 1
+	case ty.IsZero():
+		return -1
+	case tx.After(ty):
+		return -1
+	case ty.After(tx):
+		return 1
+	}
+	return 0
+}
+
+// compareTopPlayedDefault compares two top-played entries for the default
+// order: play count descending, then last played descending, equal returns 0.
+func compareTopPlayedDefault(ex, ey store.PlayStatEntry) int {
+	if ex.PlayCount != ey.PlayCount {
+		if ex.PlayCount > ey.PlayCount {
+			return -1
+		}
+		return 1
+	}
+	switch {
+	case ex.LastPlayedAt.After(ey.LastPlayedAt):
+		return -1
+	case ey.LastPlayedAt.After(ex.LastPlayedAt):
+		return 1
+	}
+	return 0
+}
+
 // recentSortLabel returns the localized label for a recent sort order.
 func recentSortLabel(o recentSortOrder) string {
 	switch o {
@@ -183,15 +219,9 @@ func (a *App) restoreRecentDefaultOrder() {
 		idx[i] = i
 	}
 	slices.SortStableFunc(idx, func(x, y int) int {
-		// Newer first; Do not assume times are monotonic (e.g. a sorted view
-		// followed by another sort) so compare timestamps directly.
-		if a.recentTimes[x].Equal(a.recentTimes[y]) {
-			return 0
-		}
-		if a.recentTimes[x].After(a.recentTimes[y]) {
-			return -1
-		}
-		return 1
+		// Compare timestamps directly: the slices may already be in another
+		// field's order after cycling through the sort steps.
+		return compareRecentPlayedAt(a.recentTimes[x], a.recentTimes[y])
 	})
 	selectedID := ""
 	if cur, ok := a.recentTrackAtCursor(); ok {
@@ -295,23 +325,8 @@ func (a *App) applyTopPlayedSort(order topPlayedSortOrder) {
 		idx[i] = i
 	}
 	if order == topPlayedSortCount {
-		// Default order: play count descending, ties by last played
-		// descending, matching Store.TopPlayedTracks.
 		slices.SortStableFunc(idx, func(x, y int) int {
-			ex, ey := &a.tpEntries[x], &a.tpEntries[y]
-			if ex.PlayCount != ey.PlayCount {
-				if ex.PlayCount > ey.PlayCount {
-					return -1
-				}
-				return 1
-			}
-			if ex.LastPlayedAt.After(ey.LastPlayedAt) {
-				return -1
-			}
-			if ex.LastPlayedAt.Before(ey.LastPlayedAt) {
-				return 1
-			}
-			return 0
+			return compareTopPlayedDefault(a.tpEntries[x], a.tpEntries[y])
 		})
 	} else {
 		slices.SortStableFunc(idx, func(x, y int) int {
@@ -566,20 +581,7 @@ func (a *App) applyRecentSortDefault() {
 	}
 	if len(a.recentTimes) == n {
 		slices.SortStableFunc(idx, func(x, y int) int {
-			tx, ty := a.recentTimes[x], a.recentTimes[y]
-			switch {
-			case tx.IsZero() && ty.IsZero():
-				return 0
-			case tx.IsZero():
-				return 1
-			case ty.IsZero():
-				return -1
-			case tx.After(ty):
-				return -1
-			case ty.After(tx):
-				return 1
-			}
-			return 0
+			return compareRecentPlayedAt(a.recentTimes[x], a.recentTimes[y])
 		})
 		tracks := make([]library.Track, n)
 		times := make([]time.Time, n)
@@ -605,20 +607,7 @@ func (a *App) applyTopPlayedSortDefault() {
 		idx[i] = i
 	}
 	slices.SortStableFunc(idx, func(x, y int) int {
-		ex, ey := a.tpEntries[x], a.tpEntries[y]
-		if ex.PlayCount != ey.PlayCount {
-			if ex.PlayCount > ey.PlayCount {
-				return -1
-			}
-			return 1
-		}
-		switch {
-		case ex.LastPlayedAt.After(ey.LastPlayedAt):
-			return -1
-		case ey.LastPlayedAt.After(ex.LastPlayedAt):
-			return 1
-		}
-		return 0
+		return compareTopPlayedDefault(a.tpEntries[x], a.tpEntries[y])
 	})
 	sorted := make([]store.PlayStatEntry, n)
 	for i, src := range idx {
