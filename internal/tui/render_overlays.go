@@ -975,15 +975,35 @@ func (a *App) renderQueueOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
+	// Resolve every queued ID to its library track once per frame: the total
+	// duration, the aligned duration column and the visible rows all read the
+	// same result instead of repeating N map lookups per pass.
+	type queuedTrack struct {
+		track *library.Track
+		num   int
+	}
+	var qtBuf [64]queuedTrack
+	var queued []queuedTrack
+	if len(a.ids) <= len(qtBuf) {
+		queued = qtBuf[:len(a.ids)]
+	} else {
+		queued = make([]queuedTrack, len(a.ids))
+	}
+	for i, id := range a.ids {
+		q := queuedTrack{num: i + 1}
+		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
+			q.track = &a.tracks[pos]
+		}
+		queued[i] = q
+	}
+
 	// Total queue duration counts only tracks still present in the library.
 	var totalDur time.Duration
 	anyDur := false
-	for _, id := range a.ids {
-		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
-			if d := a.tracks[pos].Duration; d > 0 {
-				totalDur += d
-				anyDur = true
-			}
+	for i := range queued {
+		if tr := queued[i].track; tr != nil && tr.Duration > 0 {
+			totalDur += tr.Duration
+			anyDur = true
 		}
 	}
 
@@ -1057,11 +1077,14 @@ func (a *App) renderQueueOverlay() string {
 	if len(a.ids) > 0 && viewLen > 0 {
 		for i := 0; i < viewLen; i++ {
 			realIdx := a.queueIndexOf(i)
-			pos := a.trackPos(a.ids[realIdx])
-			if pos < 0 || pos >= len(a.tracks) || a.tracks[pos].Duration <= 0 {
+			if realIdx < 0 || realIdx >= len(queued) {
 				continue
 			}
-			if w := durationTextWidth(a.tracks[pos].Duration); w > timeColW {
+			tr := queued[realIdx].track
+			if tr == nil || tr.Duration <= 0 {
+				continue
+			}
+			if w := durationTextWidth(tr.Duration); w > timeColW {
 				timeColW = w
 			}
 		}
@@ -1076,16 +1099,19 @@ func (a *App) renderQueueOverlay() string {
 			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
 		}
 		realIdx := a.queueIndexOf(i)
+		if realIdx < 0 || realIdx >= len(queued) {
+			return ""
+		}
 		id := a.ids[realIdx]
+		q := queued[realIdx]
 		title, artist := "", ""
 		missing := true
-		if pos := a.trackPos(id); pos >= 0 && pos < len(a.tracks) {
-			t := &a.tracks[pos]
-			title = t.DisplayTitle()
-			artist = displayArtist(*t)
+		if q.track != nil {
+			title = q.track.DisplayTitle()
+			artist = displayArtist(*q.track)
 			missing = false
 		}
-		num := realIdx + 1
+		num := q.num
 		numW := digitsWidth(num)
 		if numW < 2 {
 			numW = 2
@@ -1104,11 +1130,8 @@ func (a *App) renderQueueOverlay() string {
 		// visible-row pass, or empty when the track is missing/unknown.
 		var tbuf [16]byte
 		timeLen := 0
-		if !missing {
-			pos := a.trackPos(id)
-			if pos >= 0 && pos < len(a.tracks) && a.tracks[pos].Duration > 0 {
-				timeLen = writeDuration(tbuf[:], 0, a.tracks[pos].Duration)
-			}
+		if q.track != nil && q.track.Duration > 0 {
+			timeLen = writeDuration(tbuf[:], 0, q.track.Duration)
 		}
 		timeW := 0
 		if timeColW > 0 {

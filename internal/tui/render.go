@@ -536,10 +536,13 @@ func renderOverlayBoxRows(rows []overlayBoxRow, innerW int) (string, int) {
 	widest := 0
 	for i := range rows {
 		r := &rows[i]
-		if hasOverlayControl(r.text) {
-			return styleOverlayBox.Render(joinVerticalLeft(overlayBoxRowTexts(rows)...)), 0
-		}
+		// A row with a known width was already verified single-line by the
+		// caller (clipRowMeasured), so the control-character scan only runs
+		// for rows whose width still has to be measured.
 		if r.width < 0 {
+			if hasOverlayControl(r.text) {
+				return styleOverlayBox.Render(joinVerticalLeft(overlayBoxRowTexts(rows)...)), 0
+			}
 			r.width = strWidth(r.text)
 		}
 		if r.width > widest {
