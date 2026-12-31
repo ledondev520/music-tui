@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +32,50 @@ func runClearHistory(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Cleared %d history entries\n", n)
+	return 0
+}
+
+// runRemoveHistory drops every play-history entry whose track path matches
+// one of paths (cleaned comparison against the library).  Unknown paths and
+// tracks not in the history are skipped silently; cumulative stats are kept.
+func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove history: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	drop := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		if id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			drop[id] = struct{}{}
+		}
+	}
+	matched := make([]string, 0, len(drop))
+	for i := range entries {
+		if _, ok := drop[entries[i].Track.ID]; ok {
+			matched = append(matched, entries[i].Track.ID)
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d history entries\n", len(matched))
+		return 0
+	}
+	for _, id := range matched {
+		if err := st.RemovePlayHistory(id); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove history: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d history entries\n", len(matched))
 	return 0
 }
 
