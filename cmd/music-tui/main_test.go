@@ -3317,7 +3317,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4865,6 +4865,95 @@ func TestReadmeCommandLineFlagsMatchHelp(t *testing.T) {
 		if !helpFlags[f] {
 			t.Errorf("README Command Line section lists %s but --help does not", f)
 		}
+	}
+}
+
+func TestParseArgsScrobbleExport(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--scrobble-export"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.scrobbleExport || cli.scrobbleExportJSON {
+		t.Fatalf("scrobble cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--scrobble-export-json"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.scrobbleExportJSON || cli.scrobbleExport {
+		t.Fatalf("scrobble json cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--scrobble-export ", "--scrobble-export-json"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q", want)
+		}
+	}
+	for _, args := range [][]string{
+		{"--scrobble-export", "--scrobble-export-json"},
+		{"--scrobble-export", "--history"},
+		{"--scrobble-export-json", "--stats"},
+		{"--scrobble-export", "--limit", "2"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunScrobbleExport(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runScrobbleExport(st, &out, &errOut); code != 0 || out.String() != "0 plays\n" {
+		t.Fatalf("empty code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runScrobbleExportJSON(st, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json code=%d out=%q", code, out.String())
+	}
+	t1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	if err := st.RecordPlayAt("c", t2); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", t1); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runScrobbleExport(st, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	// Oldest first: a (t1) then c (t2).  Seed track c has AlbumArtist Comp Artist and no Album.
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	want0 := "X\tAlpha\t\t2026-01-01T00:00:00Z"
+	want1 := "Comp Artist\tGamma\t\t2026-01-02T00:00:00Z"
+	if len(lines) != 3 || lines[0] != want0 || lines[1] != want1 || lines[2] != "2 plays" {
+		t.Fatalf("lines = %q", lines)
+	}
+	out.Reset()
+	if code := runScrobbleExportJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got []scrobbleJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out.String(), err)
+	}
+	if len(got) != 2 || got[0].Artist != "X" || got[0].Title != "Alpha" || got[0].PlayedAt == nil || *got[0].PlayedAt != "2026-01-01T00:00:00Z" {
+		t.Fatalf("json = %+v", got)
+	}
+	if got[1].Artist != "Comp Artist" || got[1].PlayedAt == nil || *got[1].PlayedAt != "2026-01-02T00:00:00Z" {
+		t.Fatalf("json[1] = %+v", got[1])
+	}
+	// Album is preserved when present.
+	if err := st.UpsertTrack(library.Track{ID: "d", Path: "/m/d.mp3", Title: "Delta", Artist: "Y", Album: "Zed"}, 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("d", t1.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	_ = runScrobbleExport(st, &out, &errOut)
+	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	if len(lines) != 4 || lines[0] != "Y\tDelta\tZed\t2025-12-31T23:00:00Z" || lines[3] != "3 plays" {
+		t.Fatalf("lines with album = %q", lines)
 	}
 }
 
