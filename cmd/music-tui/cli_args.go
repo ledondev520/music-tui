@@ -204,7 +204,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	movePlaylistTrack := fs.String("move-playlist-track", "", "move a track within the named playlist to --to-position and exit")
 	toPosition := fs.Int("to-position", 0, "zero-based target position for --move-playlist")
 	shufflePlaylist := fs.String("shuffle-playlist", "", "shuffle the named playlist's tracks and exit")
-	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist / --sort-queue / --list-tracks[-json] / --search[-json] / --playlist-tracks[-json] / --queue-tracks[-json] / --export-playlist / --export-queue")
+	sortBy := fs.String("sort-by", "", "sort field for --sort-playlist / --sort-queue / --list-tracks[-json] / --search[-json] / --playlist-tracks[-json] / --queue-tracks[-json] / --export-playlist / --export-queue / --export-all-playlists")
 	sortQueue := fs.Bool("sort-queue", false, "sort the saved play queue and exit (with --sort-by)")
 	copyPlaylist := fs.String("copy-playlist", "", "duplicate the named playlist and exit")
 	copyTo := fs.String("copy-to", "", "new name for --copy-playlist")
@@ -323,7 +323,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --move-playlist-track <name>   move a track in the named playlist to --to-position (with --track)\n" +
 			"    --to-position <n>              zero-based target position for --move-playlist\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
-			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / --export-playlist / --export-queue (title, album, year, duration, format, added, artist_album)\n" +
+			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / M3U exports (title, album, year, duration, format, added, artist_album)\n" +
 			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
 			"    --copy-to <name>               new name for --copy-playlist\n" +
 			"    --merge-playlist <name>        append the named playlist's tracks into --into-playlist and exit\n" +
@@ -334,6 +334,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-diff-json <name>    compare the named playlist against --against-playlist as JSON and exit\n" +
 			"    --into-playlist <name>         destination playlist for --merge-playlist\n" +
 			"    --export-all-playlists         export every playlist to M3U files and exit\n" +
+			"                                   (with --query / --sort-by / --limit)\n" +
 			"    --export-dir <dir>             output directory for --export-all-playlists\n" +
 			"    --import-all-playlists <dir>   import every M3U file in a directory as playlists and exit\n" +
 			"    --dedupe-playlist <name>       remove duplicate tracks from the named playlist and exit\n" +
@@ -821,8 +822,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	trackSet := flagProvided(fs, "track")
 	if sortBySet && !sortPlaylistSet && !sortQueueSet && !listTracksSet && !listTracksJSONSet &&
 		!searchSet && !searchJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
-		!queueTracksSet && !queueJSONSet && !exportPlaylistSet && !exportQueueSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist or --export-queue (or their -json forms)\n")
+		!queueTracksSet && !queueJSONSet && !exportPlaylistSet && !exportQueueSet && !exportAllSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --playlist-tracks, --queue-tracks, --export-playlist, --export-queue or --export-all-playlists (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	listLimitSet := flagProvided(fs, "limit")
@@ -830,8 +831,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		if !historySet && !topPlayedSet && !historyJSONSet && !topPlayedJSONSet &&
 			!listTracksSet && !listTracksJSONSet && !searchSet && !searchJSONSet &&
 			!queueTracksSet && !queueJSONSet && !playlistTracksSet && !playlistTracksJSONSet &&
-			!exportPlaylistSet && !exportQueueSet {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist or --export-queue (or their -json forms)\n")
+			!exportPlaylistSet && !exportQueueSet && !exportAllSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --limit requires --history, --top-played, --list-tracks, --search, --queue-tracks, --playlist-tracks, --export-playlist, --export-queue or --export-all-playlists (or their -json forms)\n")
 			return cliArgs{code: 2}
 		}
 		if *historyLimit <= 0 {
@@ -872,8 +873,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet && !playlistTracksSet && !playlistTracksJSONSet && !createPlaylistSet &&
-		!listTracksSet && !listTracksJSONSet && !queueTracksSet && !queueJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks or --queue-tracks (or their -json forms)\n")
+		!listTracksSet && !listTracksJSONSet && !queueTracksSet && !queueJSONSet && !exportAllSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --export-all-playlists, --playlist-tracks, --playlist-tracks-json, --playlist-add-search, --playlist-remove-search, --create-playlist, --list-tracks or --queue-tracks (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	if createPlaylistSet && playlistQuerySet && trackSet {

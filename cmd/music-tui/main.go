@@ -331,7 +331,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportAllPlaylists {
-		code := runExportAllPlaylists(st, cli.exportDir, cli.absoluteExport, os.Stdout, os.Stderr)
+		code := runExportAllPlaylists(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

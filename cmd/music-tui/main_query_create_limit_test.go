@@ -501,3 +501,80 @@ func TestRunExportSortLimit(t *testing.T) {
 		t.Fatalf("search m3u=%q", string(data))
 	}
 }
+
+func TestParseArgsExportAllSortLimit(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--export-all-playlists", "--query", "a"},
+		{"--export-all-playlists", "--sort-by", "title"},
+		{"--export-all-playlists", "--limit", "2"},
+		{"--export-all-playlists", "--export-dir", "/tmp/o", "--query", "a", "--sort-by", "title", "--limit", "1", "--absolute"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--export-all-playlists", "--sort-by", "nope"},
+		{"--export-all-playlists", "--query", " "},
+		{"--export-all-playlists", "--limit", "0"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunExportAllSortLimit(t *testing.T) {
+	st := seedRoadQueryStore(t)
+	// Reorder Road to Gamma, Beta, Alpha (c, b, a).
+	pls, _ := st.GetPlaylists()
+	var roadID string
+	for _, pl := range pls {
+		if pl.Name == "Road" {
+			roadID = pl.ID
+		}
+	}
+	if err := st.ReorderPlaylist(roadID, []string{"c", "b", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runExportAllPlaylists(st, dir, "a", "title", 2, false, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "Exported ") {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	entries, _ := os.ReadDir(dir)
+	var roadFile string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "Road") {
+			roadFile = filepath.Join(dir, e.Name())
+		}
+	}
+	if roadFile == "" {
+		t.Fatalf("Road m3u not written: %v", entries)
+	}
+	data, _ := os.ReadFile(roadFile)
+	if strings.Count(string(data), "#EXTINF") != 2 || strings.Index(string(data), "Alpha") > strings.Index(string(data), "Beta") {
+		t.Fatalf("road m3u=%q", string(data))
+	}
+	// Query with no match in any playlist still writes header-only M3Us.
+	dir2 := t.TempDir()
+	out.Reset()
+	if code := runExportAllPlaylists(st, dir2, "zzz", "", 0, false, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	entries, _ = os.ReadDir(dir2)
+	foundHeaderOnly := false
+	for _, e := range entries {
+		data, _ := os.ReadFile(filepath.Join(dir2, e.Name()))
+		if strings.Count(string(data), "#EXTINF") == 0 && strings.HasPrefix(strings.TrimSpace(string(data)), "#EXTM3U") {
+			foundHeaderOnly = true
+		}
+	}
+	if !foundHeaderOnly {
+		t.Fatalf("expected a header-only M3U for playlists without matches")
+	}
+}

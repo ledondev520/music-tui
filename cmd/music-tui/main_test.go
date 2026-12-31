@@ -1925,7 +1925,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, false, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 3 playlists to "+dir+"\n" {
@@ -1945,7 +1945,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	}
 	// Second run does not overwrite: -2 suffixes.
 	out.Reset()
-	if code := runExportAllPlaylists(st, dir, false, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
 	}
 	for _, name := range []string{"Favorites-2.m3u", "Road-2.m3u", "Late Night-2.m3u"} {
@@ -1956,7 +1956,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	// Empty database prints 0.
 	empty := openTestStore(t)
 	out.Reset()
-	if code := runExportAllPlaylists(empty, dir, false, &out, &errOut); code != 0 || out.String() != "Exported 0 playlists to "+dir+"\n" {
+	if code := runExportAllPlaylists(empty, dir, "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 0 playlists to "+dir+"\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }
@@ -1999,7 +1999,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(src, dir, false, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(src, dir, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code=%d stderr=%q", code, errOut.String())
 	}
 	// Non-m3u and directories are ignored.

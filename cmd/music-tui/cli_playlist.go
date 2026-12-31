@@ -555,7 +555,7 @@ func uniqueCLIExportPath(path string) string {
 
 // runExportAllPlaylists writes every playlist as its own M3U file under dir
 // (default: <data dir>/exports), never overwriting existing files.
-func runExportAllPlaylists(st *store.Store, dir string, absolute bool, stdout, stderr io.Writer) int {
+func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
@@ -578,6 +578,11 @@ func runExportAllPlaylists(st *store.Store, dir string, absolute bool, stdout, s
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
 			return 1
 		}
+		if strings.TrimSpace(query) != "" {
+			tracks = filterTracksByQuery(tracks, query)
+		}
+		sortTracksByField(tracks, sortBy)
+		tracks = applyLimit(tracks, limit)
 		name := pl.Name
 		if pl.ID == store.FavoritesPlaylistID {
 			name = "Favorites"

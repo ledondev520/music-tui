@@ -196,7 +196,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 	// Export all playlists with --absolute.
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, true, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, "", "", 0, true, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "Rel.m3u"))
