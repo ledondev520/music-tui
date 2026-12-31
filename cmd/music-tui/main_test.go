@@ -334,7 +334,7 @@ func TestRunExportPlaylistWritesM3U(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "road.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "Road / Trip", outPath, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "Road / Trip", outPath, "", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("export code = %d, stderr = %q", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "Exported 2 tracks to "+outPath) {
@@ -363,7 +363,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "fav.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "favorites", outPath, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "favorites", outPath, "", false, &stdout, &stderr); code != 0 {
 		t.Fatalf("favorites export code = %d stderr=%q", code, stderr.String())
 	}
 	data, _ := os.ReadFile(outPath)
@@ -372,7 +372,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := runExportPlaylist(st, "Missing", outPath, &stdout, &stderr); code == 0 {
+	if code := runExportPlaylist(st, "Missing", outPath, "", false, &stdout, &stderr); code == 0 {
 		t.Fatal("missing playlist export should fail")
 	}
 	if !strings.Contains(stderr.String(), "playlist not found: Missing") {
@@ -898,7 +898,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "queue.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportQueue(st, path, &out, &errOut); code != 0 {
+	if code := runExportQueue(st, path, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -924,7 +924,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runExportQueue(st, empty, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+	if code := runExportQueue(st, empty, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
 		t.Fatalf("empty queue code=%d out=%q", code, out.String())
 	}
 	data, err = os.ReadFile(empty)
@@ -936,7 +936,7 @@ func TestRunExportQueueWritesM3UInQueueOrder(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runExportQueue(st, filepath.Join(blocker, "x.m3u"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable path code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -985,7 +985,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "night.m3u")
 	var out, errOut bytes.Buffer
-	if code := runSearchExport(st, "t:night", path, &out, &errOut); code != 0 {
+	if code := runSearchExport(st, "t:night", path, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1009,7 +1009,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 	// No matches: header-only file, exit 0.
 	empty := filepath.Join(t.TempDir(), "none.m3u")
 	out.Reset()
-	if code := runSearchExport(st, "zzz", empty, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
+	if code := runSearchExport(st, "zzz", empty, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+empty+"\n" {
 		t.Fatalf("no-match code=%d out=%q", code, out.String())
 	}
 	data, err = os.ReadFile(empty)
@@ -1022,7 +1022,7 @@ func TestRunSearchExportWritesMatchingM3U(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), &out, &errOut); code == 0 || errOut.Len() == 0 {
+	if code := runSearchExport(st, "t:night", filepath.Join(blocker, "x.m3u"), false, &out, &errOut); code == 0 || errOut.Len() == 0 {
 		t.Fatalf("unwritable code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -1520,7 +1520,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty history.
-	if code := runHistory(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 history entries\n" {
@@ -1535,7 +1535,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistory(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t" + t1.Add(time.Hour).Format(time.RFC3339) + "\n" +
@@ -1547,7 +1547,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	// Export to M3U in the same (newest-first) order.
 	path := filepath.Join(t.TempDir(), "h.m3u")
 	out.Reset()
-	if code := runHistory(st, path, "", 0, &out, &errOut); code != 0 {
+	if code := runHistory(st, path, "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1564,7 +1564,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	empty := openTestStore(t)
 	emptyPath := filepath.Join(t.TempDir(), "empty.m3u")
 	out.Reset()
-	if code := runHistory(empty, emptyPath, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runHistory(empty, emptyPath, "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty export code=%d out=%q", code, out.String())
 	}
 }
@@ -1572,7 +1572,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runTopPlayed(st, "", "", 0, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+	if code := runTopPlayed(st, "", "", 0, false, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1587,7 +1587,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runTopPlayed(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t5\nComp Artist\tGamma\t/m/c.mp3\t2\n2 tracks\n"
@@ -1596,7 +1596,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "t.m3u")
 	out.Reset()
-	if code := runTopPlayed(st, path, "", 0, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
+	if code := runTopPlayed(st, path, "", 0, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
 		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	paths, err := library.ParseM3U(path)
@@ -1925,7 +1925,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 3 playlists to "+dir+"\n" {
@@ -1945,7 +1945,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	}
 	// Second run does not overwrite: -2 suffixes.
 	out.Reset()
-	if code := runExportAllPlaylists(st, dir, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
 	}
 	for _, name := range []string{"Favorites-2.m3u", "Road-2.m3u", "Late Night-2.m3u"} {
@@ -1956,7 +1956,7 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	// Empty database prints 0.
 	empty := openTestStore(t)
 	out.Reset()
-	if code := runExportAllPlaylists(empty, dir, &out, &errOut); code != 0 || out.String() != "Exported 0 playlists to "+dir+"\n" {
+	if code := runExportAllPlaylists(empty, dir, false, &out, &errOut); code != 0 || out.String() != "Exported 0 playlists to "+dir+"\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 }
@@ -1999,7 +1999,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	}
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(src, dir, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(src, dir, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code=%d stderr=%q", code, errOut.String())
 	}
 	// Non-m3u and directories are ignored.
@@ -2889,32 +2889,32 @@ func TestRunHistoryTopSort(t *testing.T) {
 		return ls
 	}
 	// Title: Alpha(b), Beta(a), Delta(d), Gamma(c).
-	ls := lines(t, func() { _ = runHistory(st, "", "title", 0, &out, &errOut) })
+	ls := lines(t, func() { _ = runHistory(st, "", "title", 0, false, &out, &errOut) })
 	if len(ls) != 5 || !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") || ls[4] != "4 history entries" {
 		t.Fatalf("title order = %q", ls)
 	}
 	// Artist: X (d, a — stable keeps d newer) then Amy (c, b — c newer) then Zed? Zed==X? a has artist Zed, d has X, so order: Amy(c,b), X(d), Zed(a).
-	ls = lines(t, func() { _ = runHistory(st, "", "artist", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "artist", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
 		t.Fatalf("artist order = %q", ls)
 	}
 	// Duration: b(1), c(2), a(3), d(4).
-	ls = lines(t, func() { _ = runHistory(st, "", "duration", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "duration", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tGamma\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("duration order = %q", ls)
 	}
 	// Year: empty c last, then 1999(b), 2001(a), 2005(d).
-	ls = lines(t, func() { _ = runHistory(st, "", "year", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "year", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
 		t.Fatalf("year order = %q", ls)
 	}
 	// Format: FLAC(c) < MP3(a,b) < WAV(d) byte order; stable within MP3 keeps a newer than b.
-	ls = lines(t, func() { _ = runHistory(st, "", "format", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "format", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("format order = %q", ls)
 	}
 	// Album: empty(c) first, One(b), Two(a), Zed(d).
-	ls = lines(t, func() { _ = runHistory(st, "", "album", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "album", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("album order = %q", ls)
 	}
@@ -2934,7 +2934,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 	}
 	// Export with sort writes the same sorted order.
 	path := filepath.Join(t.TempDir(), "h.m3u")
-	ls = lines(t, func() { _ = runHistory(st, path, "title", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, path, "title", 0, false, &out, &errOut) })
 	if len(ls) != 1 || !strings.HasPrefix(ls[0], "Exported 4 tracks to ") {
 		t.Fatalf("export summary = %q", ls)
 	}
@@ -2947,7 +2947,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 		t.Fatalf("exported = %v, want %v", paths, wantPaths)
 	}
 	// Default order unchanged when sortField is empty.
-	ls = lines(t, func() { _ = runHistory(st, "", "", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
 		t.Fatalf("default order = %q", ls)
 	}
@@ -2957,7 +2957,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ls = lines(t, func() { _ = runTopPlayed(st, "", "title", 0, &out, &errOut) })
+	ls = lines(t, func() { _ = runTopPlayed(st, "", "title", 0, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
 		t.Fatalf("top title order = %q", ls)
 	}
@@ -3317,7 +3317,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query", "--absolute",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -4685,7 +4685,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// Default order newest first: c, b, a; limit 2 keeps c, b.
-	if code := runHistory(st, "", "", 2, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", 2, false, &out, &errOut); code != 0 {
 		t.Fatalf("history code=%d stderr=%q", code, errOut.String())
 	}
 	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
@@ -4696,7 +4696,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// Sort by title first then limit: Alpha, Beta.
 	out.Reset()
-	if code := runHistory(st, "", "title", 2, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "title", 2, false, &out, &errOut); code != 0 {
 		t.Fatalf("sorted history code=%d", code)
 	}
 	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
@@ -4717,7 +4717,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// Top played: a(4), b(2), c(1); limit 1 after title sort picks Alpha (a).
 	out.Reset()
-	if code := runTopPlayed(st, "", "title", 1, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, "", "title", 1, false, &out, &errOut); code != 0 {
 		t.Fatalf("top code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "X\tAlpha\t/m/a.mp3\t4\n1 tracks\n" {
@@ -4726,7 +4726,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	// Export M3U with sort + limit contains only the first sorted entry.
 	path := filepath.Join(t.TempDir(), "t.m3u")
 	out.Reset()
-	if code := runTopPlayed(st, path, "title", 1, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, path, "title", 1, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 1 tracks to "+path+"\n" {

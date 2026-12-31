@@ -96,7 +96,7 @@ func main() {
 	// ── One-shot M3U export mode: write the file and exit before any audio
 	// or session work starts.
 	if cli.exportPlaylist != "" {
-		code := runExportPlaylist(st, cli.exportPlaylist, cli.exportOut, os.Stdout, os.Stderr)
+		code := runExportPlaylist(st, cli.exportPlaylist, cli.exportOut, cli.exportQuery, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -123,7 +123,7 @@ func main() {
 	if cli.searchQuery != "" {
 		var code int
 		if cli.exportOut != "" {
-			code = runSearchExport(st, cli.searchQuery, cli.exportOut, os.Stdout, os.Stderr)
+			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, os.Stdout, os.Stderr)
 		} else {
 			code = runSearchTracks(st, cli.searchQuery, false, os.Stdout, os.Stderr)
 		}
@@ -201,7 +201,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportQueue != "" {
-		code := runExportQueue(st, cli.exportQueue, os.Stdout, os.Stderr)
+		code := runExportQueue(st, cli.exportQueue, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -301,7 +301,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportAllPlaylists {
-		code := runExportAllPlaylists(st, cli.exportDir, os.Stdout, os.Stderr)
+		code := runExportAllPlaylists(st, cli.exportDir, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -446,12 +446,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.history {
-		code := runHistory(st, cli.exportOut, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runHistory(st, cli.exportOut, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.topPlayed {
-		code := runTopPlayed(st, cli.exportOut, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runTopPlayed(st, cli.exportOut, cli.historySortField, cli.historyLimit, cli.absoluteExport, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -617,6 +617,8 @@ type cliArgs struct {
 	code                  int
 	exportPlaylist        string   // playlist name for --export-playlist mode
 	exportOut             string   // output path for --export-out
+	exportQuery           string   // query filter for --export-playlist
+	absoluteExport        bool     // write absolute track paths in exported M3U files
 	importPlaylist        string   // M3U path for --import-playlist mode
 	importName            string   // optional playlist name for --import-name
 	listPlaylists         bool     // print playlists and exit
@@ -732,6 +734,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.BoolVar(showHelp, "h", false, "print usage and exit")
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
+	exportQuery := fs.String("query", "", "search query for --export-playlist / --playlist-add-search / --playlist-remove-search")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
@@ -782,6 +785,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	diffOnlyInTarget := fs.Bool("only-in-target", false, "with --playlist-diff print tracks only in --against-playlist")
 	exportAllPlaylists := fs.Bool("export-all-playlists", false, "export every playlist to M3U files and exit")
 	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists")
+	exportAbsolute := fs.Bool("absolute", false, "write absolute track paths in exported M3U files")
 	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U file in a directory as playlists and exit")
 	clearQueue := fs.Bool("clear-queue", false, "clear the saved play queue and exit")
 	var queueRemove stringListFlag
@@ -827,7 +831,6 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
 	playlistAddSearch := fs.String("playlist-add-search", "", "append tracks matching --query to the named playlist and exit")
 	playlistRemoveSearch := fs.String("playlist-remove-search", "", "remove tracks matching --query from the named playlist and exit")
-	playlistQuery := fs.String("query", "", "search query for --playlist-add-search / --playlist-remove-search")
 	var playlistTrackPaths stringListFlag
 	fs.Var(&playlistTrackPaths, "track", "audio file for --playlist-add / --playlist-remove (repeatable)")
 	fs.Usage = func() {
@@ -857,6 +860,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  Playlists:\n" +
 			"    --export-playlist <name>       export the named playlist to M3U and exit\n" +
 			"    --export-out <path>            output path for --export-playlist or --search\n" +
+			"    --absolute                     write absolute track paths in exported M3U files\n" +
 			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
 			"    --import-name <name>           playlist name for --import-playlist\n" +
 			"    --list-playlists               print playlists (name and track count) and exit\n" +
@@ -870,7 +874,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --playlist-remove <name>       remove --track paths from the named playlist and exit\n" +
 			"    --playlist-add-search <name>   append tracks matching --query to the named playlist and exit\n" +
 			"    --playlist-remove-search <name> remove tracks matching --query from the named playlist and exit\n" +
-			"    --query <query>                search query for --playlist-add-search / --playlist-remove-search\n" +
+			"    --query <query>                search query for --export-playlist / --playlist-add-search / --playlist-remove-search\n" +
 			"    --track <path>                 audio file for --playlist-add / --playlist-remove (repeatable)\n" +
 			"    --sort-playlist <name>         sort the named playlist's tracks and exit\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
@@ -983,6 +987,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{run: true, code: 0, completionShell: *completion, completionScript: script}
 	}
 	searchProvided := flagProvided(fs, "search")
+	exportPlaylistSet := flagProvided(fs, "export-playlist")
 	if flagProvided(fs, "export-out") && strings.TrimSpace(*exportOut) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires a path\n")
 		return cliArgs{code: 2}
@@ -1329,13 +1334,26 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove-search requires a playlist name\n")
 		return cliArgs{code: 2}
 	}
-	if playlistQuerySet != (playlistAddSearchSet || playlistRemoveSearchSet) {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --playlist-add-search or --playlist-remove-search (and vice versa)\n")
+	if (playlistAddSearchSet || playlistRemoveSearchSet) && !playlistQuerySet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add-search and --playlist-remove-search require --query\n")
 		return cliArgs{code: 2}
 	}
-	if playlistQuerySet && strings.TrimSpace(*playlistQuery) == "" {
+	if playlistQuerySet && !playlistAddSearchSet && !playlistRemoveSearchSet && !exportPlaylistSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires --export-playlist, --playlist-add-search or --playlist-remove-search\n")
+		return cliArgs{code: 2}
+	}
+	if playlistQuerySet && strings.TrimSpace(*exportQuery) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --query requires a non-empty query\n")
 		return cliArgs{code: 2}
+	}
+	if flagProvided(fs, "absolute") {
+		m3uMode := *exportPlaylist != "" || (searchProvided && strings.TrimSpace(*exportOut) != "") ||
+			(historySet && strings.TrimSpace(*exportOut) != "") || (topPlayedSet && strings.TrimSpace(*exportOut) != "") ||
+			exportQueueSet || exportAllSet
+		if !m3uMode {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --absolute requires an M3U export mode (--export-playlist, --search with --export-out, --history with --export-out, --top-played with --export-out, --export-queue or --export-all-playlists)\n")
+			return cliArgs{code: 2}
+		}
 	}
 	if playlistAddSet && strings.TrimSpace(*playlistAdd) == "" {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add requires a playlist name\n")
@@ -1581,7 +1599,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *playlistQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, stats: *stats, statsJSON: *statsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, clearHistory: *clearHistory, clearStats: *clearStats, lyricsOffset: *lyricsOffset, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -1817,15 +1835,66 @@ func runSearchJSON(st *store.Store, query string, stdout, stderr io.Writer) int 
 	return 0
 }
 
+// absoluteTrackPaths returns a copy of tracks whose non-empty paths are
+// resolved to absolute paths with filepath.Abs.  A path that cannot be
+// resolved is kept unchanged.  The input slice and the stored tracks are not
+// modified.
+func absoluteTrackPaths(tracks []library.Track) []library.Track {
+	out := make([]library.Track, len(tracks))
+	copy(out, tracks)
+	for i := range out {
+		p := strings.TrimSpace(out[i].Path)
+		if p == "" {
+			continue
+		}
+		if abs, err := filepath.Abs(p); err == nil {
+			out[i].Path = abs
+		}
+	}
+	return out
+}
+
+// filterTracksByQuery keeps the tracks matching the shared search query
+// semantics in their original order.  A blank query keeps every track.
+func filterTracksByQuery(tracks []library.Track, query string) []library.Track {
+	tokens := library.TokenizeSearch(query)
+	if len(tokens) == 0 {
+		return tracks
+	}
+	flags := library.TokenASCIIFlags(tokens)
+	out := make([]library.Track, 0, len(tracks))
+	for i := range tracks {
+		if library.TrackMatchesTokens(tracks[i], tokens, flags) {
+			out = append(out, tracks[i])
+		}
+	}
+	return out
+}
+
+// trackExporter holds the display labels used in export error messages and
+// the shared export options.
+type trackExporter struct {
+	label    string
+	absolute bool
+}
+
+// writeM3U writes tracks to path, applying --absolute path resolution first.
+func writeM3U(e trackExporter, path string, tracks []library.Track) error {
+	if e.absolute {
+		tracks = absoluteTrackPaths(tracks)
+	}
+	return library.WriteM3U(path, tracks)
+}
+
 // runSearchExport writes the tracks matching query as an extended M3U file
 // at path and prints a one-line summary.
-func runSearchExport(st *store.Store, query, path string, stdout, stderr io.Writer) int {
+func runSearchExport(st *store.Store, query, path string, absolute bool, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
-	if err := library.WriteM3U(path, matched); err != nil {
+	if err := writeM3U(trackExporter{label: "search", absolute: absolute}, path, matched); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
 		return 1
 	}
@@ -2607,7 +2676,7 @@ func uniqueCLIExportPath(path string) string {
 
 // runExportAllPlaylists writes every playlist as its own M3U file under dir
 // (default: <data dir>/exports), never overwriting existing files.
-func runExportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer) int {
+func runExportAllPlaylists(st *store.Store, dir string, absolute bool, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
@@ -2635,7 +2704,7 @@ func runExportAllPlaylists(st *store.Store, dir string, stdout, stderr io.Writer
 			name = "Favorites"
 		}
 		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(name)+".m3u"))
-		if err := library.WriteM3U(path, tracks); err != nil {
+		if err := writeM3U(trackExporter{label: "playlists", absolute: absolute}, path, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
 			return 1
 		}
@@ -3662,7 +3731,7 @@ func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
 // runHistory prints the recently-played history newest first (or exports it
 // as M3U with --export-out).  A non-empty sortField re-orders entries by
 // that shared field first.
-func runHistory(st *store.Store, outPath, sortField string, limit int, stdout, stderr io.Writer) int {
+func runHistory(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
@@ -3677,7 +3746,7 @@ func runHistory(st *store.Store, outPath, sortField string, limit int, stdout, s
 		tracks[i] = entries[i].Track
 	}
 	if outPath != "" {
-		if err := library.WriteM3U(outPath, tracks); err != nil {
+		if err := writeM3U(trackExporter{label: "history", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export history: %v\n", err)
 			return 1
 		}
@@ -3698,7 +3767,7 @@ func runHistory(st *store.Store, outPath, sortField string, limit int, stdout, s
 
 // runTopPlayed prints the most-played tracks ordered by play count (or
 // exports them as M3U with --export-out).
-func runTopPlayed(st *store.Store, outPath, sortField string, limit int, stdout, stderr io.Writer) int {
+func runTopPlayed(st *store.Store, outPath, sortField string, limit int, absolute bool, stdout, stderr io.Writer) int {
 	entries, err := st.TopPlayedTracks(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
@@ -3713,7 +3782,7 @@ func runTopPlayed(st *store.Store, outPath, sortField string, limit int, stdout,
 		tracks[i] = entries[i].Track
 	}
 	if outPath != "" {
-		if err := library.WriteM3U(outPath, tracks); err != nil {
+		if err := writeM3U(trackExporter{label: "top played", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export top played: %v\n", err)
 			return 1
 		}
@@ -4356,7 +4425,7 @@ func runStatsJSON(st *store.Store, stdout, stderr io.Writer) int {
 
 // runExportQueue writes the persisted play queue as an extended M3U file in
 // queue order (missing tracks skipped) and prints a one-line summary.
-func runExportQueue(st *store.Store, path string, stdout, stderr io.Writer) int {
+func runExportQueue(st *store.Store, path string, absolute bool, stdout, stderr io.Writer) int {
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
 	ids := parseQueueIDs(raw)
 	tracks, err := st.AllTracks()
@@ -4374,7 +4443,7 @@ func runExportQueue(st *store.Store, path string, stdout, stderr io.Writer) int 
 			queue = append(queue, tr)
 		}
 	}
-	if err := library.WriteM3U(path, queue); err != nil {
+	if err := writeM3U(trackExporter{label: "queue", absolute: absolute}, path, queue); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
 		return 1
 	}
@@ -4911,7 +4980,7 @@ func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRu
 	return 0
 }
 
-func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.Writer) int {
+func runExportPlaylist(st *store.Store, name, outPath, query string, absolute bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -4921,10 +4990,13 @@ func runExportPlaylist(st *store.Store, name, outPath string, stdout, stderr io.
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	if strings.TrimSpace(query) != "" {
+		tracks = filterTracksByQuery(tracks, query)
+	}
 	if outPath == "" {
 		outPath = defaultExportPath(name)
 	}
-	if err := library.WriteM3U(outPath, tracks); err != nil {
+	if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 		return 1
 	}
