@@ -1396,3 +1396,139 @@ func TestRunPlaylistAddRemoveTracks(t *testing.T) {
 		t.Fatalf("favorites remove code=%d out=%q", code, out.String())
 	}
 }
+
+func TestParseArgsHistoryAndTopPlayed(t *testing.T) {
+	var out, errOut bytes.Buffer
+	cli := parseArgsFull([]string{"--history"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.history || cli.topPlayed {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--top-played"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.topPlayed || cli.history {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--history", "--export-out", "/tmp/h.m3u"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.history || cli.exportOut != "/tmp/h.m3u" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	cli = parseArgsFull([]string{"--top-played", "--export-out", "/tmp/t.m3u"}, &out, &errOut)
+	if !cli.run || cli.code != 0 || !cli.topPlayed || cli.exportOut != "/tmp/t.m3u" {
+		t.Fatalf("cli = %+v", cli)
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	for _, want := range []string{"--history", "--top-played"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %q", want, out.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--history", "--top-played"},
+		{"--history", "--stats"},
+		{"--top-played", "--list-playlists"},
+		{"--history", "--search", "x"},
+		{"--top-played", "--export-playlist", "Road"},
+		{"--export-out", "/tmp/x.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code == 0 {
+			t.Fatalf("%v: expected failure, got %+v", args, got)
+		}
+		if e.Len() == 0 {
+			t.Fatalf("%v: expected readable error on stderr", args)
+		}
+	}
+}
+
+func TestRunHistoryPrintsAndExports(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	// Empty history.
+	if code := runHistory(st, "", &out, &errOut); code != 0 {
+		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "0 history entries\n" {
+		t.Fatalf("empty stdout = %q", out.String())
+	}
+	// Earlier play of b, then newer play of a.
+	t1 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := st.RecordPlayAt("b", t1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", t1.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runHistory(st, "", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	want := "X\tAlpha\t/m/a.mp3\t" + t1.Add(time.Hour).Format(time.RFC3339) + "\n" +
+		"Y\tBeta\t/m/b.mp3\t" + t1.Format(time.RFC3339) + "\n" +
+		"2 history entries\n"
+	if out.String() != want {
+		t.Fatalf("stdout = %q, want %q", out.String(), want)
+	}
+	// Export to M3U in the same (newest-first) order.
+	path := filepath.Join(t.TempDir(), "h.m3u")
+	out.Reset()
+	if code := runHistory(st, path, &out, &errOut); code != 0 {
+		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
+	}
+	if out.String() != "Exported 2 tracks to "+path+"\n" {
+		t.Fatalf("export stdout = %q", out.String())
+	}
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 2 || paths[0] != "/m/a.mp3" || paths[1] != "/m/b.mp3" {
+		t.Fatalf("exported paths = %v", paths)
+	}
+	// Empty history export writes a header-only file.
+	empty := openTestStore(t)
+	emptyPath := filepath.Join(t.TempDir(), "empty.m3u")
+	out.Reset()
+	if code := runHistory(empty, emptyPath, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+		t.Fatalf("empty export code=%d out=%q", code, out.String())
+	}
+}
+
+func TestRunTopPlayedPrintsAndExports(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	var out, errOut bytes.Buffer
+	if code := runTopPlayed(st, "", &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 5; i++ {
+		if err := st.RecordPlayAt("a", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ {
+		if err := st.RecordPlayAt("c", base.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runTopPlayed(st, "", &out, &errOut); code != 0 {
+		t.Fatalf("code = %d stderr=%q", code, errOut.String())
+	}
+	want := "X\tAlpha\t/m/a.mp3\t5\nComp Artist\tGamma\t/m/c.mp3\t2\n2 tracks\n"
+	if out.String() != want {
+		t.Fatalf("stdout = %q, want %q", out.String(), want)
+	}
+	path := filepath.Join(t.TempDir(), "t.m3u")
+	out.Reset()
+	if code := runTopPlayed(st, path, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
+		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
+	}
+	paths, err := library.ParseM3U(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != 2 || paths[0] != "/m/a.mp3" || paths[1] != "/m/c.mp3" {
+		t.Fatalf("exported paths = %v", paths)
+	}
+}

@@ -154,6 +154,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.history {
+		code := runHistory(st, cli.exportOut, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.topPlayed {
+		code := runTopPlayed(st, cli.exportOut, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.syncLibrary {
 		dir, _ := st.GetSetting(store.KeyMusicDir)
 		if dir == "" {
@@ -313,6 +323,8 @@ type cliArgs struct {
 	playlistAdd        string   // playlist name to append --track paths to
 	playlistRemove     string   // playlist name to remove --track paths from
 	playlistTrackPaths []string // audio paths for --playlist-add / --playlist-remove
+	history            bool     // print recently played tracks (or export with --export-out)
+	topPlayed          bool     // print most played tracks (or export with --export-out)
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -347,6 +359,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
 	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
+	history := fs.Bool("history", false, "print recently played tracks and exit")
+	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
 	playlistTracks := fs.String("playlist-tracks", "", "print the named playlist's tracks and exit")
 	playlistAdd := fs.String("playlist-add", "", "append --track paths to the named playlist and exit")
 	playlistRemove := fs.String("playlist-remove", "", "remove --track paths from the named playlist and exit")
@@ -375,7 +389,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  --playlist-tracks <name>   print the named playlist's tracks and exit\n" +
 			"  --playlist-add <name>      append --track paths to the named playlist and exit\n" +
 			"  --playlist-remove <name>   remove --track paths from the named playlist and exit\n" +
-			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n"
+			"  --track <path>             audio file for --playlist-add / --playlist-remove (repeatable)\n" +
+			"  --history                  print recently played tracks and exit\n" +
+			"  --top-played               print most played tracks and exit\n"
 		_, _ = io.WriteString(out, usage)
 	}
 	if err := fs.Parse(args); err != nil {
@@ -397,8 +413,14 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires a path\n")
 		return cliArgs{code: 2}
 	}
-	if *exportOut != "" && *exportPlaylist == "" && !searchProvided {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist or --search\n")
+	historySet := flagProvided(fs, "history")
+	topPlayedSet := flagProvided(fs, "top-played")
+	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history or --top-played\n")
+		return cliArgs{code: 2}
+	}
+	if historySet && topPlayedSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with --top-played\n")
 		return cliArgs{code: 2}
 	}
 	if *importName != "" && *importPlaylist == "" {
@@ -483,7 +505,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	modeCount := 0
-	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet} {
+	for _, set := range []bool{searchSet, searchQueueSet, statsSet, exportQueueSet, renameSet, deleteSet, importQueueSet, syncSet, playlistTracksSet, playlistAddSet, playlistRemoveSet, historySet, topPlayedSet} {
 		if set {
 			modeCount++
 		}
@@ -526,6 +548,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-add cannot be combined with other modes\n")
 		case playlistRemoveSet:
 			_, _ = fmt.Fprintf(errOut, "music-tui: --playlist-remove cannot be combined with other modes\n")
+		case historySet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --history cannot be combined with other modes\n")
+		case topPlayedSet:
+			_, _ = fmt.Fprintf(errOut, "music-tui: --top-played cannot be combined with other modes\n")
 		default:
 			_, _ = fmt.Fprintf(errOut, "music-tui: conflicting modes\n")
 		}
@@ -540,7 +566,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, exportPlaylist: *exportPlaylist, exportOut: *exportOut, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, queuePaths: queuePaths, searchQuery: *search, searchQueue: *searchQueue, stats: *stats, exportQueue: *exportQueue, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, playlistTracks: *playlistTracks, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
@@ -800,6 +826,78 @@ func runSync(st *store.Store, dir string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Synced %d tracks (%d added, %d updated, %d removed)\n", len(tracks), added, updated, deleted)
+	return 0
+}
+
+// cliTrackArtist returns the sanitised artist label used in CLI listings,
+// falling back to the album artist when the track has none.
+func cliTrackArtist(tr *library.Track) string {
+	if tr.Artist != "" {
+		return library.SanitizeDisplayText(tr.Artist)
+	}
+	if tr.AlbumArtist != "" {
+		return library.SanitizeDisplayText(tr.AlbumArtist)
+	}
+	return ""
+}
+
+// runHistory prints the recently-played history newest first (or exports it
+// as M3U with --export-out).
+func runHistory(st *store.Store, outPath string, stdout, stderr io.Writer) int {
+	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
+		return 1
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	if outPath != "" {
+		if err := library.WriteM3U(outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export history: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		played := "-"
+		if !entries[i].PlayedAt.IsZero() {
+			played = entries[i].PlayedAt.UTC().Format(time.RFC3339)
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path, played)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d history entries\n", len(entries))
+	return 0
+}
+
+// runTopPlayed prints the most-played tracks ordered by play count (or
+// exports them as M3U with --export-out).
+func runTopPlayed(st *store.Store, outPath string, stdout, stderr io.Writer) int {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
+		return 1
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	if outPath != "" {
+		if err := library.WriteM3U(outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export top played: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%d\n", cliTrackArtist(tr), tr.DisplayTitle(), tr.Path, entries[i].PlayCount)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d tracks\n", len(entries))
 	return 0
 }
 
