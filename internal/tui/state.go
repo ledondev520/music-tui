@@ -58,6 +58,14 @@ type PlaybackState struct {
 // a.shuffleIDs stores Track.ID values in shuffled order.  Unlike the old
 // []int approach, IDs remain valid after filter changes — the next-track
 // logic skips IDs that are not currently in filteredIdxs.
+// FavoriteState caches the set of track IDs in the built-in Favorites
+// playlist so track rows can render their favorite marker without querying
+// the database per row.
+type FavoriteState struct {
+	favoriteSet      map[string]struct{}
+	favoriteSetReady bool
+}
+
 type LibraryState struct {
 	tracks        []library.Track
 	filteredIdxs  []int             // positions in a.tracks that pass the current filter

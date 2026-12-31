@@ -404,8 +404,13 @@ func TestUpdateScanDoneWithStorePath(t *testing.T) {
 	a := updateApp(t)
 	a.st = st
 	_, cmd := a.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}})
-	if cmd != nil {
-		t.Fatalf("scanDoneMsg returned unexpected command %v", cmd)
+	// A rescan reloads the favorites membership set (for the row marker);
+	// no playlist list reload is triggered when none are shown.
+	if cmd == nil {
+		t.Fatal("scanDoneMsg did not reload the favorites set")
+	}
+	if _, ok := cmd().(favoritesSetLoadedMsg); !ok {
+		t.Fatalf("scanDoneMsg returned unexpected command %T", cmd())
 	}
 }
 
@@ -437,12 +442,14 @@ func TestScanDoneRefreshesPlaylistViews(t *testing.T) {
 		t.Fatal("rescan at playlist list level did not return a refresh command")
 	}
 
-	// Local tab with no playlists loaded: no extra playlist command.
+	// Local tab with no playlists loaded: only the favorites set reloads.
 	c := updateApp(t)
 	c.st = st
 	c.activeTab = tabLocal
-	if _, cmd := c.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}}); cmd != nil {
-		t.Fatal("rescan on Local tab with no playlists returned a playlist command")
+	if _, cmd := c.Update(scanDoneMsg{tracks: []library.Track{{ID: "t1", Path: "/m/a.mp3", Title: "A"}}}); cmd == nil {
+		t.Fatal("rescan on Local tab did not reload the favorites set")
+	} else if _, ok := cmd().(favoritesSetLoadedMsg); !ok {
+		t.Fatalf("rescan on Local tab returned unexpected command %T", cmd())
 	}
 }
 

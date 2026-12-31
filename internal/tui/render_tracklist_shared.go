@@ -240,13 +240,17 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 
 	// Column widths are identical for every row; compute them once.
 	const leftFixW = 2
-	rightColW := a.trackRightColW(innerW, leftFixW)
-	midAvail := innerW - leftFixW - rightColW
+	favColW := 0
+	if a.favoriteSetReady {
+		favColW = 2
+	}
+	rightColW := a.trackRightColW(innerW, leftFixW+favColW)
+	midAvail := innerW - leftFixW - favColW - rightColW
 	if midAvail < 4 {
 		midAvail = 4
 		// The panel is too narrow for the minimum middle column plus the
 		// right column: shrink the right column so the row never wraps.
-		if rest := innerW - leftFixW - midAvail; rest < rightColW {
+		if rest := innerW - leftFixW - favColW - midAvail; rest < rightColW {
 			rightColW = rest
 		}
 		if rightColW < 0 {
@@ -260,10 +264,13 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		isSelected := i == cursor
 		isPlaying := a.currentTrack != nil && a.currentTrack.ID == t.ID
 
-		// ── Left: playing icon (fixed 2 cols) ─────────────────────────────
+		// ── Left: favorite marker (when loaded) + playing icon (2 cols) ────
 		icon := "  "
 		if isPlaying {
 			icon = iconPlaying() + " "
+		}
+		if mark, ok := a.favoriteMark(t.ID); ok {
+			icon = mark + icon
 		}
 
 		// ── Cells: icon (2 cols) | middle | right (fit to column) ─────────

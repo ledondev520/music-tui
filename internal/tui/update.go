@@ -113,6 +113,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if a.activeTab == tabPlaylist || len(a.playlists) > 0 {
 				cmds = append(cmds, a.cmdLoadPlaylists())
 			}
+			cmds = append(cmds, a.cmdLoadFavoritesSet())
 			if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
 				if pl := a.currentPlaylist(); pl.ID != "" {
 					cmds = append(cmds, a.cmdLoadPlaylistTracks(pl.ID))
@@ -303,6 +304,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case favoritesSetLoadedMsg:
+		if msg.ids != nil {
+			a.favoriteSet = msg.ids
+			a.favoriteSetReady = true
+		}
+		return a, nil
+
 	case favoriteChangedMsg:
 		if msg.trackID == "" {
 			return a, nil
@@ -310,6 +318,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Update isFavorite only when this is about the currently playing track.
 		if a.currentTrack != nil && msg.trackID == a.currentTrack.ID {
 			a.isFavorite = msg.isFavorite
+		}
+		// Keep the row marker cache in sync with the toggle.
+		if msg.trackTitle != "" {
+			a.setFavoriteMembership(msg.trackID, msg.isFavorite)
 		}
 		// Show feedback only for explicit user actions (trackTitle is set by
 		// cmdToggleFavorite; cmdCheckFavorite leaves it empty).

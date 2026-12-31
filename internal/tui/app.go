@@ -32,6 +32,7 @@ type App struct {
 	// All fields remain accessible directly on *App (e.g. a.volume, a.cursor).
 	PlaybackState
 	LibraryState
+	FavoriteState
 	ChipState
 	LyricsState
 	PlaylistState
@@ -345,6 +346,11 @@ func (a *App) Init() tea.Cmd {
 	// Preload playlists when the initial tab is Playlists.
 	if a.activeTab == tabPlaylist && a.st != nil {
 		cmds = append(cmds, a.cmdLoadPlaylists())
+	}
+	// Load the Favorites membership so track rows can show their favorite
+	// marker from the first frame.
+	if a.st != nil {
+		cmds = append(cmds, a.cmdLoadFavoritesSet())
 	}
 	return tea.Batch(cmds...)
 }

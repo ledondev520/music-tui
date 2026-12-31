@@ -610,6 +610,62 @@ func (a *App) cmdToggleFavorite(track library.Track) tea.Cmd {
 	}
 }
 
+// favoritesSetLoadedMsg carries the loaded Favorites membership set.
+type favoritesSetLoadedMsg struct {
+	ids map[string]struct{}
+}
+
+// cmdLoadFavoritesSet loads the track IDs in the built-in Favorites playlist
+// so track rows can render their favorite marker.
+func (a *App) cmdLoadFavoritesSet() tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return favoritesSetLoadedMsg{}
+		}
+		tracks, err := a.st.GetPlaylistTracks(store.FavoritesPlaylistID)
+		if err != nil {
+			return favoritesSetLoadedMsg{}
+		}
+		ids := make(map[string]struct{}, len(tracks))
+		for i := range tracks {
+			ids[tracks[i].ID] = struct{}{}
+		}
+		return favoritesSetLoadedMsg{ids: ids}
+	}
+}
+
+// favoriteMark returns the 2-column favorite marker prefix for trackID:
+// a filled heart + space when the track is in Favorites, two spaces
+// otherwise.  ok is false while the favorite set has not been loaded (the
+// marker column is omitted entirely in that case).
+func (a *App) favoriteMark(id string) (string, bool) {
+	if !a.favoriteSetReady {
+		return "", false
+	}
+	if _, ok := a.favoriteSet[id]; ok {
+		return iconHeartFilled() + " ", true
+	}
+	return "  ", true
+}
+
+// setFavoriteMembership updates the cached set after a favorite toggle.
+func (a *App) setFavoriteMembership(id string, favorite bool) {
+	if id == "" {
+		return
+	}
+	if !a.favoriteSetReady {
+		a.favoriteSetReady = true
+		if a.favoriteSet == nil {
+			a.favoriteSet = map[string]struct{}{}
+		}
+	}
+	if favorite {
+		a.favoriteSet[id] = struct{}{}
+		return
+	}
+	delete(a.favoriteSet, id)
+}
+
 // cmdCheckFavorite queries whether trackID is in Favorites and returns
 // a favoriteChangedMsg so the UI can update isFavorite.
 func (a *App) cmdCheckFavorite(trackID string) tea.Cmd {
