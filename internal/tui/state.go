@@ -95,6 +95,12 @@ type LibraryState struct {
 	// right column across a.tracks, with a floor of trackRightColMinW.
 	// Recomputed by rebuildTrackPos whenever the track set changes.
 	trackRightColMaxW int
+
+	// filteredTotalDur caches the summed duration of the filtered view shown
+	// in the local track list; filteredTotalDurDirty marks it stale after any
+	// change to the filtered indices or the track set.
+	filteredTotalDur      time.Duration
+	filteredTotalDurDirty bool
 }
 
 // ChipState holds the 8-bit chip conversion state.
@@ -233,6 +239,17 @@ type PlaylistState struct {
 	// playlist.sort.  It is session-only and independent of the local
 	// library sort order.
 	plSortOrder library.SortOrder
+
+	// plTotalDur caches the summed duration of the displayed playlist rows;
+	// plTotalDurDirty marks it stale after plTracks or plFiltered changes.
+	// The key fields record the backing slices the cache was computed from so
+	// direct fixture assignments (tests, restore paths) still recompute.
+	plTotalDur          time.Duration
+	plTotalDurDirty     bool
+	plTotalDurKeyTracks *library.Track
+	plTotalDurKeyLen    int
+	plTotalDurKeyFilt   *int
+	plTotalDurKeyFiltN  int
 
 	// Playlist list-level search state.  plListFiltered holds positions into
 	// playlists of the rows that pass plListQuery; nil means the full list is

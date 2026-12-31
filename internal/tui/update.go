@@ -274,6 +274,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks &&
 			a.currentPlaylist().ID == msg.playlistID {
 			a.plTracks = msg.tracks
+			a.plTotalDurDirty = true
 			if a.plSearchQuery != "" {
 				// Keep an active playlist search applied to the new track list
 				// (add/remove/undo/move/rescan all arrive through this message).
@@ -410,6 +411,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		a.filteredIdxs = newIdxs
 		a.rebuildFilteredPos()
+		a.recalcLocalTotalDur()
 		// The visible list is now the playlist order; invalidate any shuffle
 		// sequence built from the previous Local list so random mode rebuilds
 		// it from the playlist tracks on the next selection.

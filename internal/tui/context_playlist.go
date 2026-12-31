@@ -38,13 +38,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		HeaderRight: func() string {
 			return ansiStyled(" "+T("playlist_back_hint"), overlay0, "", false)
 		},
-		TotalDuration: func() time.Duration {
-			var d time.Duration
-			for i := 0; i < a.playlistViewLen(); i++ {
-				d += a.playlistTrackAt(i).Duration
-			}
-			return d
-		},
+		TotalDuration: a.playlistTotalDuration,
 		// Enable marquee so the selected track row scrolls just like Local tab.
 		UseMarquee:    true,
 		ShowSearchBar: true,
@@ -106,6 +100,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 						restored = append(restored, byID[id])
 					}
 					a.plTracks = restored
+					a.plTotalDurDirty = true
 					if a.plFiltered != nil {
 						// A search filter applied after the reorder indexes
 						// plTracks positions; rebuild it for the restored order.
@@ -191,6 +186,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					a.clearPlaylistSearch(false)
 				}
 				a.plTracks = shuffled
+				a.plTotalDurDirty = true
 				a.trackCursor = 0
 				a.syncPlaylistTrackMarquee()
 				a.statusMsg = fmt.Sprintf(T("playlist_shuffled"), len(a.plTracks))
@@ -223,6 +219,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					expiresAt:  time.Now().Add(playlistUndoWindow),
 				}
 				a.plTracks = sorted
+				a.plTotalDurDirty = true
 				if prevID != "" {
 					if pos := a.playlistRealPos(prevID); pos >= 0 {
 						a.trackCursor = pos

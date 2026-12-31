@@ -83,6 +83,7 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		// Drop the previously opened playlist's cached tracks so the target
 		// playlist does not briefly render the wrong songs while loading.
 		a.plTracks = nil
+		a.plTotalDurDirty = true
 		a.syncPlaylistTrackMarquee()
 		return a.cmdLoadPlaylistTracks(pl.ID)
 	case actionPlaylistNew:

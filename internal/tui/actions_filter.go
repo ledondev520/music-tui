@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"slices"
 	"strings"
 
@@ -37,6 +39,7 @@ func (a *App) applyFilter() {
 	}
 	a.filteredIdxs = idxs
 	a.rebuildFilteredPos()
+	a.recalcLocalTotalDur()
 
 	// Groups depend only on tracks and the format preference, not on the
 	// search query.  Mark them dirty instead of rebuilding on every keystroke.
@@ -62,6 +65,28 @@ func (a *App) applyFilter() {
 	} else if a.cursorPos >= len(a.filteredIdxs) {
 		a.cursorPos = len(a.filteredIdxs) - 1
 	}
+}
+
+// recalcLocalTotalDur recomputes the cached total duration of the local
+// filtered view in one pass over the filtered indices.
+func (a *App) recalcLocalTotalDur() {
+	var d time.Duration
+	for _, idx := range a.filteredIdxs {
+		if idx >= 0 && idx < len(a.tracks) {
+			d += a.tracks[idx].Duration
+		}
+	}
+	a.filteredTotalDur = d
+	a.filteredTotalDurDirty = false
+}
+
+// localTotalDuration returns the cached total duration of the local filtered
+// view, recomputing lazily when the cache was invalidated.
+func (a *App) localTotalDuration() time.Duration {
+	if a.filteredTotalDurDirty {
+		a.recalcLocalTotalDur()
+	}
+	return a.filteredTotalDur
 }
 
 // formatDedupKey is the identity used by lossless-first deduplication:

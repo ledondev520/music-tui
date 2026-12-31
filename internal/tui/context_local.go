@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"time"
-
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -54,14 +52,8 @@ func (a *App) localTrackListCtx() TrackListContext {
 			}
 			return ansiStyled(iconWithSpace(iconLibrary())+label, lavender, "", true)
 		},
-		HeaderRight: func() string { return "" },
-		TotalDuration: func() time.Duration {
-			var d time.Duration
-			for i := 0; i < a.filteredLen(); i++ {
-				d += a.filteredTrack(i).Duration
-			}
-			return d
-		},
+		HeaderRight:   func() string { return "" },
+		TotalDuration: a.localTotalDuration,
 		UseMarquee:    true,
 		ShowSearchBar: true,
 

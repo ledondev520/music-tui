@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
@@ -37,6 +39,33 @@ func (a *App) playlistIndexOf(pos int) int {
 		return -1
 	}
 	return pos
+}
+
+// playlistTotalDuration returns the cached total duration of the displayed
+// playlist rows, recomputing lazily when the cache was invalidated.
+func (a *App) playlistTotalDuration() time.Duration {
+	var trackKey *library.Track
+	if len(a.plTracks) > 0 {
+		trackKey = &a.plTracks[0]
+	}
+	var filtKey *int
+	if len(a.plFiltered) > 0 {
+		filtKey = &a.plFiltered[0]
+	}
+	if a.plTotalDurDirty || a.plTotalDurKeyTracks != trackKey || a.plTotalDurKeyLen != len(a.plTracks) ||
+		a.plTotalDurKeyFilt != filtKey || a.plTotalDurKeyFiltN != len(a.plFiltered) {
+		var d time.Duration
+		for i := 0; i < a.playlistViewLen(); i++ {
+			d += a.playlistTrackAt(i).Duration
+		}
+		a.plTotalDur = d
+		a.plTotalDurDirty = false
+		a.plTotalDurKeyTracks = trackKey
+		a.plTotalDurKeyLen = len(a.plTracks)
+		a.plTotalDurKeyFilt = filtKey
+		a.plTotalDurKeyFiltN = len(a.plFiltered)
+	}
+	return a.plTotalDur
 }
 
 // playlistTrackAt returns the track at displayed position pos.
@@ -136,6 +165,7 @@ func (a *App) applyPlaylistFilter() {
 		}
 		a.plFiltered = nil
 		a.plSearchQuery = ""
+		a.plTotalDurDirty = true
 		if keepIdx >= 0 {
 			a.trackCursor = keepIdx
 		}
@@ -150,6 +180,7 @@ func (a *App) applyPlaylistFilter() {
 	idxs := selectTrackIndices(a.plTracks, raw, a.formatPref)
 	a.plFiltered = idxs
 	a.plSearchQuery = raw
+	a.plTotalDurDirty = true
 	if queryChanged || len(idxs) == 0 {
 		a.trackCursor = 0
 		if len(idxs) > 0 && prevReal >= 0 {
@@ -186,6 +217,7 @@ func (a *App) clearPlaylistSearch(anchor bool) {
 	}
 	a.plFiltered = nil
 	a.plSearchQuery = ""
+	a.plTotalDurDirty = true
 	a.searchInput.SetValue("")
 	a.searchInput.Blur()
 	if anchor && a.currentTrack != nil {

@@ -85,6 +85,7 @@ func (a *App) rebuildTrackPos() {
 		a.trackPosByID[a.tracks[i].ID] = i
 	}
 	a.rebuildTrackRightColW()
+	a.filteredTotalDurDirty = true
 }
 
 // rebuildTrackRightColW recomputes the cached right-column width from the
