@@ -26,6 +26,8 @@ type Track struct {
 	Channels int
 	// BitsPerSample is the decoded precision in bits per sample (0 when unknown).
 	BitsPerSample int
+	// Size is the audio file size in bytes (0 when unknown).
+	Size int64
 	// FileFormat is the upper-case audio format string (e.g. "MP3", "FLAC").
 	// It is stored in the database (migration v4) so queries can filter by
 	// format without parsing file extensions.  Use the Format() method to

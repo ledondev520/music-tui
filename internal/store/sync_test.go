@@ -597,7 +597,7 @@ func TestMigrationUpgradeFromV7AddsAudioColumns(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Roll back to the v7 shape: drop new columns is not supported in SQLite,
-	// so rebuild a v7 tracks table and re-mark migration 8 as pending.
+	// so rebuild a v7 tracks table and re-mark migrations 8 and 9 as pending.
 	if _, err := st.db.Exec(`
 		CREATE TABLE tracks_v7 AS
 			SELECT id, path, title, artist, album_artist, album, year, track_number,
@@ -605,7 +605,7 @@ func TestMigrationUpgradeFromV7AddsAudioColumns(t *testing.T) {
 			       mtime, added_at FROM tracks;
 		DROP TABLE tracks;
 		ALTER TABLE tracks_v7 RENAME TO tracks;
-		DELETE FROM schema_migrations WHERE version = 8;
+		DELETE FROM schema_migrations WHERE version IN (8, 9);
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -621,7 +621,50 @@ func TestMigrationUpgradeFromV7AddsAudioColumns(t *testing.T) {
 	if err != nil || len(all) != 1 || all[0].ID != "old" {
 		t.Fatalf("AllTracks after upgrade = %+v, %v", all, err)
 	}
-	if all[0].SampleRate != 0 || all[0].Channels != 0 || all[0].BitsPerSample != 0 {
-		t.Fatalf("legacy row audio properties = (%d,%d,%d), want zeros", all[0].SampleRate, all[0].Channels, all[0].BitsPerSample)
+	if all[0].SampleRate != 0 || all[0].Channels != 0 || all[0].BitsPerSample != 0 || all[0].Size != 0 {
+		t.Fatalf("legacy row audio properties = (%d,%d,%d,%d), want zeros", all[0].SampleRate, all[0].Channels, all[0].BitsPerSample, all[0].Size)
 	}
+}
+
+func TestTracksExposeFileSize(t *testing.T) {
+	st := openTestStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	tr := library.Track{ID: "t1", Path: "/m/1.flac", Title: "One", Size: 12345}
+	if err := st.UpsertTrack(tr, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(FavoritesPlaylistID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlay("t1"); err != nil {
+		t.Fatal(err)
+	}
+	check := func(label string, got library.Track) {
+		t.Helper()
+		if got.Size != 12345 {
+			t.Fatalf("%s Size = %d, want 12345", label, got.Size)
+		}
+	}
+	all, err := st.AllTracks()
+	if err != nil || len(all) != 1 {
+		t.Fatalf("AllTracks = %+v, %v", all, err)
+	}
+	check("AllTracks", all[0])
+	pl, err := st.GetPlaylistTracks(FavoritesPlaylistID)
+	if err != nil || len(pl) != 1 {
+		t.Fatalf("GetPlaylistTracks = %+v, %v", pl, err)
+	}
+	check("GetPlaylistTracks", pl[0])
+	recent, err := st.RecentTracks(0)
+	if err != nil || len(recent) != 1 {
+		t.Fatalf("RecentTracks = %+v, %v", recent, err)
+	}
+	check("RecentTracks", recent[0])
+	top, err := st.TopPlayedTracks(0)
+	if err != nil || len(top) != 1 {
+		t.Fatalf("TopPlayedTracks = %+v, %v", top, err)
+	}
+	check("TopPlayedTracks", top[0].Track)
 }

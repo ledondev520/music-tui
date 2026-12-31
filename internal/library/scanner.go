@@ -98,6 +98,10 @@ func parseTrack(path string) (Track, error) {
 	fileFormat := strings.ToUpper(strings.TrimPrefix(ext, "."))
 
 	duration, sampleRate, channels, bitsPerSample := readDuration(path)
+	var fileSize int64
+	if info, err := os.Stat(path); err == nil {
+		fileSize = info.Size()
+	}
 
 	return Track{
 		ID:            path, // overwritten by ParseTrackWithCover
@@ -113,6 +117,7 @@ func parseTrack(path string) (Track, error) {
 		SampleRate:    sampleRate,
 		Channels:      channels,
 		BitsPerSample: bitsPerSample,
+		Size:          fileSize,
 		FileFormat:    fileFormat,
 		Path:          path,
 		CoverArt:      coverArt,

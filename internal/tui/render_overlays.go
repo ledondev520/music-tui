@@ -341,6 +341,28 @@ func formatAudioInfo(t *library.Track) string {
 	return strings.Join(parts, " · ")
 }
 
+// formatFileSize renders n bytes in human-readable form: "<n> B" below 1 KiB,
+// otherwise 1024-based KB/MB/GB/TB with one decimal and no trailing ".0"
+// (e.g. "3.5 MB", "4 MB").  Sizes <= 0 render as "".
+func formatFileSize(n int64) string {
+	if n <= 0 {
+		return ""
+	}
+	if n < 1024 {
+		return strconv.FormatInt(n, 10) + " B"
+	}
+	units := []string{"KB", "MB", "GB", "TB"}
+	val := float64(n)
+	ui := -1
+	for val >= 1024 && ui < len(units)-1 {
+		val /= 1024
+		ui++
+	}
+	s := strconv.FormatFloat(val, 'f', 1, 64)
+	s = strings.TrimSuffix(s, ".0")
+	return s + " " + units[ui]
+}
+
 func formatInfoTimestamp(t time.Time) string {
 	if t.IsZero() {
 		return ""
@@ -465,6 +487,7 @@ func (a *App) renderInfoOverlay() string {
 			row(T("label_comment"), library.SanitizeDisplayText(t.Comment)),
 			row(T("label_duration"), formatDuration(t.Duration)),
 			row(T("label_format"), t.Format()),
+			row(T("label_file_size"), formatFileSize(t.Size)),
 			row(T("label_audio"), formatAudioInfo(t)),
 			row(T("label_path"), library.SanitizeDisplayText(t.Path)),
 		}

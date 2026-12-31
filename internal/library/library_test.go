@@ -474,6 +474,23 @@ func writeTestWAV(t *testing.T, path string, samples, sampleRate int) {
 	}
 }
 
+func TestParseTrackWithCoverReadsFileSize(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sized.wav")
+	writeTestWAV(t, path, 800, 8000)
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	track, err := ParseTrackWithCover(path, "")
+	if err != nil {
+		t.Fatalf("ParseTrackWithCover: %v", err)
+	}
+	if track.Size != info.Size() || track.Size == 0 {
+		t.Fatalf("Size = %d, want %d", track.Size, info.Size())
+	}
+}
+
 func TestParseTrackWithCoverReadsAudioProperties(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "stereo.wav")

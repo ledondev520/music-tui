@@ -299,6 +299,10 @@ func migrate(db *sql.DB) error {
 			ALTER TABLE tracks ADD COLUMN channels INTEGER NOT NULL DEFAULT 0;
 			ALTER TABLE tracks ADD COLUMN bits_per_sample INTEGER NOT NULL DEFAULT 0;
 		`},
+		{9, `
+			-- Audio file size in bytes, captured during scanning.
+			ALTER TABLE tracks ADD COLUMN file_size INTEGER NOT NULL DEFAULT 0;
+		`},
 	}
 
 	for _, m := range migrations {
@@ -456,7 +460,7 @@ const allTracksQuery = `
 		SELECT id, path, title, artist, album_artist, album,
 		       year, track_number, genre, comment,
 		       duration_ms, cover_path, format, added_at,
-		       sample_rate, channels, bits_per_sample
+		       sample_rate, channels, bits_per_sample, file_size
 		FROM tracks
 		ORDER BY
 			LOWER(COALESCE(NULLIF(album_artist,''), artist, '')),
@@ -485,7 +489,7 @@ func (s *Store) AllTracks() ([]library.Track, error) {
 			&t.ID, &t.Path, &t.Title, &t.Artist, &t.AlbumArtist, &t.Album,
 			&t.Year, &t.TrackNumber, &t.Genre, &t.Comment,
 			&durationMs, &t.CoverPath, &t.FileFormat, &addedAt,
-			&t.SampleRate, &t.Channels, &t.BitsPerSample,
+			&t.SampleRate, &t.Channels, &t.BitsPerSample, &t.Size,
 		); err != nil {
 			return nil, err
 		}
@@ -539,8 +543,8 @@ const upsertTrackSQL = `
 			(id, path, title, artist, album_artist, album,
 			 year, track_number, genre, comment,
 			 duration_ms, cover_path, format, mtime, added_at,
-			 sample_rate, channels, bits_per_sample)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+			 sample_rate, channels, bits_per_sample, file_size)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(path) DO UPDATE SET
 			id             = excluded.id,
 			title          = excluded.title,
@@ -557,7 +561,8 @@ const upsertTrackSQL = `
 			mtime          = excluded.mtime,
 			sample_rate    = excluded.sample_rate,
 			channels       = excluded.channels,
-			bits_per_sample = excluded.bits_per_sample
+			bits_per_sample = excluded.bits_per_sample,
+			file_size      = excluded.file_size
 	`
 
 func upsertTrackArgs(t library.Track, mtime int64) []any {
@@ -566,7 +571,7 @@ func upsertTrackArgs(t library.Track, mtime int64) []any {
 		t.Year, t.TrackNumber, t.Genre, t.Comment,
 		t.Duration.Milliseconds(), t.CoverPath,
 		t.FileFormat, mtime, time.Now().Unix(),
-		t.SampleRate, t.Channels, t.BitsPerSample,
+		t.SampleRate, t.Channels, t.BitsPerSample, t.Size,
 	}
 }
 
