@@ -104,9 +104,9 @@ func TestRunDryRunExtendedPreviewsDoNotWrite(t *testing.T) {
 	run("copy-playlist", func() int { return runCopyPlaylist(st, "Road", "", true, &out, &errOut) }, "Would copy Road to Road (copy)\n")
 	run("copy-playlist-again", func() int { return runCopyPlaylist(st, "Road", "", true, &out, &errOut) }, "Would copy Road to Road (copy)\n")
 	run("copy-favorites-absent", func() int { return runCopyPlaylist(st, "favorites", "", true, &out, &errOut) }, "Would copy favorites to favorites (copy)\n")
-	run("merge-existing", func() int { return runMergePlaylist(st, "Road", "Dup", true, &out, &errOut) }, "Would merge 2 tracks into Dup\n")
-	run("merge-new", func() int { return runMergePlaylist(st, "Road", "Brand New", true, &out, &errOut) }, "Would merge 3 tracks into Brand New\n")
-	run("merge-favorites", func() int { return runMergePlaylist(st, "Road", "favorites", true, &out, &errOut) }, "Would merge 3 tracks into favorites\n")
+	run("merge-existing", func() int { return runMergePlaylist(st, "Road", "Dup", "", "", 0, true, &out, &errOut) }, "Would merge 2 tracks into Dup\n")
+	run("merge-new", func() int { return runMergePlaylist(st, "Road", "Brand New", "", "", 0, true, &out, &errOut) }, "Would merge 3 tracks into Brand New\n")
+	run("merge-favorites", func() int { return runMergePlaylist(st, "Road", "favorites", "", "", 0, true, &out, &errOut) }, "Would merge 3 tracks into favorites\n")
 	run("rename", func() int { return runRenamePlaylist(st, "Road", "Highway", true, &out, &errOut) }, "Would rename Road to Highway\n")
 	run("dedupe", func() int { return runDedupePlaylist(st, "Dup", true, &out, &errOut) }, "Would deduplicate Dup: remove 1 tracks\n")
 	run("dedupe-all", func() int { return runDedupeAllPlaylists(st, true, &out, &errOut) },

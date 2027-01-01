@@ -1806,7 +1806,7 @@ func TestRunMergePlaylist(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errOut bytes.Buffer
-	if code := runMergePlaylist(st, "Source", "Target", false, &out, &errOut); code != 0 {
+	if code := runMergePlaylist(st, "Source", "Target", "", "", 0, false, &out, &errOut); code != 0 {
 		t.Fatalf("merge code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Merged 2 tracks into Target\n" {
@@ -1818,12 +1818,12 @@ func TestRunMergePlaylist(t *testing.T) {
 	}
 	// Merging again is a no-op.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Target", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
+	if code := runMergePlaylist(st, "Source", "Target", "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
 		t.Fatalf("remerge code=%d out=%q", code, out.String())
 	}
 	// Destination does not exist: created with all source tracks.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Brand New", false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into Brand New\n" {
+	if code := runMergePlaylist(st, "Source", "Brand New", "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into Brand New\n" {
 		t.Fatalf("new dst code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	created, err := st.GetPlaylistByName("Brand New")
@@ -1837,12 +1837,12 @@ func TestRunMergePlaylist(t *testing.T) {
 	// A second merge into the now-existing destination goes into it and
 	// skips everything already present.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "Brand New", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Brand New\n" {
+	if code := runMergePlaylist(st, "Source", "Brand New", "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Brand New\n" {
 		t.Fatalf("second merge code=%d out=%q", code, out.String())
 	}
 	// Merge into favorites.
 	out.Reset()
-	if code := runMergePlaylist(st, "Source", "favorites", false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into favorites\n" {
+	if code := runMergePlaylist(st, "Source", "favorites", "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Merged 3 tracks into favorites\n" {
 		t.Fatalf("favorites merge code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if tracks, _ := st.GetPlaylistTracks(store.FavoritesPlaylistID); len(tracks) != 3 {
@@ -1853,7 +1853,7 @@ func TestRunMergePlaylist(t *testing.T) {
 	_ = empty
 	before, _ := st.GetPlaylistTracks(dst.ID)
 	out.Reset()
-	if code := runMergePlaylist(st, "Empty", "Target", false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
+	if code := runMergePlaylist(st, "Empty", "Target", "", "", 0, false, &out, &errOut); code != 0 || out.String() != "Merged 0 tracks into Target\n" {
 		t.Fatalf("empty merge code=%d out=%q", code, out.String())
 	}
 	after, _ := st.GetPlaylistTracks(dst.ID)
@@ -1862,7 +1862,7 @@ func TestRunMergePlaylist(t *testing.T) {
 	}
 	// Missing source fails without touching the destination.
 	errOut.Reset()
-	if code := runMergePlaylist(st, "Nope", "Target", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runMergePlaylist(st, "Nope", "Target", "", "", 0, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing source code=%d stderr=%q", code, errOut.String())
 	}
 	if tracks, _ := st.GetPlaylistTracks(dst.ID); len(tracks) != len(before) {

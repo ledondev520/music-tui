@@ -440,7 +440,7 @@ func playlistTrackJSONFrom(tr *library.Track) playlistTrackJSON {
 // library, in source order) to the destination playlist, skipping tracks
 // already there. When the destination does not exist it is created under
 // that name (unique suffix on collision) with all source tracks.
-func runMergePlaylist(st *store.Store, srcName, dstName string, dryRun bool, stdout, stderr io.Writer) int {
+func runMergePlaylist(st *store.Store, srcName, dstName, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
 	if !ok {
 		return 1
@@ -456,6 +456,9 @@ func runMergePlaylist(st *store.Store, srcName, dstName string, dryRun bool, std
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
 		return 1
 	}
+	srcTracks = filterTracksByQuery(srcTracks, query)
+	sortTracksByField(srcTracks, sortBy)
+	srcTracks = applyLimit(srcTracks, limit)
 	dstNameTrim := strings.TrimSpace(dstName)
 	if strings.EqualFold(dstNameTrim, store.FavoritesPlaylistID) {
 		dst := store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}

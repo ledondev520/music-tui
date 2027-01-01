@@ -452,7 +452,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.mergePlaylist != "" {
-		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, cli.dryRun, os.Stdout, os.Stderr)
+		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
