@@ -686,6 +686,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.lyricsOffsetPlaylist != "" {
+		code := runLyricsOffsetPlaylist(st, cli.lyricsOffsetPlaylist, cli.offsetMs, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if len(cli.lyricsOffsetsRemoveSearch) > 0 || len(cli.lyricsOffsetsRemovePlaylist) > 0 {
+		code := runRemoveLyricsOffsets(st, cli.lyricsOffsetsRemovePlaylist, cli.lyricsOffsetsRemoveSearch, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.lyricsOffset != "" {
 		code := runLyricsOffset(st, cli.lyricsOffset, cli.offsetMs, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

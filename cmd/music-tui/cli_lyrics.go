@@ -50,32 +50,113 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, dryRun bool, 
 	return 1
 }
 
-// runLyricsOffsetSearch matches library tracks with query and saves the
-// clamped lyrics offset (±30000 ms) for every match.  With dryRun it only
-// prints the summary.
-func runLyricsOffsetSearch(st *store.Store, query string, offsetMs int64, dryRun bool, stdout, stderr io.Writer) int {
+// applyLyricsOffset saves the clamped (±30000 ms) lyrics offset for every
+// track in tracks and prints the one-line summary (or the dry-run preview).
+// label is the operation name used in error messages.
+func applyLyricsOffset(st *store.Store, tracks []library.Track, offsetMs int64, dryRun bool, label string, stdout, stderr io.Writer) int {
 	if offsetMs > 30000 {
 		offsetMs = 30000
 	} else if offsetMs < -30000 {
 		offsetMs = -30000
 	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would set lyrics offset for %d tracks to %+.1fs\n", len(tracks), float64(offsetMs)/1000)
+		return 0
+	}
+	value := strconv.FormatInt(offsetMs, 10)
+	for i := range tracks {
+		if err := st.SetSetting(store.KeyLyricsOffsetPrefix+tracks[i].ID, value); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: %s: %v\n", label, err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Set lyrics offset for %d tracks to %+.1fs\n", len(tracks), float64(offsetMs)/1000)
+	return 0
+}
+
+// runLyricsOffsetSearch matches library tracks with query and saves the
+// clamped lyrics offset (±30000 ms) for every match.  With dryRun it only
+// prints the summary.
+func runLyricsOffsetSearch(st *store.Store, query string, offsetMs int64, dryRun bool, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset search: %v\n", err)
 		return 1
 	}
-	if dryRun {
-		_, _ = fmt.Fprintf(stdout, "Would set lyrics offset for %d tracks to %+.1fs\n", len(matched), float64(offsetMs)/1000)
-		return 0
+	return applyLyricsOffset(st, matched, offsetMs, dryRun, "lyrics offset search", stdout, stderr)
+}
+
+// runLyricsOffsetPlaylist sets the clamped lyrics offset for every library
+// track of the named playlist (Favorites accepted case-insensitively).
+func runLyricsOffsetPlaylist(st *store.Store, name string, offsetMs int64, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
 	}
-	value := strconv.FormatInt(offsetMs, 10)
-	for i := range matched {
-		if err := st.SetSetting(store.KeyLyricsOffsetPrefix+matched[i].ID, value); err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset search: %v\n", err)
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset playlist: %v\n", err)
+		return 1
+	}
+	return applyLyricsOffset(st, tracks, offsetMs, dryRun, "lyrics offset playlist", stdout, stderr)
+}
+
+// runRemoveLyricsOffsets deletes the stored lyrics_offset.* setting for the
+// union of library tracks matching queries and tracks of the named playlists
+// (Favorites accepted case-insensitively).  Only tracks that actually have a
+// stored offset are counted; other offsets and orphaned keys are untouched.
+func runRemoveLyricsOffsets(st *store.Store, playlists, queries []string, dryRun bool, stdout, stderr io.Writer) int {
+	ids := make(map[string]struct{})
+	for _, q := range queries {
+		matched, err := matchLibraryTracks(st, q)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove lyrics offsets: %v\n", err)
 			return 1
 		}
+		for i := range matched {
+			ids[matched[i].ID] = struct{}{}
+		}
 	}
-	_, _ = fmt.Fprintf(stdout, "Set lyrics offset for %d tracks to %+.1fs\n", len(matched), float64(offsetMs)/1000)
+	for _, name := range playlists {
+		pl, ok := lookupPlaylistForCLI(st, name, stderr)
+		if !ok {
+			return 1
+		}
+		tracks, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove lyrics offsets: %v\n", err)
+			return 1
+		}
+		for i := range tracks {
+			ids[tracks[i].ID] = struct{}{}
+		}
+	}
+	offsets, err := st.SettingsWithPrefix(store.KeyLyricsOffsetPrefix)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove lyrics offsets: %v\n", err)
+		return 1
+	}
+	drop := make([]string, 0, len(ids))
+	for id := range ids {
+		key := store.KeyLyricsOffsetPrefix + id
+		if _, ok := offsets[key]; ok {
+			drop = append(drop, key)
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d lyrics offsets\n", len(drop))
+		return 0
+	}
+	if len(drop) > 0 {
+		n, err := st.DeleteSettings(drop...)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove lyrics offsets: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Removed %d lyrics offsets\n", n)
+		return 0
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed 0 lyrics offsets\n")
 	return 0
 }
 
