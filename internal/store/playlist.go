@@ -945,6 +945,58 @@ func (s *Store) AddTrackToPlaylist(playlistID, trackID string, position int) err
 	return nil
 }
 
+// InsertTrackAtPosition inserts trackID into playlistID at the zero-based
+// position (clamped to [0, current track count]) and shifts the tracks at and
+// after that position down by one.  When trackID is already in the playlist it
+// is left in place and (false, nil) is returned.  It reports whether the
+// track was inserted.
+func (s *Store) InsertTrackAtPosition(playlistID, trackID string, position int) (bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, fmt.Errorf("insert track begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var exists int
+	err = tx.QueryRow(
+		`SELECT 1 FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?`,
+		playlistID, trackID,
+	).Scan(&exists)
+	if err == nil {
+		return false, nil
+	}
+	if err != sql.ErrNoRows {
+		return false, fmt.Errorf("insert track membership: %w", err)
+	}
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?`, playlistID).Scan(&n); err != nil {
+		return false, fmt.Errorf("insert track count: %w", err)
+	}
+	pos := position
+	if pos < 0 {
+		pos = 0
+	}
+	if pos > n {
+		pos = n
+	}
+	if _, err := tx.Exec(
+		`UPDATE playlist_tracks SET position = position + 1
+		 WHERE playlist_id = ? AND position >= ?`,
+		playlistID, pos,
+	); err != nil {
+		return false, fmt.Errorf("insert track shift: %w", err)
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+		playlistID, trackID, pos,
+	); err != nil {
+		return false, fmt.Errorf("insert track: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("insert track commit: %w", err)
+	}
+	return true, nil
+}
+
 // RemoveTrackFromPlaylist removes a single track from a playlist and closes
 // the gap it leaves by shifting later positions down one, keeping the
 // position sequence contiguous 0..n-1.

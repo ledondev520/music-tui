@@ -381,6 +381,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistInsert != "" {
+		code := runPlaylistInsertTracks(st, cli.playlistInsert, cli.playlistTrackPaths, cli.playlistInsertPosition, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playlistRemove != "" {
 		code := runPlaylistRemoveTracks(st, cli.playlistRemove, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

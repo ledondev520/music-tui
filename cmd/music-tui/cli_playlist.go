@@ -1357,6 +1357,62 @@ func runPlaylistAddTracks(st *store.Store, name string, paths []string, dryRun b
 
 // runPlaylistRemoveTracks removes the tracks matching paths from the named
 // playlist, skipping tracks that are not in it.
+// runPlaylistInsertTracks inserts the library tracks matching paths into the
+// named playlist starting at the zero-based position (clamped to the end) in
+// parameter order, skipping tracks already in the playlist.  Each inserted
+// track advances the next position by one.
+func runPlaylistInsertTracks(st *store.Store, name string, paths []string, position int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	at := position
+	if at < 0 {
+		at = 0
+	}
+	seen := make(map[string]struct{}, len(ids))
+	inserted := 0
+	pos := at
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		in, err := st.IsTrackInPlaylist(pl.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist insert: %v\n", err)
+			return 1
+		}
+		if in {
+			continue
+		}
+		if dryRun {
+			inserted++
+			pos++
+			continue
+		}
+		ok, err := st.InsertTrackAtPosition(pl.ID, id, pos)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist insert: %v\n", err)
+			return 1
+		}
+		if ok {
+			inserted++
+			pos++
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would insert %d tracks into %s at position %d\n", inserted, pl.Name, at+1)
+		return 0
+	}
+	_, _ = fmt.Fprintf(stdout, "Inserted %d tracks into %s at position %d\n", inserted, pl.Name, at+1)
+	return 0
+}
+
 func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
