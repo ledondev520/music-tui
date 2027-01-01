@@ -144,7 +144,12 @@ func (a *App) renderListeningStatsOverlay() string {
 			if i < len(stats.TopArtists) {
 				ar := stats.TopArtists[i]
 				favMark, favOK := a.listeningStatsArtistFavorite(ar.Artist)
-				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false, favMark, favOK)
+				selected := len(stats.TopTracks)+i == a.lsCursor
+				fg, bg := subtext0, ""
+				if selected {
+					fg, bg = text, surface0
+				}
+				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, fg, bg, selected, favMark, favOK)
 			}
 			i -= len(stats.TopArtists)
 		}
@@ -160,7 +165,12 @@ func (a *App) renderListeningStatsOverlay() string {
 					label += " · " + ab.Artist
 				}
 				favMark, favOK := a.listeningStatsAlbumFavorite(ab.Artist, ab.Album)
-				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false, favMark, favOK)
+				selected := len(stats.TopTracks)+len(stats.TopArtists)+i == a.lsCursor
+				fg, bg := subtext0, ""
+				if selected {
+					fg, bg = text, surface0
+				}
+				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, fg, bg, selected, favMark, favOK)
 			}
 			i -= len(stats.TopAlbums)
 		}
@@ -202,26 +212,38 @@ func (a *App) listeningStatsFavoriteMark(match func(tr *library.Track) bool) (st
 	return "  ", true
 }
 
-// listeningStatsArtistFavorite returns the favorite marker for a top-artists
-// row using the same artist grouping label as the store aggregate.
-func (a *App) listeningStatsArtistFavorite(artist string) (string, bool) {
-	return a.listeningStatsFavoriteMark(func(tr *library.Track) bool {
+// listeningStatsArtistMatch reports whether tr belongs to artist's group
+// using the same sanitized artist label as the store aggregate.
+func listeningStatsArtistMatch(artist string) func(tr *library.Track) bool {
+	return func(tr *library.Track) bool {
 		return strings.EqualFold(store.ListeningStatsArtistLabel(tr), artist)
-	})
+	}
 }
 
-// listeningStatsAlbumFavorite returns the favorite marker for a top-albums
-// row keyed by album name and artist, matching the store aggregate grouping.
-func (a *App) listeningStatsAlbumFavorite(artist, album string) (string, bool) {
+// listeningStatsAlbumMatch reports whether tr belongs to the album group
+// keyed by album name and artist, matching the store aggregate grouping.
+func listeningStatsAlbumMatch(artist, album string) func(tr *library.Track) bool {
 	want := strings.ToLower(album) + "\x00" + strings.ToLower(artist)
-	return a.listeningStatsFavoriteMark(func(tr *library.Track) bool {
+	return func(tr *library.Track) bool {
 		trAlbum := store.ListeningStatsAlbumLabel(tr)
 		if trAlbum == "" {
 			return false
 		}
 		key := strings.ToLower(trAlbum) + "\x00" + strings.ToLower(store.ListeningStatsArtistLabel(tr))
 		return key == want
-	})
+	}
+}
+
+// listeningStatsArtistFavorite returns the favorite marker for a top-artists
+// row using the same artist grouping label as the store aggregate.
+func (a *App) listeningStatsArtistFavorite(artist string) (string, bool) {
+	return a.listeningStatsFavoriteMark(listeningStatsArtistMatch(artist))
+}
+
+// listeningStatsAlbumFavorite returns the favorite marker for a top-albums
+// row keyed by album name and artist, matching the store aggregate grouping.
+func (a *App) listeningStatsAlbumFavorite(artist, album string) (string, bool) {
+	return a.listeningStatsFavoriteMark(listeningStatsAlbumMatch(artist, album))
 }
 
 // windowChip renders the title chip shown while a day window is active, e.g.

@@ -145,9 +145,16 @@ func (a *App) listeningStatsTopAt(pos int) (store.ListeningStatsTopTrack, bool) 
 	return a.lsStats.TopTracks[pos], true
 }
 
-// clampListeningStatsCursor keeps lsCursor inside the top-track range.
+// listeningStatsSelectableLen returns the number of selectable rows across
+// the Top tracks, Top artists and Top albums sections. Top genres rows stay
+// read-only.
+func (a *App) listeningStatsSelectableLen() int {
+	return len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums)
+}
+
+// clampListeningStatsCursor keeps lsCursor inside the selectable range.
 func (a *App) clampListeningStatsCursor() {
-	n := a.listeningStatsTopLen()
+	n := a.listeningStatsSelectableLen()
 	if a.lsCursor >= n {
 		a.lsCursor = n - 1
 	}
@@ -215,15 +222,40 @@ func listeningStatsSectionRows(n int) int {
 	return 1 + n
 }
 
+// listeningStatsCursorBodyRow returns the body row index of the linear
+// selectable row lsCursor, including the section headings rendered before it.
+// It mirrors renderListeningStatsOverlay's row layout.
+func (a *App) listeningStatsCursorBodyRow() int {
+	row := a.listeningStatsHeaderRows()
+	nTracks := len(a.lsStats.TopTracks)
+	if a.lsCursor < nTracks {
+		return row + a.lsCursor
+	}
+	row += nTracks
+	idx := a.lsCursor - nTracks
+	nArtists := len(a.lsStats.TopArtists)
+	if idx < nArtists {
+		if nArtists > 0 {
+			row++ // "Top artists" heading
+		}
+		return row + idx
+	}
+	row += a.listeningStatsArtistRows()
+	idx -= nArtists
+	if len(a.lsStats.TopAlbums) > 0 {
+		row++ // "Top albums" heading
+	}
+	return row + idx
+}
+
 // keepListeningStatsCursorVisible scrolls the overlay body so the selected
-// top-track row stays inside the visible window.
+// row (top track or artist/album group row) stays inside the visible window.
 func (a *App) keepListeningStatsCursorVisible() {
 	bodyAvail := a.overlayBodyAvail()
 	if bodyAvail < 1 {
 		bodyAvail = 1
 	}
-	topStart := a.listeningStatsHeaderRows()
-	row := topStart + a.lsCursor
+	row := a.listeningStatsCursorBodyRow()
 	if row < a.ovlScrollRow {
 		a.ovlScrollRow = row
 		return
@@ -260,7 +292,7 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionClearFilter:
 		a.clearListeningStatsFilter()
 	case actionNavDown:
-		if a.lsCursor < a.listeningStatsTopLen()-1 {
+		if a.lsCursor < a.listeningStatsSelectableLen()-1 {
 			a.lsCursor++
 			a.keepListeningStatsCursorVisible()
 		}
@@ -273,7 +305,7 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		a.lsCursor = 0
 		a.keepListeningStatsCursorVisible()
 	case actionNavBottom:
-		if n := a.listeningStatsTopLen(); n > 0 {
+		if n := a.listeningStatsSelectableLen(); n > 0 {
 			a.lsCursor = n - 1
 			a.keepListeningStatsCursorVisible()
 		}
@@ -282,6 +314,14 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionNavPageUp:
 		a.scrollOverlay(-a.overlayBodyAvail())
 	case actionListeningStatsPlaySel:
+		if grp, ok := a.listeningStatsCursorGroup(); ok {
+			tracks := a.listeningStatsGroupTracks(grp)
+			if len(tracks) == 0 {
+				return nil
+			}
+			a.closeOverlay()
+			return func() tea.Msg { return playlistPlayMsg{tracks: tracks, startPos: 0} }
+		}
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok || a.findTrackByID(tr.ID) == nil {
 			return nil
@@ -289,6 +329,9 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		a.closeOverlay()
 		return a.cmdPlayTrackByID(tr.ID)
 	case actionListeningStatsQAppend, actionListeningStatsQInsert:
+		if grp, ok := a.listeningStatsCursorGroup(); ok {
+			return a.listeningStatsEnqueueGroup(grp, action == actionListeningStatsQInsert)
+		}
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok {
 			return nil
@@ -299,6 +342,9 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		}
 		a.enqueueTrackFeedback(*track, action == actionListeningStatsQInsert)
 	case actionListeningStatsExport:
+		if grp, ok := a.listeningStatsCursorGroup(); ok {
+			return a.cmdExportTracks(listeningStatsGroupExportName(grp), a.listeningStatsGroupTracks(grp))
+		}
 		tracks := store.ListeningStatsTracks(a.listeningStatsVisibleRows(), a.lsTracks, a.lsQuery)
 		return a.cmdExportTracks(T("listening_title"), tracks)
 	case actionListeningStatsExportArtists:
@@ -313,6 +359,13 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionListeningStatsRemovePlayLog:
 		return a.removeListeningStatsTrackPlayLog()
 	case actionAddToPlaylist:
+		if grp, ok := a.listeningStatsCursorGroup(); ok {
+			ids := make([]string, 0, 4)
+			for _, tr := range a.listeningStatsGroupTracks(grp) {
+				ids = append(ids, tr.ID)
+			}
+			return a.openAddToPlaylistOverlay(ids)
+		}
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok || a.findTrackByID(tr.ID) == nil {
 			return nil
@@ -326,12 +379,207 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 
 // listeningStatsCursorTrack returns the library track under the overlay
 // cursor when it still exists, or nil.  Used by likeTarget and infoTarget.
+// When the cursor is on an artist/album group row the first loaded track of
+// that group is returned.
 func (a *App) listeningStatsCursorTrack() *library.Track {
+	if grp, ok := a.listeningStatsCursorGroup(); ok {
+		tracks := a.listeningStatsGroupTracks(grp)
+		if len(tracks) == 0 {
+			return nil
+		}
+		return a.findTrackByID(tracks[0].ID)
+	}
 	tr, ok := a.listeningStatsTopAt(a.lsCursor)
 	if !ok {
 		return nil
 	}
 	return a.findTrackByID(tr.ID)
+}
+
+// listeningStatsGroupKind identifies an artist or album group row.
+type listeningStatsGroupKind int
+
+const (
+	listeningStatsGroupArtist listeningStatsGroupKind = iota
+	listeningStatsGroupAlbum
+)
+
+// listeningStatsCursorGroup describes the artist/album group under the
+// cursor. ok is false when the cursor is on a Top tracks row or the
+// selectable range is empty.
+type listeningStatsCursorGroup struct {
+	kind   listeningStatsGroupKind
+	artist string
+	album  string
+}
+
+// listeningStatsCursorGroup returns the artist or album group selected by
+// lsCursor, if any.
+func (a *App) listeningStatsCursorGroup() (listeningStatsCursorGroup, bool) {
+	nTracks := len(a.lsStats.TopTracks)
+	if a.lsCursor < nTracks {
+		return listeningStatsCursorGroup{}, false
+	}
+	idx := a.lsCursor - nTracks
+	if idx < len(a.lsStats.TopArtists) {
+		ar := a.lsStats.TopArtists[idx]
+		return listeningStatsCursorGroup{kind: listeningStatsGroupArtist, artist: ar.Artist}, true
+	}
+	idx -= len(a.lsStats.TopArtists)
+	if idx < len(a.lsStats.TopAlbums) {
+		ab := a.lsStats.TopAlbums[idx]
+		return listeningStatsCursorGroup{kind: listeningStatsGroupAlbum, artist: ab.Artist, album: ab.Album}, true
+	}
+	return listeningStatsCursorGroup{}, false
+}
+
+// listeningStatsGroupMatch returns the loaded-track predicate for grp.
+func listeningStatsGroupMatch(grp listeningStatsCursorGroup) func(tr *library.Track) bool {
+	if grp.kind == listeningStatsGroupArtist {
+		return listeningStatsArtistMatch(grp.artist)
+	}
+	return listeningStatsAlbumMatch(grp.artist, grp.album)
+}
+
+// listeningStatsGroupTracks returns the current library tracks belonging to
+// grp in loaded-library order (tracks removed from the library are skipped).
+func (a *App) listeningStatsGroupTracks(grp listeningStatsCursorGroup) []library.Track {
+	match := listeningStatsGroupMatch(grp)
+	out := make([]library.Track, 0, 4)
+	for i := range a.lsTracks {
+		if match(&a.lsTracks[i]) {
+			if t := a.findTrackByID(a.lsTracks[i].ID); t != nil {
+				out = append(out, *t)
+			}
+		}
+	}
+	return out
+}
+
+// listeningStatsGroupExportName returns the M3U base name for an artist or
+// album group row, matching the group-view export naming.
+func listeningStatsGroupExportName(grp listeningStatsCursorGroup) string {
+	if grp.kind == listeningStatsGroupArtist {
+		if strings.TrimSpace(grp.artist) == "" {
+			return T("unknown_artist")
+		}
+		return grp.artist
+	}
+	art := grp.artist
+	if strings.TrimSpace(art) == "" {
+		art = T("unknown_artist")
+	}
+	alb := grp.album
+	if strings.TrimSpace(alb) == "" {
+		alb = T("unknown_album")
+	}
+	return art + " - " + alb
+}
+
+// listeningStatsEnqueueGroup enqueues every loaded track of grp that is not
+// yet queued as one batch. The batch records a single queue undo snapshot
+// (queue.undo_clear within 5 seconds restores the pre-enqueue queue).
+func (a *App) listeningStatsEnqueueGroup(grp listeningStatsCursorGroup, front bool) tea.Cmd {
+	tracks := a.listeningStatsGroupTracks(grp)
+	if len(tracks) == 0 {
+		a.statusMsg = T("group_queue_empty")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return nil
+	}
+	snap := a.captureQueueUndo(undoQueueEnqueueOp)
+	added := 0
+	if front {
+		for i := len(tracks) - 1; i >= 0; i-- {
+			if a.enqueue(tracks[i].ID, true) {
+				added++
+			}
+		}
+	} else {
+		for _, tr := range tracks {
+			if a.enqueue(tr.ID, false) {
+				added++
+			}
+		}
+	}
+	if added == 0 {
+		a.statusMsg = fmt.Sprintf(T("queue_all_in_queue"), len(tracks))
+	} else {
+		a.commitQueueUndo(snap)
+		a.statusMsg = fmt.Sprintf(T("group_queued"), added, a.listeningStatsGroupLabel(grp))
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return nil
+}
+
+// listeningStatsGroupLabel returns the display label of grp for status
+// messages.
+func (a *App) listeningStatsGroupLabel(grp listeningStatsCursorGroup) string {
+	if grp.kind == listeningStatsGroupArtist {
+		if strings.TrimSpace(grp.artist) == "" {
+			return T("unknown_artist")
+		}
+		return grp.artist
+	}
+	label := grp.album
+	if grp.artist != "" {
+		label += " · " + grp.artist
+	}
+	return label
+}
+
+// listeningStatsGroupLike toggles Favorites for every loaded track of the
+// artist/album group: any member already favorited means the whole group is
+// unfavorited, otherwise all unfavorited members are added. It returns a
+// command that performs the store mutations asynchronously.
+func (a *App) listeningStatsGroupLike(grp listeningStatsCursorGroup) tea.Cmd {
+	tracks := a.listeningStatsGroupTracks(grp)
+	if len(tracks) == 0 {
+		return nil
+	}
+	ids := make([]string, len(tracks))
+	for i := range tracks {
+		ids[i] = tracks[i].ID
+	}
+	label := a.listeningStatsGroupLabel(grp)
+	return func() tea.Msg {
+		if a.st == nil {
+			return favoritesGroupChangedMsg{}
+		}
+		anyFav := false
+		for _, id := range ids {
+			if in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id); err == nil && in {
+				anyFav = true
+				break
+			}
+		}
+		changed := 0
+		if anyFav {
+			removed := make([]string, 0, len(ids))
+			for _, id := range ids {
+				in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
+				if err != nil || !in {
+					continue
+				}
+				if err := a.st.RemoveTrackFromPlaylist(store.FavoritesPlaylistID, id); err == nil {
+					removed = append(removed, id)
+					changed++
+				}
+			}
+			return favoritesGroupChangedMsg{ids: removed, favorite: false, changed: changed, label: label}
+		}
+		added := make([]string, 0, len(ids))
+		for _, id := range ids {
+			in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
+			if err == nil && !in {
+				count, _ := a.st.PlaylistTrackCount(store.FavoritesPlaylistID)
+				if err := a.st.AddTrackToPlaylist(store.FavoritesPlaylistID, id, count); err == nil {
+					added = append(added, id)
+					changed++
+				}
+			}
+		}
+		return favoritesGroupChangedMsg{ids: added, favorite: true, changed: changed, label: label}
+	}
 }
 
 // jumpListeningStatsToPlaying moves the listening-statistics cursor to the
@@ -509,7 +757,7 @@ func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) 
 	case actionListeningStatsExport, actionListeningStatsExportArtists, actionListeningStatsClearPlayLog, actionListeningStatsUndoClear, actionListeningStatsRemovePlayLog:
 		return a.handleListeningStatsAction(action, msg)
 	case actionNavDown:
-		if a.lsCursor < a.listeningStatsTopLen()-1 {
+		if a.lsCursor < a.listeningStatsSelectableLen()-1 {
 			a.lsCursor++
 			a.keepListeningStatsCursorVisible()
 		}
@@ -525,7 +773,7 @@ func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) 
 		a.keepListeningStatsCursorVisible()
 		return nil
 	case actionNavBottom:
-		if n := a.listeningStatsTopLen(); n > 0 {
+		if n := a.listeningStatsSelectableLen(); n > 0 {
 			a.lsCursor = n - 1
 			a.keepListeningStatsCursorVisible()
 		}

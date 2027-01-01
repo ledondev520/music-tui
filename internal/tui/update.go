@@ -314,6 +314,20 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case favoritesGroupChangedMsg:
+		for _, id := range msg.ids {
+			a.setFavoriteMembership(id, msg.favorite)
+		}
+		if msg.label != "" {
+			if msg.favorite {
+				a.statusMsg = iconHeartFilled() + " " + msg.label
+			} else {
+				a.statusMsg = iconHeartEmpty() + " " + msg.label
+			}
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		}
+		return a, nil
+
 	case favoriteChangedMsg:
 		if msg.trackID == "" {
 			return a, nil

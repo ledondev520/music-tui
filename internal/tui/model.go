@@ -497,6 +497,16 @@ type favoriteChangedMsg struct {
 	isFavorite bool
 }
 
+// favoritesGroupChangedMsg is sent after a listening-stats group-row Like
+// toggles every member track in Favorites. ids lists the tracks whose
+// membership changed; favorite is the new membership state.
+type favoritesGroupChangedMsg struct {
+	ids      []string
+	favorite bool
+	changed  int
+	label    string
+}
+
 // chip8DoneMsg is sent by the background goroutine that runs p2chip.
 // On success chipPath holds the converted mp3 path; err is non-nil on failure.
 type chip8DoneMsg struct {

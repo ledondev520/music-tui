@@ -134,12 +134,15 @@ func TestListeningStatsNavigatesAndClamps(t *testing.T) {
 		t.Fatalf("top len = %d, want 2", n)
 	}
 	a.handleListeningStatsKey(runeMsg("G"))
-	if a.lsCursor != 1 {
-		t.Fatalf("cursor after G = %d, want 1", a.lsCursor)
+	if want := a.listeningStatsSelectableLen() - 1; a.lsCursor != want {
+		t.Fatalf("cursor after G = %d, want %d", a.lsCursor, want)
+	}
+	if got := a.listeningStatsSelectableLen(); got != 2+2+2 {
+		t.Fatalf("selectable len = %d, want 6 (2 tracks + 2 artists + 2 albums)", got)
 	}
 	a.handleKey(runeMsg("j"))
-	if a.lsCursor != 1 {
-		t.Fatalf("cursor past end = %d, want 1", a.lsCursor)
+	if want := a.listeningStatsSelectableLen() - 1; a.lsCursor != want {
+		t.Fatalf("cursor past end = %d, want %d", a.lsCursor, want)
 	}
 	a.handleKey(runeMsg("g"))
 	a.handleKey(runeMsg("k"))
@@ -570,13 +573,18 @@ func TestListeningStatsTopArtistsSection(t *testing.T) {
 	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows()+a.listeningStatsGenreRows(); got != want {
 		t.Fatalf("total rows = %d, want %d", got, want)
 	}
-	// Navigation past the last top track does not enter artist rows.
+	// Navigation continues past the last top track into the artist/album rows
+	// and clamps at the last selectable row (genres stay read-only).
 	a.handleKey(runeMsg("G"))
 	for i := 0; i < 5; i++ {
 		a.handleKey(runeMsg("j"))
 	}
-	if a.lsCursor != len(a.lsStats.TopTracks)-1 {
-		t.Fatalf("cursor = %d, want clamped to last top track", a.lsCursor)
+	if want := len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) - 1; a.lsCursor != want {
+		t.Fatalf("cursor = %d, want %d", a.lsCursor, want)
+	}
+	a.handleKey(runeMsg("g"))
+	if a.lsCursor != 0 {
+		t.Fatalf("cursor after g = %d, want 0", a.lsCursor)
 	}
 	// Filter re-aggregates artists too.
 	a.handleKey(runeMsg("/"))

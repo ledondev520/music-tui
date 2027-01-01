@@ -529,6 +529,11 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.searchInput.CursorEnd()
 		return cmd, true
 	case actionLike:
+		if a.activeOvl == overlayListeningStats || a.activeOvl == overlayListeningStatsSearch {
+			if grp, ok := a.listeningStatsCursorGroup(); ok {
+				return a.listeningStatsGroupLike(grp), true
+			}
+		}
 		if target := a.likeTarget(); target != nil {
 			return a.cmdToggleFavorite(*target), true
 		}
