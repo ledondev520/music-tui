@@ -313,6 +313,82 @@ func TestStoreListeningStatsTopAlbums(t *testing.T) {
 	}
 }
 
+func TestStoreListeningStatsTopGenres(t *testing.T) {
+	st := openHistoryStore(t)
+	mk := func(id, genre string) library.Track {
+		return library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: "T-" + id, Artist: "A", Genre: genre, FileFormat: "MP3", Duration: time.Minute}
+	}
+	for i, tr := range []library.Track{
+		mk("a", "Jazz"),
+		mk("b", " jazz "),
+		mk("c", "Rock"),
+		mk("d", ""),
+		mk("e", "   "),
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// Jazz (a + b, case/trim merge) x3, Rock x2, empty/blank genre d+e x2 ignored.
+	for i, id := range []string{"a", "b", "c", "a", "c", "d", "e", "a"} {
+		if err := st.RecordPlayAt(id, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := st.ListeningStats("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// "Jazz" (a first seen, trimmed to "Jazz") and " jazz " (b, trimmed to "jazz") share key "jazz".
+	if len(res.TopGenres) != 2 {
+		t.Fatalf("top genres = %+v, want 2 entries", res.TopGenres)
+	}
+	if res.TopGenres[0].Genre != "Jazz" || res.TopGenres[0].Plays != 4 {
+		t.Fatalf("first genre = %+v, want Jazz x4", res.TopGenres[0])
+	}
+	if res.TopGenres[1].Genre != "Rock" || res.TopGenres[1].Plays != 2 {
+		t.Fatalf("second genre = %+v, want Rock x2", res.TopGenres[1])
+	}
+	filtered, err := st.ListeningStats("s:bill", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered.TopGenres) != 0 {
+		t.Fatalf("filtered genres = %+v, want none", filtered.TopGenres)
+	}
+	empty, err := st.ListeningStats("nomatchxyz", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.TopGenres == nil || len(empty.TopGenres) != 0 {
+		t.Fatalf("empty genres = %#v, want empty non-nil slice", empty.TopGenres)
+	}
+}
+
+func TestStoreListeningStatsTopGenresOrderAndLimit(t *testing.T) {
+	tracks := make([]library.Track, 0)
+	genres := []string{"g7", "G6", "g5", "g4", "g3", "g2", "g1"}
+	for i, g := range genres {
+		tracks = append(tracks, library.Track{ID: string(rune('a' + i)), Title: g, Artist: "X", Genre: g, Duration: time.Minute})
+	}
+	rows := make([]PlayHistoryEntry, 0)
+	// g5/g4/g3/g2/g1 tie at 2 plays; g6 at 3; g7 at 1 -> top 5: g6, then lower-case asc g1..g4.
+	for _, id := range []string{"b", "b", "b", "c", "c", "d", "d", "e", "e", "f", "f", "g", "g", "h", "a"} {
+		rows = append(rows, PlayHistoryEntry{TrackID: id, PlayedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+	}
+	res := AggregateListeningStats(rows, tracks, "", 0)
+	if len(res.TopGenres) != ListeningStatsTopLimit {
+		t.Fatalf("top genres len = %d, want %d: %+v", len(res.TopGenres), ListeningStatsTopLimit, res.TopGenres)
+	}
+	want := []ListeningStatsTopGenre{{"G6", 3}, {"g1", 2}, {"g2", 2}, {"g3", 2}, {"g4", 2}}
+	for i, w := range want {
+		if res.TopGenres[i] != w {
+			t.Fatalf("top genres[%d] = %+v, want %+v (all: %+v)", i, res.TopGenres[i], w, res.TopGenres)
+		}
+	}
+}
+
 func TestListeningStatsStreaks(t *testing.T) {
 	day := func(date string) ListeningStatsDay { return ListeningStatsDay{Date: date, Plays: 1} }
 	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)

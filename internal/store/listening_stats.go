@@ -48,6 +48,12 @@ type ListeningStatsTopAlbum struct {
 	Plays  int    `json:"plays"`
 }
 
+// ListeningStatsTopGenre is one entry of the top-genres ranking.
+type ListeningStatsTopGenre struct {
+	Genre string `json:"genre"`
+	Plays int    `json:"plays"`
+}
+
 // ListeningStats is the aggregated play-log payload shared by the CLI
 // --listening-stats output and the TUI listening-statistics overlay.
 type ListeningStats struct {
@@ -58,6 +64,7 @@ type ListeningStats struct {
 	TopTracks       []ListeningStatsTopTrack  `json:"top_tracks"`
 	TopArtists      []ListeningStatsTopArtist `json:"top_artists"`
 	TopAlbums       []ListeningStatsTopAlbum  `json:"top_albums"`
+	TopGenres       []ListeningStatsTopGenre  `json:"top_genres"`
 	Weekdays        []ListeningStatsWeekday   `json:"weekdays"`
 	CurrentStreak   int                       `json:"current_streak"`
 	LongestStreak   int                       `json:"longest_streak"`
@@ -164,6 +171,8 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	albumPlays := make(map[string]int)
 	albumNames := make(map[string]string)
 	albumArtist := make(map[string]string)
+	genrePlays := make(map[string]int)
+	genreNames := make(map[string]string)
 	weekdays := weekdayBuckets()
 	for _, r := range rows {
 		tr, ok := match(r.TrackID)
@@ -185,6 +194,13 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 				albumArtist[key] = label
 			}
 			albumPlays[key]++
+		}
+		if genre := listeningStatsGenreLabel(tr); genre != "" {
+			key := strings.ToLower(genre)
+			if _, seen := genreNames[key]; !seen {
+				genreNames[key] = genre
+			}
+			genrePlays[key]++
 		}
 		date := "unknown"
 		if !r.PlayedAt.IsZero() {
@@ -291,6 +307,24 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		albums = albums[:ListeningStatsTopLimit]
 	}
 	res.TopAlbums = albums
+	genres := make([]ListeningStatsTopGenre, 0, len(genrePlays))
+	for key, n := range genrePlays {
+		genres = append(genres, ListeningStatsTopGenre{Genre: genreNames[key], Plays: n})
+	}
+	sort.SliceStable(genres, func(i, j int) bool {
+		if genres[i].Plays != genres[j].Plays {
+			return genres[i].Plays > genres[j].Plays
+		}
+		li, lj := strings.ToLower(genres[i].Genre), strings.ToLower(genres[j].Genre)
+		if li != lj {
+			return li < lj
+		}
+		return genres[i].Genre < genres[j].Genre
+	})
+	if len(genres) > ListeningStatsTopLimit {
+		genres = genres[:ListeningStatsTopLimit]
+	}
+	res.TopGenres = genres
 	res.Weekdays = weekdays
 	res.CurrentStreak, res.LongestStreak = listeningStatsStreaks(res.Days, listeningStatsNow().UTC())
 	if limit > 0 && limit < len(res.Days) {
@@ -319,6 +353,7 @@ func emptyListeningStats() ListeningStats {
 		TopTracks:  []ListeningStatsTopTrack{},
 		TopArtists: []ListeningStatsTopArtist{},
 		TopAlbums:  []ListeningStatsTopAlbum{},
+		TopGenres:  []ListeningStatsTopGenre{},
 		Weekdays:   weekdayBuckets(),
 	}
 }
@@ -402,6 +437,14 @@ func listeningStatsAlbumLabel(tr *library.Track) string {
 		return ""
 	}
 	return strings.TrimSpace(library.SanitizeDisplayText(tr.Album))
+}
+
+// listeningStatsGenreLabel returns the sanitized trimmed genre name, or "".
+func listeningStatsGenreLabel(tr *library.Track) string {
+	if tr.Genre == "" {
+		return ""
+	}
+	return strings.TrimSpace(library.SanitizeDisplayText(tr.Genre))
 }
 
 // FormatListeningStatsDuration formats a millisecond total as H:MM:SS.

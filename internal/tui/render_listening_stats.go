@@ -95,7 +95,7 @@ func (a *App) renderListeningStatsOverlay() string {
 		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
 	}
 
-	total := len(header) + len(stats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows()
+	total := len(header) + len(stats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows() + a.listeningStatsGenreRows()
 	if stats.TotalPlays == 0 {
 		total = 0
 	}
@@ -138,22 +138,33 @@ func (a *App) renderListeningStatsOverlay() string {
 			}
 			i -= len(stats.TopArtists)
 		}
-		if len(stats.TopAlbums) == 0 {
+		if len(stats.TopAlbums) > 0 {
+			if i == 0 {
+				return renderListeningStatsSection(T("listening_top_albums"), fast, tc)
+			}
+			i--
+			if i < len(stats.TopAlbums) {
+				ab := stats.TopAlbums[i]
+				label := ab.Album
+				if ab.Artist != "" {
+					label += " · " + ab.Artist
+				}
+				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false)
+			}
+			i -= len(stats.TopAlbums)
+		}
+		if len(stats.TopGenres) == 0 {
 			return ""
 		}
 		if i == 0 {
-			return renderListeningStatsSection(T("listening_top_albums"), fast, tc)
+			return renderListeningStatsSection(T("listening_top_genres"), fast, tc)
 		}
-		al := i - 1
-		if al < 0 || al >= len(stats.TopAlbums) {
+		gi := i - 1
+		if gi < 0 || gi >= len(stats.TopGenres) {
 			return ""
 		}
-		ab := stats.TopAlbums[al]
-		label := ab.Album
-		if ab.Artist != "" {
-			label += " · " + ab.Artist
-		}
-		return renderListeningStatsTopRow(al+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false)
+		ge := stats.TopGenres[gi]
+		return renderListeningStatsTopRow(gi+1, ge.Genre, listeningStatsPlaysLabel(ge.Plays), innerW, profile, subtext0, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}

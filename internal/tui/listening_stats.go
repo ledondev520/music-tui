@@ -189,6 +189,12 @@ func (a *App) listeningStatsAlbumRows() int {
 	return listeningStatsSectionRows(len(a.lsStats.TopAlbums))
 }
 
+// listeningStatsGenreRows returns the body rows rendered after the album
+// rows: the "Top genres" heading plus one row per ranked genre.
+func (a *App) listeningStatsGenreRows() int {
+	return listeningStatsSectionRows(len(a.lsStats.TopGenres))
+}
+
 // listeningStatsSectionRows returns 1 heading row plus n entries, or 0 when
 // the section is empty.
 func listeningStatsSectionRows(n int) int {
@@ -227,7 +233,7 @@ func (a *App) listeningStatsTotalRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows()
+	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows() + a.listeningStatsGenreRows()
 }
 
 // handleListeningStatsKey is the test-facing entry point for the overlay.

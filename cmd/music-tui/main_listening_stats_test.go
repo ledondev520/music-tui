@@ -21,8 +21,8 @@ func seedListeningStatsStore(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	for _, tr := range []library.Track{
-		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", Duration: 3 * time.Minute},
-		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", Duration: 2 * time.Minute},
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", Genre: "Jazz", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", Genre: "Rock", Duration: 2 * time.Minute},
 	} {
 		if err := st.UpsertTrack(tr, 1); err != nil {
 			t.Fatal(err)
@@ -89,6 +89,8 @@ func TestRunListeningStats(t *testing.T) {
 		"Top artist: Bill\t1",
 		"Top album: Kind\tMiles\t2",
 		"Top album: Portrait\tBill\t1",
+		"Top genre: Jazz\t2",
+		"Top genre: Rock\t1",
 		"",
 	}, "\n")
 	if out.String() != want {
@@ -99,7 +101,7 @@ func TestRunListeningStats(t *testing.T) {
 	if code := runListeningStats(st, "s:miles", 1, 0, &out, &errOut); code != 0 {
 		t.Fatalf("filtered code=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "Total plays: 2") || strings.Contains(out.String(), "2026-12-31\t") || strings.Contains(out.String(), "Bill") || strings.Contains(out.String(), "Weekday: Thu") || !strings.Contains(out.String(), "Weekday: Wed\t2") {
+	if !strings.Contains(out.String(), "Total plays: 2") || strings.Contains(out.String(), "2026-12-31\t") || strings.Contains(out.String(), "Bill") || strings.Contains(out.String(), "Weekday: Thu") || !strings.Contains(out.String(), "Weekday: Wed\t2") || !strings.Contains(out.String(), "Top genre: Jazz\t2") || strings.Contains(out.String(), "Top genre: Rock") {
 		t.Fatalf("filtered stdout = %q", out.String())
 	}
 	// Empty log prints zeros and '-' busiest day.
@@ -139,6 +141,9 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if len(got.TopAlbums) != 2 || got.TopAlbums[0].Album != "Kind" || got.TopAlbums[0].Artist != "Miles" || got.TopAlbums[0].Plays != 2 {
 		t.Fatalf("top albums = %+v", got.TopAlbums)
 	}
+	if len(got.TopGenres) != 2 || got.TopGenres[0].Genre != "Jazz" || got.TopGenres[0].Plays != 2 || got.TopGenres[1].Genre != "Rock" || got.TopGenres[1].Plays != 1 {
+		t.Fatalf("top genres = %+v", got.TopGenres)
+	}
 	if len(got.Weekdays) != 7 || got.Weekdays[0].Weekday != "Mon" || got.Weekdays[2].Weekday != "Wed" || got.Weekdays[2].Plays != 2 || got.Weekdays[2].DurationMs != 6*60*1000 || got.Weekdays[3].Plays != 1 {
 		t.Fatalf("weekdays = %+v", got.Weekdays)
 	}
@@ -166,7 +171,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if code := runListeningStatsJSON(empty, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
-	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) || !strings.Contains(out.String(), `"weekdays": [`) || !strings.Contains(out.String(), `"weekday": "Sun"`) {
+	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"top_genres": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) || !strings.Contains(out.String(), `"weekdays": [`) || !strings.Contains(out.String(), `"weekday": "Sun"`) {
 		t.Fatalf("empty json = %s", out.String())
 	}
 }

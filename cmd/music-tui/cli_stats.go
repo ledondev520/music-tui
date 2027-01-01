@@ -742,6 +742,9 @@ func runListeningStats(st *store.Store, query string, limit, days int, stdout, s
 	for _, a := range res.TopAlbums {
 		_, _ = fmt.Fprintf(stdout, "Top album: %s\t%s\t%d\n", a.Album, a.Artist, a.Plays)
 	}
+	for _, g := range res.TopGenres {
+		_, _ = fmt.Fprintf(stdout, "Top genre: %s\t%d\n", g.Genre, g.Plays)
+	}
 	return 0
 }
 

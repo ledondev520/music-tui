@@ -32,9 +32,9 @@ func newListeningStatsApp(t *testing.T) (*App, *store.Store) {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	tracks := []library.Track{
-		{ID: "t1", Path: "/m/1.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", FileFormat: "MP3", Duration: 3 * time.Minute},
-		{ID: "t2", Path: "/m/2.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", FileFormat: "MP3", Duration: 2 * time.Minute},
-		{ID: "t3", Path: "/m/3.flac", Title: "Gamma", Artist: "Cannonball", Album: "Else", FileFormat: "FLAC", Duration: time.Minute},
+		{ID: "t1", Path: "/m/1.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", Genre: "Jazz", FileFormat: "MP3", Duration: 3 * time.Minute},
+		{ID: "t2", Path: "/m/2.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", Genre: "Rock", FileFormat: "MP3", Duration: 2 * time.Minute},
+		{ID: "t3", Path: "/m/3.flac", Title: "Gamma", Artist: "Cannonball", Album: "Else", Genre: "Jazz", FileFormat: "FLAC", Duration: time.Minute},
 	}
 	for i, tr := range tracks {
 		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
@@ -567,7 +567,7 @@ func TestListeningStatsTopArtistsSection(t *testing.T) {
 		t.Fatalf("section order wrong: top=%d alpha=%d artists=%d\n%s", topIdx, alphaIdx, artIdx, out)
 	}
 	// Total rows = header + top tracks + artists rows + albums rows.
-	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows(); got != want {
+	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows()+a.listeningStatsGenreRows(); got != want {
 		t.Fatalf("total rows = %d, want %d", got, want)
 	}
 	// Navigation past the last top track does not enter artist rows.
@@ -667,6 +667,77 @@ func TestListeningStatsTopAlbumsSection(t *testing.T) {
 	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
 	if !strings.Contains(out, "Portrait · Bill") || strings.Contains(out, "Kind") {
 		t.Fatalf("filtered album section wrong:\n%s", out)
+	}
+}
+
+func TestListeningStatsTopGenresSection(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.W, a.H = 100, 60
+	openListeningStats(t, a)
+	// Seeded plays: t1 (Jazz) x2, t2 (Rock) x1; t3 (Jazz) was never played.
+	if len(a.lsStats.TopGenres) != 2 || a.lsStats.TopGenres[0].Genre != "Jazz" || a.lsStats.TopGenres[0].Plays != 2 {
+		t.Fatalf("top genres = %+v", a.lsStats.TopGenres)
+	}
+	if a.lsStats.TopGenres[1].Genre != "Rock" || a.lsStats.TopGenres[1].Plays != 1 {
+		t.Fatalf("second genre = %+v", a.lsStats.TopGenres[1])
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	albIdx := strings.Index(out, "Top albums")
+	genIdx := strings.Index(out, "Top genres")
+	jazzIdx := strings.Index(out, "Jazz")
+	rockIdx := strings.Index(out, "Rock")
+	portIdx := strings.Index(out, "Portrait · Bill")
+	if albIdx < 0 || genIdx < albIdx || jazzIdx < genIdx || rockIdx < jazzIdx || portIdx < 0 || portIdx > genIdx {
+		t.Fatalf("genre section order wrong: albums=%d genres=%d jazz=%d rock=%d portrait=%d\n%s", albIdx, genIdx, jazzIdx, rockIdx, portIdx, out)
+	}
+	wantRows := a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows() + 1 + len(a.lsStats.TopGenres)
+	if got := a.listeningStatsTotalRows(); got != wantRows {
+		t.Fatalf("total rows = %d, want %d", got, wantRows)
+	}
+	// Filter narrows genres to the matching track and keeps row totals in sync.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if len(a.lsStats.TopGenres) != 1 || a.lsStats.TopGenres[0].Genre != "Rock" {
+		t.Fatalf("filtered top genres = %+v", a.lsStats.TopGenres)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Top genres") || !strings.Contains(out, "Rock") || strings.Contains(out, "Jazz") {
+		t.Fatalf("filtered genre section wrong:\n%s", out)
+	}
+	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows()+a.listeningStatsGenreRows(); got != want {
+		t.Fatalf("filtered total rows = %d, want %d", got, want)
+	}
+}
+
+func TestListeningStatsTopGenresCycleWindow(t *testing.T) {
+	oldNow := listeningStatsNow
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	listeningStatsNow = func() time.Time { return now }
+	t.Cleanup(func() { listeningStatsNow = oldNow })
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// Add an older play 20 days ago of a track with its own genre.
+	a.lsTracks = append(a.lsTracks, library.Track{ID: "t4", Path: "/m/4.mp3", Title: "Delta", Artist: "Sonny", Genre: "Folk", FileFormat: "MP3", Duration: time.Minute})
+	a.lsRows = append(a.lsRows, store.PlayHistoryEntry{TrackID: "t4", PlayedAt: now.AddDate(0, 0, -20)})
+	a.recomputeListeningStats()
+	if got := a.lsStats.TopGenres; len(got) != 3 || got[0].Genre != "Jazz" || got[1].Genre != "Folk" {
+		t.Fatalf("all-time genres = %+v, want Folk present", got)
+	}
+	// Cycle to 1 day (today only -> empty), then 7 days (Jazz x2, Rock x1, no Folk).
+	a.handleListeningStatsKey(runeMsg("d"))
+	if len(a.lsStats.TopGenres) != 0 || a.listeningStatsGenreRows() != 0 {
+		t.Fatalf("1-day genres = %+v rows=%d, want none", a.lsStats.TopGenres, a.listeningStatsGenreRows())
+	}
+	a.handleListeningStatsKey(runeMsg("d"))
+	if a.lsDays != 7 {
+		t.Fatalf("days = %d, want 7", a.lsDays)
+	}
+	if got := a.lsStats.TopGenres; len(got) != 2 || got[0].Genre != "Jazz" || got[0].Plays != 2 || got[1].Genre != "Rock" {
+		t.Fatalf("7-day genres = %+v, want Jazz x2 then Rock x1", got)
 	}
 }
 
