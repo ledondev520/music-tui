@@ -576,6 +576,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.queueInsertSearch) > 0 {
+		code := runQueueInsertSearch(st, cli.queueInsertSearch, cli.sortBy, cli.historyLimit, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.queueInsert) > 0 {
 		code := runQueueInsertAt(st, cli.queueInsert, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

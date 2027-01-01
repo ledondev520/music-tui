@@ -631,6 +631,37 @@ func runQueueInsertAt(st *store.Store, paths []string, index int, dryRun bool, s
 	if !ok {
 		return 1
 	}
+	return insertQueueIDs(st, ids, index, dryRun, stdout, stderr)
+}
+
+// runQueueInsertSearch matches library tracks with each query using the
+// shared search syntax, sorts and limits the combined result, then inserts
+// the tracks not already queued at the zero-based queue index.
+func runQueueInsertSearch(st *store.Store, queries []string, sortBy string, limit, index int, dryRun bool, stdout, stderr io.Writer) int {
+	var ids []string
+	seenQuery := make(map[string]struct{})
+	for _, q := range queries {
+		matched, err := matchLibraryTracks(st, q)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+			return 1
+		}
+		sortTracksByField(matched, sortBy)
+		matched = applyLimit(matched, limit)
+		for i := range matched {
+			if _, dup := seenQuery[matched[i].ID]; dup {
+				continue
+			}
+			seenQuery[matched[i].ID] = struct{}{}
+			ids = append(ids, matched[i].ID)
+		}
+	}
+	return insertQueueIDs(st, ids, index, dryRun, stdout, stderr)
+}
+
+// insertQueueIDs inserts ids into the persisted queue starting at index
+// (clamped to [0, len(queue)]), skipping IDs already queued.
+func insertQueueIDs(st *store.Store, ids []string, index int, dryRun bool, stdout, stderr io.Writer) int {
 	raw, _ := st.GetSetting(store.KeyQueueIDs)
 	existing := parseQueueIDs(raw)
 	seen := make(map[string]struct{}, len(existing)+len(ids))
