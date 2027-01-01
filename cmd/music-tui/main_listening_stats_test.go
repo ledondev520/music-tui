@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -152,5 +153,87 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) {
 		t.Fatalf("empty json = %s", out.String())
+	}
+}
+
+func TestParseArgsListeningStatsExport(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--listening-stats", "--listening-stats-export", "/tmp/listen.m3u"},
+		{"--listening-stats-json", "--listening-stats-export", "/tmp/listen.m3u"},
+		{"--listening-stats", "--listening-stats-export", "/tmp/listen.m3u", "--dry-run"},
+		{"--listening-stats", "--listening-stats-export", "/tmp/listen.m3u", "--absolute"},
+		{"--listening-stats", "--query", "miles", "--listening-stats-export", "/tmp/listen.m3u"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.listeningStatsExport != "/tmp/listen.m3u" {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--listening-stats-export", "/tmp/listen.m3u"},
+		{"--listening-stats", "--listening-stats-export"},
+		{"--listening-stats", "--listening-stats-export", "  "},
+		{"--listening-stats-export", "/tmp/listen.m3u", "--stats"},
+		{"--stats", "--listening-stats-export", "/tmp/listen.m3u"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--listening-stats-export") {
+		t.Fatal("help missing --listening-stats-export")
+	}
+}
+
+func TestRunListeningStatsExport(t *testing.T) {
+	st := seedListeningStatsStore(t)
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "listen.m3u")
+	var out, errOut bytes.Buffer
+	if code := runListeningStatsExport(st, outPath, "", false, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+outPath+"\n" {
+		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
+		t.Fatalf("dry-run created file: %v", err)
+	}
+	out.Reset()
+	if code := runListeningStatsExport(st, outPath, "", false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "#EXTM3U\n#EXTINF:180,Miles - Alpha\n/m/a.mp3\n#EXTINF:120,Bill - Beta\n/m/b.mp3\n"
+	if string(data) != want {
+		t.Fatalf("m3u = %q, want %q", string(data), want)
+	}
+	// Query filter restricts the exported tracks.
+	out.Reset()
+	filtered := filepath.Join(dir, "miles.m3u")
+	if code := runListeningStatsExport(st, filtered, "s:bill", false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
+		t.Fatalf("filtered: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(filtered); strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
+		t.Fatalf("filtered m3u = %q", string(data))
+	}
+	// Empty log previews zero tracks and writes a header-only file.
+	empty, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = empty.Close() }()
+	out.Reset()
+	emptyPath := filepath.Join(dir, "empty.m3u")
+	if code := runListeningStatsExport(empty, emptyPath, "", false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+		t.Fatalf("empty: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {
+		t.Fatalf("empty m3u = %q", string(data))
 	}
 }

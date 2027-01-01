@@ -146,6 +146,65 @@ func TestStoreListeningStatsTracksOrderAndFilter(t *testing.T) {
 	}
 }
 
+func TestStoreListeningStatsArtistTracks(t *testing.T) {
+	st := openHistoryStore(t)
+	mk := func(id, title, artist string) library.Track {
+		return library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: title, Artist: artist, FileFormat: "MP3", Duration: time.Minute}
+	}
+	for i, tr := range []library.Track{
+		mk("a", "Alpha", "Miles"),
+		mk("b", "Beta", "miles"),
+		mk("c", "Gamma", "Bill"),
+		mk("d", "Delta", "Miles"),
+		mk("e", "Epsilon", ""),
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// Miles: a x2, d x1 (b has no plays); Bill: c x3; no-artist e x1.
+	for i, id := range []string{"a", "c", "d", "c", "a", "c", "e"} {
+		if err := st.RecordPlayAt(id, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ListeningStatsArtistTracks(rows, tracks, "")
+	ids := make([]string, len(got))
+	for i := range got {
+		ids[i] = got[i].ID
+	}
+	// Bill ranks first (3 plays), then Miles (a x2, d x1); unplayed b and
+	// artist-less e are left out.
+	want := []string{"c", "a", "d"}
+	if len(ids) != len(want) {
+		t.Fatalf("ids = %v, want %v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("ids = %v, want %v", ids, want)
+		}
+	}
+	filtered := ListeningStatsArtistTracks(rows, tracks, "s:miles")
+	if len(filtered) != 2 || filtered[0].ID != "a" || filtered[1].ID != "d" {
+		t.Fatalf("filtered = %+v", filtered)
+	}
+	if none := ListeningStatsArtistTracks(rows, tracks, "nomatchxyz"); len(none) != 0 {
+		t.Fatalf("no-match = %+v", none)
+	}
+	if none := ListeningStatsArtistTracks(nil, tracks, ""); len(none) != 0 {
+		t.Fatalf("empty log = %+v", none)
+	}
+}
+
 func TestStoreListeningStatsTopArtists(t *testing.T) {
 	st := openHistoryStore(t)
 	mk := func(id, title, artist, albumArtist string, dur time.Duration) library.Track {

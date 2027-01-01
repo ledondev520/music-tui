@@ -506,6 +506,34 @@ func computeListeningStats(st *store.Store, query string, limit int) (listeningS
 	return st.ListeningStats(query, limit)
 }
 
+// runListeningStatsExport writes the listened tracks (restricted to query)
+// as an M3U file at outPath: played tracks still present in the library in
+// play-count order (plays desc, title asc, ID asc).  With dryRun it prints
+// the preview line and writes nothing.
+func runListeningStatsExport(st *store.Store, outPath, query string, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
+		return 1
+	}
+	listened := store.ListeningStatsTracks(rows, tracks, query)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(listened), outPath)
+		return 0
+	}
+	if err := writeM3U(trackExporter{label: "listening stats", absolute: absolute}, outPath, listened); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export listening stats: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(listened), outPath)
+	return 0
+}
+
 // runListeningStats prints the aggregated listening statistics as text.
 func runListeningStats(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
 	res, err := computeListeningStats(st, query, limit)

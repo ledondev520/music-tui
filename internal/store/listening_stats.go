@@ -259,3 +259,76 @@ func ListeningStatsTracks(rows []PlayHistoryEntry, tracks []library.Track, query
 	}
 	return tracksOut
 }
+
+// ListeningStatsArtistTracks returns the library tracks of the top ranked
+// artists (the same ranking as ListeningStats.TopArtists), restricted to
+// rows matching query when non-empty.  Artists appear in ranking order; within
+// one artist its played tracks are ordered by plays desc, title asc, ID asc.
+func ListeningStatsArtistTracks(rows []PlayHistoryEntry, tracks []library.Track, query string) []library.Track {
+	// Re-use the aggregate so the artist ranking and track order stay in
+	// lockstep with TopArtists.
+	stats := AggregateListeningStats(rows, tracks, query, 0)
+	if len(stats.TopArtists) == 0 {
+		return nil
+	}
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	match := func(tr *library.Track) bool {
+		if len(tokens) == 0 {
+			return true
+		}
+		return library.TrackMatchesTokens(*tr, tokens, flags)
+	}
+	// Count plays per track and bucket by lower-cased artist label.
+	type artistBucket struct {
+		tracks map[string]int
+	}
+	buckets := make(map[string]*artistBucket, len(stats.TopArtists))
+	for _, r := range rows {
+		tr, ok := byID[r.TrackID]
+		if !ok || !match(tr) {
+			continue
+		}
+		label := listeningStatsArtistLabel(tr)
+		if label == "" {
+			continue
+		}
+		key := strings.ToLower(label)
+		b, ok := buckets[key]
+		if !ok {
+			b = &artistBucket{tracks: make(map[string]int)}
+			buckets[key] = b
+		}
+		b.tracks[r.TrackID]++
+	}
+	out := make([]library.Track, 0, len(stats.TopTracks))
+	for _, ar := range stats.TopArtists {
+		b, ok := buckets[strings.ToLower(ar.Artist)]
+		if !ok {
+			continue
+		}
+		ids := make([]string, 0, len(b.tracks))
+		for id := range b.tracks {
+			ids = append(ids, id)
+		}
+		sort.SliceStable(ids, func(i, j int) bool {
+			pi, pj := b.tracks[ids[i]], b.tracks[ids[j]]
+			if pi != pj {
+				return pi > pj
+			}
+			ti, tj := byID[ids[i]].DisplayTitle(), byID[ids[j]].DisplayTitle()
+			if ti != tj {
+				return ti < tj
+			}
+			return ids[i] < ids[j]
+		})
+		for _, id := range ids {
+			out = append(out, *byID[id])
+		}
+	}
+	return out
+}

@@ -591,3 +591,46 @@ func TestListeningStatsTopArtistsSection(t *testing.T) {
 		t.Fatalf("filtered overlay wrong:\n%s", out)
 	}
 }
+
+func TestListeningStatsExportArtistsWritesM3U(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	cmd := a.handleListeningStatsKey(runeMsg("W"))
+	if cmd == nil {
+		t.Fatal("W in listening stats returned nil")
+	}
+	msg := cmd().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("export err = %v", msg.err)
+	}
+	wantPath := filepath.Join(dataHome, "music-tui", "exports", "Listening stats artists.m3u")
+	if msg.path != wantPath {
+		t.Fatalf("path = %q, want %q", msg.path, wantPath)
+	}
+	data, err := os.ReadFile(wantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Miles x2 then Bill x1.
+	want := "#EXTM3U\n#EXTINF:180,Miles - Alpha\n/m/1.mp3\n#EXTINF:120,Bill - Beta\n/m/2.mp3\n"
+	if string(data) != want {
+		t.Fatalf("m3u = %q, want %q", string(data), want)
+	}
+	a.Update(msg)
+	if !strings.Contains(a.statusMsg, wantPath) {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	// Binding resolves only in the listening stats scope.
+	if got, ok := registry.Resolve([]Scope{scopeLocalTracks, scopeGlobal}, runeMsg("W"), a); ok && got == actionListeningStatsExportArtists {
+		t.Fatalf("W outside listening stats resolved to artists export")
+	}
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("W"), a); !ok || got != actionListeningStatsExportArtists {
+		t.Fatalf("W in listening stats resolved to %q (ok=%v), want artists export", got, ok)
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Export top artist tracks to M3U") {
+		t.Fatal("README key table missing listening stats artists export action")
+	}
+}

@@ -224,6 +224,9 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionListeningStatsExport:
 		tracks := store.ListeningStatsTracks(a.lsRows, a.lsTracks, a.lsQuery)
 		return a.cmdExportTracks(T("listening_title"), tracks)
+	case actionListeningStatsExportArtists:
+		tracks := store.ListeningStatsArtistTracks(a.lsRows, a.lsTracks, a.lsQuery)
+		return a.cmdExportTracks(T("listening_artists_export_name"), tracks)
 	case actionAddToPlaylist:
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok || a.findTrackByID(tr.ID) == nil {
@@ -278,7 +281,7 @@ func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) 
 		return nil
 	case actionQueueAppend, actionQueueInsert:
 		return a.handleListeningStatsAction(action, msg)
-	case actionListeningStatsExport:
+	case actionListeningStatsExport, actionListeningStatsExportArtists:
 		return a.handleListeningStatsAction(action, msg)
 	case actionNavDown:
 		if a.lsCursor < a.listeningStatsTopLen()-1 {
