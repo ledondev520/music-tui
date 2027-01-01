@@ -63,12 +63,13 @@ func formatLyricsTimestamp(d time.Duration) string {
 
 // lyricsExportJSON is the object printed by --lyrics-export-json.
 type lyricsExportJSON struct {
-	ID     string             `json:"id"`
-	Title  string             `json:"title"`
-	Artist string             `json:"artist"`
-	Path   string             `json:"path"`
-	Synced bool               `json:"synced"`
-	Lines  []lyricsExportLine `json:"lines"`
+	ID       string             `json:"id"`
+	Title    string             `json:"title"`
+	Artist   string             `json:"artist"`
+	Path     string             `json:"path"`
+	Synced   bool               `json:"synced"`
+	OffsetMs int64              `json:"offset_ms"`
+	Lines    []lyricsExportLine `json:"lines"`
 }
 
 // lyricsExportLine is one lyric line in --lyrics-export-json.
@@ -114,17 +115,27 @@ func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr i
 		return 1
 	}
 	synced := lyricsAreSynced(lines)
+	offsetMs := savedLyricsOffsetMs(st, t.ID)
+	shift := time.Duration(offsetMs) * time.Millisecond
+	shiftedMS := func(d time.Duration) int64 {
+		ms := (d + shift).Milliseconds()
+		if ms < 0 {
+			return 0
+		}
+		return ms
+	}
 	if asJSON {
 		res := lyricsExportJSON{
-			ID:     t.ID,
-			Title:  t.DisplayTitle(),
-			Artist: cliTrackArtist(&t),
-			Path:   t.Path,
-			Synced: synced,
-			Lines:  make([]lyricsExportLine, 0, len(lines)),
+			ID:       t.ID,
+			Title:    t.DisplayTitle(),
+			Artist:   cliTrackArtist(&t),
+			Path:     t.Path,
+			Synced:   synced,
+			OffsetMs: offsetMs,
+			Lines:    make([]lyricsExportLine, 0, len(lines)),
 		}
 		for i := range lines {
-			res.Lines = append(res.Lines, lyricsExportLine{TimeMS: lines[i].Time.Milliseconds(), Text: lines[i].Text})
+			res.Lines = append(res.Lines, lyricsExportLine{TimeMS: shiftedMS(lines[i].Time), Text: lines[i].Text})
 		}
 		data, err := json.MarshalIndent(res, "", "  ")
 		if err != nil {
@@ -136,7 +147,11 @@ func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr i
 	}
 	for i := range lines {
 		if synced {
-			_, _ = fmt.Fprintf(stdout, "[%s] %s\n", formatLyricsTimestamp(lines[i].Time), lines[i].Text)
+			d := lines[i].Time + shift
+			if d < 0 {
+				d = 0
+			}
+			_, _ = fmt.Fprintf(stdout, "[%s] %s\n", formatLyricsTimestamp(d), lines[i].Text)
 		} else {
 			_, _ = fmt.Fprintf(stdout, "%s\n", lines[i].Text)
 		}
@@ -254,6 +269,29 @@ func runRemoveSearchHistory(st *store.Store, queries []string, dryRun bool, stdo
 	}
 	_, _ = fmt.Fprintf(stdout, "Removed %d search history entries\n", removed)
 	return 0
+}
+
+// savedLyricsOffsetMs returns the saved lyrics offset for trackID in
+// milliseconds, clamped to ±30000 like runLyricsOffset; missing or malformed
+// values yield 0.
+func savedLyricsOffsetMs(st *store.Store, trackID string) int64 {
+	if st == nil || trackID == "" {
+		return 0
+	}
+	raw, err := st.GetSetting(store.KeyLyricsOffsetPrefix + trackID)
+	if err != nil {
+		return 0
+	}
+	ms, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil {
+		return 0
+	}
+	if ms > 30000 {
+		ms = 30000
+	} else if ms < -30000 {
+		ms = -30000
+	}
+	return ms
 }
 
 // runClearSearchHistory deletes the persisted search query history setting

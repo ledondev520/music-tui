@@ -308,8 +308,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	clearStats := fs.Bool("clear-stats", false, "clear cumulative play statistics and exit")
 	clearPlayLog := fs.Bool("clear-play-log", false, "clear the append-only play log and exit")
 	lyricsOffset := fs.String("lyrics-offset", "", "set the lyrics offset for a track path and exit")
-	lyricsExport := fs.String("lyrics-export", "", "print the local lyrics for a track path and exit")
-	lyricsExportJSON := fs.String("lyrics-export-json", "", "print the local lyrics for a track path as JSON and exit")
+	lyricsExport := fs.String("lyrics-export", "", "print the local lyrics for a track path and exit (applies the saved lyrics offset)")
+	lyricsExportJSON := fs.String("lyrics-export-json", "", "print the local lyrics for a track path as JSON and exit (applies the saved lyrics offset)")
 	offsetMs := fs.Int64("offset-ms", 0, "lyrics offset in milliseconds for --lyrics-offset")
 	clearLyricsOffsets := fs.Bool("clear-lyrics-offsets", false, "clear every saved lyrics offset and exit")
 	clearLyricsCache := fs.Bool("clear-lyrics-cache", false, "clear every cached online lyrics entry and exit")
@@ -490,8 +490,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --scrobble-export-json         export play history as oldest-first scrobble JSON and exit\n" +
 			"  Settings & data:\n" +
 			"    --lyrics-offset <path>         set the lyrics offset for a track path and exit\n" +
-			"    --lyrics-export <path>         print the local lyrics for a track path and exit\n" +
-			"    --lyrics-export-json <path>    print the local lyrics for a track path as JSON and exit\n" +
+			"    --lyrics-export <path>         print the local lyrics for a track path and exit (applies the saved lyrics offset)\n" +
+			"    --lyrics-export-json <path>    print the local lyrics for a track path as JSON and exit (applies the saved lyrics offset)\n" +
 			"    --offset-ms <ms>               lyrics offset in milliseconds for --lyrics-offset\n" +
 			"    --clear-lyrics-offsets         clear every saved lyrics offset and exit\n" +
 			"    --clear-lyrics-cache           clear every cached online lyrics entry and exit\n" +
