@@ -684,7 +684,7 @@ pkill xbindkeys; xbindkeys
 | `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--missing-files` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--duplicate-report-m3u-all`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
-| `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
+| `--import-playlist <路径>` | 导入 M3U 或 CSV 曲目列表为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称；配合 `--import-all-playlists` 时为命名模板（`{name}` 替换为文件基名，不含占位符时作为文件基名前缀） |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
@@ -706,7 +706,7 @@ pkill xbindkeys; xbindkeys
 | `--export-albums [--export-dir <目录>]` | 按与 TUI 专辑视图相同的分组键把每个专辑写出为 `<目录>/<艺术家> - <专辑>.m3u`（默认数据目录 `exports`，不覆盖已有文件而追加 `-2`、`-3` 后缀），打印 `Exported N albums to <目录>`；支持 `--query`、`--sort-by artist|album|tracks|duration`、`--limit`、`--absolute`、`--csv` 与 `--dry-run`（`Would export N albums to <目录>`） |
 | `--export-artists [--export-dir <目录>]` | 按曲目艺术家（回退专辑艺术家）聚合，把每位艺术家的全部曲目写出为 `<目录>/<艺术家>.m3u`（不覆盖，后缀规则同上），打印 `Exported N artists to <目录>`；修饰旗标同 `--export-albums`（`--sort-by name|albums|tracks|duration`，`--dry-run` 打印 `Would export N artists to <目录>`） |
 | `--export-genres [--export-dir <目录>]` | 为每种曲风写出 `<目录>/<曲风>.m3u`（`--csv` 为 `.csv`，不覆盖已有文件而追加 `-2`、`-3` 后缀），打印 `Exported N genres to <目录>`；修饰旗标同 `--export-albums`（`--sort-by name|artists|tracks|duration`，`--dry-run` 打印 `Would export N genres to <目录>`） |
-| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--import-name <模板>` 自定义命名与 `--dry-run`） |
+| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U / CSV 曲目列表为新歌单（支持 `--import-name <模板>` 自定义命名与 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
 | `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--query` 模式可用 `--sort-by <字段>` 排序、`--limit <N>` 截断，`--track` 模式不受影响；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |
@@ -720,8 +720,8 @@ pkill xbindkeys; xbindkeys
 |------|------|
 | `--queue <路径>` | 向持久化队列追加曲目（可重复；支持 `--dry-run`） |
 | `--queue-next <路径>` | 把曲目插入持久化队列头部（可重复，跳过已排队 ID；支持 `--dry-run`） |
-| `--import-queue-next <路径>` | 把 M3U 曲目插入持久化队列头部（跳过已排队 ID 与未知路径；支持 `--dry-run`） |
-| `--import-queue <路径>` | 把 M3U 曲目追加到持久化队列（支持 `--dry-run`） |
+| `--import-queue-next <路径>` | 把 M3U 或 CSV 曲目插入持久化队列头部（跳过已排队 ID 与未知路径；支持 `--dry-run`） |
+| `--import-queue <路径>` | 把 M3U 或 CSV 曲目追加到持久化队列（支持 `--dry-run`） |
 | `--export-queue <路径>` | 把持久化队列导出为 M3U（支持 `--absolute`；`--query <查询>` 只导出仍在曲库且匹配的曲目，`--sort-by <字段>` 只重排库内条目，`--limit <N>` 截断写出条数；支持 `--dry-run` 预览） |
 | `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序库内条目（缺失条目保持原位，同 `--sort-queue`）、`--limit <N>` 截断） |
 | `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |

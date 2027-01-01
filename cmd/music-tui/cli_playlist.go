@@ -670,11 +670,14 @@ func runImportAllPlaylists(st *store.Store, dir, nameTemplate string, dryRun boo
 	}
 	playlists, tracks := 0, 0
 	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".m3u") {
+		if e.IsDir() {
+			continue
+		}
+		if ext := filepath.Ext(e.Name()); !strings.EqualFold(ext, ".m3u") && !strings.EqualFold(ext, ".csv") {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		paths, err := library.ParseM3U(path)
+		paths, err := library.ParseTrackListFile(path)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: read m3u %s: %v\n", e.Name(), err)
 			return 1
@@ -881,7 +884,7 @@ func runListPlaylistsJSON(st *store.Store, query, sortBy string, limit int, stdo
 // (named name, or derived from the file name when empty), printing a
 // one-line summary.  It returns the process exit code.
 func runImportPlaylist(st *store.Store, path, name string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseM3U(path)
+	paths, err := library.ParseTrackListFile(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
 		return 1

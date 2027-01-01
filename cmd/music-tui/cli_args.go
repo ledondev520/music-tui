@@ -195,7 +195,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportPlaylist := fs.String("export-playlist", "", "export the named playlist to M3U and exit")
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
 	exportQuery := fs.String("query", "", "search query for --export-playlist / --export-queue / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks / --queue-tracks / --queue-playlist / --history / --top-played / --scrobble-export")
-	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
+	importPlaylist := fs.String("import-playlist", "", "import an M3U or CSV track list as a new playlist and exit")
 	importName := fs.String("import-name", "", "playlist name for --import-playlist, or naming template for --import-all-playlists ({name} = file base name)")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
 	listPlaylistsJSON := fs.Bool("list-playlists-json", false, "print playlists as JSON and exit")
@@ -217,7 +217,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	fs.Var(&queuePaths, "queue", "append an audio file to the persisted play queue and exit (repeatable)")
 	var queueNextPaths stringListFlag
 	fs.Var(&queueNextPaths, "queue-next", "insert an audio file at the front of the persisted play queue and exit (repeatable)")
-	importQueueNext := fs.String("import-queue-next", "", "insert the tracks of an M3U file at the front of the saved queue and exit")
+	importQueueNext := fs.String("import-queue-next", "", "insert the tracks of an M3U/CSV track list at the front of the saved queue and exit")
 	search := fs.String("search", "", "print tracks matching a query and exit")
 	searchQueue := fs.String("search-queue", "", "append tracks matching a query to the saved queue and exit")
 	searchJSON := fs.String("search-json", "", "print tracks matching a query as JSON and exit")
@@ -251,7 +251,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	renamePlaylist := fs.String("rename-playlist", "", "rename the named playlist and exit")
 	renameTo := fs.String("rename-to", "", "new name for --rename-playlist")
 	deletePlaylist := fs.String("delete-playlist", "", "delete the named playlist and exit")
-	importQueue := fs.String("import-queue", "", "append the tracks of an M3U file to the saved queue and exit")
+	importQueue := fs.String("import-queue", "", "append the tracks of an M3U/CSV track list to the saved queue and exit")
 	syncLibrary := fs.Bool("sync", false, "sync the music library and exit")
 	syncJSON := fs.Bool("sync-json", false, "sync the music library and print the result as JSON and exit")
 	history := fs.Bool("history", false, "print recently played tracks and exit")
@@ -288,7 +288,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportArtists := fs.Bool("export-artists", false, "export every artist group to an M3U file and exit")
 	exportDir := fs.String("export-dir", "", "output directory for --export-all-playlists / --export-albums / --export-artists")
 	exportAbsolute := fs.Bool("absolute", false, "write absolute track paths in exported M3U files")
-	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U file in a directory as playlists and exit")
+	importAllPlaylists := fs.String("import-all-playlists", "", "import every M3U/CSV file in a directory as playlists and exit")
 	clearQueue := fs.Bool("clear-queue", false, "clear the saved play queue and exit")
 	var queueRemove stringListFlag
 	fs.Var(&queueRemove, "queue-remove", "remove a track path from the saved play queue and exit (repeatable)")
@@ -395,7 +395,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --export-out <path>            output path for --export-playlist, --search, --list-tracks, --list-favorites or --missing-files\n" +
 			"    --absolute                     write absolute track paths in exported M3U files\n" +
 			"    --csv                          write exported playlist tracks as CSV instead of M3U (with --export-playlist, --playlist-tracks or --list-favorites and --export-out)\n" +
-			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
+			"    --import-playlist <path>       import an M3U or CSV track list as a new playlist and exit\n" +
 			"    --import-name <name>           playlist name for --import-playlist, or naming template for --import-all-playlists\n" +
 			"    --list-playlists               print playlists (name and track count) and exit\n" +
 			"    --list-playlists-json          print playlists as JSON and exit\n" +
@@ -441,7 +441,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --export-genres                export every genre group to an M3U file and exit\n" +
 			"                                   (with --query / --sort-by / --limit)\n" +
 			"    --export-dir <dir>             output directory for --export-all-playlists / --export-albums / --export-artists\n" +
-			"    --import-all-playlists <dir>   import every M3U file in a directory as playlists and exit\n" +
+			"    --import-all-playlists <dir>   import every M3U/CSV file in a directory as playlists and exit\n" +
 			"    --dedupe-playlist <name>       remove duplicate tracks from the named playlist and exit\n" +
 			"    --dedupe-all-playlists         remove duplicate tracks from every playlist and exit\n" +
 			"    --create-playlist <name>       create an empty playlist and exit (with --track or --query)\n" +
@@ -454,11 +454,11 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"  Play queue:\n" +
 			"    --queue <path>                 append an audio file to the saved queue (repeatable)\n" +
 			"    --queue-next <path>            insert an audio file at the front of the saved queue (repeatable)\n" +
-			"    --import-queue-next <path>     insert the tracks of an M3U file at the front of the saved queue and exit\n" +
+			"    --import-queue-next <path>     insert the tracks of an M3U/CSV track list at the front of the saved queue and exit\n" +
 			"    --export-queue <path>          export the saved play queue to M3U and exit\n" +
 			"    --queue-tracks                 print the saved play queue's tracks and exit\n" +
 			"    --queue-json                   print the saved play queue as JSON and exit\n" +
-			"    --import-queue <path>          append the tracks of an M3U file to the saved queue and exit\n" +
+			"    --import-queue <path>          append the tracks of an M3U/CSV track list to the saved queue and exit\n" +
 			"    --queue-remove <path>          remove a track path from the saved play queue (repeatable)\n" +
 			"    --queue-prune                  remove queue IDs no longer in the library and exit\n" +
 			"    --queue-move <path>            move a track path within the saved queue (with --to-index)\n" +

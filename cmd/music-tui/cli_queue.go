@@ -179,7 +179,7 @@ func runQueueNext(st *store.Store, paths []string, dryRun bool, stdout, stderr i
 // path at the front of the persisted play queue, in file order.  Paths that do
 // not match a library track are skipped silently.
 func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseM3U(path)
+	paths, err := library.ParseTrackListFile(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
 		return 1
@@ -217,7 +217,7 @@ func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stder
 // the persisted play queue, in file order.  Paths that do not match a library
 // track are skipped silently.
 func runImportQueue(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseM3U(path)
+	paths, err := library.ParseTrackListFile(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
 		return 1
