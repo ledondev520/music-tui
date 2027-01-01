@@ -231,8 +231,11 @@ func TestSortOrderAsciiStatusPlain(t *testing.T) {
 func TestCycleSortOrderIncludesRecentlyAdded(t *testing.T) {
 	prev := library.SortRecentlyAdded
 	next := library.NextSortOrder(prev)
-	if next != library.SortArtistAlbum {
-		t.Fatalf("NextSortOrder(SortRecentlyAdded) = %v, want SortArtistAlbum", next)
+	if next != library.SortGenre {
+		t.Fatalf("NextSortOrder(SortRecentlyAdded) = %v, want SortGenre", next)
+	}
+	if got := library.NextSortOrder(library.SortGenre); got != library.SortArtistAlbum {
+		t.Fatalf("NextSortOrder(SortGenre) = %v, want SortArtistAlbum", got)
 	}
 	if got := sortOrderLabel(library.SortRecentlyAdded); got == "" || got == "sort_recently_added" {
 		t.Fatalf("sortOrderLabel(SortRecentlyAdded) = %q", got)
@@ -252,5 +255,11 @@ func TestCycleSortOrderIncludesRecentlyAdded(t *testing.T) {
 	}
 	if !strings.Contains(a.statusMsg, T("sort_recently_added")) {
 		t.Fatalf("status = %q, want recently added label", a.statusMsg)
+	}
+}
+
+func TestSortOrderLabelGenre(t *testing.T) {
+	if got := sortOrderLabel(library.SortGenre); got == "" || got == "sort_genre" {
+		t.Fatalf("sortOrderLabel(SortGenre) = %q", got)
 	}
 }

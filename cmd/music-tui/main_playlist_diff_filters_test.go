@@ -19,7 +19,7 @@ func TestParseArgsPlaylistDiffFilters(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"--playlist-diff", "A", "--against-playlist", "B", "--sort-by", "genre"},
+		{"--playlist-diff", "A", "--against-playlist", "B", "--sort-by", "nope"},
 		{"--playlist-diff", "A", "--against-playlist", "B", "--limit", "0"},
 		{"--playlist-diff", "A", "--against-playlist", "B", "--query", " "},
 		{"--playlist-diff-json", "A", "--against-playlist", "B", "--sort-by", "nope"},

@@ -26,7 +26,7 @@ func TestParseArgsListFilters(t *testing.T) {
 		}
 	}
 	reject := [][]string{
-		{"--missing-files", "--sort-by", "genre"},
+		{"--missing-files", "--sort-by", "nope"},
 		{"--missing-files", "--limit", "0"},
 		{"--missing-files", "--query", " "},
 		{"--list-settings", "--sort-by", "tracks"},

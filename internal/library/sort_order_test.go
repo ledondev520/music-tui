@@ -123,3 +123,33 @@ func TestSortTracksByRecentlyAdded(t *testing.T) {
 	want := []string{"new", "mid", "mid2", "old", "none"}
 	assertOrder(t, "recently added", got, want)
 }
+
+func TestSortGenreOrderAndMissingLast(t *testing.T) {
+	if got := SortOrderKey(SortGenre); got != "genre" {
+		t.Fatalf("SortOrderKey(SortGenre) = %q, want genre", got)
+	}
+	if got := ParseSortOrder("genre"); got != SortGenre {
+		t.Fatalf("ParseSortOrder(genre) = %v", got)
+	}
+	if NextSortOrder(SortGenre) != SortArtistAlbum {
+		t.Fatalf("NextSortOrder(SortGenre) = %v, want SortArtistAlbum", NextSortOrder(SortGenre))
+	}
+	tracks := []Track{
+		{ID: "a", Title: "Alpha", Artist: "A", Genre: "rock"},
+		{ID: "b", Title: "Beta", Artist: "B", Genre: ""},
+		{ID: "c", Title: "Gamma", Artist: "C", Genre: "Jazz"},
+		{ID: "d", Title: "Delta", Artist: "D", Genre: "  JAZZ "},
+		{ID: "e", Title: "Echo", Artist: "E", Genre: "  "},
+		{ID: "f", Title: "Foxtrot", Artist: "F", Genre: "Ambient"},
+	}
+	SortTracks(tracks, SortGenre)
+	got := ""
+	for _, tr := range tracks {
+		got += tr.ID
+	}
+	// Ambient, Jazz (c before d by title), rock, then missing/blank last in
+	// default artist/album order (B then E).
+	if got != "fcdabe" {
+		t.Fatalf("genre order = %q, want fcdabe", got)
+	}
+}

@@ -408,6 +408,8 @@ func sortOrderLabel(o library.SortOrder) string {
 		return T("sort_format")
 	case library.SortRecentlyAdded:
 		return T("sort_recently_added")
+	case library.SortGenre:
+		return T("sort_genre")
 	default:
 		return T("sort_artist_album")
 	}

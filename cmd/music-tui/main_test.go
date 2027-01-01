@@ -1630,7 +1630,7 @@ func TestParseArgsSortAndCopyPlaylist(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"--sort-playlist", "Road", "--sort-by", "genre"},
+		{"--sort-playlist", "Road", "--sort-by", "nope"},
 		{"--sort-playlist", "Road", "--sort-by", "  "},
 		{"--sort-playlist", "Road"},
 		{"--sort-by", "title"},
@@ -4077,7 +4077,7 @@ func TestParseArgsSortQueue(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"--sort-queue"},
-		{"--sort-queue", "--sort-by", "genre"},
+		{"--sort-queue", "--sort-by", "nope"},
 		{"--sort-queue", "--sort-by", ""},
 		{"--sort-queue", "--sort-by", "title", "--sort-playlist", "Road"},
 		{"--sort-playlist", "Road", "--sort-by", "title", "--sort-queue"},

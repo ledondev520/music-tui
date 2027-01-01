@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -158,7 +159,7 @@ func TestParseArgsListTracksSortBy(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"--list-tracks", "--sort-by", "nope"},
-		{"--list-tracks-json", "--sort-by", "genre"},
+		{"--list-tracks-json", "--sort-by", "nope"},
 		{"--sort-by", "title", "--stats"},
 		{"--sort-by", "title"},
 	} {
@@ -167,5 +168,39 @@ func TestParseArgsListTracksSortBy(t *testing.T) {
 		if got.run || got.code != 2 || e.Len() == 0 {
 			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
 		}
+	}
+}
+
+func TestRunListTracksSortByGenre(t *testing.T) {
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	for i, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "A", Genre: "Rock", FileFormat: "MP3"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "B", Genre: "", FileFormat: "MP3"},
+		{ID: "c", Path: "/m/c.mp3", Title: "Gamma", Artist: "C", Genre: "Jazz", FileFormat: "MP3"},
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runListTracksJSON(st, "", "genre", 0, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var tracks []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &tracks); err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, tr := range tracks {
+		got += tr.ID
+	}
+	if got != "cab" {
+		t.Fatalf("genre-sorted list = %q, want cab (Jazz, Rock, missing last)", got)
 	}
 }

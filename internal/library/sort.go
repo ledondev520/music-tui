@@ -29,6 +29,9 @@ const (
 	// SortRecentlyAdded orders by library-added time, newest first; tracks
 	// without a known added time sort last.
 	SortRecentlyAdded
+	// SortGenre orders by genre name (case-insensitive, ASCII fold), ascending;
+	// tracks without a genre sort last.
+	SortGenre
 
 	// SortOrderCount is the number of sort orders; it cycles back to
 	// SortArtistAlbum.
@@ -50,6 +53,8 @@ func SortOrderKey(o SortOrder) string {
 		return "format"
 	case SortRecentlyAdded:
 		return "added"
+	case SortGenre:
+		return "genre"
 	default:
 		return "artist_album"
 	}
@@ -71,6 +76,8 @@ func ParseSortOrder(s string) SortOrder {
 		return SortFormat
 	case "added":
 		return SortRecentlyAdded
+	case "genre":
+		return SortGenre
 	default:
 		return SortArtistAlbum
 	}
@@ -113,6 +120,8 @@ func SortTracks(tracks []Track, order SortOrder) {
 			if !t.AddedAt.IsZero() {
 				k.added = t.AddedAt.UnixNano()
 			}
+		case SortGenre:
+			k.genre = foldASCII(SanitizeDisplayText(t.Genre))
 		}
 		keys[i] = k
 	}
@@ -214,6 +223,19 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 			}
 			return 1
 		}
+	case SortGenre:
+		if a.genre != b.genre {
+			if a.genre == "" {
+				return 1
+			}
+			if b.genre == "" {
+				return -1
+			}
+			if a.genre < b.genre {
+				return -1
+			}
+			return 1
+		}
 	}
 	return 0
 }
@@ -290,7 +312,8 @@ type sortKey struct {
 	track    int
 	duration time.Duration
 	quality  int
-	added    int64 // UnixNano of AddedAt; 0 when unknown
+	added    int64  // UnixNano of AddedAt; 0 when unknown
+	genre    string // folded, sanitized Genre; "" when unknown
 }
 
 func makeSortKey(t *Track) sortKey {
