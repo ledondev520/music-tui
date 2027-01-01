@@ -64,12 +64,22 @@ const (
 	// KeySearchHistory stores committed search queries as a JSON array of
 	// strings, newest first (see DecodeSearchHistory / EncodeSearchHistory).
 	KeySearchHistory = "search_history"
+	// KeyFavoritesOnly stores whether the Local library view shows only
+	// Favorites tracks ("1" on, anything else off; missing means off).
+	KeyFavoritesOnly = "favorites_only"
 )
 
 // Settings value constants for the lyrics_online toggle.
 const (
 	ValLyricsOnlineYes = "1"
 	ValLyricsOnlineNo  = "0"
+)
+
+// Settings value constants for the favorites-only library filter.
+const (
+	// ValFavoritesOnlyYes / ValFavoritesOnlyNo are the two states for KeyFavoritesOnly.
+	ValFavoritesOnlyYes = "1"
+	ValFavoritesOnlyNo  = "0"
 )
 
 // Settings value constants for keys with a fixed set of valid values.

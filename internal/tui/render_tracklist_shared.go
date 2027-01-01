@@ -39,6 +39,15 @@ func (a *App) searchFilterChip(q string) string {
 	return b.String()
 }
 
+// favoritesOnlyChip renders the header chip shown while the Local library
+// favorites-only filter is active, naming the F key that turns it off.
+func (a *App) favoritesOnlyChip() string {
+	if !a.favoritesOnly {
+		return ""
+	}
+	return ansiStyled("  "+T("favorites_only_chip"), yellow, "", true) + " " + a.renderChip(actionFavoritesOnly)
+}
+
 // renderSharedTrackList renders a track-list panel using the supplied
 // TrackListContext.  It produces the full bordered panel (header + divider +
 // rows) at the given dimensions and is the single source of truth for track-
@@ -124,6 +133,9 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		if ctx.ShowSearchBar && a.activeOvl != overlaySearch {
 			if searchQuery != "" {
 				filterChip = a.searchFilterChip(searchQuery)
+			}
+			if ctx.ShowFavoritesChip && a.favoritesOnly {
+				filterChip += a.favoritesOnlyChip()
 			}
 		}
 

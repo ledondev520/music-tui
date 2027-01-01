@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // ── Search / filter ──────────────────────────────────────────────────────────
@@ -37,16 +38,21 @@ func (a *App) applyFilter() {
 	} else {
 		idxs = selectTrackIndices(a.tracks, raw, a.formatPref)
 	}
+	if a.favoritesOnly {
+		idxs = a.favoritesOnlyIndices(idxs)
+	}
 	a.filteredIdxs = idxs
 	a.rebuildFilteredPos()
 	a.recalcLocalTotalDur()
 
-	// Groups depend only on tracks and the format preference, not on the
-	// search query.  Mark them dirty instead of rebuilding on every keystroke.
-	if !a.groupsBuilt || a.groupsPref != a.formatPref {
+	// Groups depend only on tracks, the format preference and the
+	// favorites-only filter, not on the search query.  Mark them dirty
+	// instead of rebuilding on every keystroke.
+	if !a.groupsBuilt || a.groupsPref != a.formatPref || a.groupsFavOnly != a.favoritesOnly {
 		a.groupsDirty = true
 	}
 	a.groupsPref = a.formatPref
+	a.groupsFavOnly = a.favoritesOnly
 
 	// Invalidate shuffle so it is rebuilt from the new filtered list on next use.
 	a.shuffleIDs = nil
@@ -65,6 +71,84 @@ func (a *App) applyFilter() {
 	} else if a.cursorPos >= len(a.filteredIdxs) {
 		a.cursorPos = len(a.filteredIdxs) - 1
 	}
+}
+
+// favoritesOnlyIndices keeps only the positions in idxs whose track is in the
+// Favorites set.  A not-yet-loaded set keeps nothing.
+func (a *App) favoritesOnlyIndices(idxs []int) []int {
+	if !a.favoritesOnly {
+		return idxs
+	}
+	out := make([]int, 0, len(idxs))
+	for _, i := range idxs {
+		if i < 0 || i >= len(a.tracks) {
+			continue
+		}
+		if _, ok := a.favoriteSet[a.tracks[i].ID]; ok {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// filterFavoriteTracks returns a copy of tracks keeping only Favorites members.
+func (a *App) filterFavoriteTracks(tracks []library.Track) []library.Track {
+	out := make([]library.Track, 0, len(tracks))
+	for i := range tracks {
+		if _, ok := a.favoriteSet[tracks[i].ID]; ok {
+			out = append(out, tracks[i])
+		}
+	}
+	return out
+}
+
+// setFavoritesOnly switches the Local library favorites-only filter, optionally
+// persisting the new state, and recomputes the filtered list and groups.
+func (a *App) setFavoritesOnly(on, persist bool) {
+	if a.favoritesOnly == on {
+		return
+	}
+	a.favoritesOnly = on
+	if persist && a.st != nil {
+		v := store.ValFavoritesOnlyNo
+		if on {
+			v = store.ValFavoritesOnlyYes
+		}
+		a.saveSetting(store.KeyFavoritesOnly, v)
+	}
+	a.groupsDirty = true
+	if !on && a.drilldown != nil {
+		// The drilldown was entered through favorites-filtered groups; widen
+		// its ID set back to the full (format-preferred) group so turning the
+		// filter off restores every track of the album/artist.
+		kind := a.drilldown.kind
+		preferred := applyFormatPreference(a.tracks, a.formatPref)
+		for _, g := range buildTrackGroups(preferred, kind) {
+			if g.Key == a.drilldown.key {
+				ids := make(map[string]bool, len(g.IDs))
+				for _, id := range g.IDs {
+					ids[id] = true
+				}
+				a.drilldown.ids = ids
+				break
+			}
+		}
+	}
+	a.applyFilter()
+	a.syncRowMarquee()
+}
+
+// toggleFavoritesOnly flips the favorites-only filter and reports the state in
+// the status bar.
+func (a *App) toggleFavoritesOnly() {
+	on := !a.favoritesOnly
+	a.setFavoritesOnly(on, true)
+	if on {
+		a.statusMsg = T("favorites_only_on")
+	} else {
+		a.statusMsg = T("favorites_only_off")
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // recalcLocalTotalDur recomputes the cached total duration of the local

@@ -11,6 +11,7 @@
            [95m│[0m    [1;94m❮/❯[0m             [95mSearch  (s: artist  a: album  t: title  f: format  g:…[0m  [95m│[0m           
            [95m│[0m    [1;94m❮a❯[0m             [95mAdd to a playlist[0m                                       [95m│[0m           
            [95m│[0m    [1;94m❮i❯[0m             [95mTrack info[0m                                              [95m│[0m           
+           [95m│[0m    [1;94m❮F❯[0m             [95mToggle favorites-only filter[0m                            [95m│[0m           
            [95m│[0m    [1;94m❮w❯[0m             [95mExport track list to M3U[0m                                [95m│[0m           
            [95m│[0m    [1;94m❮1❯[0m             [95mShow tracks view[0m                                        [95m│[0m           
            [95m│[0m    [1;94m❮2❯[0m             [95mShow albums view[0m                                        [95m│[0m           
@@ -113,7 +114,6 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

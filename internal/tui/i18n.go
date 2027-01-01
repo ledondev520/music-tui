@@ -222,6 +222,11 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"action_media_stop":              "Stop (media key mapping)",
 
 	"action_like":                     "Toggle like / Favorites",
+	"action_favorites_only":           "Toggle favorites-only filter",
+	"hint_favorites_only":             "Favorites",
+	"favorites_only_chip":             "Favorites only",
+	"favorites_only_on":               "Favorites only: on",
+	"favorites_only_off":              "Favorites only: off",
 	"action_add_to_playlist":          "Add to a playlist",
 	"action_add_group_to_playlist":    "Add group to playlist",
 	"action_group_export_m3u":         "Export group to M3U",
@@ -725,6 +730,11 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"action_media_stop":              "停止（媒体键映射）",
 
 		"action_like":                     "收藏 / 取消收藏",
+		"action_favorites_only":           "切换仅收藏筛选",
+		"hint_favorites_only":             "仅收藏",
+		"favorites_only_chip":             "仅收藏",
+		"favorites_only_on":               "仅收藏：开",
+		"favorites_only_off":              "仅收藏：关",
 		"action_add_to_playlist":          "加入歌单",
 		"action_add_group_to_playlist":    "整组加入歌单",
 		"action_group_export_m3u":         "导出分组为 M3U",

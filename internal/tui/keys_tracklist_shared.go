@@ -97,6 +97,10 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 
 	case actionClearFilter:
 		a.clearSearchFilter(ctx)
+	case actionFavoritesOnly:
+		if a.activeTab == tabLocal {
+			a.toggleFavoritesOnly()
+		}
 	case actionPlaylistBack, actionGroupBack, actionCancel:
 		// Cancel cascades: drilled-in group first, then a visible filter, then
 		// the context-specific escape action.
@@ -104,7 +108,8 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 			a.exitDrilldown()
 			return nil
 		}
-		if action != actionPlaylistBack && ctx.ShowSearchBar && strings.TrimSpace(a.searchInput.Value()) != "" {
+		if action != actionPlaylistBack && ctx.ShowSearchBar &&
+			(strings.TrimSpace(a.searchInput.Value()) != "" || (a.activeTab == tabLocal && a.favoritesOnly)) {
 			a.clearSearchFilter(ctx)
 			return nil
 		}
@@ -135,6 +140,10 @@ func (a *App) clearSearchFilter(ctx TrackListContext) {
 	a.searchInput.SetValue("")
 	a.searchInput.Blur()
 	a.lastQuery = ""
+	if a.favoritesOnly {
+		a.favoritesOnly = true
+		a.setFavoritesOnly(false, true)
+	}
 	a.applyFilter()
 	a.syncSearchLibraryView(false)
 	if a.currentTrack != nil {

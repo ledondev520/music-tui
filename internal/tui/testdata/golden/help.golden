@@ -11,6 +11,7 @@
            │    ❮/❯             Search  (s: artist  a: album  t: title  f: format  g:…  │           
            │    ❮a❯             Add to a playlist                                       │           
            │    ❮i❯             Track info                                              │           
+           │    ❮F❯             Toggle favorites-only filter                            │           
            │    ❮w❯             Export track list to M3U                                │           
            │    ❮1❯             Show tracks view                                        │           
            │    ❮2❯             Show albums view                                        │           
@@ -113,7 +114,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

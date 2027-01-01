@@ -15,6 +15,9 @@ import (
 // preference change; the render path never rebuilds groups.
 func (a *App) rebuildGroups() {
 	preferred := applyFormatPreference(a.tracks, a.formatPref)
+	if a.favoritesOnly {
+		preferred = a.filterFavoriteTracks(preferred)
+	}
 	a.albumGroups = buildTrackGroups(preferred, libraryViewAlbums)
 	a.artistGroups = buildTrackGroups(preferred, libraryViewArtists)
 	a.albumGroupMaxN = maxGroupTrackCount(a.albumGroups)
@@ -22,6 +25,7 @@ func (a *App) rebuildGroups() {
 	a.groupsBuilt = true
 	a.groupsDirty = false
 	a.groupsPref = a.formatPref
+	a.groupsFavOnly = a.favoritesOnly
 	if a.groupCursor >= a.activeGroupCount() {
 		a.groupCursor = a.activeGroupCount() - 1
 	}
@@ -374,6 +378,10 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.jumpToPlayingGroup()
 		return nil
 	case actionGroupBack, actionCancel:
+		if a.favoritesOnly && strings.TrimSpace(a.searchInput.Value()) == "" {
+			a.setFavoritesOnly(false, true)
+			return nil
+		}
 		if a.drilldown != nil {
 			a.exitDrilldown()
 		}

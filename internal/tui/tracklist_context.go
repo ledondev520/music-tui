@@ -56,6 +56,10 @@ type TrackListContext struct {
 	// context and the header is replaced by the search input while it is open.
 	ShowSearchBar bool
 
+	// ShowFavoritesChip makes the header show the favorites-only chip when
+	// the Local library favorites-only filter is active.
+	ShowFavoritesChip bool
+
 	// ── Action callbacks ──────────────────────────────────────────────────────
 
 	// OnEnter is called when the play action fires on a row.

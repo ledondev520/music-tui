@@ -25,12 +25,14 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 
 	var sb strings.Builder
 	sb.Grow(innerW*4 + 256)
+	favChip := a.favoritesOnlyChip()
+	favChipW := strWidth(favChip)
 	headerWritten := false
 	if fastHeader {
 		titleIcon := iconWithSpace(icon)
 		libTitle := T("library_title")
 		headerW := strWidth(titleIcon) + strWidth(libTitle) + 3 + strWidth(viewLabel) +
-			2 + strWidth(prefix) + digitsWidth(len(groups)) + strWidth(suffix)
+			2 + strWidth(prefix) + digitsWidth(len(groups)) + strWidth(suffix) + favChipW
 		var ps string
 		gap := 0
 		if !a.showMiniPlayer() && a.currentTrack != nil {
@@ -60,6 +62,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 			if tc {
 				sb.WriteString("\x1b[0m")
 			}
+			sb.WriteString(favChip)
 			if ps != "" {
 				writeSpaces(&sb, gap)
 				sb.WriteString(ps)
@@ -81,7 +84,7 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		} else {
 			count = ansiStyled(fmt.Sprintf("  "+countTmpl, len(groups)), overlay0, "", false)
 		}
-		header := title + count
+		header := title + count + favChip
 		if !a.showMiniPlayer() && a.currentTrack != nil {
 			remainW := innerW - strWidth(header) - 2
 			if ps := a.buildCollapsedPlayStatus(remainW); ps != "" {

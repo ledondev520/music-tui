@@ -143,6 +143,9 @@ func (a *App) searchFilterVisible() bool {
 	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
 		return a.plSearchQuery != ""
 	}
+	if a.activeTab == tabLocal && a.drilldown != nil {
+		return a.favoritesOnly || strings.TrimSpace(a.searchInput.Value()) != ""
+	}
 	if a.activeTab == tabPlaylist && a.depth == playlistDepthList {
 		return a.playlistListFilterVisible()
 	}

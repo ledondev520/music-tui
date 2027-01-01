@@ -80,18 +80,21 @@ type LibraryState struct {
 	cursorPos  int               // position in filteredIdxs of the cursor-selected track
 	formatPref formatPreference  // active format-display preference
 	sortOrder  library.SortOrder // active local library sort order
-	lastQuery  string            // last applied search query; used to detect query changes
+	// favoritesOnly hides non-Favorites tracks in the Local library views.
+	favoritesOnly bool
+	lastQuery     string // last applied search query; used to detect query changes
 
 	// Grouped browsing.  The group caches are rebuilt lazily whenever tracks or
 	// the format preference change; render and key handling only read them.
-	view         libraryView
-	prevView     libraryView // view to restore when a search filter is cleared
-	groupCursor  int
-	albumGroups  []trackGroup
-	artistGroups []trackGroup
-	groupsBuilt  bool
-	groupsDirty  bool
-	groupsPref   formatPreference // format preference the group caches were built with
+	view          libraryView
+	prevView      libraryView // view to restore when a search filter is cleared
+	groupCursor   int
+	albumGroups   []trackGroup
+	artistGroups  []trackGroup
+	groupsBuilt   bool
+	groupsDirty   bool
+	groupsPref    formatPreference // format preference the group caches were built with
+	groupsFavOnly bool             // favoritesOnly flag the group caches were built with
 	// albumGroupMaxN / artistGroupMaxN hold the largest track count of any
 	// group in the corresponding cache, so renderGroupList can size the count
 	// column without walking every group each frame.

@@ -311,12 +311,22 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.ids != nil {
 			a.favoriteSet = msg.ids
 			a.favoriteSetReady = true
+			if a.favoritesOnly {
+				a.groupsDirty = true
+				a.applyFilter()
+				a.syncRowMarquee()
+			}
 		}
 		return a, nil
 
 	case favoritesGroupChangedMsg:
 		for _, id := range msg.ids {
 			a.setFavoriteMembership(id, msg.favorite)
+		}
+		if a.favoritesOnly {
+			a.groupsDirty = true
+			a.applyFilter()
+			a.syncRowMarquee()
 		}
 		if msg.label != "" {
 			if msg.favorite {
@@ -339,6 +349,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Keep the row marker cache in sync with the toggle.
 		if msg.trackTitle != "" {
 			a.setFavoriteMembership(msg.trackID, msg.isFavorite)
+			if a.favoritesOnly {
+				a.groupsDirty = true
+				a.applyFilter()
+				a.syncRowMarquee()
+			}
 		}
 		// Show feedback only for explicit user actions (trackTitle is set by
 		// cmdToggleFavorite; cmdCheckFavorite leaves it empty).
