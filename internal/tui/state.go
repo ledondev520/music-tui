@@ -539,12 +539,26 @@ type ListeningStatsState struct {
 	undoPlayLog *undoPlayLog
 }
 
+// undoPlayLogKind distinguishes the listening-stats action an undo snapshot
+// restores.
+type undoPlayLogKind int
+
+const (
+	// undoPlayLogClear restores the whole play log cleared by C.
+	undoPlayLogClear undoPlayLogKind = iota
+	// undoPlayLogRemove restores the rows of one track removed by x.
+	undoPlayLogRemove
+)
+
 // undoPlayLog is the snapshot restored by listening_stats.undo_clear: the
-// full play-log rows before the clear, plus the cursor and scroll position.
-// expectedEmpty is true when the clear succeeded and the log should still be
-// empty for the undo to apply.
+// loaded play-log rows before the action (before), the rows expected right
+// after it (after, used to detect a changed log), the rows that were deleted
+// and must be persisted back (removed), plus the cursor and scroll position.
 type undoPlayLog struct {
-	rows      []store.PlayHistoryEntry
+	kind      undoPlayLogKind
+	before    []store.PlayHistoryEntry
+	after     []store.PlayHistoryEntry
+	removed   []store.PlayHistoryEntry
 	cursor    int
 	scroll    int
 	expiresAt time.Time

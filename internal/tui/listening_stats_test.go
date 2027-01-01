@@ -1181,3 +1181,141 @@ func TestListeningStatsTopTracksFavoriteMarks(t *testing.T) {
 		}
 	}
 }
+
+func TestListeningStatsRemoveTrackPlayLogAndUndo(t *testing.T) {
+	a, st := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if a.lsStats.TotalPlays != 3 || len(a.lsRows) != 3 {
+		t.Fatalf("initial plays=%d rows=%d", a.lsStats.TotalPlays, len(a.lsRows))
+	}
+	// Cursor on t1 (Alpha, Miles) with 2 plays; x removes its rows.
+	cmd := a.handleListeningStatsKey(runeMsg("x"))
+	if cmd == nil {
+		t.Fatal("x returned nil cmd")
+	}
+	if a.lsStats.TotalPlays != 1 || len(a.lsRows) != 1 || a.lsRows[0].TrackID != "t2" {
+		t.Fatalf("after x: plays=%d rows=%+v", a.lsStats.TotalPlays, a.lsRows)
+	}
+	if !strings.Contains(a.statusMsg, "Alpha") || !strings.Contains(a.statusMsg, "2") {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	if len(a.lsStats.TopTracks) != 1 || a.lsStats.TopTracks[0].ID != "t2" {
+		t.Fatalf("top tracks after x = %+v", a.lsStats.TopTracks)
+	}
+	a.Update(cmd())
+	rows, err := st.PlayLogRows()
+	if err != nil || len(rows) != 1 || rows[0].TrackID != "t2" {
+		t.Fatalf("store rows after x = %+v err=%v", rows, err)
+	}
+	// History and cumulative stats are untouched by the removal.
+	if n, _ := st.HistoryCount(); n != 2 {
+		t.Fatalf("history count = %d, want 2", n)
+	}
+	if stat, _ := st.TrackPlayStats("t1"); stat.PlayCount != 2 {
+		t.Fatalf("t1 stats = %+v, want 2 plays", stat)
+	}
+	// Undo within 5 seconds restores the removed rows in place.
+	undoCmd := a.handleListeningStatsKey(runeMsg("u"))
+	if undoCmd == nil {
+		t.Fatal("u returned nil cmd")
+	}
+	if a.lsStats.TotalPlays != 3 || len(a.lsRows) != 3 {
+		t.Fatalf("after undo: plays=%d rows=%d", a.lsStats.TotalPlays, len(a.lsRows))
+	}
+	if a.lsRows[0].TrackID != "t2" || a.lsRows[1].TrackID != "t1" || a.lsRows[2].TrackID != "t1" {
+		t.Fatalf("restored row order = %+v", a.lsRows)
+	}
+	if !strings.Contains(a.statusMsg, "2") {
+		t.Fatalf("undo status = %q", a.statusMsg)
+	}
+	a.Update(undoCmd())
+	rows, _ = st.PlayLogRows()
+	if len(rows) != 3 {
+		t.Fatalf("store rows after undo = %+v", rows)
+	}
+	// The newest row is still t2 at 2026-12-31 09:00.
+	if rows[0].TrackID != "t2" || rows[0].PlayedAt.UTC().Format(time.RFC3339) != "2026-12-31T09:00:00Z" {
+		t.Fatalf("newest row after undo = %+v", rows[0])
+	}
+}
+
+func TestListeningStatsRemoveTrackPlayLogStates(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// Cursor on t1, remove t1, then move cursor to t2 and remove it too: the
+	// newest removal replaces the undo snapshot (after only t2 remains).
+	if cmd := a.handleListeningStatsKey(runeMsg("x")); cmd == nil {
+		t.Fatal("first x returned nil")
+	}
+	// Undo restores the first removal, then remove again from a filtered view:
+	// the filter is kept and statistics recompute.
+	a.handleListeningStatsKey(runeMsg("u"))
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	a.activeOvl = overlayListeningStats
+	if a.lsStats.TotalPlays != 2 || len(a.lsStats.TopTracks) != 1 {
+		t.Fatalf("filtered before x: %+v", a.lsStats)
+	}
+	if cmd := a.handleListeningStatsKey(runeMsg("x")); cmd == nil {
+		t.Fatal("filtered x returned nil")
+	}
+	if a.lsStats.TotalPlays != 0 || a.lsQuery != "s:miles" || len(a.lsRows) != 1 {
+		t.Fatalf("filtered after x: plays=%d query=%q rows=%d", a.lsStats.TotalPlays, a.lsQuery, len(a.lsRows))
+	}
+	a.handleListeningStatsKey(runeMsg("u"))
+	if a.lsStats.TotalPlays != 2 || a.lsQuery != "s:miles" {
+		t.Fatalf("filtered after undo: plays=%d query=%q", a.lsStats.TotalPlays, a.lsQuery)
+	}
+
+	// Expired undo: snapshot stale -> undo expired, no write.
+	a.handleListeningStatsKey(runeMsg("x"))
+	a.undoPlayLog.expiresAt = time.Now().Add(-time.Second)
+	if cmd := a.handleListeningStatsKey(runeMsg("u")); cmd != nil {
+		t.Fatal("expired undo returned cmd")
+	}
+	if a.statusMsg != T("undo_expired") {
+		t.Fatalf("expired status = %q", a.statusMsg)
+	}
+
+	// Log changed after removal (a new row appeared): undo expires.
+	b, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, b)
+	b.handleListeningStatsKey(runeMsg("x"))
+	b.lsRows = append(b.lsRows, store.PlayHistoryEntry{TrackID: "t1", PlayedAt: time.Now().UTC()})
+	if cmd := b.handleListeningStatsKey(runeMsg("u")); cmd != nil {
+		t.Fatal("changed-log undo returned cmd")
+	}
+	if b.statusMsg != T("undo_expired") {
+		t.Fatalf("changed-log status = %q", b.statusMsg)
+	}
+
+	// Empty log: x is a no-op.
+	c, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, c)
+	c.handleListeningStatsKey(runeMsg("C"))
+	c.statusMsg = ""
+	if cmd := c.handleListeningStatsKey(runeMsg("x")); cmd != nil {
+		t.Fatal("x on empty log returned cmd")
+	}
+	if c.statusMsg != "" {
+		t.Fatalf("x on empty log set status %q", c.statusMsg)
+	}
+	// Search input: x is typed as a query character, not the remove action.
+	c.handleKey(runeMsg("/"))
+	c.handleKey(runeMsg("x"))
+	if c.activeOvl != overlayListeningStatsSearch || c.searchInput.Value() != "x" {
+		t.Fatalf("search input x: ovl=%v value=%q", c.activeOvl, c.searchInput.Value())
+	}
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch, scopeGlobal}, runeMsg("x"), c); ok && got == actionListeningStatsRemovePlayLog {
+		t.Fatalf("x in search input resolved to remove play log")
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Remove selected track's play log entries") {
+		t.Fatalf("README key table missing remove play log action")
+	}
+}

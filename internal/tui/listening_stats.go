@@ -310,6 +310,8 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		return a.clearListeningStatsPlayLog()
 	case actionListeningStatsUndoClear:
 		return a.undoListeningStatsClear()
+	case actionListeningStatsRemovePlayLog:
+		return a.removeListeningStatsTrackPlayLog()
 	case actionAddToPlaylist:
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok || a.findTrackByID(tr.ID) == nil {
@@ -366,6 +368,31 @@ func (a *App) cmdClearPlayLog() tea.Cmd {
 	}
 }
 
+// cmdRemovePlayLogTrack deletes every persisted play-log row of trackID.
+func (a *App) cmdRemovePlayLogTrack(trackID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil || trackID == "" {
+			return noopMsg{}
+		}
+		_, _ = a.st.RemovePlayLogTrack(trackID)
+		return noopMsg{}
+	}
+}
+
+// equalPlayLogRows reports whether two play-log snapshots hold the same rows
+// in the same order with the same timestamps.
+func equalPlayLogRows(a, b []store.PlayHistoryEntry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].TrackID != b[i].TrackID || !a[i].PlayedAt.Equal(b[i].PlayedAt) {
+			return false
+		}
+	}
+	return true
+}
+
 // cmdRestorePlayLog writes rows back into the persisted play log.
 func (a *App) cmdRestorePlayLog(rows []store.PlayHistoryEntry) tea.Cmd {
 	copied := append([]store.PlayHistoryEntry(nil), rows...)
@@ -385,8 +412,12 @@ func (a *App) clearListeningStatsPlayLog() tea.Cmd {
 	if len(a.lsRows) == 0 {
 		return nil
 	}
+	before := append([]store.PlayHistoryEntry(nil), a.lsRows...)
 	a.undoPlayLog = &undoPlayLog{
-		rows:      append([]store.PlayHistoryEntry(nil), a.lsRows...),
+		kind:      undoPlayLogClear,
+		before:    before,
+		after:     nil,
+		removed:   before,
 		cursor:    a.lsCursor,
 		scroll:    a.ovlScrollRow,
 		expiresAt: time.Now().Add(listeningStatsPlayLogUndoWindow),
@@ -400,26 +431,67 @@ func (a *App) clearListeningStatsPlayLog() tea.Cmd {
 	return a.cmdClearPlayLog()
 }
 
-// undoListeningStatsClear restores the play log cleared within the undo
-// window when the log is still empty; otherwise it reports undo expired.
+// undoListeningStatsClear restores the play log changed by the last clear
+// (C) or per-track removal (x) within the undo window when the loaded rows
+// still match the post-action snapshot; otherwise it reports undo expired.
 func (a *App) undoListeningStatsClear() tea.Cmd {
 	undo := a.undoPlayLog
-	if undo == nil || time.Now().After(undo.expiresAt) || len(a.lsRows) > 0 {
+	if undo == nil || time.Now().After(undo.expiresAt) || !equalPlayLogRows(a.lsRows, undo.after) {
 		a.undoPlayLog = nil
 		a.statusMsg = T("undo_expired")
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return nil
 	}
 	a.undoPlayLog = nil
-	a.lsRows = append([]store.PlayHistoryEntry(nil), undo.rows...)
+	a.lsRows = append([]store.PlayHistoryEntry(nil), undo.before...)
 	a.recomputeListeningStats()
 	a.lsCursor = undo.cursor
 	a.clampListeningStatsCursor()
 	a.ovlScrollRow = undo.scroll
 	a.keepListeningStatsCursorVisible()
-	a.statusMsg = fmt.Sprintf(T("playlog_restored"), len(undo.rows))
+	a.statusMsg = fmt.Sprintf(T("playlog_restored"), len(undo.removed))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-	return a.cmdRestorePlayLog(undo.rows)
+	return a.cmdRestorePlayLog(undo.removed)
+}
+
+// removeListeningStatsTrackPlayLog deletes every loaded play-log row of the
+// top track under the overlay cursor (and the persisted rows), re-aggregating
+// the statistics and keeping a 5-second undo snapshot. It is a no-op when
+// the track has no loaded rows.
+func (a *App) removeListeningStatsTrackPlayLog() tea.Cmd {
+	tr, ok := a.listeningStatsTopAt(a.lsCursor)
+	if !ok {
+		return nil
+	}
+	before := append([]store.PlayHistoryEntry(nil), a.lsRows...)
+	after := make([]store.PlayHistoryEntry, 0, len(before))
+	removed := make([]store.PlayHistoryEntry, 0, 2)
+	for _, r := range before {
+		if r.TrackID == tr.ID {
+			removed = append(removed, r)
+			continue
+		}
+		after = append(after, r)
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	a.undoPlayLog = &undoPlayLog{
+		kind:      undoPlayLogRemove,
+		before:    before,
+		after:     after,
+		removed:   removed,
+		cursor:    a.lsCursor,
+		scroll:    a.ovlScrollRow,
+		expiresAt: time.Now().Add(listeningStatsPlayLogUndoWindow),
+	}
+	a.lsRows = after
+	a.recomputeListeningStats()
+	a.clampListeningStatsCursor()
+	a.keepListeningStatsCursorVisible()
+	a.statusMsg = fmt.Sprintf(T("playlog_removed"), tr.Title, len(removed))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	return a.cmdRemovePlayLogTrack(tr.ID)
 }
 
 // handleListeningStatsSearchAction routes actions resolved in the overlay's
@@ -434,7 +506,7 @@ func (a *App) handleListeningStatsSearchAction(action ActionID, msg tea.KeyMsg) 
 		return nil
 	case actionQueueAppend, actionQueueInsert:
 		return a.handleListeningStatsAction(action, msg)
-	case actionListeningStatsExport, actionListeningStatsExportArtists, actionListeningStatsClearPlayLog, actionListeningStatsUndoClear:
+	case actionListeningStatsExport, actionListeningStatsExportArtists, actionListeningStatsClearPlayLog, actionListeningStatsUndoClear, actionListeningStatsRemovePlayLog:
 		return a.handleListeningStatsAction(action, msg)
 	case actionNavDown:
 		if a.lsCursor < a.listeningStatsTopLen()-1 {
