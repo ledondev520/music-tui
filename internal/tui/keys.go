@@ -164,6 +164,9 @@ func (a *App) likeTarget() *library.Track {
 	if a.activeOvl == overlayListeningStats || a.activeOvl == overlayListeningStatsSearch {
 		return a.listeningStatsCursorTrack()
 	}
+	if a.activeOvl == overlayDuplicates || a.activeOvl == overlayDuplicatesSearch {
+		return a.duplicatesCursorTrack()
+	}
 	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
 		groups := a.activeGroups()
 		if a.groupCursor >= 0 && a.groupCursor < len(groups) {
@@ -200,6 +203,8 @@ func (a *App) infoTarget() *library.Track {
 		return a.topPlayedCursorTrack()
 	case overlayListeningStats, overlayListeningStatsSearch:
 		return a.listeningStatsCursorTrack()
+	case overlayDuplicates, overlayDuplicatesSearch:
+		return a.duplicatesCursorTrack()
 	}
 	if a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
 		groups := a.activeGroups()
@@ -395,7 +400,7 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		// still visible; layer overlays do not open info for missing entries.
 		target := a.infoTarget()
 		if a.activeOvl == overlayQueue || a.activeOvl == overlayRecent || a.activeOvl == overlayTopPlayed ||
-			a.activeOvl == overlayListeningStatsSearch {
+			a.activeOvl == overlayListeningStatsSearch || a.activeOvl == overlayDuplicatesSearch {
 			if target == nil {
 				return nil, true
 			}

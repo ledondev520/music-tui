@@ -154,3 +154,94 @@ func TestDuplicatesKeymapReadmeAndFooter(t *testing.T) {
 		t.Fatalf("duplicates footer hints = %+v", hints)
 	}
 }
+
+func TestDuplicatesOverlayCursorActions(t *testing.T) {
+	a := duplicateOverlayApp()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.handleKey(runeMsg("7"))
+	for key, want := range map[string]ActionID{
+		"a": actionAddToPlaylist,
+		"i": actionTrackInfo,
+		"L": actionLike,
+		"c": actionJumpPlaying,
+	} {
+		got, ok := registry.Resolve(a.activeScopes(), runeMsg(key), a)
+		if !ok || got != want {
+			t.Fatalf("overlay %s resolved to %q, want %s", key, got, want)
+		}
+	}
+	// Group order: Green (Bill, best d WAV) first, then Blue (Miles, best b FLAC).
+	if target := a.likeTarget(); target == nil || target.ID != "d" {
+		t.Fatalf("likeTarget = %+v, want d (best of first group)", target)
+	}
+	if target := a.infoTarget(); target == nil || target.ID != "d" {
+		t.Fatalf("infoTarget = %+v, want d", target)
+	}
+	// L toggles favorite and keeps the overlay open.
+	a.handleKey(runeMsg("L"))
+	if a.activeOvl != overlayDuplicates {
+		t.Fatalf("like closed overlay: %v", a.activeOvl)
+	}
+	// i opens info for the best member.
+	a.handleKey(runeMsg("i"))
+	if a.activeOvl != overlayInfo || a.infoOverlayTrackID != "d" {
+		t.Fatalf("info: ovl=%v id=%q", a.activeOvl, a.infoOverlayTrackID)
+	}
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("esc did not close info: %v", a.activeOvl)
+	}
+
+	// c jumps to the group containing the playing track (b is in the Blue group, row 1).
+	b := duplicateOverlayApp()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	b.handleKey(runeMsg("7"))
+	playing := library.Track{ID: "b", Path: "/m/b.flac", Title: "Blue"}
+	b.currentTrack = &playing
+	b.handleKey(runeMsg("c"))
+	if b.dupCursor != 1 {
+		t.Fatalf("cursor after c = %d, want 1", b.dupCursor)
+	}
+	// A track in no duplicate group shows a status and keeps the cursor.
+	solo := library.Track{ID: "e", Path: "/m/e.mp3", Title: "Solo"}
+	b.currentTrack = &solo
+	b.statusMsg = ""
+	b.handleKey(runeMsg("c"))
+	if b.dupCursor != 1 || b.statusMsg != T("track_not_in_list") {
+		t.Fatalf("c on unlisted: cursor=%d status=%q", b.dupCursor, b.statusMsg)
+	}
+	b.currentTrack = nil
+	b.statusMsg = ""
+	b.handleKey(runeMsg("c"))
+	if b.statusMsg != T("no_track_selected") {
+		t.Fatalf("c with no track: status=%q", b.statusMsg)
+	}
+
+	// a opens the add-to-playlist overlay for the best member of the selected group.
+	c := duplicateOverlayApp()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	c.handleKey(runeMsg("7"))
+	c.handleKey(runeMsg("j"))
+	cmd := c.handleDuplicatesKey(runeMsg("a"))
+	if c.activeOvl != overlayAddToPlaylist || c.ovlTrackID != "b" {
+		t.Fatalf("a: ovl=%v id=%q, want add overlay for b", c.activeOvl, c.ovlTrackID)
+	}
+	if cmd != nil {
+		_ = cmd()
+	}
+	// The actions also work from the search input.
+	d := duplicateOverlayApp()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	d.handleKey(runeMsg("7"))
+	d.handleKey(runeMsg("/"))
+	for _, ch := range "green" {
+		d.handleKey(runeMsg(string(ch)))
+	}
+	if got := d.likeTarget(); got == nil || got.ID != "d" {
+		t.Fatalf("search-scope likeTarget = %+v, want d", got)
+	}
+	// Enter in the search input plays the best member (d) and closes.
+	if cmd := d.handleKey(runeMsg("enter")); cmd == nil || d.activeOvl != overlayNone {
+		t.Fatalf("enter in duplicates search: cmd=%v ovl=%v", cmd, d.activeOvl)
+	}
+}

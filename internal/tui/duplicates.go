@@ -222,14 +222,74 @@ func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		_ = skipped
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	case actionAddToPlaylist:
+		best, ok := a.duplicatesBestTrack()
+		if !ok {
+			return nil
+		}
+		return a.openAddToPlaylistOverlay([]string{best.ID})
+	case actionJumpPlaying:
+		a.jumpDuplicatesToPlaying()
 	}
 	return nil
+}
+
+// duplicatesBestTrack returns the selected group's best member when it still
+// exists in the library.
+func (a *App) duplicatesBestTrack() (library.Track, bool) {
+	g, ok := a.duplicatesAt(a.dupCursor)
+	if !ok || g.BestIndex < 0 || g.BestIndex >= len(g.Tracks) {
+		return library.Track{}, false
+	}
+	best := g.Tracks[g.BestIndex]
+	if a.findTrackByID(best.ID) == nil {
+		return library.Track{}, false
+	}
+	return best, true
+}
+
+// duplicatesCursorTrack returns the selected group's best member when it
+// still exists in the library, or nil.  Used by likeTarget and infoTarget.
+func (a *App) duplicatesCursorTrack() *library.Track {
+	best, ok := a.duplicatesBestTrack()
+	if !ok {
+		return nil
+	}
+	return &best
+}
+
+// jumpDuplicatesToPlaying moves the duplicate-report cursor to the first
+// displayed group that contains the currently playing track.
+func (a *App) jumpDuplicatesToPlaying() {
+	if a.currentTrack == nil {
+		a.statusMsg = T("no_track_selected")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	id := a.currentTrack.ID
+	for pos := 0; pos < a.duplicatesViewLen(); pos++ {
+		g, ok := a.duplicatesAt(pos)
+		if !ok {
+			continue
+		}
+		for i := range g.Tracks {
+			if g.Tracks[i].ID == id {
+				a.dupCursor = pos
+				a.keepDuplicatesCursorVisible()
+				return
+			}
+		}
+	}
+	a.statusMsg = T("track_not_in_list")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // handleDuplicatesSearchAction routes actions resolved in the overlay's
 // search input.
 func (a *App) handleDuplicatesSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	switch action {
+	case actionSearchPlay:
+		return a.handleDuplicatesAction(actionDuplicatesPlaySel, msg)
 	case actionSearchCancel:
 		a.activeOvl = overlayDuplicates
 		a.clearDuplicatesFilter()
