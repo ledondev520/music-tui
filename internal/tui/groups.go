@@ -302,6 +302,8 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.cursorPos = 0
 		return a.cmdPlayTrack(0)
+	case actionShufflePlayGroup:
+		return a.shufflePlayGroup(groups)
 	case actionQueueGroupAppend, actionQueueGroupNext:
 		if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
 			return nil
@@ -395,4 +397,49 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	return a.handleSharedTrackListAction(a.localTrackListCtx(), action, msg)
+}
+
+// shufflePlayGroup enters the selected group's track list and plays its
+// tracks in a shuffled order (deterministic sequence injectable through
+// playlistShuffleRand) without touching the library or playlist order.
+func (a *App) shufflePlayGroup(groups []trackGroup) tea.Cmd {
+	if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
+		return nil
+	}
+	a.enterGroup()
+	n := a.filteredLen()
+	if n == 0 {
+		return nil
+	}
+	shuffled := make([]library.Track, n)
+	for i := 0; i < n; i++ {
+		shuffled[i] = a.filteredTrack(i)
+	}
+	for i := len(shuffled) - 1; i > 0; i-- {
+		j := playlistShuffleRand(i + 1)
+		if j < 0 || j > i {
+			j = i
+		}
+		shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+	}
+	existing := make(map[string]int, len(a.tracks))
+	for i, t := range a.tracks {
+		existing[t.ID] = i
+	}
+	newIdxs := make([]int, 0, len(shuffled))
+	for i := range shuffled {
+		if idx, ok := existing[shuffled[i].ID]; ok {
+			newIdxs = append(newIdxs, idx)
+		}
+	}
+	if len(newIdxs) == 0 {
+		return nil
+	}
+	a.filteredIdxs = newIdxs
+	a.rebuildFilteredPos()
+	a.recalcLocalTotalDur()
+	a.shuffleIDs = nil
+	a.cursorPos = 0
+	a.syncRowMarquee()
+	return a.cmdPlayTrack(0)
 }

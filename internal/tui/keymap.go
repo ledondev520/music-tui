@@ -71,6 +71,7 @@ const (
 	actionQueueGroupAppend    ActionID = "library.queue_group_append"
 	actionQueueGroupNext      ActionID = "library.queue_group_play_next"
 	actionPlayGroup           ActionID = "library.play_group"
+	actionShufflePlayGroup    ActionID = "library.shuffle_play_group"
 	actionSeekLine            ActionID = "lyrics.seek_line"
 	actionConfirm             ActionID = "overlay.confirm"
 	actionDeleteConfirm       ActionID = "playlist.delete_confirm"
@@ -352,6 +353,8 @@ var keyBindings = []Binding{
 	b(actionDrillDown, []string{"enter"}, "Enter", "Enter", "hint_open_group", "action_open_group", groupPrimary, 90,
 		allScopes(scopeGroup)),
 	b(actionPlayGroup, []string{"P"}, "P", "P", "hint_play", "action_play_group", groupPrimary, 89,
+		allScopes(scopeGroup)),
+	b(actionShufflePlayGroup, []string{"S"}, "S", "S", "hint_shuffle_play", "action_shuffle_play_group", groupPrimary, 88,
 		allScopes(scopeGroup)),
 	b(actionAddGroupToPlaylist, []string{"a"}, "a", "a", "action_add_group_to_playlist", "action_add_group_to_playlist", groupObject, 53,
 		allScopes(scopeGroup)),

@@ -66,6 +66,7 @@
            [95m│[0m    [1;94m❮Esc❯[0m           [95mBack[0m                                                    [95m│[0m           
            [95m│[0m    [1;94m❮Enter❯[0m         [95mOpen group[0m                                              [95m│[0m           
            [95m│[0m    [1;94m❮P❯[0m             [95mPlay whole group[0m                                        [95m│[0m           
+           [95m│[0m    [1;94m❮S❯[0m             [95mShuffle play whole group[0m                                [95m│[0m           
            [95m│[0m    [1;94m❮a❯[0m             [95mAdd group to playlist[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮I❯[0m             [95mAppend group to queue[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮H❯[0m             [95mPlay group next[0m                                         [95m│[0m           
@@ -111,7 +112,6 @@
            [95m│[0m    [1;94m❮Enter❯[0m         [95mConfirm[0m                                                 [95m│[0m           
            [95m│[0m    [1;94m❮Enter❯[0m         [95mCreate playlist and add the track[0m                       [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
-           [95m│[0m  [94m  ── Media Keys ────────────────────────────[0m                              [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m    [1;94m❮↑/↓❯[0m[94m Scroll  [0m[1;94m❮?❯[0m[94m Close  [0m[1;94m❮Esc❯[0m[94m Cancel  [0m                                 [95m│[0m           
            [95m│[0m  [94m  Close this panel[0m[94m  ↓[0m                                                     [95m│[0m           

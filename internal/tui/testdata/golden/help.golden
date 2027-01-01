@@ -66,6 +66,7 @@
            │    ❮Esc❯           Back                                                    │           
            │    ❮Enter❯         Open group                                              │           
            │    ❮P❯             Play whole group                                        │           
+           │    ❮S❯             Shuffle play whole group                                │           
            │    ❮a❯             Add group to playlist                                   │           
            │    ❮I❯             Append group to queue                                   │           
            │    ❮H❯             Play group next                                         │           
@@ -111,7 +112,6 @@
            │    ❮Enter❯         Confirm                                                 │           
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           
-           │    ── Media Keys ────────────────────────────                              │           
            │                                                                            │           
            │    ❮↑/↓❯ Scroll  ❮?❯ Close  ❮Esc❯ Cancel                                   │           
            │    Close this panel  ↓                                                     │           
