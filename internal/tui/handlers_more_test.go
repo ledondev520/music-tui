@@ -74,8 +74,8 @@ func TestGroupKeyLikeAndSearchClear(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("L in group view did not issue favorite command")
 	}
-	if msg, ok := cmd().(favoriteChangedMsg); !ok || msg.trackID != "b1" {
-		t.Fatalf("favorite command message = %T %+v, want b1", cmd(), cmd())
+	if msg, ok := cmd().(favoritesGroupChangedMsg); !ok || len(msg.ids) == 0 {
+		t.Fatalf("favorite command message = %T %+v, want group toggle", cmd(), cmd())
 	}
 
 	// Esc with an active search query clears it.

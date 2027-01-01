@@ -557,6 +557,23 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			}
 			return a.cmdToggleFavoritePlaylist(pl.ID), true
 		}
+		if a.activeOvl == overlayNone && a.activeTab == tabLocal && a.view != libraryViewTracks && a.currentView == viewNormal {
+			groups := a.activeGroups()
+			if a.groupCursor < 0 || a.groupCursor >= len(groups) {
+				return nil, true
+			}
+			g := groups[a.groupCursor]
+			ids := make([]string, 0, len(g.IDs))
+			for _, id := range g.IDs {
+				if a.findTrackByID(id) != nil {
+					ids = append(ids, id)
+				}
+			}
+			if len(ids) == 0 {
+				return nil, true
+			}
+			return a.toggleFavoriteGroup(ids, a.groupTitle(g)), true
+		}
 		if a.activeOvl == overlayListeningStats || a.activeOvl == overlayListeningStatsSearch {
 			if grp, ok := a.listeningStatsCursorGroup(); ok {
 				return a.listeningStatsGroupLike(grp), true
