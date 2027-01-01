@@ -108,8 +108,8 @@ func runClearFavorites(st *store.Store, dryRun bool, stdout, stderr io.Writer) i
 // runListFavorites prints the favorites playlist tracks in text form.  An
 // absent or empty favorites playlist prints an empty list rather than an
 // error.
-func runListFavorites(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
-	return runPlaylistTracks(st, store.FavoritesPlaylistID, "", query, sortBy, limit, false, false, stdout, stderr)
+func runListFavorites(st *store.Store, outPath, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	return runPlaylistTracks(st, store.FavoritesPlaylistID, outPath, query, sortBy, limit, absolute, csv, dryRun, stdout, stderr)
 }
 
 // runListFavoritesJSON prints the favorites playlist tracks as JSON.

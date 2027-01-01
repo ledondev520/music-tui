@@ -143,11 +143,11 @@ func TestRunPlaylistTracksCSV(t *testing.T) {
 	st := seedCSVStore(t)
 	var out, errOut bytes.Buffer
 	path := filepath.Join(t.TempDir(), "tracks.csv")
-	if code := runPlaylistTracks(st, "Road", path, "t:alpha", "", 0, true, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+path+"\n" {
+	if code := runPlaylistTracks(st, "Road", path, "t:alpha", "", 0, false, true, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+path+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", path, "", "title", 0, true, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
+	if code := runPlaylistTracks(st, "Road", path, "", "title", 0, false, true, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(path)
@@ -162,14 +162,14 @@ func TestRunPlaylistTracksCSV(t *testing.T) {
 	// export also still works when csv is false.
 	out.Reset()
 	m3u := filepath.Join(t.TempDir(), "tracks.m3u")
-	if code := runPlaylistTracks(st, "Road", m3u, "", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+m3u+"\n" {
+	if code := runPlaylistTracks(st, "Road", m3u, "", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+m3u+"\n" {
 		t.Fatalf("m3u: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if data, _ := os.ReadFile(m3u); !strings.HasPrefix(string(data), "#EXTM3U\n") {
 		t.Fatalf("m3u = %q", string(data))
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Missing", "", "", "", 0, true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistTracks(st, "Missing", "", "", "", 0, false, true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing playlist: code=%d err=%q", code, errOut.String())
 	}
 }

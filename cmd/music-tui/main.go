@@ -341,7 +341,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.playlistTracks != "" {
-		code := runPlaylistTracks(st, cli.playlistTracks, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runPlaylistTracks(st, cli.playlistTracks, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -366,7 +366,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listFavorites {
-		code := runListFavorites(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListFavorites(st, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

@@ -48,19 +48,19 @@ func TestParseArgsPlaylistTracksQuery(t *testing.T) {
 func TestRunPlaylistTracksQueryFilter(t *testing.T) {
 	st := seedRoadQueryStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistTracks(st, "Road", "", "t:alp", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "t:alp", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "X\tAlpha\t/m/a.mp3\n1 tracks\n" {
 		t.Fatalf("stdout = %q", out.String())
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "zzz", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+	if code := runPlaylistTracks(st, "Road", "", "zzz", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
 		t.Fatalf("no match code=%d out=%q", code, out.String())
 	}
 	// Blank query keeps every track.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
 		t.Fatalf("blank query code=%d out=%q", code, out.String())
 	}
 	// JSON filtered to one track, then no match -> [].

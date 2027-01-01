@@ -949,7 +949,7 @@ func TestParseArgsSearchExport(t *testing.T) {
 	}
 	out.Reset()
 	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
-	if !strings.Contains(out.String(), "output path for --export-playlist, --search, --list-tracks or --missing-files") {
+	if !strings.Contains(out.String(), "output path for --export-playlist, --search, --list-tracks, --list-favorites or --missing-files") {
 		t.Fatalf("help missing updated --export-out description: %q", out.String())
 	}
 	// --export-out alone or with --search-queue (no --search) still fails.
@@ -1385,7 +1385,7 @@ func seedPlaylistCLIStore(t *testing.T) (*store.Store, store.Playlist) {
 func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 tracks\n" {
@@ -1397,7 +1397,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\nComp Artist\tGamma\t/m/c.mp3\n2 tracks\n"
@@ -1406,7 +1406,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	}
 	// Missing playlist fails with a readable error.
 	errOut.Reset()
-	if code := runPlaylistTracks(st, "Nope", "", "", "", 0, false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistTracks(st, "Nope", "", "", "", 0, false, false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }

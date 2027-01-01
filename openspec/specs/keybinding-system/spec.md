@@ -1220,7 +1220,7 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 
 ### Requirement: 仅收藏筛选键位
 
-键位注册表 SHALL 在 `local.tracks`、`local.groups` 与 `group` 作用域把 `library.only_favorites` 绑定到 `F`；帮助浮层与 README 生成键位表 SHALL 列出该绑定。`playlist.tracks`、`playlist.list`、各浮层与输入作用域 SHALL NOT 把 `F` 解析为 `library.only_favorites`。
+键位注册表 SHALL 在 `local.tracks`、`local.groups` 与 `group` 作用域把 `library.only_favorites` 绑定到 `F`；帮助浮层与 README 生成键位表 SHALL 列出该绑定。歌单曲目列表、歌单列表、各浮层与输入作用域 SHALL NOT 把 `F` 解析为 `library.only_favorites`。
 
 #### Scenario: 本地曲库作用域解析
 

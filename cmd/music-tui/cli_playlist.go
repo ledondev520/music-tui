@@ -1201,7 +1201,7 @@ func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]st
 
 // runPlaylistTracks prints the tracks of the named playlist one
 // "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
-func runPlaylistTracks(st *store.Store, name, outPath, query, sortBy string, limit int, csv, dryRun bool, stdout, stderr io.Writer) int {
+func runPlaylistTracks(st *store.Store, name, outPath, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1224,7 +1224,7 @@ func runPlaylistTracks(st *store.Store, name, outPath, query, sortBy string, lim
 				_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 				return 1
 			}
-		} else if err := writeM3U(trackExporter{label: "playlist", absolute: false}, outPath, tracks); err != nil {
+		} else if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 			return 1
 		}

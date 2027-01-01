@@ -84,14 +84,14 @@ func TestRunFavoriteTracks(t *testing.T) {
 	}
 	// Listing shows favorites in order with filters applied.
 	out.Reset()
-	if code := runListFavorites(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runListFavorites(st, "", "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("list code=%d stderr=%q", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), "Alpha") || !strings.Contains(out.String(), "Beta") || !strings.Contains(out.String(), "2 tracks") {
 		t.Fatalf("list out = %q", out.String())
 	}
 	out.Reset()
-	if code := runListFavorites(st, "alpha", "", 0, &out, &errOut); code != 0 {
+	if code := runListFavorites(st, "", "alpha", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("query list code=%d", code)
 	}
 	if strings.Contains(out.String(), "Beta") || !strings.Contains(out.String(), "1 tracks") {
@@ -150,7 +150,7 @@ func TestListFavoritesEmptyFreshStore(t *testing.T) {
 		t.Fatalf("fresh json = %q", out.String())
 	}
 	out.Reset()
-	if code := runListFavorites(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runListFavorites(st, "", "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("fresh text code=%d stderr=%q", code, errOut.String())
 	}
 	if strings.TrimSpace(out.String()) != "0 tracks" {
