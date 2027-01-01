@@ -1918,6 +1918,9 @@ func (a *App) renderDuplicatesOverlay() string {
 		if a.dupQuery != "" {
 			title += a.searchFilterChip(a.dupQuery)
 		}
+		if a.dupSort != duplicatesSortIdentity {
+			title += ansiStyled("  "+duplicatesSortLabel(a.dupSort), subtext0, "", true)
+		}
 		titleRows = []string{title, div}
 	}
 
@@ -1939,7 +1942,7 @@ func (a *App) renderDuplicatesOverlay() string {
 		label := library.SanitizeDisplayText(first.DisplayArtist()) + " · " +
 			library.SanitizeDisplayText(first.Album) + " · " + first.DisplayTitle()
 		stats := fmt.Sprintf("%dx %s", len(g.Tracks), best.Format())
-		num := realIdx + 1
+		num := i + 1
 		numW := digitsWidth(num)
 		if numW < 2 {
 			numW = 2

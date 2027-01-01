@@ -377,7 +377,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --missing-files                print library tracks whose files are missing and exit\n" +
 			"    --missing-files-json           print library tracks whose files are missing as JSON and exit\n" +
 			"    --prune-missing                remove library tracks whose files are missing and exit\n" +
-			"    --duplicate-report             print duplicate tracks grouped by artist/album/title and exit\n" +
+			"    --duplicate-report             print duplicate tracks grouped by artist/album/title and exit (--sort-by identity|count|quality)\n" +
 			"    --duplicate-report-json        print duplicate tracks grouped by artist/album/title as JSON and exit\n" +
 			"    --duplicate-report-m3u <path>  write the best member of every duplicate group to an M3U path and exit (with --duplicate-report[-json]; --dry-run previews)\n" +
 			"    --duplicate-report-m3u-all <path> write every member of every duplicate group to an M3U path and exit (with --duplicate-report[-json]; --dry-run previews)\n" +
@@ -1103,6 +1103,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if sortBySet {
 		var valid bool
 		switch {
+		case duplicateReportSet || duplicateReportJSONSet:
+			valid = validDuplicateSortBy(*sortBy)
 		case listLyricsOffsetsSet || listLyricsOffsetsJSONSet:
 			valid = validLyricsOffsetSortBy(*sortBy)
 		case listSettingsSet || listSettingsJSONSet:
@@ -1131,8 +1133,9 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!*listAlbums && !*listAlbumsJSON && !*listArtists && !*listArtistsJSON && !*listGenres && !*listGenresJSON &&
 		!missingFilesSet && !missingFilesJSONSet && !listSettingsSet && !listSettingsJSONSet &&
 		!playlistDiffSet && !playlistDiffJSONSet && !searchQueueSet && !queuePlaylistSet && !queuePlaylistNextSet && !createPlaylistSet &&
-		!playlistAddSearchSet && !playlistRemoveSearchSet && !listFavoritesSet && !listFavoritesJSONSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --search-queue, --playlist-tracks, --queue-tracks, --queue-playlist, --create-playlist, --playlist-add-search, --playlist-remove-search, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files, --list-settings or --playlist-diff (or their -json forms)\n")
+		!playlistAddSearchSet && !playlistRemoveSearchSet && !listFavoritesSet && !listFavoritesJSONSet &&
+		!duplicateReportSet && !duplicateReportJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by requires --sort-playlist, --sort-queue, --list-tracks, --search, --search-queue, --playlist-tracks, --queue-tracks, --queue-playlist, --create-playlist, --playlist-add-search, --playlist-remove-search, --export-playlist, --export-queue, --export-all-playlists, --list-lyrics-offsets, --list-playlists, --missing-files, --list-settings, --duplicate-report or --playlist-diff (or their -json forms)\n")
 		return cliArgs{code: 2}
 	}
 	listLimitSet := flagProvided(fs, "limit")

@@ -520,6 +520,8 @@ type DuplicatesState struct {
 	dupLoaded   bool
 	dupFiltered []int // positions into dupGroups passing dupQuery; nil = unfiltered
 	dupQuery    string
+	dupOrder    []int // display order into dupGroups for dupSort; nil = identity
+	dupSort     duplicatesSortOrder
 }
 
 // ListeningStatsState holds the aggregated play-log statistics shown by the
@@ -572,6 +574,17 @@ type undoOverlaySort struct {
 	cursorID  string   // track selected before the sort
 	expiresAt time.Time
 }
+
+// duplicatesSortOrder selects the display order of the duplicate report
+// overlay. The default keeps library.DuplicateGroups identity order.
+type duplicatesSortOrder int
+
+const (
+	duplicatesSortIdentity duplicatesSortOrder = iota
+	duplicatesSortCount
+	duplicatesSortQuality
+	duplicatesSortOrderCount
+)
 
 // recentSortOrder selects the display order of the recently-played overlay.
 type recentSortOrder int

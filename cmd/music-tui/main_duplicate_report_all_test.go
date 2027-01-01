@@ -74,14 +74,14 @@ func TestRunDuplicateReportM3UAll(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "all.m3u")
 	var out, errOut bytes.Buffer
-	if code := runDuplicateReportM3UAll(st, outPath, "", 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 4 tracks to "+outPath+"\n" {
+	if code := runDuplicateReportM3UAll(st, outPath, "", "", 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 4 tracks to "+outPath+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
 		t.Fatalf("dry-run created file: %v", err)
 	}
 	out.Reset()
-	if code := runDuplicateReportM3UAll(st, outPath, "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 4 tracks to "+outPath+"\n" {
+	if code := runDuplicateReportM3UAll(st, outPath, "", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 4 tracks to "+outPath+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(outPath)
@@ -100,7 +100,7 @@ func TestRunDuplicateReportM3UAll(t *testing.T) {
 	// Query filter narrows to one group's members; limit caps groups.
 	out.Reset()
 	filtered := filepath.Join(dir, "miles.m3u")
-	if code := runDuplicateReportM3UAll(st, filtered, "s:miles", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+filtered+"\n" {
+	if code := runDuplicateReportM3UAll(st, filtered, "s:miles", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+filtered+"\n" {
 		t.Fatalf("filtered: code=%d out=%q", code, out.String())
 	}
 	if data, _ := os.ReadFile(filtered); strings.Contains(string(data), "/m/green") || !strings.Contains(string(data), "/m/blue.mp3") || !strings.Contains(string(data), "/m/blue.flac") {
@@ -108,13 +108,13 @@ func TestRunDuplicateReportM3UAll(t *testing.T) {
 	}
 	out.Reset()
 	limited := filepath.Join(dir, "one.m3u")
-	if code := runDuplicateReportM3UAll(st, limited, "", 1, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+limited+"\n" {
+	if code := runDuplicateReportM3UAll(st, limited, "", "", 1, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+limited+"\n" {
 		t.Fatalf("limited: code=%d out=%q", code, out.String())
 	}
 	// CSV output uses the shared header with all four rows.
 	out.Reset()
 	csvPath := filepath.Join(dir, "all.csv")
-	if code := runDuplicateReportM3UAll(st, csvPath, "", 0, false, true, false, &out, &errOut); code != 0 {
+	if code := runDuplicateReportM3UAll(st, csvPath, "", "", 0, false, true, false, &out, &errOut); code != 0 {
 		t.Fatalf("csv: code=%d err=%q", code, errOut.String())
 	}
 	if data, _ := os.ReadFile(csvPath); !strings.HasPrefix(string(data), tracksCSVHeader+"\n") || strings.Count(string(data), "\n") != 5 {
@@ -128,7 +128,7 @@ func TestRunDuplicateReportM3UAll(t *testing.T) {
 	defer func() { _ = empty.Close() }()
 	out.Reset()
 	emptyPath := filepath.Join(dir, "empty.m3u")
-	if code := runDuplicateReportM3UAll(empty, emptyPath, "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runDuplicateReportM3UAll(empty, emptyPath, "", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty: code=%d out=%q", code, out.String())
 	}
 	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {

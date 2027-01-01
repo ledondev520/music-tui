@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -21,6 +22,19 @@ func (a *App) duplicatesViewLen() int {
 	return len(a.dupGroups)
 }
 
+// duplicatesDisplayOrder returns the group indices in display order: the
+// sorted order when dupOrder is set, otherwise identity.
+func (a *App) duplicatesDisplayOrder() []int {
+	if a.dupOrder != nil {
+		return a.dupOrder
+	}
+	out := make([]int, len(a.dupGroups))
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
 // duplicatesIndexOf maps a displayed row position to the real index in
 // dupGroups.  Returns -1 when pos is out of range.
 func (a *App) duplicatesIndexOf(pos int) int {
@@ -30,10 +44,82 @@ func (a *App) duplicatesIndexOf(pos int) int {
 		}
 		return a.dupFiltered[pos]
 	}
-	if pos < 0 || pos >= len(a.dupGroups) {
+	order := a.duplicatesDisplayOrder()
+	if pos < 0 || pos >= len(order) {
 		return -1
 	}
-	return pos
+	return order[pos]
+}
+
+// rebuildDuplicatesDisplay recomputes dupOrder (when sorted) and dupFiltered
+// (when a query is active) from dupGroups, keeping the filter applied to the
+// sorted order.
+func (a *App) rebuildDuplicatesDisplay() {
+	order := make([]int, len(a.dupGroups))
+	for i := range order {
+		order[i] = i
+	}
+	switch a.dupSort {
+	case duplicatesSortCount:
+		sort.SliceStable(order, func(i, j int) bool {
+			li, lj := len(a.dupGroups[order[i]].Tracks), len(a.dupGroups[order[j]].Tracks)
+			if li != lj {
+				return li > lj
+			}
+			return order[i] < order[j]
+		})
+	case duplicatesSortQuality:
+		sort.SliceStable(order, func(i, j int) bool {
+			qi, qj := a.duplicatesBestQuality(order[i]), a.duplicatesBestQuality(order[j])
+			if qi != qj {
+				return qi < qj
+			}
+			return order[i] < order[j]
+		})
+	}
+	if a.dupSort == duplicatesSortIdentity {
+		a.dupOrder = nil
+	} else {
+		a.dupOrder = order
+	}
+	if a.dupQuery == "" {
+		a.dupFiltered = nil
+		return
+	}
+	idxs := make([]int, 0, len(order))
+	for _, gidx := range order {
+		if a.duplicatesGroupMatches(gidx, a.dupQuery) {
+			idxs = append(idxs, gidx)
+		}
+	}
+	a.dupFiltered = idxs
+}
+
+// duplicatesBestQuality returns the library format-quality rank of the best
+// member of group gidx (0 when the group is empty).
+func (a *App) duplicatesBestQuality(gidx int) int {
+	if gidx < 0 || gidx >= len(a.dupGroups) {
+		return 0
+	}
+	g := a.dupGroups[gidx]
+	if g.BestIndex < 0 || g.BestIndex >= len(g.Tracks) {
+		return 0
+	}
+	return library.QualityOf(g.Tracks[g.BestIndex].Format())
+}
+
+// duplicatesGroupMatches reports whether group gidx has any member matching
+// raw.
+func (a *App) duplicatesGroupMatches(gidx int, raw string) bool {
+	if gidx < 0 || gidx >= len(a.dupGroups) {
+		return false
+	}
+	for i := range a.dupGroups[gidx].Tracks {
+		if matchTrackQuery(a.dupGroups[gidx].Tracks[i], raw) {
+			return true
+		}
+	}
+	return false
 }
 
 // duplicatesAt returns the group at displayed position pos.
@@ -56,48 +142,57 @@ func (a *App) duplicatesSearchScope() bool {
 	return a.activeOvl == overlayDuplicatesSearch
 }
 
-// duplicatesMatches reports whether the group at real index idx matches the
-// raw query: any member track matches using the shared search semantics.
-func (a *App) duplicatesMatches(idx int, raw string) bool {
-	if idx < 0 || idx >= len(a.dupGroups) {
-		return false
-	}
-	for i := range a.dupGroups[idx].Tracks {
-		if matchTrackQuery(a.dupGroups[idx].Tracks[i], raw) {
-			return true
-		}
-	}
-	return false
-}
-
-// applyDuplicatesFilter rebuilds dupFiltered from the shared search input.
+// applyDuplicatesFilter rebuilds dupFiltered from the shared search input,
+// preserving the active sort order.
 func (a *App) applyDuplicatesFilter() {
 	raw := strings.TrimSpace(a.searchInput.Value())
-	if raw == "" {
-		a.dupFiltered = nil
-		a.dupQuery = ""
-		a.clampDuplicatesCursor()
-		return
-	}
-	idxs := make([]int, 0, len(a.dupGroups))
-	for i := range a.dupGroups {
-		if a.duplicatesMatches(i, raw) {
-			idxs = append(idxs, i)
-		}
-	}
-	a.dupFiltered = idxs
 	a.dupQuery = raw
-	a.dupCursor = 0
-	a.clampDuplicatesCursor()
+	if raw != "" {
+		a.dupCursor = 0
+	}
+	a.rebuildDuplicatesDisplay()
+	if raw != "" {
+		a.clampDuplicatesCursor()
+	}
 }
 
 // clearDuplicatesFilter resets the filter and the shared search input.
 func (a *App) clearDuplicatesFilter() {
-	a.dupFiltered = nil
 	a.dupQuery = ""
+	a.dupFiltered = nil
 	a.searchInput.SetValue("")
 	a.searchInput.Blur()
 	a.clampDuplicatesCursor()
+}
+
+// duplicatesSortLabel returns the localized label for a duplicate sort order.
+func duplicatesSortLabel(o duplicatesSortOrder) string {
+	switch o {
+	case duplicatesSortCount:
+		return T("sort_dup_count")
+	case duplicatesSortQuality:
+		return T("sort_dup_quality")
+	default:
+		return T("sort_dup_identity")
+	}
+}
+
+// handleDuplicatesSort advances the duplicate report sort cycle and rebuilds
+// the display order. Cursor, filter results and operations follow the new
+// display order; Esc/reopen resets to identity.
+func (a *App) handleDuplicatesSort() {
+	if len(a.dupGroups) == 0 {
+		return
+	}
+	next := a.dupSort + 1
+	if next >= duplicatesSortOrderCount {
+		next = duplicatesSortIdentity
+	}
+	a.dupSort = next
+	a.rebuildDuplicatesDisplay()
+	a.clampDuplicatesCursor()
+	a.statusMsg = fmt.Sprintf(T("sort_status"), duplicatesSortLabel(next))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // clampDuplicatesCursor keeps dupCursor inside the displayed range.
@@ -125,6 +220,9 @@ func (a *App) openDuplicatesOverlay() {
 	a.activeOvl = overlayDuplicates
 	a.ovlScrollRow = 0
 	a.dupCursor = 0
+	a.dupSort = duplicatesSortIdentity
+	a.dupOrder = nil
+	a.dupFiltered = nil
 	if a.dupQuery != "" {
 		a.searchInput.SetValue(a.dupQuery)
 	}
@@ -234,6 +332,8 @@ func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.cmdExportTracks(T("duplicates_title"), a.duplicatesBestTracks())
 	case actionDuplicatesExportAllM3U:
 		return a.cmdExportTracks(T("duplicates_all_export_name"), a.duplicatesAllMemberTracks())
+	case actionDuplicatesSort:
+		a.handleDuplicatesSort()
 	}
 	return nil
 }

@@ -243,7 +243,7 @@ func TestCSVExportAllModes(t *testing.T) {
 	}
 	// Duplicate report on a library without duplicates writes a header-only CSV.
 	p = filepath.Join(dir, "dups.csv")
-	if code := runDuplicateReportM3U(st, p, "", 0, false, true, false, &out, &errOut); code != 0 {
+	if code := runDuplicateReportM3U(st, p, "", "", 0, false, true, false, &out, &errOut); code != 0 {
 		t.Fatalf("duplicate-report-m3u code=%d err=%q", code, errOut.String())
 	}
 	checkCSV("duplicate-report-m3u", p, "Exported 0 tracks to "+p+"\n")

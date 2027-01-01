@@ -133,6 +133,24 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 	return dups, nil
 }
 
+// sortDuplicateGroups orders duplicate groups for --duplicate-report sorting:
+// identity leaves the default identity order, count sorts by member count
+// descending and quality by best-format quality ascending; ties keep the
+// identity order.
+func sortDuplicateGroups(groups []duplicateTrackGroup, field string) []duplicateTrackGroup {
+	switch strings.TrimSpace(field) {
+	case "count":
+		sort.SliceStable(groups, func(i, j int) bool {
+			return len(groups[i].Tracks) > len(groups[j].Tracks)
+		})
+	case "quality":
+		sort.SliceStable(groups, func(i, j int) bool {
+			return library.QualityOf(groups[i].BestFormat) < library.QualityOf(groups[j].BestFormat)
+		})
+	}
+	return groups
+}
+
 // filterDuplicateGroups keeps the groups with at least one member matching
 // the shared search query; a blank query keeps every group.
 func filterDuplicateGroups(groups []duplicateTrackGroup, query string) []duplicateTrackGroup {
@@ -280,13 +298,14 @@ func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // runDuplicateReportM3U writes the best-format member of every duplicate
 // group (after query and limit) as an M3U file at outPath.  With dryRun it
 // prints the preview line and writes nothing.
-func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+func runDuplicateReportM3U(st *store.Store, outPath, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
 	groups = filterDuplicateGroups(groups, query)
+	groups = sortDuplicateGroups(groups, sortBy)
 	groups = applyLimitGroups(groups, limit)
 	best := make([]library.Track, 0, len(groups))
 	for i := range groups {
@@ -311,13 +330,14 @@ func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, ab
 // runDuplicateReportM3UAll writes every member of every displayed duplicate
 // group (honouring query and limit) to outPath as M3U or CSV, preserving
 // display order and each group's member order.
-func runDuplicateReportM3UAll(st *store.Store, outPath, query string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+func runDuplicateReportM3UAll(st *store.Store, outPath, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
 	groups = filterDuplicateGroups(groups, query)
+	groups = sortDuplicateGroups(groups, sortBy)
 	groups = applyLimitGroups(groups, limit)
 	all := make([]library.Track, 0, len(groups)*2)
 	for i := range groups {
@@ -337,13 +357,14 @@ func runDuplicateReportM3UAll(st *store.Store, outPath, query string, limit int,
 
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
 // line per duplicate group followed by "<N> duplicate groups".
-func runDuplicateReport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
+func runDuplicateReport(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
 	groups = filterDuplicateGroups(groups, query)
+	groups = sortDuplicateGroups(groups, sortBy)
 	groups = applyLimitGroups(groups, limit)
 	for i := range groups {
 		g := &groups[i]
@@ -375,13 +396,14 @@ type duplicateReportJSONGroup struct {
 }
 
 // runDuplicateReportJSON prints the duplicate groups as a JSON array.
-func runDuplicateReportJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
+func runDuplicateReportJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
 		return 1
 	}
 	groups = filterDuplicateGroups(groups, query)
+	groups = sortDuplicateGroups(groups, sortBy)
 	groups = applyLimitGroups(groups, limit)
 	out := make([]duplicateReportJSONGroup, 0, len(groups))
 	for i := range groups {

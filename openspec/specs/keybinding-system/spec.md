@@ -1208,3 +1208,12 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 
 - **WHEN** 用户在专辑分组视图、歌单列表或队列浮层按下 `w`
 - **THEN** 不解析为 `library.export_m3u`
+
+### Requirement: 重复曲目报告排序键位
+
+键位注册表 SHALL 在重复曲目报告浮层作用域把 `duplicates.sort` 绑定到 `o`，其他作用域 SHALL NOT 把 `o` 解析为该动作；帮助浮层与 README 生成键位表 SHALL 列出该键位与本地化说明。
+
+#### Scenario: 帮助与 README 列出排序键位
+
+- **WHEN** 用户查看重复曲目报告键位表
+- **THEN** 可见 `o` 对应当前重复报告排序

@@ -112,6 +112,15 @@ func (a *App) closeOverlay() {
 		a.tpSortUndo = nil
 		a.tpDays = 0
 		a.tpWindow = nil
+	case overlayDuplicates, overlayDuplicatesSearch:
+		// The duplicate sort order, filter and day window are transient
+		// views; reopen in the default identity order.
+		a.dupSort = duplicatesSortIdentity
+		a.dupOrder = nil
+		a.dupFiltered = nil
+		a.dupQuery = ""
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
 	case overlayListeningStats, overlayListeningStatsSearch:
 		// Drop the raw play-log snapshot and the filter; the next open
 		// reloads fresh data.

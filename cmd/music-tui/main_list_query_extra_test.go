@@ -173,14 +173,14 @@ func TestRunListQueryExtra(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runDuplicateReport(dup, "s:X", 0, &out, &errOut); code != 0 {
+	if code := runDuplicateReport(dup, "s:X", "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("dup query code=%d", code)
 	}
 	if !strings.Contains(out.String(), "X\tM\tSong\t2\t") || strings.Contains(out.String(), "Y\tM") || !strings.HasSuffix(out.String(), "1 duplicate groups\n") {
 		t.Fatalf("dup query out=%q", out.String())
 	}
 	out.Reset()
-	if code := runDuplicateReportJSON(dup, "", 1, &out, &errOut); code != 0 {
+	if code := runDuplicateReportJSON(dup, "", "", 1, &out, &errOut); code != 0 {
 		t.Fatalf("dup json limit code=%d", code)
 	}
 	var groups []duplicateReportJSONGroup

@@ -52,6 +52,16 @@ func validSortByField(field string) bool {
 
 // validLyricsOffsetSortBy reports whether field is one of the sort keys for
 // --list-lyrics-offsets[-json]: path (default), offset or id.
+// validDuplicateSortBy reports whether field is one of the sort keys for
+// --duplicate-report[-json]: identity (default), count or quality.
+func validDuplicateSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "", "identity", "count", "quality":
+		return true
+	}
+	return false
+}
+
 func validLyricsOffsetSortBy(field string) bool {
 	switch strings.TrimSpace(field) {
 	case "path", "offset", "id":
