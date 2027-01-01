@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -513,6 +514,42 @@ func runClearLyricsCache(dryRun bool, stdout, stderr io.Writer) int {
 		return 1
 	}
 	_, _ = fmt.Fprintf(stdout, "Cleared %d lyrics cache entries\n", n)
+	return 0
+}
+
+// runLyricsCacheInfo prints "Lyrics cache: N files, X" for the online lyrics
+// cache directory, counting the same cached entries that --clear-lyrics-cache
+// removes plus the total size of regular files under the directory.
+func runLyricsCacheInfo(_ *store.Store, stdout, stderr io.Writer) int {
+	dir, err := store.LyricsCacheDir()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics cache: %v\n", err)
+		return 1
+	}
+	n, err := lyrics.NewCachedProvider(nil, dir).CountCache()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics cache: %v\n", err)
+		return 1
+	}
+	var size int64
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics cache: %v\n", err)
+		return 1
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if info, err := e.Info(); err == nil {
+			size += info.Size()
+		}
+	}
+	human := library.FormatFileSize(size)
+	if human == "" {
+		human = "0 B"
+	}
+	_, _ = fmt.Fprintf(stdout, "Lyrics cache: %d files, %s\n", n, human)
 	return 0
 }
 

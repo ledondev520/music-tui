@@ -691,6 +691,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.lyricsCacheInfo {
+		code := runLyricsCacheInfo(st, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearLyricsCache {
 		code := runClearLyricsCache(cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
