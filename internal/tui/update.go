@@ -335,6 +335,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		}
+		if a.activeTab == tabPlaylist {
+			return a, a.cmdLoadPlaylists()
+		}
 		return a, nil
 
 	case favoriteChangedMsg:

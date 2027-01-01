@@ -140,7 +140,10 @@ func TestPlaylistListReorderKeymapAndHelp(t *testing.T) {
 	if got, ok := registry.Resolve(scopes, runeMsg("K"), a); !ok || got != actionPlaylistListMoveUp {
 		t.Fatalf("K in playlist list resolved to %q, want %s", got, actionPlaylistListMoveUp)
 	}
-	// Help overlay lists both descriptions without raw keys.
+	// Help overlay lists both descriptions without raw keys.  The playlist list
+	// context section grew with the bulk-favorite toggle, so use a tall window
+	// to keep the whole current-context section visible.
+	a.H = 60
 	out := auditANSI.ReplaceAllString(a.renderHelpOverlay(), "")
 	if !strings.Contains(out, "Move playlist down") || !strings.Contains(out, "Move playlist up") {
 		t.Fatalf("help overlay missing playlist move descriptions:\n%s", out)

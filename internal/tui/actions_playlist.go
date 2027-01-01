@@ -871,6 +871,69 @@ func (a *App) cmdToggleFavorite(track library.Track) tea.Cmd {
 	}
 }
 
+// cmdToggleFavoritePlaylist toggles Favorites for every track of playlistID,
+// mirroring the TUI group toggle: when any member is already favorited every
+// favorited member is removed, otherwise every member is added.  The returned
+// favoritesGroupChangedMsg carries the changed track IDs and a localized
+// summary label.  An empty playlist yields a no-op message with no label.
+func (a *App) cmdToggleFavoritePlaylist(playlistID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil || playlistID == "" {
+			return favoritesGroupChangedMsg{}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		if err != nil {
+			return favoritesGroupChangedMsg{}
+		}
+		ids := make([]string, 0, len(tracks))
+		anyFav := false
+		for i := range tracks {
+			ids = append(ids, tracks[i].ID)
+			if in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, tracks[i].ID); err == nil && in {
+				anyFav = true
+			}
+		}
+		if len(ids) == 0 {
+			return favoritesGroupChangedMsg{}
+		}
+		changed := 0
+		if anyFav {
+			removed := make([]string, 0, len(ids))
+			for _, id := range ids {
+				in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
+				if err != nil || !in {
+					continue
+				}
+				if err := a.st.RemoveTrackFromPlaylist(store.FavoritesPlaylistID, id); err == nil {
+					removed = append(removed, id)
+					changed++
+				}
+			}
+			label := ""
+			if changed > 0 {
+				label = fmt.Sprintf(T("favorites_group_removed"), changed)
+			}
+			return favoritesGroupChangedMsg{ids: removed, favorite: false, changed: changed, label: label}
+		}
+		added := make([]string, 0, len(ids))
+		for _, id := range ids {
+			in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
+			if err == nil && !in {
+				count, _ := a.st.PlaylistTrackCount(store.FavoritesPlaylistID)
+				if err := a.st.AddTrackToPlaylist(store.FavoritesPlaylistID, id, count); err == nil {
+					added = append(added, id)
+					changed++
+				}
+			}
+		}
+		label := ""
+		if changed > 0 {
+			label = fmt.Sprintf(T("favorites_group_added"), changed)
+		}
+		return favoritesGroupChangedMsg{ids: added, favorite: true, changed: changed, label: label}
+	}
+}
+
 // favoritesSetLoadedMsg carries the loaded Favorites membership set.
 type favoritesSetLoadedMsg struct {
 	ids map[string]struct{}

@@ -452,6 +452,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"playlist_load_error":     "Failed to load playlists",
 	"playlist_added":          "Added to %s",
 	"playlist_group_added":    "Added %d tracks to %s",
+	"favorites_group_added":   "Favorited %d tracks",
+	"favorites_group_removed": "Unfavorited %d tracks",
 	"playlist_removed_detail": "Removed %s",
 	// playlist_add_remove_summary: two args = addCount, removeCount
 	"playlist_add_remove_summary": "Added %d, removed %d tracks",
@@ -990,6 +992,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"playlist_load_error":         "加载歌单失败",
 		"playlist_added":              "已加入 %s",
 		"playlist_group_added":        "已将 %d 首曲目加入 %s",
+		"favorites_group_added":       "已收藏 %d 首曲目",
+		"favorites_group_removed":     "已取消收藏 %d 首曲目",
 		"playlist_removed_detail":     "已移除 %s",
 		"playlist_add_remove_summary": "已添加 %d 首，已移除 %d 首",
 		"playlist_back_hint":          "← 返回",

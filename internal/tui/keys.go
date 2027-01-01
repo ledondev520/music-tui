@@ -550,6 +550,13 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		a.searchInput.CursorEnd()
 		return cmd, true
 	case actionLike:
+		if a.activeOvl == overlayNone && a.activeTab == tabPlaylist && a.depth == playlistDepthList {
+			pl := a.currentPlaylist()
+			if pl.ID == "" {
+				return nil, true
+			}
+			return a.cmdToggleFavoritePlaylist(pl.ID), true
+		}
 		if a.activeOvl == overlayListeningStats || a.activeOvl == overlayListeningStatsSearch {
 			if grp, ok := a.listeningStatsCursorGroup(); ok {
 				return a.listeningStatsGroupLike(grp), true
