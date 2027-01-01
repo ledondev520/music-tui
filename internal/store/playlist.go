@@ -1513,6 +1513,46 @@ func (s *Store) ClearPlaylistTracks(playlistID string) (int, error) {
 	return int(n), nil
 }
 
+// TrimPlaylistFrom removes the track at position and every track after it in
+// playlistID, keeping the tracks before position in their order (position is
+// the first removed index).  It returns
+// the number of tracks removed; a position at or beyond the end removes
+// nothing.
+func (s *Store) TrimPlaylistFrom(playlistID string, position int) (int, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("trim playlist begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := orderedValidTrackIDs(tx, playlistID)
+	if err != nil {
+		return 0, err
+	}
+	if position < 0 {
+		position = 0
+	}
+	if position >= len(ids) {
+		return 0, nil
+	}
+	keep := ids[:position]
+	removed := len(ids) - position
+	if _, err := tx.Exec(`DELETE FROM playlist_tracks WHERE playlist_id = ?`, playlistID); err != nil {
+		return 0, fmt.Errorf("trim playlist delete: %w", err)
+	}
+	for i, id := range keep {
+		if _, err := tx.Exec(
+			`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+			playlistID, id, i,
+		); err != nil {
+			return 0, fmt.Errorf("trim playlist insert: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("trim playlist commit: %w", err)
+	}
+	return removed, nil
+}
+
 // RestorePlaylistTracks replaces playlistID's tracks with ids in order,
 // skipping IDs that are unknown to the library or repeated.  It is used to
 // undo clearing a playlist and returns how many tracks were written.

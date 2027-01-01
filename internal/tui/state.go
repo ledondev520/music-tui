@@ -157,6 +157,9 @@ const (
 	// undoKindClear restores every track removed when the playlist was
 	// cleared; the playlist must still be empty for the undo to apply.
 	undoKindClear
+	// undoKindTrim restores the tail removed by "remove from here down";
+	// the playlist must still match the truncated sequence for the undo.
+	undoKindTrim
 )
 
 // undoRemove records a removed playlist track or a pre-reorder track order

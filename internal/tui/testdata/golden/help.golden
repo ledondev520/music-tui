@@ -1,5 +1,4 @@
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -91,6 +90,7 @@
            │    ❮Esc❯           Back to playlist list                                   │           
            │    ❮a❯             Add or remove track                                     │           
            │    ❮C❯             Clear playlist tracks  (undo with u)                    │           
+           │    ❮X❯             Remove selected track and everything after  (undo wit…  │           
            │    ❮x❯             Remove track                                            │           
            │    ❮u❯             Undo remove or reorder  (5 seconds)                     │           
            │    ❮J❯             Move track down                                         │           

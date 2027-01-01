@@ -199,6 +199,7 @@ const (
 	actionPlaylistAddTrack            ActionID = "playlist.add_track"
 	actionPlaylistRemove              ActionID = "playlist.remove_track"
 	actionPlaylistClearTracks         ActionID = "playlist.clear_tracks"
+	actionPlaylistRemoveBelow         ActionID = "playlist.remove_below"
 	actionPlaylistUndo                ActionID = "playlist.undo"
 	actionPlaylistUndoDelete          ActionID = "playlist.undo_delete"
 	actionPlaylistMoveDown            ActionID = "playlist.move_down"
@@ -592,6 +593,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistRemove, []string{"x"}, "x", "x", "hint_playlist_remove_track", "action_remove_track", groupObject, 42,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistClearTracks, []string{"C"}, "C", "C", "hint_playlist_clear", "action_playlist_clear_tracks", groupObject, 42,
+		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistRemoveBelow, []string{"X"}, "X", "X", "hint_playlist_remove_below", "action_playlist_remove_below", groupObject, 42,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistUndo, []string{"u"}, "u", "u", "hint_undo", "action_undo", groupObject, 41,
 		allScopes(scopePlaylistTracks)),

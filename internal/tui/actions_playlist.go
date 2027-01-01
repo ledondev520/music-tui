@@ -713,6 +713,22 @@ func (a *App) cmdClearPlaylistTracks(playlistID string) tea.Cmd {
 	}
 }
 
+// cmdTrimPlaylistFrom removes the track at position and everything after it
+// from playlistID and reloads the playlist track list and count.
+func (a *App) cmdTrimPlaylistFrom(playlistID string, position int) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if _, err := a.st.TrimPlaylistFrom(playlistID, position); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdRestoreClearedPlaylist writes ids back into playlistID in order after an
 // undone clear and reloads the playlist track list.
 func (a *App) cmdRestoreClearedPlaylist(playlistID string, ids []string) tea.Cmd {

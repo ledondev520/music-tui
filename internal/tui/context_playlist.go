@@ -78,6 +78,41 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					return true, a.cmdRemoveTrackFromPlaylist(pl.ID, t.ID)
 				}
 				return true, nil
+			case actionPlaylistRemoveBelow:
+				pl := a.currentPlaylist()
+				if pl.ID == "" || len(a.plTracks) == 0 {
+					return true, nil
+				}
+				t, realIdx, ok := a.playlistCursorTrackInfo()
+				if !ok || realIdx < 0 || realIdx >= len(a.plTracks) {
+					return true, nil
+				}
+				order := playlistIDSequence(a.plTracks)
+				removed := len(order) - realIdx - 1
+				if removed <= 0 {
+					return true, nil
+				}
+				kept := append([]library.Track(nil), a.plTracks[:realIdx+1]...)
+				target := playlistIDSequence(kept)
+				a.undoRemove = &undoRemove{
+					kind:       undoKindTrim,
+					playlistID: pl.ID,
+					order:      order,
+					target:     target,
+					cursorID:   t.ID,
+					expiresAt:  time.Now().Add(playlistUndoWindow),
+				}
+				if a.plFiltered != nil {
+					a.clearPlaylistSearch(false)
+				}
+				a.plTracks = kept
+				a.plTotalDurDirty = true
+				a.trackCursor = realIdx
+				a.clampPlaylistTrackCursor()
+				a.syncPlaylistTrackMarquee()
+				a.statusMsg = fmt.Sprintf(T("playlist_removed_below"), removed, a.playlistDisplayName(pl))
+				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+				return true, a.cmdTrimPlaylistFrom(pl.ID, realIdx+1)
 			case actionPlaylistClearTracks:
 				pl := a.currentPlaylist()
 				if pl.ID == "" || len(a.plTracks) == 0 {
@@ -121,6 +156,46 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					return true, nil
 				}
 				a.undoRemove = nil
+				if undo.kind == undoKindTrim {
+					if len(a.plTracks) != len(undo.target) {
+						a.statusMsg = T("undo_expired")
+						a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+						return true, nil
+					}
+					for i := range undo.target {
+						if a.plTracks[i].ID != undo.target[i] {
+							a.statusMsg = T("undo_expired")
+							a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+							return true, nil
+						}
+					}
+					byID := make(map[string]library.Track, len(a.tracks))
+					for i := range a.tracks {
+						byID[a.tracks[i].ID] = a.tracks[i]
+					}
+					restored := make([]library.Track, 0, len(undo.order))
+					for _, id := range undo.order {
+						if tr, ok := byID[id]; ok {
+							restored = append(restored, tr)
+						}
+					}
+					a.plTracks = restored
+					a.plTotalDurDirty = true
+					if a.plFiltered != nil {
+						a.applyPlaylistFilter()
+					}
+					a.trackCursor = 0
+					if undo.cursorID != "" {
+						if pos := a.playlistRealPos(undo.cursorID); pos >= 0 {
+							a.trackCursor = pos
+						}
+					}
+					a.clampPlaylistTrackCursor()
+					a.syncPlaylistTrackMarquee()
+					a.statusMsg = T("playlist_order_restored")
+					a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+					return true, a.cmdRestoreClearedPlaylist(undo.playlistID, undo.order)
+				}
 				if undo.kind == undoKindClear {
 					if len(a.plTracks) != 0 || len(undo.order) == 0 {
 						a.statusMsg = T("undo_expired")
