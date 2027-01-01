@@ -760,3 +760,34 @@ func TestRestorePlayLogRoundTrip(t *testing.T) {
 		t.Fatalf("history count = %d, want 2", n)
 	}
 }
+
+func TestRemovePlayLogTrack(t *testing.T) {
+	st := openHistoryStore(t)
+	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for _, id := range []string{"a", "a", "a", "b"} {
+		if err := st.RecordPlayAt(id, t1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := st.RemovePlayLogTrack("a")
+	if err != nil || n != 3 {
+		t.Fatalf("RemovePlayLogTrack(a) = %d, %v; want 3", n, err)
+	}
+	rows, _ := st.PlayLogRows()
+	if len(rows) != 1 || rows[0].TrackID != "b" {
+		t.Fatalf("play log after remove = %+v", rows)
+	}
+	if n, err := st.RemovePlayLogTrack("a"); err != nil || n != 0 {
+		t.Fatalf("repeat RemovePlayLogTrack(a) = %d, %v; want 0", n, err)
+	}
+	if n, err := st.RemovePlayLogTrack(""); err != nil || n != 0 {
+		t.Fatalf("empty RemovePlayLogTrack = %d, %v; want 0", n, err)
+	}
+	// History and cumulative stats are untouched.
+	if h, _ := st.HistoryCount(); h != 2 {
+		t.Fatalf("history count = %d, want 2", h)
+	}
+	if stat, _ := st.TrackPlayStats("a"); stat.PlayCount != 3 {
+		t.Fatalf("stats a = %+v, want 3 plays", stat)
+	}
+}

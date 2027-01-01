@@ -237,6 +237,21 @@ func (s *Store) RestorePlayLog(rows []PlayHistoryEntry) error {
 	return nil
 }
 
+// RemovePlayLogTrack deletes every append-only play-log row for trackID and
+// returns how many rows were removed.  An empty trackID is a no-op.  Play
+// history, cumulative statistics and every other table are untouched.
+func (s *Store) RemovePlayLogTrack(trackID string) (int, error) {
+	if trackID == "" {
+		return 0, nil
+	}
+	res, err := s.db.Exec(`DELETE FROM play_log WHERE track_id = ?`, trackID)
+	if err != nil {
+		return 0, fmt.Errorf("remove play log track: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 // ClearHistory removes every play-history row.  Tracks, playlists and
 // settings are unaffected.
 func (s *Store) ClearHistory() error {
