@@ -659,7 +659,7 @@ pkill xbindkeys; xbindkeys
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
-| `--import-name <名称>` | `--import-playlist` 的歌单名称 |
+| `--import-name <名称>` | `--import-playlist` 的歌单名称；配合 `--import-all-playlists` 时为命名模板（`{name}` 替换为文件基名，不含占位符时作为文件基名前缀） |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
@@ -677,7 +677,7 @@ pkill xbindkeys; xbindkeys
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目（可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--playlist-diff-json <源> --against-playlist <目标>` | 同 `--playlist-diff`，输出 JSON 对象（`source` / `target` / `mode` / `count` / `tracks`；支持 `--query` / `--sort-by` / `--limit`） |
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断每个歌单；支持 `--dry-run` 预览） |
-| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--dry-run`） |
+| `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--import-name <模板>` 自定义命名与 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
 | `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--query` 模式可用 `--sort-by <字段>` 排序、`--limit <N>` 截断，`--track` 模式不受影响；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |

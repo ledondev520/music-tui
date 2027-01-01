@@ -150,3 +150,20 @@ func TestM3UImportName(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandImportName(t *testing.T) {
+	cases := []struct{ tmpl, base, want string }{
+		{"", "Road", "Road"},
+		{"   ", "Road", "Road"},
+		{"Backup: {name}", "Late Night", "Backup: Late Night"},
+		{"{name} - {name}", "Road", "Road - Road"},
+		{"B - ", "Road", "B - Road"},
+		{"Import ", "Road", "Import Road"},
+		{"  x  ", "Road", "x  Road"},
+	}
+	for _, c := range cases {
+		if got := ExpandImportName(c.tmpl, c.base); got != c.want {
+			t.Errorf("ExpandImportName(%q, %q) = %q, want %q", c.tmpl, c.base, got, c.want)
+		}
+	}
+}

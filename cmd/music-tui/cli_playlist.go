@@ -640,8 +640,9 @@ func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int
 }
 
 // runImportAllPlaylists imports every .m3u file directly in dir (file-name
-// order, non-recursive) as a new playlist named after the file base name.
-func runImportAllPlaylists(st *store.Store, dir string, dryRun bool, stdout, stderr io.Writer) int {
+// order, non-recursive) as a new playlist named after the file base name,
+// expanded through nameTemplate when non-empty (see library.ExpandImportName).
+func runImportAllPlaylists(st *store.Store, dir, nameTemplate string, dryRun bool, stdout, stderr io.Writer) int {
 	info, err := os.Stat(dir)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: import playlists: %v\n", err)
@@ -677,7 +678,8 @@ func runImportAllPlaylists(st *store.Store, dir string, dryRun bool, stdout, std
 			tracks += count
 			continue
 		}
-		_, count, err := st.ImportPlaylist(library.M3UImportName(path), paths)
+		name := library.ExpandImportName(nameTemplate, library.M3UImportName(path))
+		_, count, err := st.ImportPlaylist(name, paths)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: import playlist %s: %v\n", e.Name(), err)
 			return 1

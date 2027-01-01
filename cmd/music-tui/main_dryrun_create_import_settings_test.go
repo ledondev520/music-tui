@@ -81,7 +81,7 @@ func TestRunDryRunCreateImportPreviewsDoNotWrite(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runImportAllPlaylists(st, dirAll, true, &out, &errOut); code != 0 || out.String() != "Would import 2 playlists (3 tracks)\n" {
+	if code := runImportAllPlaylists(st, dirAll, "", true, &out, &errOut); code != 0 || out.String() != "Would import 2 playlists (3 tracks)\n" {
 		t.Fatalf("import-all dry-run code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Nothing was created: playlists still only Road.

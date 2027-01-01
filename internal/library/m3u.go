@@ -148,6 +148,25 @@ func ParseM3U(path string) ([]string, error) {
 	return raw, nil
 }
 
+// ExpandImportName resolves an import naming template for one file base
+// name: "{name}" placeholders are replaced by fileBase, a template without
+// placeholders is used as a prefix (template + fileBase), and a blank
+// template (or one that expands to blank) falls back to fileBase.
+func ExpandImportName(template, fileBase string) string {
+	if strings.TrimSpace(template) == "" {
+		return fileBase
+	}
+	name := template + fileBase
+	if strings.Contains(template, "{name}") {
+		name = strings.ReplaceAll(template, "{name}", fileBase)
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fileBase
+	}
+	return name
+}
+
 // M3UImportName derives a playlist name from an M3U file path: the base name
 // without its extension, falling back to "imported" when empty.
 func M3UImportName(path string) string {

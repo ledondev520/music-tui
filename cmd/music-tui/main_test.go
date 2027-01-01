@@ -2019,7 +2019,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runImportAllPlaylists(dst, dir, false, &out, &errOut); code != 0 {
+	if code := runImportAllPlaylists(dst, dir, "", false, &out, &errOut); code != 0 {
 		t.Fatalf("import code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Imported 2 playlists (1 tracks)\n" {
@@ -2043,7 +2043,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	}
 	// Re-importing into the same store creates suffixed copies.
 	out.Reset()
-	if code := runImportAllPlaylists(dst, dir, false, &out, &errOut); code != 0 {
+	if code := runImportAllPlaylists(dst, dir, "", false, &out, &errOut); code != 0 {
 		t.Fatalf("reimport code=%d stderr=%q", code, errOut.String())
 	}
 	pls, _ = dst.GetPlaylists()
@@ -2059,16 +2059,16 @@ func TestRunImportAllPlaylists(t *testing.T) {
 	// Empty directory.
 	empty := t.TempDir()
 	out.Reset()
-	if code := runImportAllPlaylists(dst, empty, false, &out, &errOut); code != 0 || out.String() != "Imported 0 playlists (0 tracks)\n" {
+	if code := runImportAllPlaylists(dst, empty, "", false, &out, &errOut); code != 0 || out.String() != "Imported 0 playlists (0 tracks)\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	// Errors: missing dir, file path, bad m3u.
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, filepath.Join(dir, "nope"), false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "nope"), "", false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing dir code=%d", code)
 	}
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, filepath.Join(dir, "notes.txt"), false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not a directory") {
+	if code := runImportAllPlaylists(dst, filepath.Join(dir, "notes.txt"), "", false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not a directory") {
 		t.Fatalf("file path code=%d stderr=%q", code, errOut.String())
 	}
 	bad := t.TempDir()
@@ -2076,7 +2076,7 @@ func TestRunImportAllPlaylists(t *testing.T) {
 		t.Fatal(err)
 	}
 	errOut.Reset()
-	if code := runImportAllPlaylists(dst, bad, false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "read m3u Broken.m3u") {
+	if code := runImportAllPlaylists(dst, bad, "", false, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "read m3u Broken.m3u") {
 		t.Fatalf("bad m3u code=%d stderr=%q", code, errOut.String())
 	}
 }

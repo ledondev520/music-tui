@@ -406,7 +406,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.importAllPlaylists != "" {
-		code := runImportAllPlaylists(st, cli.importAllPlaylists, cli.dryRun, os.Stdout, os.Stderr)
+		code := runImportAllPlaylists(st, cli.importAllPlaylists, cli.importName, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

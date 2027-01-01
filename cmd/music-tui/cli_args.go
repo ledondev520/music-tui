@@ -178,7 +178,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	exportOut := fs.String("export-out", "", "output path for --export-playlist")
 	exportQuery := fs.String("query", "", "search query for --export-playlist / --export-queue / --playlist-tracks / --playlist-tracks-json / --playlist-add-search / --playlist-remove-search / --create-playlist / --list-tracks / --queue-tracks / --queue-playlist / --history / --top-played / --scrobble-export")
 	importPlaylist := fs.String("import-playlist", "", "import an M3U file as a new playlist and exit")
-	importName := fs.String("import-name", "", "playlist name for --import-playlist")
+	importName := fs.String("import-name", "", "playlist name for --import-playlist, or naming template for --import-all-playlists ({name} = file base name)")
 	listPlaylists := fs.Bool("list-playlists", false, "print playlists (name and track count) and exit")
 	listPlaylistsJSON := fs.Bool("list-playlists-json", false, "print playlists as JSON and exit")
 	var favoritePaths stringListFlag
@@ -355,7 +355,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --absolute                     write absolute track paths in exported M3U files\n" +
 			"    --csv                          write exported playlist tracks as CSV instead of M3U (with --export-playlist or --playlist-tracks and --export-out)\n" +
 			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
-			"    --import-name <name>           playlist name for --import-playlist\n" +
+			"    --import-name <name>           playlist name for --import-playlist, or naming template for --import-all-playlists\n" +
 			"    --list-playlists               print playlists (name and track count) and exit\n" +
 			"    --list-playlists-json          print playlists as JSON and exit\n" +
 			"    --playlist-tracks <name>       print the named playlist's tracks and exit\n" +
@@ -869,8 +869,13 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --import-all-playlists requires a directory\n")
 		return cliArgs{code: 2}
 	}
-	if *importName != "" && *importPlaylist == "" {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist\n")
+	importNameSet := flagProvided(fs, "import-name")
+	if importNameSet && strings.TrimSpace(*importName) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires a non-empty name\n")
+		return cliArgs{code: 2}
+	}
+	if (importNameSet || *importName != "") && *importPlaylist == "" && !importAllSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --import-name requires --import-playlist or --import-all-playlists\n")
 		return cliArgs{code: 2}
 	}
 	listPlaylistsJSONSet := flagProvided(fs, "list-playlists-json")
@@ -1210,7 +1215,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if *exportPlaylist != "" {
 		legacyCount++
 	}
-	if *importPlaylist != "" || *importName != "" {
+	if *importPlaylist != "" || (*importName != "" && !importAllSet) {
 		legacyCount++
 	}
 	if *listPlaylists {
