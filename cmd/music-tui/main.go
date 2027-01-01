@@ -401,6 +401,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.clearPlaylist != "" {
+		code := runClearPlaylist(st, cli.clearPlaylist, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.trimPlaylist != "" {
+		code := runTrimPlaylist(st, cli.trimPlaylist, cli.toPosition, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playlistRemove != "" {
 		code := runPlaylistRemoveTracks(st, cli.playlistRemove, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

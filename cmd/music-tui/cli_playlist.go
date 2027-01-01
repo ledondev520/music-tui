@@ -1446,6 +1446,64 @@ func insertPlaylistTrackIDs(st *store.Store, pl store.Playlist, ids []string, po
 	return 0
 }
 
+// runClearPlaylist removes every track from the named playlist and prints
+// how many were removed (or would be removed with dryRun).
+func runClearPlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if dryRun {
+		n, err := st.PlaylistTrackCount(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: clear playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would clear %d tracks from %s\n", n, pl.Name)
+		return 0
+	}
+	cleared, err := st.ClearPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d tracks from %s\n", cleared, pl.Name)
+	return 0
+}
+
+// runTrimPlaylist removes the track at zero-based position and every track
+// after it from the named playlist, printing how many were removed (or would
+// be removed with dryRun).
+func runTrimPlaylist(st *store.Store, name string, position int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if position < 0 {
+		position = 0
+	}
+	if dryRun {
+		n, err := st.PlaylistTrackCount(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: trim playlist: %v\n", err)
+			return 1
+		}
+		removed := n - position
+		if removed < 0 {
+			removed = 0
+		}
+		_, _ = fmt.Fprintf(stdout, "Would remove %d tracks from %s\n", removed, pl.Name)
+		return 0
+	}
+	removed, err := st.TrimPlaylistFrom(pl.ID, position)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: trim playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d tracks from %s\n", removed, pl.Name)
+	return 0
+}
+
 func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
