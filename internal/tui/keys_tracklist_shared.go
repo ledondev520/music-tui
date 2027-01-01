@@ -103,6 +103,8 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 	case actionFavoritesOnly:
 		if a.activeTab == tabLocal {
 			a.toggleFavoritesOnly()
+		} else if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+			a.togglePlaylistFavoritesOnly()
 		}
 	case actionPlaylistBack, actionGroupBack, actionCancel:
 		// Cancel cascades: drilled-in group first, then a visible filter, then
@@ -112,7 +114,8 @@ func (a *App) handleSharedTrackListAction(ctx TrackListContext, action ActionID,
 			return nil
 		}
 		if action != actionPlaylistBack && ctx.ShowSearchBar &&
-			(strings.TrimSpace(a.searchInput.Value()) != "" || (a.activeTab == tabLocal && a.favoritesOnly)) {
+			(strings.TrimSpace(a.searchInput.Value()) != "" || (a.activeTab == tabLocal && a.favoritesOnly) ||
+				(a.activeTab == tabPlaylist && a.depth == playlistDepthTracks && a.plFavoritesOnly)) {
 			a.clearSearchFilter(ctx)
 			return nil
 		}

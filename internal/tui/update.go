@@ -281,9 +281,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.currentPlaylist().ID == msg.playlistID {
 			a.plTracks = msg.tracks
 			a.plTotalDurDirty = true
-			if a.plSearchQuery != "" {
-				// Keep an active playlist search applied to the new track list
-				// (add/remove/undo/move/rescan all arrive through this message).
+			if a.plSearchQuery != "" || a.plFavoritesOnly {
+				// Keep an active playlist search or favorites-only filter
+				// applied to the new track list (add/remove/undo/move/rescan
+				// all arrive through this message).
 				a.applyPlaylistFilter()
 			}
 			if a.trackCursor >= a.playlistViewLen() {
@@ -318,6 +319,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.applyFilter()
 				a.syncRowMarquee()
 			}
+			a.refreshPlaylistFavoritesFilter()
 		}
 		return a, nil
 
@@ -330,6 +332,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.applyFilter()
 			a.syncRowMarquee()
 		}
+		a.refreshPlaylistFavoritesFilter()
 		if msg.label != "" {
 			if msg.favorite {
 				a.statusMsg = iconHeartFilled() + " " + msg.label
@@ -359,6 +362,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.applyFilter()
 				a.syncRowMarquee()
 			}
+			a.refreshPlaylistFavoritesFilter()
 		}
 		// Show feedback only for explicit user actions (trackTitle is set by
 		// cmdToggleFavorite; cmdCheckFavorite leaves it empty).

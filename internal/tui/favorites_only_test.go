@@ -166,18 +166,21 @@ func TestFavoritesOnlyScopeAndKeymap(t *testing.T) {
 			t.Fatalf("%v resolved F to %q ok=%v", scopes, got, ok)
 		}
 	}
-	if got, ok := registry.Resolve([]Scope{scopePlaylistTracks, scopeTracklist, scopeGlobal}, runeMsg("F"), a); ok && got == actionFavoritesOnly {
-		t.Fatal("playlist tracks resolved F to favorites-only")
+	if got, ok := registry.Resolve([]Scope{scopePlaylistTracks, scopeTracklist, scopeGlobal}, runeMsg("F"), a); !ok || got != actionFavoritesOnly {
+		t.Fatalf("playlist tracks resolved F to %q ok=%v", got, ok)
 	}
 	if got, ok := registry.Resolve([]Scope{scopePlaylistList, scopeGlobal}, runeMsg("F"), a); ok && got == actionFavoritesOnly {
 		t.Fatal("playlist list resolved F to favorites-only")
 	}
-	// Playlist scope ignores the toggle.
+	// Playlist scope toggles its own session-only filter without touching the
+	// Local library favorites-only state.
 	a.activeTab = tabPlaylist
+	a.depth = playlistDepthTracks
 	a.favoritesOnly = false
+	a.plFavoritesOnly = false
 	a.handleSharedTrackListAction(a.playlistTrackCtx(), actionFavoritesOnly, runeMsg("F"))
-	if a.favoritesOnly {
-		t.Fatal("playlist scope toggled favorites-only")
+	if a.favoritesOnly || !a.plFavoritesOnly {
+		t.Fatalf("playlist scope toggle: local=%v playlist=%v", a.favoritesOnly, a.plFavoritesOnly)
 	}
 	if table := ReadmeKeyTables(); !strings.Contains(table, T("action_favorites_only")) {
 		t.Fatal("README key table missing favorites-only action")

@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **TUI playlist favorites-only filter** — `F` (`library.only_favorites`) now binds in the playlist track level too, toggling a session-only favorites filter for the current playlist (combines with `/`, shows the `Favorites only` chip and status, `Esc` clears it before returning to the playlist list, leaving or opening another playlist resets it, and the persisted Local `favorites_only` setting is untouched)
 - feat(cli): prepend tracks to a playlist with `--playlist-prepend`, and prepend one playlist into another with `--prepend-playlist` (with `--query`, `--sort-by`, `--limit`, `--dry-run`).
 - **CLI remove history, stats and play log by playlist** — repeatable `--remove-history-playlist <name>`, `--remove-stats-playlist <name>` and `--remove-play-log-playlist <name>` (Favorites accepted case-insensitively) union with the existing path and query selectors and drop the playlist's tracks from play history / cumulative stats / append-only play log respectively, reusing the existing summaries and `--dry-run` previews; unknown playlists exit 1, blank names exit 2.
 - **TUI prune missing files from the local library** — new `library.prune_missing` bound to `X` in the local track list stats every track path, deletes empty/missing files from the library via `PruneMissing`, reloads tracks through `scanDoneMsg` (stopping playback when the current track was pruned), and reports `Removed N missing tracks` / `No missing files`; queue and playlist list keep their own `X` actions.

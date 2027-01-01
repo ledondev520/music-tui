@@ -115,7 +115,7 @@ func (a *App) settingsActivateField() tea.Cmd {
 		// with the Local tab and must not be overwritten by the Local cursor;
 		// it also recomputes its own playlist-scoped filter.
 		if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
-			if a.plSearchQuery != "" {
+			if a.plSearchQuery != "" || a.plFavoritesOnly {
 				a.applyPlaylistFilter()
 			}
 			a.clampPlaylistTrackCursor()

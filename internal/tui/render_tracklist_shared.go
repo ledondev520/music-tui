@@ -42,7 +42,7 @@ func (a *App) searchFilterChip(q string) string {
 // favoritesOnlyChip renders the header chip shown while the Local library
 // favorites-only filter is active, naming the F key that turns it off.
 func (a *App) favoritesOnlyChip() string {
-	if !a.favoritesOnly {
+	if !a.favoritesFilterActive() {
 		return ""
 	}
 	return ansiStyled("  "+T("favorites_only_chip"), yellow, "", true) + " " + a.renderChip(actionFavoritesOnly)
@@ -134,7 +134,7 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 			if searchQuery != "" {
 				filterChip = a.searchFilterChip(searchQuery)
 			}
-			if ctx.ShowFavoritesChip && a.favoritesOnly {
+			if ctx.ShowFavoritesChip && a.favoritesFilterActive() {
 				filterChip += a.favoritesOnlyChip()
 			}
 		}

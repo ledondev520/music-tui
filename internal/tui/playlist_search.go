@@ -141,7 +141,7 @@ func (a *App) clampPlaylistTrackCursor() {
 // visible search filter; used by the registry to enable library.clear_filter.
 func (a *App) searchFilterVisible() bool {
 	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
-		return a.plSearchQuery != ""
+		return a.plSearchQuery != "" || a.plFavoritesOnly
 	}
 	if a.activeTab == tabLocal && a.drilldown != nil {
 		return a.favoritesOnly || strings.TrimSpace(a.searchInput.Value()) != ""
@@ -158,7 +158,7 @@ func (a *App) searchFilterVisible() bool {
 // selected track keeps its position in the full playlist.
 func (a *App) applyPlaylistFilter() {
 	raw := strings.TrimSpace(a.searchInput.Value())
-	if raw == "" {
+	if raw == "" && !a.plFavoritesOnly {
 		if a.plFiltered == nil && a.plSearchQuery == "" {
 			return
 		}
@@ -180,7 +180,27 @@ func (a *App) applyPlaylistFilter() {
 	if !queryChanged && a.plFiltered != nil && a.trackCursor >= 0 && a.trackCursor < len(a.plFiltered) {
 		prevReal = a.plFiltered[a.trackCursor]
 	}
-	idxs := selectTrackIndices(a.plTracks, raw, a.formatPref)
+	var idxs []int
+	if raw == "" {
+		// Favorites-only without a query: every track is a search candidate.
+		idxs = make([]int, len(a.plTracks))
+		for i := range idxs {
+			idxs[i] = i
+		}
+	} else {
+		idxs = selectTrackIndices(a.plTracks, raw, a.formatPref)
+	}
+	if a.plFavoritesOnly {
+		kept := idxs[:0]
+		for _, idx := range idxs {
+			if idx >= 0 && idx < len(a.plTracks) {
+				if _, ok := a.favoriteSet[a.plTracks[idx].ID]; ok {
+					kept = append(kept, idx)
+				}
+			}
+		}
+		idxs = kept
+	}
 	a.plFiltered = idxs
 	a.plSearchQuery = raw
 	a.plTotalDurDirty = true
@@ -220,6 +240,7 @@ func (a *App) clearPlaylistSearch(anchor bool) {
 	}
 	a.plFiltered = nil
 	a.plSearchQuery = ""
+	a.plFavoritesOnly = false
 	a.plTotalDurDirty = true
 	a.searchInput.SetValue("")
 	a.searchInput.Blur()
@@ -250,4 +271,42 @@ func (a *App) localSearchQuery() string {
 func (a *App) playlistOwnsSearchInput() bool {
 	return a.depth == playlistDepthTracks ||
 		(a.depth == playlistDepthList && (a.playlists != nil || a.plListQuery != "" || a.plListFiltered != nil))
+}
+
+// togglePlaylistFavoritesOnly flips the session-only favorites-only filter of
+// the playlist track level and reports the state in the status bar.  It is
+// independent of the persisted Local library favorites_only setting.
+func (a *App) togglePlaylistFavoritesOnly() {
+	on := !a.plFavoritesOnly
+	a.plFavoritesOnly = on
+	a.applyPlaylistFilter()
+	a.syncPlaylistTrackMarquee()
+	if on {
+		a.statusMsg = T("favorites_only_on")
+	} else {
+		a.statusMsg = T("favorites_only_off")
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
+// favoritesFilterActive reports whether the favorites-only filter that applies
+// to the active list context is on: the playlist-scoped filter inside a
+// playlist's track list, otherwise the Local library filter.
+func (a *App) favoritesFilterActive() bool {
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		return a.plFavoritesOnly
+	}
+	return a.favoritesOnly
+}
+
+// refreshPlaylistFavoritesFilter recomputes the playlist track filter when a
+// favorites-only filter is active (after favorites membership changed).
+func (a *App) refreshPlaylistFavoritesFilter() {
+	if !a.plFavoritesOnly {
+		return
+	}
+	a.applyPlaylistFilter()
+	if a.activeTab == tabPlaylist && a.depth == playlistDepthTracks {
+		a.syncPlaylistTrackMarquee()
+	}
 }

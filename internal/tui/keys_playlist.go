@@ -80,6 +80,9 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		}
 		a.depth = playlistDepthTracks
 		a.trackCursor = 0
+		a.plFiltered = nil
+		a.plSearchQuery = ""
+		a.plFavoritesOnly = false
 		a.pendingTrackAnchor = true
 		// Drop the previously opened playlist's cached tracks so the target
 		// playlist does not briefly render the wrong songs while loading.

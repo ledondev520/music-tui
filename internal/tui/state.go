@@ -261,8 +261,9 @@ type PlaylistState struct {
 	// of the rows that pass plSearchQuery; nil means the full playlist is
 	// shown.  trackCursor is an index into plFiltered while a filter is
 	// active, otherwise into plTracks.
-	plFiltered    []int
-	plSearchQuery string
+	plFiltered      []int
+	plSearchQuery   string
+	plFavoritesOnly bool // session-only favorites-only filter for the playlist track level
 
 	// plSortOrder is the playlist track-level sort mode cycled by
 	// playlist.sort.  It is session-only and independent of the local

@@ -40,8 +40,9 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		},
 		TotalDuration: a.playlistTotalDuration,
 		// Enable marquee so the selected track row scrolls just like Local tab.
-		UseMarquee:    true,
-		ShowSearchBar: true,
+		UseMarquee:        true,
+		ShowSearchBar:     true,
+		ShowFavoritesChip: true,
 
 		// ── Key callbacks ─────────────────────────────────────────────────
 		OnEnter: func(a *App, pos int) tea.Cmd {
