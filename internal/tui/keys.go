@@ -101,12 +101,20 @@ func (a *App) closeOverlay() {
 			a.recentSort = recentSortRecent
 			a.applyRecentSortDefault()
 		}
+		if a.recentSortDesc {
+			a.recentSortDesc = false
+			a.applyRecentSortDefault()
+		}
 		a.recentSortUndo = nil
 		a.recentDays = 0
 		a.recentWindow = nil
 	case overlayTopPlayed:
 		if a.tpSort != topPlayedSortCount {
 			a.tpSort = topPlayedSortCount
+			a.applyTopPlayedSortDefault()
+		}
+		if a.tpSortDesc {
+			a.tpSortDesc = false
 			a.applyTopPlayedSortDefault()
 		}
 		a.tpSortUndo = nil
@@ -116,6 +124,7 @@ func (a *App) closeOverlay() {
 		// The duplicate sort order, filter and day window are transient
 		// views; reopen in the default identity order.
 		a.dupSort = duplicatesSortIdentity
+		a.dupSortDesc = false
 		a.dupOrder = nil
 		a.dupFiltered = nil
 		a.dupQuery = ""

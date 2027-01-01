@@ -214,6 +214,14 @@ func (a *App) applyRecentSort(order recentSortOrder) {
 		}
 		times = a.recentTimes
 	}
+	if a.recentSortDesc {
+		for i, j := 0, len(tracks)-1; i < j; i, j = i+1, j-1 {
+			tracks[i], tracks[j] = tracks[j], tracks[i]
+			if len(times) == len(tracks) {
+				times[i], times[j] = times[j], times[i]
+			}
+		}
+	}
 	// Remember the selected track ID and re-locate it after filtering.
 	selectedID := ""
 	if cur, ok := a.recentTrackAtCursor(); ok {
@@ -252,6 +260,12 @@ func (a *App) restoreRecentDefaultOrder() {
 	for i, src := range idx {
 		tracks[i] = a.recentTracks[src]
 		times[i] = a.recentTimes[src]
+	}
+	if a.recentSortDesc {
+		for i, j := 0, len(tracks)-1; i < j; i, j = i+1, j-1 {
+			tracks[i], tracks[j] = tracks[j], tracks[i]
+			times[i], times[j] = times[j], times[i]
+		}
 	}
 	a.recentTracks = tracks
 	a.recentTimes = times
@@ -360,6 +374,9 @@ func (a *App) applyTopPlayedSort(order topPlayedSortOrder) {
 	sorted := make([]store.PlayStatEntry, len(a.tpEntries))
 	for i, src := range idx {
 		sorted[i] = a.tpEntries[src]
+	}
+	if a.tpSortDesc {
+		slices.Reverse(sorted)
 	}
 	a.tpEntries = sorted
 	a.recomputeTopPlayedWindow()
@@ -471,6 +488,91 @@ func (a *App) handleTopPlayedSort() {
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
+// toggleRecentSortDesc flips the recent overlay sort direction, records a
+// 5-second undo snapshot and reports the direction in the status bar.
+func (a *App) toggleRecentSortDesc() {
+	if len(a.recentTracks) == 0 {
+		return
+	}
+	order, cursorID := a.recentSortOrderIDs()
+	a.recentSortDesc = !a.recentSortDesc
+	a.applyRecentSort(a.recentSort)
+	after := a.recentTrackIDSequence()
+	a.recentSortUndo = &undoOverlaySort{order: order, after: after, cursorID: cursorID, expiresAt: time.Now().Add(recentUndoWindow)}
+	a.undoRecent = nil
+	a.keepRecentCursorVisible()
+	if a.recentSortDesc {
+		a.statusMsg = T("sort_desc_on")
+	} else {
+		a.statusMsg = T("sort_desc_off")
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
+// toggleTopPlayedSortDesc flips the top-played overlay sort direction.
+func (a *App) toggleTopPlayedSortDesc() {
+	if len(a.tpEntries) == 0 {
+		return
+	}
+	order, cursorID := a.topPlayedSortOrderIDs()
+	a.tpSortDesc = !a.tpSortDesc
+	a.applyTopPlayedSort(a.tpSort)
+	after := a.topPlayedTrackIDSequence()
+	a.tpSortUndo = &undoOverlaySort{order: order, after: after, cursorID: cursorID, expiresAt: time.Now().Add(topPlayedUndoWindow)}
+	a.undoTopPlay = nil
+	a.keepTopPlayedCursorVisible()
+	if a.tpSortDesc {
+		a.statusMsg = T("sort_desc_on")
+	} else {
+		a.statusMsg = T("sort_desc_off")
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
+// recentSortOrderIDs returns the current recent-overlay track ID sequence and
+// the cursor track ID.
+func (a *App) recentSortOrderIDs() (order []string, cursorID string) {
+	order = make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		order[i] = a.recentTracks[i].ID
+	}
+	if cur, ok := a.recentTrackAtCursor(); ok {
+		cursorID = cur.ID
+	}
+	return order, cursorID
+}
+
+// recentTrackIDSequence returns the recent-overlay track ID sequence as-is.
+func (a *App) recentTrackIDSequence() []string {
+	out := make([]string, len(a.recentTracks))
+	for i := range a.recentTracks {
+		out[i] = a.recentTracks[i].ID
+	}
+	return out
+}
+
+// topPlayedSortOrderIDs returns the current top-played entry ID sequence and
+// the cursor track ID.
+func (a *App) topPlayedSortOrderIDs() (order []string, cursorID string) {
+	order = make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		order[i] = a.tpEntries[i].Track.ID
+	}
+	if cur, ok := a.topPlayedTrackAtCursor(); ok {
+		cursorID = cur.ID
+	}
+	return order, cursorID
+}
+
+// topPlayedTrackIDSequence returns the top-played entry ID sequence as-is.
+func (a *App) topPlayedTrackIDSequence() []string {
+	out := make([]string, len(a.tpEntries))
+	for i := range a.tpEntries {
+		out[i] = a.tpEntries[i].Track.ID
+	}
+	return out
+}
+
 // undoOverlaySortRestore applies snap against the current overlay IDs: when
 // the snapshot is missing, expired or the list no longer matches the
 // post-sort order (another sort, remove or clear happened) the snapshot is
@@ -539,6 +641,7 @@ func (a *App) undoRecentSort() bool {
 		a.recentTimes = times
 	}
 	a.recentSort = recentSortRecent
+	a.recentSortDesc = false
 	a.recomputeRecentWindow()
 	a.focusRecentTrackID(cursorID)
 	a.keepRecentCursorVisible()
@@ -576,6 +679,7 @@ func (a *App) undoTopPlayedSort() bool {
 	}
 	a.tpEntries = entries
 	a.tpSort = topPlayedSortCount
+	a.tpSortDesc = false
 	a.recomputeTopPlayedWindow()
 	a.focusTopPlayedTrackID(cursorID)
 	a.keepTopPlayedCursorVisible()
@@ -636,6 +740,9 @@ func (a *App) applyTopPlayedSortDefault() {
 	sorted := make([]store.PlayStatEntry, n)
 	for i, src := range idx {
 		sorted[i] = a.tpEntries[src]
+	}
+	if a.tpSortDesc {
+		slices.Reverse(sorted)
 	}
 	a.tpEntries = sorted
 	a.recomputeTopPlayedWindow()

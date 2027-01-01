@@ -525,6 +525,8 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.undoTopPlayedRestore()
 	case actionTopPlayedSort:
 		a.handleTopPlayedSort()
+	case actionTopPlayedSortDesc:
+		a.toggleTopPlayedSortDesc()
 	case actionJumpPlaying:
 		a.jumpTopPlayedToPlaying()
 	}

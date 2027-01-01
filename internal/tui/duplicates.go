@@ -77,7 +77,12 @@ func (a *App) rebuildDuplicatesDisplay() {
 			return order[i] < order[j]
 		})
 	}
-	if a.dupSort == duplicatesSortIdentity {
+	if a.dupSortDesc {
+		for i, j := 0, len(order)-1; i < j; i, j = i+1, j-1 {
+			order[i], order[j] = order[j], order[i]
+		}
+	}
+	if a.dupSort == duplicatesSortIdentity && !a.dupSortDesc {
 		a.dupOrder = nil
 	} else {
 		a.dupOrder = order
@@ -189,9 +194,27 @@ func (a *App) handleDuplicatesSort() {
 		next = duplicatesSortIdentity
 	}
 	a.dupSort = next
+	a.dupSortDesc = false
 	a.rebuildDuplicatesDisplay()
 	a.clampDuplicatesCursor()
 	a.statusMsg = fmt.Sprintf(T("sort_status"), duplicatesSortLabel(next))
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
+// handleDuplicatesSortDesc flips the duplicate report sort direction and
+// rebuilds the display order.
+func (a *App) handleDuplicatesSortDesc() {
+	if len(a.dupGroups) == 0 {
+		return
+	}
+	a.dupSortDesc = !a.dupSortDesc
+	a.rebuildDuplicatesDisplay()
+	a.clampDuplicatesCursor()
+	if a.dupSortDesc {
+		a.statusMsg = T("sort_desc_on")
+	} else {
+		a.statusMsg = T("sort_desc_off")
+	}
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
@@ -221,6 +244,7 @@ func (a *App) openDuplicatesOverlay() {
 	a.ovlScrollRow = 0
 	a.dupCursor = 0
 	a.dupSort = duplicatesSortIdentity
+	a.dupSortDesc = false
 	a.dupOrder = nil
 	a.dupFiltered = nil
 	if a.dupQuery != "" {
@@ -334,6 +358,8 @@ func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.cmdExportTracks(T("duplicates_all_export_name"), a.duplicatesAllMemberTracks())
 	case actionDuplicatesSort:
 		a.handleDuplicatesSort()
+	case actionDuplicatesSortDesc:
+		a.handleDuplicatesSortDesc()
 	}
 	return nil
 }

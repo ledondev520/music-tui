@@ -159,6 +159,7 @@ const (
 	actionReplayRemove                ActionID = "replay.remove"
 	actionReplayUndo                  ActionID = "replay.undo"
 	actionReplaySort                  ActionID = "replay.sort"
+	actionReplaySortDesc              ActionID = "replay.sort_desc"
 	actionReplayExport                ActionID = "replay.export_m3u"
 	actionReplayCycleWindow           ActionID = "replay.cycle_window"
 	actionTopPlayedClose              ActionID = "top_played.close"
@@ -167,6 +168,7 @@ const (
 	actionTopPlayedClear              ActionID = "top_played.clear"
 	actionTopPlayedUndoClear          ActionID = "top_played.undo_clear"
 	actionTopPlayedSort               ActionID = "top_played.sort"
+	actionTopPlayedSortDesc           ActionID = "top_played.sort_desc"
 	actionTopPlayedExport             ActionID = "top_played.export_m3u"
 	actionTopPlayedCycleWindow        ActionID = "top_played.cycle_window"
 	actionDuplicatesClose             ActionID = "duplicates.close"
@@ -176,6 +178,7 @@ const (
 	actionDuplicatesExportM3U         ActionID = "duplicates.export_m3u"
 	actionDuplicatesExportAllM3U      ActionID = "duplicates.export_all_m3u"
 	actionDuplicatesSort              ActionID = "duplicates.sort"
+	actionDuplicatesSortDesc          ActionID = "duplicates.sort_desc"
 	actionListeningStatsClose         ActionID = "listening_stats.close"
 	actionListeningStatsPlaySel       ActionID = "listening_stats.play_selected"
 	actionListeningStatsQAppend       ActionID = "listening_stats.queue_append"
@@ -522,6 +525,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_replay_cycle_window", groupObject, 37,
 		allScopes(scopeOverlayRecent)),
+	b(actionReplaySortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_replay_sort_desc", groupObject, 39,
+		allScopes(scopeOverlayRecent)),
 	b(actionReplaySort, []string{"o"}, "o", "o", "hint_sort", "action_replay_sort", groupObject, 40,
 		allScopes(scopeOverlayRecent)),
 	b(actionTopPlayedPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_top_played_play_selected", groupPrimary, 90,
@@ -536,6 +541,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_top_played_cycle_window", groupObject, 37,
 		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_top_played_sort_desc", groupObject, 39,
+		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedSort, []string{"o"}, "o", "o", "hint_sort", "action_top_played_sort", groupObject, 40,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionDuplicatesPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_duplicates_play_selected", groupPrimary, 90,
@@ -547,6 +554,8 @@ var keyBindings = []Binding{
 	b(actionDuplicatesExportM3U, []string{"w"}, "w", "w", "hint_playlist_export", "action_duplicates_export_m3u", groupObject, 39,
 		allScopes(scopeOverlayDuplicates)),
 	b(actionDuplicatesExportAllM3U, []string{"W"}, "W", "W", "hint_playlist_export_all", "action_duplicates_export_all_m3u", groupObject, 39,
+		allScopes(scopeOverlayDuplicates)),
+	b(actionDuplicatesSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_duplicates_sort_desc", groupObject, 39,
 		allScopes(scopeOverlayDuplicates)),
 	b(actionDuplicatesSort, []string{"o"}, "o", "o", "hint_sort", "action_duplicates_sort", groupObject, 40,
 		allScopes(scopeOverlayDuplicates)),

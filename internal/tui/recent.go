@@ -604,6 +604,8 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.undoRecentRestore()
 	case actionReplaySort:
 		a.handleRecentSort()
+	case actionReplaySortDesc:
+		a.toggleRecentSortDesc()
 	case actionJumpPlaying:
 		a.jumpRecentToPlaying()
 	}

@@ -1918,8 +1918,12 @@ func (a *App) renderDuplicatesOverlay() string {
 		if a.dupQuery != "" {
 			title += a.searchFilterChip(a.dupQuery)
 		}
-		if a.dupSort != duplicatesSortIdentity {
-			title += ansiStyled("  "+duplicatesSortLabel(a.dupSort), subtext0, "", true)
+		if a.dupSort != duplicatesSortIdentity || a.dupSortDesc {
+			chip := duplicatesSortLabel(a.dupSort)
+			if a.dupSortDesc {
+				chip += " " + T("sort_desc_suffix")
+			}
+			title += ansiStyled("  "+chip, subtext0, "", true)
 		}
 		titleRows = []string{title, div}
 	}

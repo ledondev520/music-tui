@@ -470,6 +470,8 @@ type RecentState struct {
 	// recentSort is the overlay's display order cycle (replay.sort).  It is
 	// reset to the default (recent first) when the overlay closes.
 	recentSort recentSortOrder
+	// recentSortDesc reverses the recent overlay display order (replay.sort_desc).
+	recentSortDesc bool
 
 	// recentSortUndo is the 5-second undo snapshot for the last replay.sort
 	// (pre-sort ID order and cursor).  It shares the undo slot with clear /
@@ -514,6 +516,8 @@ type TopPlayedState struct {
 	// tpSort is the overlay's display order cycle (top_played.sort).  It is
 	// reset to the default (play count) when the overlay closes.
 	tpSort topPlayedSortOrder
+	// tpSortDesc reverses the top-played overlay display order.
+	tpSortDesc bool
 
 	// tpSortUndo is the 5-second undo snapshot for the last top_played.sort.
 	// It shares the undo slot with stats clear: the newest operation wins.
@@ -530,6 +534,8 @@ type DuplicatesState struct {
 	dupQuery    string
 	dupOrder    []int // display order into dupGroups for dupSort; nil = identity
 	dupSort     duplicatesSortOrder
+	// dupSortDesc reverses the duplicate report display order.
+	dupSortDesc bool
 }
 
 // ListeningStatsState holds the aggregated play-log statistics shown by the
