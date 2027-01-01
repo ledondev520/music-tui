@@ -79,22 +79,12 @@ type settingPair struct {
 // filterSettingsPairs keeps the settings whose key or value contains every
 // whitespace-separated term (case-insensitive).  A blank query keeps all.
 func filterSettingsPairs(pairs []settingPair, query string) []settingPair {
-	terms := strings.Fields(strings.ToLower(strings.TrimSpace(query)))
-	if len(terms) == 0 {
+	if strings.TrimSpace(query) == "" {
 		return pairs
 	}
 	out := make([]settingPair, 0, len(pairs))
 	for _, p := range pairs {
-		k := strings.ToLower(p.key)
-		v := strings.ToLower(p.value)
-		ok := true
-		for _, t := range terms {
-			if !strings.Contains(k, t) && !strings.Contains(v, t) {
-				ok = false
-				break
-			}
-		}
-		if ok {
+		if library.MatchSubstringTerms([]string{p.key, p.value}, query) {
 			out = append(out, p)
 		}
 	}
@@ -135,42 +125,15 @@ func validPlaylistSortBy(field string) bool {
 	return false
 }
 
-// queryTerms returns the lower-cased search terms of query using the shared
-// tokenizer (whitespace AND, double-quote phrases, field prefixes stripped).
-func queryTerms(query string) []string {
-	tokens := library.TokenizeSearch(query)
-	if len(tokens) == 0 {
-		return nil
-	}
-	terms := make([]string, 0, len(tokens))
-	for _, tok := range tokens {
-		if t := strings.ToLower(strings.TrimSpace(tok.Term)); t != "" {
-			terms = append(terms, t)
-		}
-	}
-	return terms
-}
-
-// matchesAllTerms reports whether lower contains every term as a substring.
-func matchesAllTerms(lower string, terms []string) bool {
-	for _, t := range terms {
-		if !strings.Contains(lower, t) {
-			return false
-		}
-	}
-	return true
-}
-
 // filterPlaylistList keeps the playlists whose display name (Favorites for
 // the built-in playlist) matches every query term case-insensitively.
 func filterPlaylistList(pls []store.Playlist, query string) []store.Playlist {
-	terms := queryTerms(query)
-	if len(terms) == 0 {
+	if strings.TrimSpace(query) == "" {
 		return pls
 	}
 	out := make([]store.Playlist, 0, len(pls))
 	for i := range pls {
-		if matchesAllTerms(strings.ToLower(playlistDisplayName(pls[i])), terms) {
+		if library.MatchSubstringTerms([]string{playlistDisplayName(pls[i])}, query) {
 			out = append(out, pls[i])
 		}
 	}
@@ -181,22 +144,16 @@ func filterPlaylistList(pls []store.Playlist, query string) []store.Playlist {
 // every query term case-insensitively; orphan entries (empty path) match on
 // their track ID only.
 func filterLyricsOffsetEntries(entries []lyricsOffsetEntry, query string) []lyricsOffsetEntry {
-	terms := queryTerms(query)
-	if len(terms) == 0 {
+	if strings.TrimSpace(query) == "" {
 		return entries
 	}
 	out := make([]lyricsOffsetEntry, 0, len(entries))
 	for _, e := range entries {
-		hay := strings.ToLower(e.TrackID)
+		fields := []string{e.TrackID}
 		if e.Path != "" {
-			hay = strings.ToLower(e.Path)
-			if matchesAllTerms(hay, terms) {
-				out = append(out, e)
-				continue
-			}
-			continue
+			fields = append(fields, e.Path)
 		}
-		if matchesAllTerms(hay, terms) {
+		if library.MatchSubstringTerms(fields, query) {
 			out = append(out, e)
 		}
 	}

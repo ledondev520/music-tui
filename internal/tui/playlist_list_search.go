@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -140,16 +141,7 @@ func (a *App) applyPlaylistListFilter() {
 // are parsed out by the tokenizer and the resulting term is matched as a
 // case-insensitive substring of the name.  An empty query matches every name.
 func playlistNameMatches(name, raw string) bool {
-	tokens := tokenizeSearch(raw)
-	if len(tokens) == 0 {
-		return true
-	}
-	for _, tok := range tokens {
-		if !containsFold(name, tok.Term) {
-			return false
-		}
-	}
-	return true
+	return library.MatchSubstringTerms([]string{name}, raw)
 }
 
 // clearPlaylistListSearch resets the playlist list filter and the shared

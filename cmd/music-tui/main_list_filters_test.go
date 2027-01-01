@@ -114,4 +114,18 @@ func TestRunListFiltersMissingAndSettings(t *testing.T) {
 	if !strings.Contains(out.String(), `"language": "zh"`) || strings.Contains(out.String(), "volume") {
 		t.Fatalf("settings json out=%q", out.String())
 	}
+	// Quoted phrase and field prefix share the track-search token rules.
+	if code := runSetSettings(st, []string{`music_dir=/tmp/Night Drive`}, false, &out, &errOut); code != 0 {
+		t.Fatalf("set music dir code=%d", code)
+	}
+	for _, q := range []string{`"night drive"`, "s:drive", `s:"night drive"`, "s:night", "t:music_dir night"} {
+		out.Reset()
+		if code := runListSettings(st, q, "", 0, &out, &errOut); code != 0 || !strings.Contains(out.String(), "music_dir\t/tmp/Night Drive\n") {
+			t.Fatalf("query %q: code=%d out=%q", q, code, out.String())
+		}
+	}
+	out.Reset()
+	if code := runListSettings(st, `"drive night"`, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "" {
+		t.Fatalf("reversed phrase should not match: code=%d out=%q", code, out.String())
+	}
 }

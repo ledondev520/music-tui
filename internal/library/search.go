@@ -252,6 +252,36 @@ func TokenASCIIFlags(tokens []SearchToken) []bool {
 	return flags
 }
 
+// MatchSubstringTerms reports whether any of fields contains every token term
+// of raw as a case-insensitive substring.  raw is tokenised with the shared
+// search rules: whitespace separates AND-ed tokens, double quotes keep a
+// phrase as one term, and a recognised field prefix (s:, a:, t:, f:, g:, y:)
+// is stripped so only the stem is matched.  A blank query matches everything.
+func MatchSubstringTerms(fields []string, raw string) bool {
+	tokens := TokenizeSearch(raw)
+	if len(tokens) == 0 {
+		return true
+	}
+	for _, tok := range tokens {
+		term := tok.Term
+		if term == "" {
+			continue
+		}
+		ascii := IsASCII(term)
+		hit := false
+		for _, f := range fields {
+			if ContainsFoldPre(f, term, ascii) {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			return false
+		}
+	}
+	return true
+}
+
 // MatchTrackQuery reports whether t matches the raw search query using the
 // shared search semantics (field prefixes plus the default title / artist /
 // album-artist / album match, AND-ed across whitespace-separated tokens).

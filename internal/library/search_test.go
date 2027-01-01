@@ -144,3 +144,31 @@ func TestTrackMatchesTokensWithAndWithoutFlags(t *testing.T) {
 		t.Fatal("empty tokens should yield nil flags")
 	}
 }
+
+func TestMatchSubstringTerms(t *testing.T) {
+	fields := []string{"Late Night Hits", "Favorites"}
+	match := []string{"late", "LATE NIGHT", `"late night"`, "s:hits", "t:favorites", "g:favorites", `s:"late night"`}
+	for _, q := range match {
+		if !MatchSubstringTerms(fields, q) {
+			t.Errorf("query %q unexpectedly did not match %v", q, fields)
+		}
+	}
+	miss := []string{`"night late"`, "late night mix", "zzz", "hits zzz"}
+	for _, q := range miss {
+		if MatchSubstringTerms(fields, q) {
+			t.Errorf("query %q unexpectedly matched %v", q, fields)
+		}
+	}
+	// Blank queries match everything; single empty field list still follows
+	// the tokenised terms.
+	if !MatchSubstringTerms(nil, "   ") || !MatchSubstringTerms(fields, "") {
+		t.Fatal("blank query should match")
+	}
+	if MatchSubstringTerms(nil, "x") {
+		t.Fatal("no fields should not match a non-empty query")
+	}
+	// Non-ASCII terms use the folded path.
+	if !MatchSubstringTerms([]string{"Übermix"}, "über") || MatchSubstringTerms([]string{"Übermix"}, "uber") {
+		t.Fatal("non-ASCII folded matching failed")
+	}
+}

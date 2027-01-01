@@ -657,7 +657,7 @@ pkill xbindkeys; xbindkeys
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
-| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤、`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
+| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
@@ -725,12 +725,12 @@ pkill xbindkeys; xbindkeys
 |------|------|
 | `--lyrics-offset <路径> --offset-ms <毫秒>` | 设置单曲歌词偏移（±30000 毫秒；支持 `--dry-run`） |
 | `--lyrics-export <路径>` / `--lyrics-export-json <路径>` | 导出曲目的本地歌词（同目录 `.lrc` / `Lyrics/` / `lyrics/` / `.srt` / 内嵌 USLT；同步歌词带 `[MM:SS.CC]` 前缀，末尾 `<N> lines` / JSON 对象），只读 |
-| `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键；可用 `--query <查询>` 按路径或 ID 过滤、`--sort-by path|offset|id` 排序、`--limit <N>` 截断，文本模式先跳过孤立键再截断） |
+| `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键；可用 `--query <查询>` 按路径或 ID 过滤（每个词项匹配路径或 ID 任一）、`--sort-by path|offset|id` 排序、`--limit <N>` 截断，文本模式先跳过孤立键再截断） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |
-| `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象；可用 `--query <查询>` 按键或值过滤、`--sort-by key|value` 排序、`--limit <N>` 截断） |
+| `--list-settings` / `--list-settings-json` | 列出全部设置（`key<TAB>value` / JSON 对象；可用 `--query <查询>` 按键或值过滤（共享搜索分词：AND 词项、双引号短语、前缀剥离）、`--sort-by key|value` 排序、`--limit <N>` 截断） |
 | `--unset-setting <键>…` | 删除设置项（可重复） |
 | `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库（均支持 `--dry-run` 预览） |
 | `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |

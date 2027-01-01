@@ -355,4 +355,8 @@ func TestPlaylistListSearchMultiTokenAndPhrase(t *testing.T) {
 	if !playlistNameMatches("Night Drive", "NIGHT") || playlistNameMatches("Night Drive", "NIGHT OWL") {
 		t.Error("playlistNameMatches case-insensitive AND semantics broken")
 	}
+	// Known field prefixes are stripped to their stem and phrases stay whole.
+	if !playlistNameMatches("Night Drive", "s:night") || !playlistNameMatches("Night Drive", `t:"night drive"`) || playlistNameMatches("Night Drive", `"drive night"`) {
+		t.Error("playlistNameMatches prefix/phrase semantics broken")
+	}
 }

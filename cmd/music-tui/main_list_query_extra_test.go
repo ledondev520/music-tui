@@ -116,6 +116,45 @@ func TestRunListQueryExtra(t *testing.T) {
 		t.Fatalf("lyrics json b = %+v err=%v", offs, err)
 	}
 
+	// Quoted phrases and field prefixes; lyrics offsets match path OR ID.
+	if _, err := st.CreatePlaylist("Road Mix"); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runListPlaylists(st, `"late night"`, "", 0, &out, &errOut); code != 0 || out.String() != "Late Night\t0\n" {
+		t.Fatalf("phrase playlist query code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runListPlaylists(st, "s:road", "", 0, &out, &errOut); code != 0 || out.String() != "Road\t1\nRoad Mix\t0\n" {
+		t.Fatalf("prefix playlist query code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, "s:ghost", "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("lyrics prefix query code=%d", code)
+	}
+	offs = nil
+	if err := json.Unmarshal(out.Bytes(), &offs); err != nil || len(offs) != 1 || offs[0].TrackID != "ghost" {
+		t.Fatalf("lyrics prefix query = %+v err=%v", offs, err)
+	}
+	// A term matching the track ID only (not the path) still hits.
+	out.Reset()
+	if code := runListLyricsOffsetsJSON(st, "t:a", "", 0, &out, &errOut); code != 0 {
+		t.Fatalf("lyrics id query code=%d", code)
+	}
+	offs = nil
+	if err := json.Unmarshal(out.Bytes(), &offs); err != nil || len(offs) == 0 {
+		t.Fatalf("lyrics id query = %+v err=%v", offs, err)
+	}
+	foundA := false
+	for _, o := range offs {
+		if o.TrackID == "a" {
+			foundA = true
+		}
+	}
+	if !foundA {
+		t.Fatalf("lyrics id query missing track a: %+v", offs)
+	}
+
 	// Duplicate report query + limit on a fresh store.
 	dup, err := store.Open(":memory:")
 	if err != nil {
