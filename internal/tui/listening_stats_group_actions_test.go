@@ -77,11 +77,19 @@ func TestListeningStatsGroupRowNavigationAndSelection(t *testing.T) {
 			t.Fatalf("row %d: body row %d not past header %d", i, row, a.listeningStatsHeaderRows())
 		}
 	}
-	// G lands on the last album row; k moves back into artist rows; genres
-	// stay unreachable.
+	// G lands on the last genre row; walking k crosses album rows back into
+	// artist rows.
 	a.handleListeningStatsKey(runeMsg("G"))
+	if grp, ok := a.listeningStatsCursorGroup(); !ok || grp.kind != listeningStatsGroupGenre {
+		t.Fatalf("G group = %+v ok=%v, want genre row", grp, ok)
+	}
+	a.handleListeningStatsKey(runeMsg("g"))
+	lastAlbum := len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) - 1
+	for i := 0; i < lastAlbum; i++ {
+		a.handleListeningStatsKey(runeMsg("j"))
+	}
 	if grp, ok := a.listeningStatsCursorGroup(); !ok || grp.kind != listeningStatsGroupAlbum {
-		t.Fatalf("G group = %+v ok=%v, want album row", grp, ok)
+		t.Fatalf("last selectable group = %+v ok=%v, want last album row", grp, ok)
 	}
 	a.handleListeningStatsKey(runeMsg("k"))
 	a.handleListeningStatsKey(runeMsg("k"))
@@ -305,5 +313,97 @@ func TestListeningStatsGroupRowRemovePlayLogNoop(t *testing.T) {
 	}
 	if a.undoPlayLog != nil {
 		t.Fatal("x on group row created a play-log undo snapshot")
+	}
+}
+
+func TestListeningStatsGenreRowActions(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	a, st := newListeningStatsGroupApp(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	// Loaded library has t1/t3 (Jazz) and t2 (Rock); t4 (Jazz) was appended by
+	// the group helper. Seeded plays: t1 x2 (Jazz), t2 x1 (Rock).
+	selectGenre := func(name string) {
+		t.Helper()
+		for i, ge := range a.lsStats.TopGenres {
+			if ge.Genre == name {
+				a.lsCursor = len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) + i
+				grp, ok := a.listeningStatsCursorGroup()
+				if !ok || grp.kind != listeningStatsGroupGenre || grp.genre != name {
+					t.Fatalf("genre cursor group = %+v ok=%v, want %s", grp, ok, name)
+				}
+				return
+			}
+		}
+		t.Fatalf("genre %q not in %+v", name, a.lsStats.TopGenres)
+	}
+	// Export: named after the genre.
+	selectGenre("Jazz")
+	ecmd := a.handleListeningStatsKey(runeMsg("w"))
+	emsg, ok := ecmd().(playlistExportedMsg)
+	if !ok || emsg.err != nil {
+		t.Fatalf("genre export msg = %+v", emsg)
+	}
+	if emsg.path != filepath.Join(dataHome, "music-tui", "exports", "Jazz.m3u") {
+		t.Fatalf("genre export path = %q", emsg.path)
+	}
+	// Enqueue and undo: one batch snapshot for the genre group.
+	a.handleKey(runeMsg("e"))
+	if got := strings.Join(a.ids, ","); got != "t3,t1,t4" {
+		t.Fatalf("queue after genre e = %q, want t3,t1,t4", got)
+	}
+	a.activeOvl = overlayQueue
+	a.handleQueueKey(runeMsg("u"))
+	if len(a.ids) != 0 {
+		t.Fatalf("queue after undo = %v, want empty", a.ids)
+	}
+	// Like: Jazz has no stored favorite yet, so L favorites the whole group;
+	// a second L sees a member favorited and removes the whole group again.
+	a.activeOvl = overlayListeningStats
+	a.favoriteSetReady = true
+	a.favoriteSet = map[string]struct{}{}
+	selectGenre("Jazz")
+	cmd := a.handleKey(runeMsg("L"))
+	lmsg, ok := cmd().(favoritesGroupChangedMsg)
+	if !ok || !lmsg.favorite || lmsg.changed != 3 {
+		t.Fatalf("genre like msg = %+v", lmsg)
+	}
+	a.Update(lmsg)
+	cmd = a.handleKey(runeMsg("L"))
+	lmsg, ok = cmd().(favoritesGroupChangedMsg)
+	if !ok || lmsg.favorite || lmsg.changed != 3 {
+		t.Fatalf("genre unlike msg = %+v", lmsg)
+	}
+	a.Update(lmsg)
+	if in, _ := st.IsTrackInPlaylist(store.FavoritesPlaylistID, "t1"); in {
+		t.Fatal("t1 still favorited after genre unlike")
+	}
+	// A single favorited member makes L remove the group again.
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	a.favoriteSet["t1"] = struct{}{}
+	selectGenre("Jazz")
+	cmd = a.handleKey(runeMsg("L"))
+	lmsg, ok = cmd().(favoritesGroupChangedMsg)
+	if !ok || lmsg.favorite || lmsg.changed != 1 {
+		t.Fatalf("genre single-member unlike msg = %+v", lmsg)
+	}
+	a.Update(lmsg)
+	// Play: replacing the visible list with the genre's loaded tracks closes
+	// the overlay and returns the playlist play message.
+	selectGenre("Jazz")
+	cmd = a.handleKey(runeMsg("enter"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("enter on genre row did not close overlay: %v", a.activeOvl)
+	}
+	msg, ok := cmd().(playlistPlayMsg)
+	if !ok {
+		t.Fatalf("genre play msg = %T, want playlistPlayMsg", cmd())
+	}
+	if len(msg.tracks) != 3 || msg.tracks[0].ID != "t3" || msg.tracks[1].ID != "t1" || msg.tracks[2].ID != "t4" {
+		t.Fatalf("genre tracks = %+v", msg.tracks)
 	}
 }

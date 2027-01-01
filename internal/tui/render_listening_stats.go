@@ -185,7 +185,13 @@ func (a *App) renderListeningStatsOverlay() string {
 			return ""
 		}
 		ge := stats.TopGenres[gi]
-		return renderListeningStatsTopRow(gi+1, ge.Genre, listeningStatsPlaysLabel(ge.Plays), innerW, profile, subtext0, "", false, "", false)
+		favMark, favOK := a.listeningStatsGenreFavorite(ge.Genre)
+		selected := len(stats.TopTracks)+len(stats.TopArtists)+len(stats.TopAlbums)+gi == a.lsCursor
+		fg, bg := subtext0, ""
+		if selected {
+			fg, bg = text, surface0
+		}
+		return renderListeningStatsTopRow(gi+1, ge.Genre, listeningStatsPlaysLabel(ge.Plays), innerW, profile, fg, bg, selected, favMark, favOK)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
@@ -232,6 +238,20 @@ func listeningStatsAlbumMatch(artist, album string) func(tr *library.Track) bool
 		key := strings.ToLower(trAlbum) + "\x00" + strings.ToLower(store.ListeningStatsArtistLabel(tr))
 		return key == want
 	}
+}
+
+// listeningStatsGenreMatch reports whether tr belongs to genre's group using
+// the same sanitized, case-insensitive genre label as the store aggregate.
+func listeningStatsGenreMatch(genre string) func(tr *library.Track) bool {
+	return func(tr *library.Track) bool {
+		return strings.EqualFold(store.ListeningStatsGenreLabel(tr), genre)
+	}
+}
+
+// listeningStatsGenreFavorite returns the favorite marker for a top-genres
+// row using the same genre grouping label as the store aggregate.
+func (a *App) listeningStatsGenreFavorite(genre string) (string, bool) {
+	return a.listeningStatsFavoriteMark(listeningStatsGenreMatch(genre))
 }
 
 // listeningStatsArtistFavorite returns the favorite marker for a top-artists

@@ -265,6 +265,66 @@ func TestStoreListeningStatsAlbumTracks(t *testing.T) {
 	}
 }
 
+func TestStoreListeningStatsGenreTracks(t *testing.T) {
+	st := openHistoryStore(t)
+	mk := func(id, title, artist, genre string) library.Track {
+		return library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: title, Artist: artist, Genre: genre, FileFormat: "MP3", Duration: time.Minute}
+	}
+	for i, tr := range []library.Track{
+		mk("a", "Alpha", "Miles", "Jazz"),
+		mk("b", "Beta", "Bill", "jazz"),
+		mk("c", "Gamma", "Bill", "Rock"),
+		mk("d", "Delta", "Miles", "Jazz"),
+		mk("e", "Epsilon", "Bill", ""),
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// Jazz: a x2, d x1 (b unplayed); Rock: c x3; blank-genre e x1 excluded.
+	for i, id := range []string{"a", "c", "d", "c", "a", "c", "e"} {
+		if err := st.RecordPlayAt(id, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ListeningStatsGenreTracks(rows, tracks, "")
+	ids := make([]string, len(got))
+	for i := range got {
+		ids[i] = got[i].ID
+	}
+	// Rock and Jazz tie at 3 plays each, so genre name decides: Jazz first
+	// (a x2, d x1) then Rock (c x3); case variants merge into one genre group
+	// and unplayed/blank-genre tracks are skipped.
+	want := []string{"a", "d", "c"}
+	if len(ids) != len(want) {
+		t.Fatalf("ids = %v, want %v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("ids = %v, want %v", ids, want)
+		}
+	}
+	filtered := ListeningStatsGenreTracks(rows, tracks, "g:jazz")
+	if len(filtered) != 2 || filtered[0].ID != "a" || filtered[1].ID != "d" {
+		t.Fatalf("filtered = %+v", filtered)
+	}
+	if none := ListeningStatsGenreTracks(rows, tracks, "nomatchxyz"); len(none) != 0 {
+		t.Fatalf("no-match = %+v", none)
+	}
+	if none := ListeningStatsGenreTracks(nil, tracks, ""); len(none) != 0 {
+		t.Fatalf("empty log = %+v", none)
+	}
+}
+
 func TestStoreListeningStatsTopArtists(t *testing.T) {
 	st := openHistoryStore(t)
 	mk := func(id, title, artist, albumArtist string, dur time.Duration) library.Track {

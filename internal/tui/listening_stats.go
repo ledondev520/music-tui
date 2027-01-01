@@ -146,10 +146,9 @@ func (a *App) listeningStatsTopAt(pos int) (store.ListeningStatsTopTrack, bool) 
 }
 
 // listeningStatsSelectableLen returns the number of selectable rows across
-// the Top tracks, Top artists and Top albums sections. Top genres rows stay
-// read-only.
+// the Top tracks, Top artists, Top albums and Top genres sections.
 func (a *App) listeningStatsSelectableLen() int {
-	return len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums)
+	return len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) + len(a.lsStats.TopGenres)
 }
 
 // clampListeningStatsCursor keeps lsCursor inside the selectable range.
@@ -242,8 +241,17 @@ func (a *App) listeningStatsCursorBodyRow() int {
 	}
 	row += a.listeningStatsArtistRows()
 	idx -= nArtists
-	if len(a.lsStats.TopAlbums) > 0 {
+	nAlbums := len(a.lsStats.TopAlbums)
+	if nAlbums > 0 {
 		row++ // "Top albums" heading
+	}
+	if idx < nAlbums {
+		return row + idx
+	}
+	row += nAlbums
+	idx -= nAlbums
+	if len(a.lsStats.TopGenres) > 0 {
+		row++ // "Top genres" heading
 	}
 	return row + idx
 }
@@ -402,19 +410,21 @@ type listeningStatsGroupKind int
 const (
 	listeningStatsGroupArtist listeningStatsGroupKind = iota
 	listeningStatsGroupAlbum
+	listeningStatsGroupGenre
 )
 
-// listeningStatsCursorGroup describes the artist/album group under the
+// listeningStatsCursorGroup describes the artist/album/genre group under the
 // cursor. ok is false when the cursor is on a Top tracks row or the
 // selectable range is empty.
 type listeningStatsCursorGroup struct {
 	kind   listeningStatsGroupKind
 	artist string
 	album  string
+	genre  string
 }
 
-// listeningStatsCursorGroup returns the artist or album group selected by
-// lsCursor, if any.
+// listeningStatsCursorGroup returns the group row selected by lsCursor, if
+// any.
 func (a *App) listeningStatsCursorGroup() (listeningStatsCursorGroup, bool) {
 	nTracks := len(a.lsStats.TopTracks)
 	if a.lsCursor < nTracks {
@@ -430,13 +440,21 @@ func (a *App) listeningStatsCursorGroup() (listeningStatsCursorGroup, bool) {
 		ab := a.lsStats.TopAlbums[idx]
 		return listeningStatsCursorGroup{kind: listeningStatsGroupAlbum, artist: ab.Artist, album: ab.Album}, true
 	}
+	idx -= len(a.lsStats.TopAlbums)
+	if idx < len(a.lsStats.TopGenres) {
+		ge := a.lsStats.TopGenres[idx]
+		return listeningStatsCursorGroup{kind: listeningStatsGroupGenre, genre: ge.Genre}, true
+	}
 	return listeningStatsCursorGroup{}, false
 }
 
 // listeningStatsGroupMatch returns the loaded-track predicate for grp.
 func listeningStatsGroupMatch(grp listeningStatsCursorGroup) func(tr *library.Track) bool {
-	if grp.kind == listeningStatsGroupArtist {
+	switch grp.kind {
+	case listeningStatsGroupArtist:
 		return listeningStatsArtistMatch(grp.artist)
+	case listeningStatsGroupGenre:
+		return listeningStatsGenreMatch(grp.genre)
 	}
 	return listeningStatsAlbumMatch(grp.artist, grp.album)
 }
@@ -459,6 +477,12 @@ func (a *App) listeningStatsGroupTracks(grp listeningStatsCursorGroup) []library
 // listeningStatsGroupExportName returns the M3U base name for an artist or
 // album group row, matching the group-view export naming.
 func listeningStatsGroupExportName(grp listeningStatsCursorGroup) string {
+	if grp.kind == listeningStatsGroupGenre {
+		if strings.TrimSpace(grp.genre) == "" {
+			return T("unknown_genre")
+		}
+		return grp.genre
+	}
 	if grp.kind == listeningStatsGroupArtist {
 		if strings.TrimSpace(grp.artist) == "" {
 			return T("unknown_artist")
@@ -514,6 +538,12 @@ func (a *App) listeningStatsEnqueueGroup(grp listeningStatsCursorGroup, front bo
 // listeningStatsGroupLabel returns the display label of grp for status
 // messages.
 func (a *App) listeningStatsGroupLabel(grp listeningStatsCursorGroup) string {
+	if grp.kind == listeningStatsGroupGenre {
+		if strings.TrimSpace(grp.genre) == "" {
+			return T("unknown_genre")
+		}
+		return grp.genre
+	}
 	if grp.kind == listeningStatsGroupArtist {
 		if strings.TrimSpace(grp.artist) == "" {
 			return T("unknown_artist")

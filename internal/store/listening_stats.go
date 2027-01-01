@@ -204,7 +204,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 			}
 			albumPlays[key]++
 		}
-		if genre := listeningStatsGenreLabel(tr); genre != "" {
+		if genre := ListeningStatsGenreLabel(tr); genre != "" {
 			key := strings.ToLower(genre)
 			if _, seen := genreNames[key]; !seen {
 				genreNames[key] = genre
@@ -465,8 +465,9 @@ func ListeningStatsAlbumLabel(tr *library.Track) string {
 	return strings.TrimSpace(library.SanitizeDisplayText(tr.Album))
 }
 
-// listeningStatsGenreLabel returns the sanitized trimmed genre name, or "".
-func listeningStatsGenreLabel(tr *library.Track) string {
+// ListeningStatsGenreLabel returns the sanitized trimmed genre name used by
+// the top-genres ranking and grouping, or "".
+func ListeningStatsGenreLabel(tr *library.Track) string {
 	if tr.Genre == "" {
 		return ""
 	}
@@ -535,6 +536,76 @@ func ListeningStatsTracks(rows []PlayHistoryEntry, tracks []library.Track, query
 		tracksOut[i] = *out[i].track
 	}
 	return tracksOut
+}
+
+// ListeningStatsGenreTracks returns the library tracks of the top ranked
+// genres (the same ranking as ListeningStats.TopGenres), restricted to rows
+// matching query when non-empty.  Genres appear in ranking order; within one
+// genre its played tracks are ordered by plays desc, title asc, ID asc.
+func ListeningStatsGenreTracks(rows []PlayHistoryEntry, tracks []library.Track, query string) []library.Track {
+	stats := AggregateListeningStats(rows, tracks, query, 0)
+	if len(stats.TopGenres) == 0 {
+		return nil
+	}
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	match := func(tr *library.Track) bool {
+		if len(tokens) == 0 {
+			return true
+		}
+		return library.TrackMatchesTokens(*tr, tokens, flags)
+	}
+	type genreBucket struct {
+		tracks map[string]int
+	}
+	buckets := make(map[string]*genreBucket, len(stats.TopGenres))
+	for _, r := range rows {
+		tr, ok := byID[r.TrackID]
+		if !ok || !match(tr) {
+			continue
+		}
+		genre := ListeningStatsGenreLabel(tr)
+		if genre == "" {
+			continue
+		}
+		key := strings.ToLower(genre)
+		b, ok := buckets[key]
+		if !ok {
+			b = &genreBucket{tracks: make(map[string]int)}
+			buckets[key] = b
+		}
+		b.tracks[r.TrackID]++
+	}
+	out := make([]library.Track, 0, len(stats.TopTracks))
+	for _, ge := range stats.TopGenres {
+		b, ok := buckets[strings.ToLower(ge.Genre)]
+		if !ok {
+			continue
+		}
+		ids := make([]string, 0, len(b.tracks))
+		for id := range b.tracks {
+			ids = append(ids, id)
+		}
+		sort.SliceStable(ids, func(i, j int) bool {
+			pi, pj := b.tracks[ids[i]], b.tracks[ids[j]]
+			if pi != pj {
+				return pi > pj
+			}
+			ti, tj := byID[ids[i]].DisplayTitle(), byID[ids[j]].DisplayTitle()
+			if ti != tj {
+				return ti < tj
+			}
+			return ids[i] < ids[j]
+		})
+		for _, id := range ids {
+			out = append(out, *byID[id])
+		}
+	}
+	return out
 }
 
 // ListeningStatsAlbumTracks returns the library tracks of the top ranked

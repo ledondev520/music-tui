@@ -137,8 +137,8 @@ func TestListeningStatsNavigatesAndClamps(t *testing.T) {
 	if want := a.listeningStatsSelectableLen() - 1; a.lsCursor != want {
 		t.Fatalf("cursor after G = %d, want %d", a.lsCursor, want)
 	}
-	if got := a.listeningStatsSelectableLen(); got != 2+2+2 {
-		t.Fatalf("selectable len = %d, want 6 (2 tracks + 2 artists + 2 albums)", got)
+	if got := a.listeningStatsSelectableLen(); got != 2+2+2+2 {
+		t.Fatalf("selectable len = %d, want 8 (2 tracks + 2 artists + 2 albums + 2 genres)", got)
 	}
 	a.handleKey(runeMsg("j"))
 	if want := a.listeningStatsSelectableLen() - 1; a.lsCursor != want {
@@ -573,13 +573,13 @@ func TestListeningStatsTopArtistsSection(t *testing.T) {
 	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows()+a.listeningStatsGenreRows(); got != want {
 		t.Fatalf("total rows = %d, want %d", got, want)
 	}
-	// Navigation continues past the last top track into the artist/album rows
-	// and clamps at the last selectable row (genres stay read-only).
+	// Navigation continues past the last top track into the artist/album/genre
+	// rows and clamps at the last selectable row.
 	a.handleKey(runeMsg("G"))
 	for i := 0; i < 5; i++ {
 		a.handleKey(runeMsg("j"))
 	}
-	if want := len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) - 1; a.lsCursor != want {
+	if want := a.listeningStatsSelectableLen() - 1; a.lsCursor != want {
 		t.Fatalf("cursor = %d, want %d", a.lsCursor, want)
 	}
 	a.handleKey(runeMsg("g"))
@@ -1397,8 +1397,9 @@ func TestListeningStatsArtistAlbumFavoriteAnyMember(t *testing.T) {
 	if strings.Contains(bill, heart) || strings.Contains(portrait, heart) {
 		t.Fatalf("unrelated rows marked: bill=%q portrait=%q", bill, portrait)
 	}
-	if jazz != "" && strings.Contains(jazz, heart) {
-		t.Fatalf("genre row should not show favorite column: %q", jazz)
+	// The Jazz genre row covers the favorited Miles track, so it is marked too.
+	if jazz == "" || !strings.Contains(jazz, heart) {
+		t.Fatalf("genre row missing favorite mark: %q", jazz)
 	}
 	// Clearing the only favorite clears both group marks.
 	a.favoriteSet = map[string]struct{}{}

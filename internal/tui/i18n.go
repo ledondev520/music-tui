@@ -360,6 +360,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"library_view_albums":  "Albums",
 	"library_view_artists": "Artists",
 	"unknown_album":        "Unknown Album",
+	"unknown_genre":        "Unknown Genre",
 	"clear_search_first":   "Clear the search first",
 	// library_count: single format arg = total filtered track count
 	"library_count": "%d tracks",
@@ -856,6 +857,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"library_view_albums":       "专辑",
 		"library_view_artists":      "艺术家",
 		"unknown_album":             "未知专辑",
+		"unknown_genre":             "未知曲风",
 		"clear_search_first":        "请先清除搜索",
 		"library_count":             "%d 首",
 		"track_list_total_duration": " · %s",
