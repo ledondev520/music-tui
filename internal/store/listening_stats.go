@@ -537,6 +537,77 @@ func ListeningStatsTracks(rows []PlayHistoryEntry, tracks []library.Track, query
 	return tracksOut
 }
 
+// ListeningStatsAlbumTracks returns the library tracks of the top ranked
+// albums (the same ranking as ListeningStats.TopAlbums), restricted to rows
+// matching query when non-empty.  Albums appear in ranking order; within one
+// album its played tracks are ordered by plays desc, title asc, ID asc.
+func ListeningStatsAlbumTracks(rows []PlayHistoryEntry, tracks []library.Track, query string) []library.Track {
+	stats := AggregateListeningStats(rows, tracks, query, 0)
+	if len(stats.TopAlbums) == 0 {
+		return nil
+	}
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	tokens := library.TokenizeSearch(query)
+	flags := library.TokenASCIIFlags(tokens)
+	match := func(tr *library.Track) bool {
+		if len(tokens) == 0 {
+			return true
+		}
+		return library.TrackMatchesTokens(*tr, tokens, flags)
+	}
+	type albumBucket struct {
+		tracks map[string]int
+	}
+	buckets := make(map[string]*albumBucket, len(stats.TopAlbums))
+	for _, r := range rows {
+		tr, ok := byID[r.TrackID]
+		if !ok || !match(tr) {
+			continue
+		}
+		album := ListeningStatsAlbumLabel(tr)
+		if album == "" {
+			continue
+		}
+		key := strings.ToLower(album) + "\x00" + strings.ToLower(ListeningStatsArtistLabel(tr))
+		b, ok := buckets[key]
+		if !ok {
+			b = &albumBucket{tracks: make(map[string]int)}
+			buckets[key] = b
+		}
+		b.tracks[r.TrackID]++
+	}
+	out := make([]library.Track, 0, len(stats.TopTracks))
+	for _, ab := range stats.TopAlbums {
+		key := strings.ToLower(ab.Album) + "\x00" + strings.ToLower(ab.Artist)
+		b, ok := buckets[key]
+		if !ok {
+			continue
+		}
+		ids := make([]string, 0, len(b.tracks))
+		for id := range b.tracks {
+			ids = append(ids, id)
+		}
+		sort.SliceStable(ids, func(i, j int) bool {
+			pi, pj := b.tracks[ids[i]], b.tracks[ids[j]]
+			if pi != pj {
+				return pi > pj
+			}
+			ti, tj := byID[ids[i]].DisplayTitle(), byID[ids[j]].DisplayTitle()
+			if ti != tj {
+				return ti < tj
+			}
+			return ids[i] < ids[j]
+		})
+		for _, id := range ids {
+			out = append(out, *byID[id])
+		}
+	}
+	return out
+}
+
 // ListeningStatsArtistTracks returns the library tracks of the top ranked
 // artists (the same ranking as ListeningStats.TopArtists), restricted to
 // rows matching query when non-empty.  Artists appear in ranking order; within

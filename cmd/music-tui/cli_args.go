@@ -58,6 +58,7 @@ type cliArgs struct {
 	listeningStatsJSON          bool     // print listening statistics from the play log as JSON and exit
 	listeningStatsExport        string   // write listened tracks to this M3U path (with --listening-stats[-json])
 	listeningStatsExportArtists string   // write top-artist tracks to this M3U path (with --listening-stats[-json])
+	listeningStatsExportAlbums  string   // write top-album tracks to this M3U path (with --listening-stats[-json])
 	listeningStatsDays          int      // restrict listening stats to the last N UTC days (0 = all)
 	playLog                     bool     // list every play-log row and exit
 	playLogJSON                 bool     // list every play-log row as JSON and exit
@@ -225,6 +226,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listeningStatsJSON := fs.Bool("listening-stats-json", false, "print listening statistics from the play log as JSON and exit")
 	statsExport := fs.String("listening-stats-export", "", "write the listened tracks to an M3U path (with --listening-stats or --listening-stats-json)")
 	statsExportArtists := fs.String("listening-stats-export-artists", "", "write the top-artist tracks to an M3U path (with --listening-stats or --listening-stats-json)")
+	statsExportAlbums := fs.String("listening-stats-export-albums", "", "write the top-album tracks to an M3U path (with --listening-stats or --listening-stats-json)")
 	statsDays := fs.String("listening-stats-days", "", "restrict listening statistics to the last N UTC days (with --listening-stats[-json])")
 	playLog := fs.Bool("play-log", false, "list every play-log entry newest first and exit")
 	playLogJSON := fs.Bool("play-log-json", false, "list every play-log entry newest first as JSON and exit")
@@ -364,6 +366,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --listening-stats-json         print listening statistics from the play log as JSON and exit\n" +
 			"    --listening-stats-export <path> write listened tracks to an M3U path and exit (with --listening-stats[-json]; --dry-run previews)\n" +
 			"    --listening-stats-export-artists <path> write top-artist tracks to an M3U path and exit (with --listening-stats[-json]; --dry-run previews)\n" +
+			"    --listening-stats-export-albums <path> write top-album tracks to an M3U path and exit (with --listening-stats[-json]; --dry-run previews)\n" +
 			"    --listening-stats-days <N>     restrict listening statistics to the last N UTC days (with --listening-stats[-json])\n" +
 			"    --play-log                     list every play-log entry newest first and exit\n" +
 			"    --play-log-json                list every play-log entry newest first as JSON and exit\n" +
@@ -982,6 +985,19 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export cannot be combined with --listening-stats-export-artists\n")
 		return cliArgs{code: 2}
 	}
+	listeningStatsExportAlbumsSet := flagProvided(fs, "listening-stats-export-albums")
+	if listeningStatsExportAlbumsSet && strings.TrimSpace(*statsExportAlbums) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export-albums requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if listeningStatsExportAlbumsSet && !listeningStatsSet && !listeningStatsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export-albums requires --listening-stats or --listening-stats-json\n")
+		return cliArgs{code: 2}
+	}
+	if listeningStatsExportAlbumsSet && (listeningStatsExportSet || listeningStatsExportArtistsSet) {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export-albums cannot be combined with --listening-stats-export or --listening-stats-export-artists\n")
+		return cliArgs{code: 2}
+	}
 	listeningStatsDaysVal := 0
 	listeningStatsDaysSet := flagProvided(fs, "listening-stats-days")
 	if listeningStatsDaysSet {
@@ -1140,6 +1156,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			flagProvided(fs, "export-albums") || flagProvided(fs, "export-artists") || flagProvided(fs, "export-genres") ||
 			(flagProvided(fs, "listening-stats-export") && (listeningStatsSet || listeningStatsJSONSet)) ||
 			(flagProvided(fs, "listening-stats-export-artists") && (listeningStatsSet || listeningStatsJSONSet)) ||
+			(flagProvided(fs, "listening-stats-export-albums") && (listeningStatsSet || listeningStatsJSONSet)) ||
 			(flagProvided(fs, "duplicate-report-m3u") && (duplicateReportSet || duplicateReportJSONSet)) ||
 			(flagProvided(fs, "duplicate-report-m3u-all") && (duplicateReportSet || duplicateReportJSONSet)) ||
 			(flagProvided(fs, "play-log-m3u") && (playLogSet || playLogJSONSet))
@@ -1202,6 +1219,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			(historySet && strings.TrimSpace(*exportOut) != "") || (topPlayedSet && strings.TrimSpace(*exportOut) != "") ||
 			((listeningStatsSet || listeningStatsJSONSet) && listeningStatsExportSet) ||
 			((listeningStatsSet || listeningStatsJSONSet) && listeningStatsExportArtistsSet) ||
+			((listeningStatsSet || listeningStatsJSONSet) && listeningStatsExportAlbumsSet) ||
 			((duplicateReportSet || duplicateReportJSONSet) && duplicateReportM3USet) ||
 			((duplicateReportSet || duplicateReportJSONSet) && duplicateReportM3UAllSet) ||
 			((playLogSet || playLogJSONSet) && playLogM3USet) ||
@@ -1276,6 +1294,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!exportPlaylistSet && !exportQueueSet && !exportAllSet && !exportAlbumsSet && !exportArtistsSet && !exportGenresSet && !syncSet && !exportBackupSet && !importBackupSet &&
 		(!listeningStatsExportSet || (!listeningStatsSet && !listeningStatsJSONSet)) &&
 		(!listeningStatsExportArtistsSet || (!listeningStatsSet && !listeningStatsJSONSet)) &&
+		(!listeningStatsExportAlbumsSet || (!listeningStatsSet && !listeningStatsJSONSet)) &&
 		(!duplicateReportM3USet || (!duplicateReportSet && !duplicateReportJSONSet)) &&
 		(!duplicateReportM3UAllSet || (!duplicateReportSet && !duplicateReportJSONSet)) &&
 		(!playLogM3USet || (!playLogSet && !playLogJSONSet)) &&
@@ -1537,7 +1556,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, playLogM3U: *playLogM3U, csvExport: *csvExport, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, listAlbums: *listAlbums, listAlbumsJSON: *listAlbumsJSON, listArtists: *listArtists, listArtistsJSON: *listArtistsJSON, favoritePaths: favoritePaths, unfavoritePaths: unfavoritePaths, listFavorites: *listFavorites, listFavoritesJSON: *listFavoritesJSON, clearFavorites: *clearFavorites, queuePaths: queuePaths, queueNextPaths: queueNextPaths, importQueueNext: *importQueueNext, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, listTracks: *listTracks, listTracksJSON: *listTracksJSON, stats: *stats, statsJSON: *statsJSON, listeningStats: *listeningStats, listeningStatsExport: *statsExport, listeningStatsExportArtists: *statsExportArtists, listeningStatsDays: listeningStatsDaysVal, listeningStatsJSON: *listeningStatsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, duplicateReportM3U: *duplicateReportM3U, duplicateReportM3UAll: *duplicateReportM3UAll, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, historyDays: historyDaysVal, playLog: *playLog, playLogJSON: *playLogJSON, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, reversePlaylist: *reversePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportAlbums: *exportAlbums, exportArtists: *exportArtists, listGenres: *listGenres, listGenresJSON: *listGenresJSON, exportGenres: *exportGenres, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, statsRemove: statsRemove, playLogRemove: playLogRemove, clearHistory: *clearHistory, clearStats: *clearStats, clearPlayLog: *clearPlayLog, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, clearSearchHistory: *clearSearchHistory, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, playLogM3U: *playLogM3U, csvExport: *csvExport, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, listAlbums: *listAlbums, listAlbumsJSON: *listAlbumsJSON, listArtists: *listArtists, listArtistsJSON: *listArtistsJSON, favoritePaths: favoritePaths, unfavoritePaths: unfavoritePaths, listFavorites: *listFavorites, listFavoritesJSON: *listFavoritesJSON, clearFavorites: *clearFavorites, queuePaths: queuePaths, queueNextPaths: queueNextPaths, importQueueNext: *importQueueNext, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, listTracks: *listTracks, listTracksJSON: *listTracksJSON, stats: *stats, statsJSON: *statsJSON, listeningStats: *listeningStats, listeningStatsExport: *statsExport, listeningStatsExportArtists: *statsExportArtists, listeningStatsExportAlbums: *statsExportAlbums, listeningStatsDays: listeningStatsDaysVal, listeningStatsJSON: *listeningStatsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, duplicateReportM3U: *duplicateReportM3U, duplicateReportM3UAll: *duplicateReportM3UAll, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, historyDays: historyDaysVal, playLog: *playLog, playLogJSON: *playLogJSON, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, reversePlaylist: *reversePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportAlbums: *exportAlbums, exportArtists: *exportArtists, listGenres: *listGenres, listGenresJSON: *listGenresJSON, exportGenres: *exportGenres, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, statsRemove: statsRemove, playLogRemove: playLogRemove, clearHistory: *clearHistory, clearStats: *clearStats, clearPlayLog: *clearPlayLog, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, clearSearchHistory: *clearSearchHistory, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.
