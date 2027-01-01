@@ -118,7 +118,8 @@ func (a *App) clampListeningStatsCursor() {
 }
 
 // listeningStatsHeaderRows returns the number of body rows rendered above the
-// "Top tracks" rows (3 summary lines, the "By day" heading, one row per day
+// "Top tracks" rows (5 summary lines: total plays, total time, busiest day,
+// current streak, longest streak; then the "By day" heading, one row per day
 // and the "Top tracks" heading).  It mirrors renderListeningStatsOverlay and
 // is used to keep the selected top row visible in the scrollable viewport.
 // An empty log renders no header rows.
@@ -126,7 +127,7 @@ func (a *App) listeningStatsHeaderRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return 3 + 1 + len(a.lsStats.Days) + 1
+	return 5 + 1 + len(a.lsStats.Days) + 1
 }
 
 // listeningStatsArtistRows returns the body rows rendered after the top-track

@@ -69,11 +69,13 @@ func (a *App) renderListeningStatsOverlay() string {
 	// for the visible window.
 	var header []string
 	if stats.TotalPlays > 0 {
-		header = make([]string, 0, 4+len(stats.Days)+1)
+		header = make([]string, 0, 6+len(stats.Days)+1)
 		header = append(header,
 			renderListeningStatsPair(T("listening_total_plays"), fmt.Sprintf("%d", stats.TotalPlays), "", innerW, fast, tc),
 			renderListeningStatsPair(T("listening_total_time"), store.FormatListeningStatsDuration(stats.TotalDurationMs), "", innerW, fast, tc),
 			renderListeningStatsPair(T("listening_busiest_day"), listeningBusiestDay(stats), "", innerW, fast, tc),
+			renderListeningStatsPair(T("listening_current_streak"), listeningStreakLabel(stats.CurrentStreak), "", innerW, fast, tc),
+			renderListeningStatsPair(T("listening_longest_streak"), listeningStreakLabel(stats.LongestStreak), "", innerW, fast, tc),
 			renderListeningStatsSection(T("listening_by_day"), fast, tc),
 		)
 		for _, d := range stats.Days {
@@ -146,6 +148,15 @@ func (a *App) renderListeningStatsOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// listeningStreakLabel formats a streak day count with localized singular
+// and plural templates.
+func listeningStreakLabel(n int) string {
+	if n == 1 {
+		return fmt.Sprintf(T("listening_streak_day"), n)
+	}
+	return fmt.Sprintf(T("listening_streak_days"), n)
 }
 
 // listeningStatsPlaysLabel formats "<N> plays" with the singular key for 1.

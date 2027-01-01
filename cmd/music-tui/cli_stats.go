@@ -548,6 +548,8 @@ func runListeningStats(st *store.Store, query string, limit int, stdout, stderr 
 	_, _ = fmt.Fprintf(stdout, "Total plays: %d\n", res.TotalPlays)
 	_, _ = fmt.Fprintf(stdout, "Total listening time: %s\n", formatTotalDuration(time.Duration(res.TotalDurationMs)*time.Millisecond))
 	_, _ = fmt.Fprintf(stdout, "Busiest day: %s\n", busiest)
+	_, _ = fmt.Fprintf(stdout, "Current streak: %s\n", store.ListenStreakLabel(res.CurrentStreak))
+	_, _ = fmt.Fprintf(stdout, "Longest streak: %s\n", store.ListenStreakLabel(res.LongestStreak))
 	for _, d := range res.Days {
 		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%s\n", d.Date, d.Plays, formatTotalDuration(time.Duration(d.DurationMs)*time.Millisecond))
 	}

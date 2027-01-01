@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
 )
@@ -46,7 +47,13 @@ type ListeningStats struct {
 	TopTracks       []ListeningStatsTopTrack  `json:"top_tracks"`
 	TopArtists      []ListeningStatsTopArtist `json:"top_artists"`
 	TopAlbums       []ListeningStatsTopAlbum  `json:"top_albums"`
+	CurrentStreak   int                       `json:"current_streak"`
+	LongestStreak   int                       `json:"longest_streak"`
 }
+
+// listeningStatsNow returns the current time used to decide whether the
+// current streak is still alive; tests override it.
+var listeningStatsNow = time.Now
 
 // ListeningStatsTopLimit is the number of top tracks reported.
 const ListeningStatsTopLimit = 5
@@ -220,6 +227,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		albums = albums[:ListeningStatsTopLimit]
 	}
 	res.TopAlbums = albums
+	res.CurrentStreak, res.LongestStreak = listeningStatsStreaks(res.Days, listeningStatsNow().UTC())
 	if limit > 0 && limit < len(res.Days) {
 		res.Days = res.Days[:limit]
 	}
@@ -247,6 +255,70 @@ func emptyListeningStats() ListeningStats {
 		TopArtists: []ListeningStatsTopArtist{},
 		TopAlbums:  []ListeningStatsTopAlbum{},
 	}
+}
+
+// listeningStatsStreaks returns the current and longest runs of
+// consecutive UTC play days.  days must be sorted newest first with
+// YYYY-MM-DD dates (the synthetic "unknown" bucket is ignored).  The current
+// streak only counts when the most recent day is today's UTC date.
+func listeningStatsStreaks(days []ListeningStatsDay, now time.Time) (current, longest int) {
+	if len(days) == 0 {
+		return 0, 0
+	}
+	dates := make([]string, 0, len(days))
+	for _, d := range days {
+		if d.Date == "unknown" || d.Date == "" {
+			continue
+		}
+		dates = append(dates, d.Date)
+	}
+	if len(dates) == 0 {
+		return 0, 0
+	}
+	prev, err := time.Parse("2006-01-02", dates[0])
+	if err != nil {
+		return 0, 0
+	}
+	run := 1
+	longest = 1
+	for _, date := range dates[1:] {
+		cur, err := time.Parse("2006-01-02", date)
+		if err != nil {
+			break
+		}
+		if cur.AddDate(0, 0, 1).Equal(prev) {
+			run++
+		} else {
+			run = 1
+		}
+		if run > longest {
+			longest = run
+		}
+		prev = cur
+	}
+	today := now.Format("2006-01-02")
+	if dates[0] != today {
+		return 0, longest
+	}
+	curRun := 1
+	prev, _ = time.Parse("2006-01-02", dates[0])
+	for _, date := range dates[1:] {
+		cur, err := time.Parse("2006-01-02", date)
+		if err != nil || !cur.AddDate(0, 0, 1).Equal(prev) {
+			break
+		}
+		curRun++
+		prev = cur
+	}
+	return curRun, longest
+}
+
+// ListenStreakLabel formats a day count as "1 day" or "N days".
+func ListenStreakLabel(n int) string {
+	if n == 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf("%d days", n)
 }
 
 // listeningStatsAlbumLabel returns the sanitized album name, or "".

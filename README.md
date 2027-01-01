@@ -23,7 +23,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 最近播放 | `5` 打开最近播放浮层，按最新在前显示历史曲目与相对播放时间（刚刚 / 分钟前 / 小时前 / 昨天 / 天前），支持重播、入队、收藏、`a` 加入歌单、`i` 查看曲目信息、`c` 跳到正在播放、逐条移除、`o` 按字段排序、清空与排序撤销（5 秒内 `u` 可撤销最近一次操作，关闭浮层恢复默认排序），历史持久化并去重置顶 |
 | 播放统计 | 每首曲目累计播放次数与最近播放时间持久化；曲目信息浮层（`i`）展示统计、添加时间、最近播放的相对/绝对时间、文件大小与解码得到的音频属性（采样率 / 声道 / 位深，如 `44.1 kHz · Stereo · 16-bit`），`6` 打开最常播放浮层（按次数排序、`o` 按字段排序、`a` 加入歌单、`i` 查看曲目信息、`c` 跳到正在播放、支持搜索与清空统计，5 秒内 `u` 可撤销清空或排序），清空最近播放历史不影响累计次数 |
 | 重复曲目报告 | `7` 打开重复曲目浮层：按 艺术家·专辑·标题 分组列出重复曲目组（每组显示成员数与最佳格式），支持搜索过滤、`Enter` 播放最佳版本、`e` / `E` 把整组加入队尾 / 下一首播放 |
-| 收听统计 | `8` 打开收听统计浮层：从追加播放日志聚合总播放次数、总收听时长、最繁忙 UTC 日期、按日期倒序的每日统计与播放次数最多的前 5 首曲目、最常播放艺术家与最常播放专辑区块（支持 `/` 过滤同步重算），支持导航、`Enter` 播放选中曲目、`e` / `E` 加入队尾 / 下一首播放与 `Esc` 关闭（与 CLI `--listening-stats` 共用 `Store.ListeningStats` 聚合），`w` 导出收听曲目为 M3U、`W` 导出常听艺术家曲目为 M3U，`a` / `L` / `i` / `c` 打开加入歌单 / 收藏 / 曲目信息 / 跳到正在播放 |
+| 收听统计 | `8` 打开收听统计浮层：从追加播放日志聚合总播放次数、总收听时长、最繁忙 UTC 日期、当前连续与最长连续收听天数、按日期倒序的每日统计与播放次数最多的前 5 首曲目、最常播放艺术家与最常播放专辑区块（支持 `/` 过滤同步重算），支持导航、`Enter` 播放选中曲目、`e` / `E` 加入队尾 / 下一首播放与 `Esc` 关闭（与 CLI `--listening-stats` 共用 `Store.ListeningStats` 聚合），`w` 导出收听曲目为 M3U、`W` 导出常听艺术家曲目为 M3U，`a` / `L` / `i` / `c` 打开加入歌单 / 收藏 / 曲目信息 / 跳到正在播放 |
 | 渐变色与跑马灯 | 播放中行和播放器标题使用 Catppuccin 渐变；过长文本在列表与播放器中自动滚动 |
 | 封面艺术 | 读取内嵌封面渲染为终端色块图（无内嵌封面时回退到同目录 `cover.*` / `folder.*` / `front.*` 图片），懒加载并缓存到磁盘 |
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
@@ -618,7 +618,7 @@ pkill xbindkeys; xbindkeys
 | `--list-tracks` / `--list-tracks-json` | 按曲库默认顺序列出全部曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> tracks` / JSON 数组）；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断；`--list-tracks --export-out <路径>` 导出 M3U（支持 `--absolute` 与 `--dry-run`） |
 | `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数、收藏数 `Favorites: N`、播放日志条数 `Play log entries: N`） |
 | `--stats-json` | 同上，输出 JSON 对象（另含 `favorites` 与 `play_log_entries` 字段） |
-| `--listening-stats` / `--listening-stats-json` | 从每次成功播放的追加日志按 UTC 日期聚合：总播放次数、总收听时长、最繁忙日期、按日期倒序的每日统计（文本 `YYYY-MM-DD<TAB>次数<TAB>时长` / JSON `days`）与播放次数前 5 首曲目、前 5 位艺术家（文本 `Top artist: <艺术家><TAB><次数>` / JSON `top_artists`）与前 5 张专辑排行（文本 `Top album: <专辑><TAB><艺术家><TAB><次数>` / JSON `top_albums`）；支持 `--query <查询>` 过滤与 `--limit <N>` 截断每日行数 |
+| `--listening-stats` / `--listening-stats-json` | 从每次成功播放的追加日志按 UTC 日期聚合：总播放次数、总收听时长、最繁忙日期、当前/最长连续收听天数（文本 `Current streak: N days` / `Longest streak: N days`，JSON `current_streak` / `longest_streak`）、按日期倒序的每日统计（文本 `YYYY-MM-DD<TAB>次数<TAB>时长` / JSON `days`）与播放次数前 5 首曲目、前 5 位艺术家（文本 `Top artist: <艺术家><TAB><次数>` / JSON `top_artists`）与前 5 张专辑排行（文本 `Top album: <专辑><TAB><艺术家><TAB><次数>` / JSON `top_albums`）；支持 `--query <查询>` 过滤与 `--limit <N>` 截断每日行数 |
 | `--listening-stats-export <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把收听统计涉及的已播放曲目（遵守 `--query`；播放次数降序、标题升序、ID 升序）写出为 M3U 文件并打印 `Exported N tracks to <路径>`；配合 `--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2），支持 `--absolute` |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |

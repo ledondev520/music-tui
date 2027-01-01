@@ -77,6 +77,8 @@ func TestRunListeningStats(t *testing.T) {
 		"Total plays: 3",
 		"Total listening time: 0:08:00",
 		"Busiest day: 2026-12-30",
+		"Current streak: 0 days",
+		"Longest streak: 2 days",
 		"2026-12-31\t1\t0:02:00",
 		"2026-12-30\t2\t0:06:00",
 		"Top: Miles\tAlpha\t2",
@@ -108,7 +110,7 @@ func TestRunListeningStats(t *testing.T) {
 	if code := runListeningStats(empty, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "Total plays: 0") || !strings.Contains(out.String(), "Busiest day: -") {
+	if !strings.Contains(out.String(), "Total plays: 0") || !strings.Contains(out.String(), "Busiest day: -") || !strings.Contains(out.String(), "Current streak: 0 days") || !strings.Contains(out.String(), "Longest streak: 0 days") {
 		t.Fatalf("empty stdout = %q", out.String())
 	}
 }
@@ -135,6 +137,9 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if len(got.TopAlbums) != 2 || got.TopAlbums[0].Album != "Kind" || got.TopAlbums[0].Artist != "Miles" || got.TopAlbums[0].Plays != 2 {
 		t.Fatalf("top albums = %+v", got.TopAlbums)
 	}
+	if got.CurrentStreak != 0 || got.LongestStreak != 2 {
+		t.Fatalf("streaks = %d/%d, want 0/2", got.CurrentStreak, got.LongestStreak)
+	}
 	// Limit truncates days; top tracks unaffected; empty log yields [] and null.
 	out.Reset()
 	if code := runListeningStatsJSON(st, "", 1, &out, &errOut); code != 0 {
@@ -156,7 +161,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if code := runListeningStatsJSON(empty, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
-	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) {
+	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) {
 		t.Fatalf("empty json = %s", out.String())
 	}
 }

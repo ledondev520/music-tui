@@ -669,3 +669,41 @@ func TestListeningStatsTopAlbumsSection(t *testing.T) {
 		t.Fatalf("filtered album section wrong:\n%s", out)
 	}
 }
+
+func TestListeningStatsStreakRows(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	busyIdx := strings.Index(out, "Busiest day")
+	curIdx := strings.Index(out, "Current streak")
+	longIdx := strings.Index(out, "Longest streak")
+	if busyIdx < 0 || curIdx < busyIdx || longIdx < curIdx {
+		t.Fatalf("streak rows missing or misordered:\n%s", out)
+	}
+	if !strings.Contains(out, "2 days") {
+		t.Fatalf("longest streak label missing:\n%s", out)
+	}
+	// Filter retains only t1 (2026-12-30): longest streak collapses to 1 day.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if a.lsStats.CurrentStreak != 0 || a.lsStats.LongestStreak != 1 {
+		t.Fatalf("filtered streaks = %d/%d, want 0/1", a.lsStats.CurrentStreak, a.lsStats.LongestStreak)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "1 day") {
+		t.Fatalf("filtered longest streak label missing:\n%s", out)
+	}
+	// Empty log renders no summary rows.
+	a.lsQuery = ""
+	a.lsRows = nil
+	a.recomputeListeningStats()
+	if a.listeningStatsHeaderRows() != 0 {
+		t.Fatalf("header rows = %d for empty log", a.listeningStatsHeaderRows())
+	}
+	if out := a.renderListeningStatsOverlay(); strings.Contains(out, "Current streak") || strings.Contains(out, "Longest streak") {
+		t.Fatalf("empty overlay shows streak rows:\n%s", out)
+	}
+}

@@ -312,3 +312,74 @@ func TestStoreListeningStatsTopAlbums(t *testing.T) {
 		t.Fatalf("empty albums = %#v, want empty non-nil slice", empty.TopAlbums)
 	}
 }
+
+func TestListeningStatsStreaks(t *testing.T) {
+	day := func(date string) ListeningStatsDay { return ListeningStatsDay{Date: date, Plays: 1} }
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name    string
+		days    []ListeningStatsDay
+		current int
+		longest int
+	}{
+		{"empty", nil, 0, 0},
+		{"unknown only", []ListeningStatsDay{{Date: "unknown", Plays: 2}}, 0, 0},
+		{"three day run ending today", []ListeningStatsDay{day("2027-01-01"), day("2026-12-31"), day("2026-12-30")}, 3, 3},
+		{"yesterday only", []ListeningStatsDay{day("2026-12-31")}, 0, 1},
+		{"gap before today", []ListeningStatsDay{day("2027-01-01"), day("2026-12-30"), day("2026-12-29")}, 1, 2},
+		{"two runs, ends earlier", []ListeningStatsDay{day("2026-12-29"), day("2026-12-28"), day("2026-12-20")}, 0, 2},
+		{"year boundary", []ListeningStatsDay{day("2027-01-01"), day("2026-12-31")}, 2, 2},
+		{"ignores unknown bucket", []ListeningStatsDay{{Date: "unknown", Plays: 1}, day("2027-01-01"), day("2026-12-31"), day("2026-12-30")}, 3, 3},
+	}
+	for _, tc := range cases {
+		cur, longest := listeningStatsStreaks(tc.days, now)
+		if cur != tc.current || longest != tc.longest {
+			t.Fatalf("%s: streaks = %d/%d, want %d/%d", tc.name, cur, longest, tc.current, tc.longest)
+		}
+	}
+	if got := ListenStreakLabel(1); got != "1 day" {
+		t.Fatalf("label(1) = %q", got)
+	}
+	if got := ListenStreakLabel(0); got != "0 days" {
+		t.Fatalf("label(0) = %q", got)
+	}
+	if got := ListenStreakLabel(4); got != "4 days" {
+		t.Fatalf("label(4) = %q", got)
+	}
+}
+
+func TestStoreListeningStatsCurrentStreakUsesClock(t *testing.T) {
+	old := listeningStatsNow
+	t.Cleanup(func() { listeningStatsNow = old })
+	st := openHistoryStore(t)
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/music/a.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", Duration: time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 23, 0, 0, 0, time.UTC)
+	if err := st.RecordPlayAt("a", at); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("a", at.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	listeningStatsNow = func() time.Time { return time.Date(2027, 1, 1, 8, 0, 0, 0, time.UTC) }
+	res, err := st.ListeningStats("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CurrentStreak != 2 || res.LongestStreak != 2 {
+		t.Fatalf("streaks = %d/%d, want 2/2", res.CurrentStreak, res.LongestStreak)
+	}
+	listeningStatsNow = func() time.Time { return time.Date(2027, 1, 2, 8, 0, 0, 0, time.UTC) }
+	res, err = st.ListeningStats("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CurrentStreak != 0 || res.LongestStreak != 2 {
+		t.Fatalf("stale streaks = %d/%d, want 0/2", res.CurrentStreak, res.LongestStreak)
+	}
+}
