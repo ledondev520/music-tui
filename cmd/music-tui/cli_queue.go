@@ -546,6 +546,52 @@ func runQueuePrune(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// runQueueMissingLast reorders the persisted queue so entries still present
+// in the library come first and dangling IDs move to the end, each group
+// keeping its relative order.  Prints how many missing entries moved.
+func runQueueMissingLast(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	ids, byID, err := queueTrackEntries(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue missing last: %v\n", err)
+		return 1
+	}
+	present := make([]string, 0, len(ids))
+	missing := make([]string, 0)
+	for _, id := range ids {
+		if _, ok := byID[id]; ok {
+			present = append(present, id)
+		} else {
+			missing = append(missing, id)
+		}
+	}
+	combined := append(present, missing...)
+	changed := len(combined) != len(ids)
+	if !changed {
+		for i := range ids {
+			if ids[i] != combined[i] {
+				changed = true
+				break
+			}
+		}
+	}
+	moved := 0
+	if changed {
+		moved = len(missing)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would move %d missing entries to the end of the queue\n", moved)
+		return 0
+	}
+	if changed {
+		if err := saveQueueIDs(st, combined); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Moved %d missing entries to the end of the queue\n", moved)
+	return 0
+}
+
 // runQueueMove moves the first queued entry matching path to the zero-based
 // target index (clamped to the queue bounds) and persists the new order.  It
 // prints a one-line summary with the track title and 1-based position.

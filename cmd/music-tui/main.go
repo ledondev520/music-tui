@@ -571,6 +571,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.queueMissingLast {
+		code := runQueueMissingLast(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.queuePrune {
 		code := runQueuePrune(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
