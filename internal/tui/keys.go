@@ -534,6 +534,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 				return a.listeningStatsGroupLike(grp), true
 			}
 		}
+		if a.activeOvl == overlayDuplicates || a.activeOvl == overlayDuplicatesSearch {
+			return a.duplicatesGroupLike(), true
+		}
 		if target := a.likeTarget(); target != nil {
 			return a.cmdToggleFavorite(*target), true
 		}

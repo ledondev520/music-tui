@@ -281,8 +281,31 @@ func (a *App) duplicatesBestTrack() (library.Track, bool) {
 	return best, true
 }
 
+// duplicatesGroupLike toggles Favorites for every member of the selected
+// duplicate group (any favorited member removes the whole group, otherwise
+// all unfavorited members are added).
+func (a *App) duplicatesGroupLike() tea.Cmd {
+	g, ok := a.duplicatesAt(a.dupCursor)
+	if !ok || len(g.Tracks) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(g.Tracks))
+	for i := range g.Tracks {
+		if a.findTrackByID(g.Tracks[i].ID) != nil {
+			ids = append(ids, g.Tracks[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	first := g.Tracks[0]
+	label := library.SanitizeDisplayText(first.DisplayArtist()) + " · " +
+		library.SanitizeDisplayText(first.Album) + " · " + first.DisplayTitle()
+	return a.toggleFavoriteGroup(ids, label)
+}
+
 // duplicatesCursorTrack returns the selected group's best member when it
-// still exists in the library, or nil.  Used by likeTarget and infoTarget.
+// still exists in the library, or nil.  Used by infoTarget.
 func (a *App) duplicatesCursorTrack() *library.Track {
 	best, ok := a.duplicatesBestTrack()
 	if !ok {

@@ -558,9 +558,9 @@ func (a *App) listeningStatsGroupLabel(grp listeningStatsCursorGroup) string {
 }
 
 // listeningStatsGroupLike toggles Favorites for every loaded track of the
-// artist/album group: any member already favorited means the whole group is
-// unfavorited, otherwise all unfavorited members are added. It returns a
-// command that performs the store mutations asynchronously.
+// artist/album/genre group: any member already favorited means the whole
+// group is unfavorited, otherwise all unfavorited members are added. It
+// returns a command that performs the store mutations asynchronously.
 func (a *App) listeningStatsGroupLike(grp listeningStatsCursorGroup) tea.Cmd {
 	tracks := a.listeningStatsGroupTracks(grp)
 	if len(tracks) == 0 {
@@ -570,13 +570,24 @@ func (a *App) listeningStatsGroupLike(grp listeningStatsCursorGroup) tea.Cmd {
 	for i := range tracks {
 		ids[i] = tracks[i].ID
 	}
-	label := a.listeningStatsGroupLabel(grp)
+	return a.toggleFavoriteGroup(ids, a.listeningStatsGroupLabel(grp))
+}
+
+// toggleFavoriteGroup toggles Favorites for a named group of track IDs: when
+// any member is already favorited every favorited member is removed,
+// otherwise every unfavorited member is added. It returns a command that
+// performs the store mutations and yields a favoritesGroupChangedMsg.
+func (a *App) toggleFavoriteGroup(ids []string, label string) tea.Cmd {
+	if len(ids) == 0 {
+		return nil
+	}
+	copied := append([]string(nil), ids...)
 	return func() tea.Msg {
 		if a.st == nil {
 			return favoritesGroupChangedMsg{}
 		}
 		anyFav := false
-		for _, id := range ids {
+		for _, id := range copied {
 			if in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id); err == nil && in {
 				anyFav = true
 				break
@@ -584,8 +595,8 @@ func (a *App) listeningStatsGroupLike(grp listeningStatsCursorGroup) tea.Cmd {
 		}
 		changed := 0
 		if anyFav {
-			removed := make([]string, 0, len(ids))
-			for _, id := range ids {
+			removed := make([]string, 0, len(copied))
+			for _, id := range copied {
 				in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
 				if err != nil || !in {
 					continue
@@ -597,8 +608,8 @@ func (a *App) listeningStatsGroupLike(grp listeningStatsCursorGroup) tea.Cmd {
 			}
 			return favoritesGroupChangedMsg{ids: removed, favorite: false, changed: changed, label: label}
 		}
-		added := make([]string, 0, len(ids))
-		for _, id := range ids {
+		added := make([]string, 0, len(copied))
+		for _, id := range copied {
 			in, err := a.st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
 			if err == nil && !in {
 				count, _ := a.st.PlaylistTrackCount(store.FavoritesPlaylistID)
