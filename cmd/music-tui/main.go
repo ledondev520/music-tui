@@ -361,6 +361,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.favoriteSearch) > 0 {
+		code := runFavoriteSearchMutation(st, cli.favoriteSearch, true, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if len(cli.unfavoriteSearch) > 0 {
+		code := runFavoriteSearchMutation(st, cli.unfavoriteSearch, false, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearFavorites {
 		code := runClearFavorites(st, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

@@ -727,6 +727,7 @@ pkill xbindkeys; xbindkeys
 | `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--query` 模式可用 `--sort-by <字段>` 排序、`--limit <N>` 截断，`--track` 模式不受影响；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
 | `--save-queue-playlist <名称>` | 把持久化队列保存为新歌单（支持 `--dry-run`） |
 | `--favorite <路径>` / `--unfavorite <路径>` | 把曲库曲目加入 / 移出内置收藏歌单（可重复；只统计成员变化，支持 `--dry-run` 预览 `Would favorite N tracks` / `Would unfavorite N tracks`） |
+| `--favorite-search <查询>…` / `--unfavorite-search <查询>…` | 按共享搜索语义（字段前缀、引号短语、`-` 排除词项）匹配曲库曲目，多条查询取并集去重，批量加入 / 移出内置收藏歌单（加入时跳过已收藏，移出时只移除已收藏），打印 `Favorited N tracks` / `Unfavorited N tracks`；支持 `--dry-run` 仅打印预览；空查询、两旗标同用、与 `--favorite` / `--unfavorite` 或其他一次性模式组合时退出 2 |
 | `--list-favorites` / `--list-favorites-json` | 列出收藏歌单曲目（文本 / JSON，结构与 `--playlist-tracks[-json]` 相同；可用 `--query` / `--sort-by` / `--limit` 与 `--export-out <路径>` 导出 M3U/CSV（`--absolute` / `--csv` / `--dry-run` 支持）；空收藏输出空结果不报错） |
 | `--clear-favorites` | 清空收藏歌单曲目（支持 `--dry-run` 预览 `Would clear N favorites`） |
 

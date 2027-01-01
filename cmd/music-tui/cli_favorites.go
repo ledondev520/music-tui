@@ -75,6 +75,68 @@ func runFavoriteTracks(st *store.Store, paths []string, add, dryRun bool, stdout
 	return 0
 }
 
+// runFavoriteSearchMutation adds (add=true) or removes (add=false) every
+// library track matching any of queries using the shared search semantics.
+// Multiple queries are unioned and deduplicated; already-members (or
+// non-members when removing) are skipped when counting changes.
+func runFavoriteSearchMutation(st *store.Store, queries []string, add, dryRun bool, stdout, stderr io.Writer) int {
+	seen := make(map[string]struct{})
+	var ids []string
+	for _, q := range queries {
+		matched, err := matchLibraryTracks(st, q)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+			return 1
+		}
+		for i := range matched {
+			if _, dup := seen[matched[i].ID]; dup {
+				continue
+			}
+			seen[matched[i].ID] = struct{}{}
+			ids = append(ids, matched[i].ID)
+		}
+	}
+	changed := 0
+	for _, id := range ids {
+		in, err := st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+			return 1
+		}
+		if in == add {
+			continue
+		}
+		changed++
+		if dryRun {
+			continue
+		}
+		if add {
+			count, _ := st.PlaylistTrackCount(store.FavoritesPlaylistID)
+			if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, id, count); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+				return 1
+			}
+		} else if err := st.RemoveTrackFromPlaylist(store.FavoritesPlaylistID, id); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+			return 1
+		}
+	}
+	if dryRun {
+		if add {
+			_, _ = fmt.Fprintf(stdout, "Would favorite %d tracks\n", changed)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "Would unfavorite %d tracks\n", changed)
+		}
+		return 0
+	}
+	if add {
+		_, _ = fmt.Fprintf(stdout, "Favorited %d tracks\n", changed)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "Unfavorited %d tracks\n", changed)
+	}
+	return 0
+}
+
 // favoritesTrackCount returns the number of live tracks in the built-in
 // favorites playlist (0 when the playlist row does not exist yet).
 func favoritesTrackCount(st *store.Store) (int, error) {
