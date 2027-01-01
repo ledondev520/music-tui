@@ -70,6 +70,9 @@ func (a *App) localTrackListCtx() TrackListContext {
 				}
 				return true, nil
 			}
+			if action == actionPruneMissing {
+				return true, a.cmdPruneMissingFiles()
+			}
 			if action == actionExportM3U {
 				// Export the currently displayed (filtered, sorted) library tracks.
 				tracks := make([]library.Track, 0, a.filteredLen())

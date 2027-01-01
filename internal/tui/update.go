@@ -94,7 +94,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.applyAddFilter()
 			}
 		}
-		if msg.err != nil {
+		if msg.statusMsg != "" {
+			a.statusMsg = msg.statusMsg
+			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		} else if msg.err != nil {
 			a.statusMsg = fmt.Sprintf(T("sync_error"), msg.err.Error())
 			a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		} else if a.libScanFromReload {

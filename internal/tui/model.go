@@ -427,6 +427,9 @@ type trackDoneMsg struct{}
 type scanDoneMsg struct {
 	tracks []library.Track
 	err    error
+	// statusMsg, when non-empty, overrides the default reload status line
+	// (used by the prune-missing action to report its summary).
+	statusMsg string
 }
 
 // playResultMsg is returned after a play attempt.

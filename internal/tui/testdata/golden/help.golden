@@ -9,6 +9,7 @@
            │    ❮a❯             Add to a playlist                                       │           
            │    ❮i❯             Track info                                              │           
            │    ❮F❯             Toggle favorites-only filter                            │           
+           │    ❮X❯             Prune missing files from the library                    │           
            │    ❮w❯             Export track list to M3U                                │           
            │    ❮1❯             Show tracks view                                        │           
            │    ❮2❯             Show albums view                                        │           
@@ -111,7 +112,6 @@
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           
            │    ── Media Keys ────────────────────────────                              │           
-           │    ❮F7❯            Play / Pause (media key mapping)                        │           
            │                                                                            │           
            │    ❮↑/↓❯ Scroll  ❮?❯ Close  ❮Esc❯ Cancel                                   │           
            │    Close this panel  ↓                                                     │           

@@ -2,6 +2,9 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -55,6 +58,48 @@ func (a *App) cmdSyncLibrary() tea.Cmd {
 			tracks = []library.Track{} // always non-nil slice
 		}
 		return scanDoneMsg{tracks: tracks, err: syncErr}
+	}
+}
+
+// cmdPruneMissingFiles removes library tracks whose file path is empty or
+// missing from disk, then reloads the full track list through scanDoneMsg
+// with a localized summary (or the no-missing-files notice).
+func (a *App) cmdPruneMissingFiles() tea.Cmd {
+	if a.st == nil {
+		return nil
+	}
+	st := a.st
+	tracks := append([]library.Track(nil), a.tracks...)
+	return func() tea.Msg {
+		existing := make(map[string]struct{}, len(tracks))
+		missing := 0
+		for i := range tracks {
+			p := strings.TrimSpace(tracks[i].Path)
+			if p == "" {
+				missing++
+				continue
+			}
+			if _, err := os.Stat(p); err != nil {
+				missing++
+				continue
+			}
+			existing[tracks[i].Path] = struct{}{}
+		}
+		if missing == 0 {
+			return scanDoneMsg{tracks: tracks, statusMsg: T("prune_missing_none")}
+		}
+		removed, err := st.PruneMissing(existing)
+		if err != nil {
+			return scanDoneMsg{tracks: tracks, err: err}
+		}
+		all, dbErr := st.AllTracks()
+		if dbErr != nil {
+			return scanDoneMsg{err: dbErr}
+		}
+		if all == nil {
+			all = []library.Track{}
+		}
+		return scanDoneMsg{tracks: all, statusMsg: fmt.Sprintf(T("prune_missing_removed"), removed)}
 	}
 }
 
