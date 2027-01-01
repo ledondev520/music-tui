@@ -963,6 +963,33 @@ func (a *App) cmdPlayPlaylist(playlistID string, pos int) tea.Cmd {
 	}
 }
 
+// cmdShufflePlayPlaylist loads playlistID's tracks, shuffles a copy with the
+// injectable playlistShuffleRand and plays the shuffled order from the top
+// without modifying the saved playlist order.
+func (a *App) cmdShufflePlayPlaylist(playlistID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return noopMsg{}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		if err != nil {
+			return playlistPlayMsg{err: fmt.Errorf("load playlist: %w", err)}
+		}
+		if len(tracks) == 0 {
+			return playlistPlayMsg{err: fmt.Errorf("%s", T("playlist_tracks_empty"))}
+		}
+		shuffled := append([]library.Track(nil), tracks...)
+		for i := len(shuffled) - 1; i > 0; i-- {
+			j := playlistShuffleRand(i + 1)
+			if j < 0 || j > i {
+				j = i
+			}
+			shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+		}
+		return playlistPlayMsg{tracks: shuffled, startPos: 0}
+	}
+}
+
 // playlistPlayMsg asks Update to replace filteredIdxs with the playlist
 // track order and play from startPos.  When err is set, the playlist could
 // not be loaded and no track list replacement should happen.

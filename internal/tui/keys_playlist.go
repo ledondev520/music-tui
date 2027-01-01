@@ -145,6 +145,17 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		a.searchInput.SetValue("")
 		a.searchInput.Blur()
 		return a.cmdPlayPlaylist(pl.ID, 0)
+	case actionPlaylistShufflePlay:
+		pl := a.currentPlaylist()
+		if pl.ID == "" {
+			return nil
+		}
+		a.plListFiltered = nil
+		a.plListQuery = ""
+		a.plListAnchor = 0
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
+		return a.cmdShufflePlayPlaylist(pl.ID)
 	case actionPlaylistUndoDelete:
 		undo := a.undoDelete
 		if undo == nil || time.Now().After(undo.expiresAt) {

@@ -74,6 +74,7 @@
            │    ── Playlists ─────────────────────────────                              │           
            │    ❮Enter❯         Open playlist                                           │           
            │    ❮P❯             Play playlist from top                                  │           
+           │    ❮S❯             Play playlist in shuffled order                         │           
            │    ❮N❯             New playlist                                            │           
            │    ❮F2❯            Rename playlist                                         │           
            │    ❮d❯             Delete playlist                                         │           
@@ -111,7 +112,6 @@
            │    ── Media Keys ────────────────────────────                              │           
            │    ❮F7❯            Play / Pause (media key mapping)                        │           
            │    ❮F8❯            Stop (media key mapping)                                │           
-           │    ❮F9❯            Next track (media key mapping)                          │           
            │                                                                            │           
            │    ❮↑/↓❯ Scroll  ❮?❯ Close  ❮Esc❯ Cancel                                   │           
            │    Close this panel  ↓                                                     │           
