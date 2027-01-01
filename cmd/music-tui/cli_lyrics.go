@@ -145,6 +145,28 @@ func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr i
 	return 0
 }
 
+// runClearSearchHistory deletes the persisted search query history setting
+// (search_history) and prints how many entries it held.  Other settings are
+// untouched.
+func runClearSearchHistory(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeySearchHistory)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear search history: %v\n", err)
+		return 1
+	}
+	n := len(store.DecodeSearchHistory(raw))
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d search history entries\n", n)
+		return 0
+	}
+	if _, err := st.DeleteSettings(store.KeySearchHistory); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear search history: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d search history entries\n", n)
+	return 0
+}
+
 // runClearLyricsOffsets deletes every lyrics_offset.* setting and prints how
 // many offsets were removed.  Other settings are untouched.
 func runClearLyricsOffsets(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {

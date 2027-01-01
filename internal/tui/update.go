@@ -541,6 +541,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 		return a, nil
 
+	case groupBatchExportedMsg:
+		switch {
+		case msg.err != nil:
+			a.statusMsg = fmt.Sprintf(T("playlist_export_error"), msg.err.Error())
+		case msg.count == 0:
+			a.statusMsg = T("playlist_export_none")
+		default:
+			a.statusMsg = fmt.Sprintf(T("playlist_batch_exported"), msg.count, msg.dir)
+		}
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, nil
+
 	case seekDoneMsg:
 		a.statusMsg = formatSeekStatus(msg.pos, msg.dur)
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)

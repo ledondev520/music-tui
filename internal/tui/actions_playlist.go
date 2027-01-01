@@ -345,6 +345,70 @@ func (a *App) cmdExportFilteredPlaylists(playlists []store.Playlist) tea.Cmd {
 	}
 }
 
+// groupBatchExportedMsg carries the result of exporting every group in the
+// current Album/Artist view to its own M3U file.
+type groupBatchExportedMsg struct {
+	count int
+	dir   string
+	err   error
+}
+
+// groupExportName returns the M3U base name for group g in view kind: album
+// groups use "<artist> - <album>" (localised unknown labels) and artist groups
+// use the artist name.
+func (a *App) groupExportName(kind libraryView, g trackGroup) string {
+	if kind == libraryViewAlbums {
+		art := a.groupSubtitle(g)
+		alb := ""
+		if strings.TrimSpace(g.Title) == "" {
+			alb = T("unknown_album")
+		} else {
+			alb = g.Title
+		}
+		return art + " - " + alb
+	}
+	return a.groupTitle(g)
+}
+
+// cmdExportGroups writes one M3U file per group in groups to the default
+// export directory.  Existing files are never overwritten: a numeric "-N"
+// suffix is added to the file name instead.
+func (a *App) cmdExportGroups(kind libraryView, groups []trackGroup) tea.Cmd {
+	names := make([]string, len(groups))
+	lists := make([][]library.Track, len(groups))
+	for i := range groups {
+		names[i] = a.groupExportName(kind, groups[i])
+		tracks := make([]library.Track, 0, len(groups[i].IDs))
+		for _, id := range groups[i].IDs {
+			if t := a.findTrackByID(id); t != nil {
+				tracks = append(tracks, *t)
+			}
+		}
+		lists[i] = tracks
+	}
+	return func() tea.Msg {
+		if len(groups) == 0 {
+			return groupBatchExportedMsg{}
+		}
+		dir := ""
+		for i := range names {
+			path, err := exportPlaylistPath(names[i])
+			if err != nil {
+				return groupBatchExportedMsg{count: i, dir: dir, err: err}
+			}
+			if dir == "" {
+				dir = filepath.Dir(path)
+			}
+			path = uniqueExportPath(path)
+			if err := library.WriteM3U(path, lists[i]); err != nil {
+				return groupBatchExportedMsg{count: i, dir: dir, err: err}
+			}
+			dir = filepath.Dir(path)
+		}
+		return groupBatchExportedMsg{count: len(names), dir: dir}
+	}
+}
+
 // playlistImportedMsg carries the result of importing an M3U file.
 type playlistImportedMsg struct {
 	playlists  []store.Playlist

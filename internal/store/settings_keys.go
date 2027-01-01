@@ -61,6 +61,9 @@ const (
 	// KeyLyricsOnline toggles the online lyrics fallback ("1" on, "0" off;
 	// missing means on).
 	KeyLyricsOnline = "lyrics_online"
+	// KeySearchHistory stores committed search queries as a JSON array of
+	// strings, newest first (see DecodeSearchHistory / EncodeSearchHistory).
+	KeySearchHistory = "search_history"
 )
 
 // Settings value constants for the lyrics_online toggle.

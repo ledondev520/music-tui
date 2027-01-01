@@ -3,7 +3,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -68,6 +67,8 @@
            │    ❮a❯             Add group to playlist                                   │           
            │    ❮I❯             Append group to queue                                   │           
            │    ❮H❯             Play group next                                         │           
+           │    ❮w❯             Export group to M3U                                     │           
+           │    ❮W❯             Export all groups to M3U                                │           
            │                                                                            │           
            │    ── Playlists ─────────────────────────────                              │           
            │    ❮Enter❯         Open playlist                                           │           
@@ -112,7 +113,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

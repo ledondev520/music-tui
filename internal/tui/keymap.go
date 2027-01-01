@@ -126,6 +126,8 @@ const (
 	actionClearFilter                 ActionID = "library.clear_filter"
 	actionAddToPlaylist               ActionID = "library.add_to_playlist"
 	actionAddGroupToPlaylist          ActionID = "library.add_group_to_playlist"
+	actionGroupExportM3U              ActionID = "library.export_group_m3u"
+	actionGroupExportAllM3U           ActionID = "library.export_all_groups_m3u"
 	actionTrackInfo                   ActionID = "library.track_info"
 	actionLike                        ActionID = "library.like"
 	actionQueueAppend                 ActionID = "queue.append"
@@ -324,6 +326,10 @@ var keyBindings = []Binding{
 	b(actionPlayGroup, []string{"P"}, "P", "P", "hint_play", "action_play_group", groupPrimary, 89,
 		allScopes(scopeGroup)),
 	b(actionAddGroupToPlaylist, []string{"a"}, "a", "a", "action_add_group_to_playlist", "action_add_group_to_playlist", groupObject, 53,
+		allScopes(scopeGroup)),
+	b(actionGroupExportM3U, []string{"w"}, "w", "w", "hint_playlist_export", "action_group_export_m3u", groupObject, 40,
+		allScopes(scopeGroup)),
+	b(actionGroupExportAllM3U, []string{"W"}, "W", "W", "hint_playlist_export_all", "action_group_export_all_m3u", groupObject, 39,
 		allScopes(scopeGroup)),
 	b(actionQueueGroupAppend, []string{"I"}, "I", "I", "hint_queue", "action_queue_group_append", groupObject, 43,
 		allScopes(scopeGroup)),

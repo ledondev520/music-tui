@@ -353,6 +353,23 @@ func (a *App) handleGroupAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		return a.openAddToPlaylistOverlay(ids)
+	case actionGroupExportM3U:
+		if len(groups) == 0 || a.groupCursor < 0 || a.groupCursor >= len(groups) {
+			return nil
+		}
+		g := groups[a.groupCursor]
+		tracks := make([]library.Track, 0, len(g.IDs))
+		for _, id := range g.IDs {
+			if t := a.findTrackByID(id); t != nil {
+				tracks = append(tracks, *t)
+			}
+		}
+		return a.cmdExportTracks(a.groupExportName(a.view, g), tracks)
+	case actionGroupExportAllM3U:
+		if len(groups) == 0 {
+			return nil
+		}
+		return a.cmdExportGroups(a.view, groups)
 	case actionJumpPlaying:
 		a.jumpToPlayingGroup()
 		return nil

@@ -215,6 +215,8 @@ git tag v1.0.0 && git push origin v1.0.0
 | `L` | 收藏 / 取消收藏 |
 | `I` | 整组追加到队列 |
 | `H` | 下一首播放整组 |
+| `w` | 导出分组为 M3U |
+| `W` | 导出全部分组为 M3U |
 | `1` | 显示曲目视图 |
 | `2` | 显示专辑视图 |
 | `3` | 显示艺术家视图 |
@@ -734,6 +736,7 @@ pkill xbindkeys; xbindkeys
 | `--lyrics-export <路径>` / `--lyrics-export-json <路径>` | 导出曲目的本地歌词（同目录 `.lrc` / `Lyrics/` / `lyrics/` / `.srt` / 内嵌 USLT；同步歌词带 `[MM:SS.CC]` 前缀，末尾 `<N> lines` / JSON 对象），只读 |
 | `--list-lyrics-offsets` / `--list-lyrics-offsets-json` | 列出已保存歌词偏移（文本 / JSON，JSON 保留孤立键；可用 `--query <查询>` 按路径或 ID 过滤（每个词项匹配路径或 ID 任一）、`--sort-by path|offset|id` 排序、`--limit <N>` 截断，文本模式先跳过孤立键再截断） |
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
+| `--clear-search-history` | 清除持久化的搜索查询历史（设置键 `search_history`；支持 `--dry-run` 预览 `Would clear N search history entries`），不影响其他设置 |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |

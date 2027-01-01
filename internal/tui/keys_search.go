@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 // ── Search overlay ────────────────────────────────────────────────────────────
@@ -153,6 +155,7 @@ func (a *App) recordSearchQuery(raw string) {
 	}
 	a.searchHistory = out
 	a.resetSearchHistoryCursor()
+	a.saveSetting(store.KeySearchHistory, store.EncodeSearchHistory(out))
 }
 
 // resetSearchHistoryCursor returns browsing to the live draft.

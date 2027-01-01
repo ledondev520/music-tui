@@ -32,7 +32,10 @@ func TestRestorePreferencesDefaults(t *testing.T) {
 	}
 
 	empty := restorePreferences(openSettingsStore(t))
-	if empty != prefs {
+	if empty.tab != prefs.tab || empty.formatPref != prefs.formatPref || empty.sortOrder != prefs.sortOrder ||
+		empty.rightCollapsed != prefs.rightCollapsed || empty.rightMode != prefs.rightMode ||
+		empty.depth != prefs.depth || empty.listCursor != prefs.listCursor || empty.trackCursor != prefs.trackCursor ||
+		empty.playlistID != prefs.playlistID || empty.localCursor != prefs.localCursor || len(empty.searchHistory) != 0 {
 		t.Errorf("empty store prefs = %+v, want %+v", empty, prefs)
 	}
 }

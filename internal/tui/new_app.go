@@ -146,6 +146,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 			lyricsOnline:    lyricsOnline,
 		},
 		restoreLocalCursor: prefs.localCursor,
+		searchHistory:      append([]string(nil), prefs.searchHistory...),
 	}
 
 	// Apply volume and retro preset to the player when one is attached.
@@ -193,6 +194,7 @@ type restoredPrefs struct {
 	trackCursor    int
 	playlistID     string
 	localCursor    int
+	searchHistory  []string
 }
 
 // applyGlobalPrefs restores process-global preferences (UI language and icon
@@ -220,7 +222,7 @@ func restorePreferences(st *store.Store) restoredPrefs {
 	return restorePreferencesMap(loadSettingMap(st, store.KeyFormatPreference,
 		store.KeySortOrder, store.KeyRightCollapsed, store.KeyLocalCursor, store.KeyRightPanelMode,
 		store.KeyLastActiveTab, store.KeyPlaylistDepth, store.KeyPlaylistCursor,
-		store.KeyPlaylistTrackCursor, store.KeyPlaylistID))
+		store.KeyPlaylistTrackCursor, store.KeyPlaylistID, store.KeySearchHistory))
 }
 
 // loadSettingMap reads the given keys in one batched query (nil store yields
@@ -254,6 +256,10 @@ func restorePreferencesMap(settings map[string]string) restoredPrefs {
 	}
 	if v := settings[store.KeyRightPanelMode]; v != "" {
 		prefs.rightMode = parseRightPanelMode(v)
+	}
+
+	if raw := settings[store.KeySearchHistory]; raw != "" {
+		prefs.searchHistory = store.DecodeSearchHistory(raw)
 	}
 
 	// Restore last active tab. Default to tabLocal on first run.
