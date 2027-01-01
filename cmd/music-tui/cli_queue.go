@@ -403,10 +403,11 @@ func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr
 	return removeQueueIDs(st, drop, dryRun, stdout, stderr)
 }
 
-// runQueueRemovePlaylist combines --queue-remove <path> and
-// --queue-remove-playlist <name> removals: the union of the matched track IDs
-// is dropped from the persisted queue in one pass.
-func runQueueRemovePlaylist(st *store.Store, names, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+// runQueueRemoveMixed combines --queue-remove <path>, --queue-remove-playlist
+// <name> and --queue-remove-search <query> removals: the union of the matched
+// track IDs is dropped from the persisted queue in one pass.  Search queries
+// share the TUI search semantics and match library tracks only.
+func runQueueRemoveMixed(st *store.Store, names, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -434,6 +435,16 @@ func runQueueRemovePlaylist(st *store.Store, names, paths []string, dryRun bool,
 		}
 		for i := range plTracks {
 			drop[plTracks[i].ID] = struct{}{}
+		}
+	}
+	for _, q := range queries {
+		matched, err := matchLibraryTracks(st, q)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+			return 1
+		}
+		for i := range matched {
+			drop[matched[i].ID] = struct{}{}
 		}
 	}
 	return removeQueueIDs(st, drop, dryRun, stdout, stderr)

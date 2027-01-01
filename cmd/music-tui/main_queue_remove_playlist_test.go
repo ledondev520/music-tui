@@ -81,7 +81,7 @@ func TestRunQueueRemovePlaylist(t *testing.T) {
 	st, _ := queueRemovePlaylistStore(t)
 	var out, errOut bytes.Buffer
 	// dry-run reports without writing.
-	if code := runQueueRemovePlaylist(st, []string{"Road"}, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 tracks from the queue\n" {
+	if code := runQueueRemoveMixed(st, []string{"Road"}, nil, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 tracks from the queue\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != `["a","b","c"]` {
@@ -89,7 +89,7 @@ func TestRunQueueRemovePlaylist(t *testing.T) {
 	}
 	// combined with --queue-remove path: union removed once.
 	out.Reset()
-	if code := runQueueRemovePlaylist(st, []string{"Road"}, []string{"/m/a.mp3", "/m/b.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Removed 3 tracks from the queue\n" {
+	if code := runQueueRemoveMixed(st, []string{"Road"}, []string{"/m/a.mp3", "/m/b.mp3"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 3 tracks from the queue\n" {
 		t.Fatalf("combined: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if raw, _ := st.GetSetting(store.KeyQueueIDs); raw != "" && raw != "[]" {
@@ -97,12 +97,12 @@ func TestRunQueueRemovePlaylist(t *testing.T) {
 	}
 	// miss prints zero and succeeds.
 	out.Reset()
-	if code := runQueueRemovePlaylist(st, []string{"Road"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from the queue\n" {
+	if code := runQueueRemoveMixed(st, []string{"Road"}, nil, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 tracks from the queue\n" {
 		t.Fatalf("miss: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	// unknown playlist fails with a readable error.
 	out.Reset()
-	if code := runQueueRemovePlaylist(st, []string{"Missing"}, nil, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runQueueRemoveMixed(st, []string{"Missing"}, nil, nil, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("unknown: code=%d err=%q", code, errOut.String())
 	}
 }

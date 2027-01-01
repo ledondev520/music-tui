@@ -541,8 +541,8 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
-	if len(cli.queueRemove) > 0 || len(cli.queueRemovePlaylist) > 0 {
-		code := runQueueRemovePlaylist(st, cli.queueRemovePlaylist, cli.queueRemove, cli.dryRun, os.Stdout, os.Stderr)
+	if len(cli.queueRemove) > 0 || len(cli.queueRemovePlaylist) > 0 || len(cli.queueRemoveSearch) > 0 {
+		code := runQueueRemoveMixed(st, cli.queueRemovePlaylist, cli.queueRemove, cli.queueRemoveSearch, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
