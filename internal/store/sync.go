@@ -42,6 +42,11 @@ func SyncDir(
 	// A missing or replaced music directory must never look like an empty
 	// library: pruning against an incomplete walk would delete every track
 	// and playlist reference in the database.
+	absoluteDir, absErr := filepath.Abs(dir)
+	if absErr != nil {
+		return 0, 0, 0, absErr
+	}
+	dir = absoluteDir
 	if info, statErr := os.Stat(dir); statErr != nil {
 		return 0, 0, 0, statErr
 	} else if !info.IsDir() {
