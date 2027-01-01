@@ -2,6 +2,7 @@ package tui
 
 import (
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -214,8 +215,46 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionListeningStatsExport:
 		tracks := store.ListeningStatsTracks(a.lsRows, a.lsTracks, a.lsQuery)
 		return a.cmdExportTracks(T("listening_title"), tracks)
+	case actionAddToPlaylist:
+		tr, ok := a.listeningStatsTopAt(a.lsCursor)
+		if !ok || a.findTrackByID(tr.ID) == nil {
+			return nil
+		}
+		return a.openAddToPlaylistOverlay([]string{tr.ID})
+	case actionJumpPlaying:
+		a.jumpListeningStatsToPlaying()
 	}
 	return nil
+}
+
+// listeningStatsCursorTrack returns the library track under the overlay
+// cursor when it still exists, or nil.  Used by likeTarget and infoTarget.
+func (a *App) listeningStatsCursorTrack() *library.Track {
+	tr, ok := a.listeningStatsTopAt(a.lsCursor)
+	if !ok {
+		return nil
+	}
+	return a.findTrackByID(tr.ID)
+}
+
+// jumpListeningStatsToPlaying moves the listening-statistics cursor to the
+// top-track row of the currently playing track when it is listed.
+func (a *App) jumpListeningStatsToPlaying() {
+	if a.currentTrack == nil {
+		a.statusMsg = T("no_track_selected")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	id := a.currentTrack.ID
+	for pos := 0; pos < a.listeningStatsTopLen(); pos++ {
+		if a.lsStats.TopTracks[pos].ID == id {
+			a.lsCursor = pos
+			a.keepListeningStatsCursorVisible()
+			return
+		}
+	}
+	a.statusMsg = T("track_not_in_list")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // handleListeningStatsSearchAction routes actions resolved in the overlay's

@@ -462,3 +462,88 @@ func TestArchitectureDocListsOverlayStates(t *testing.T) {
 		}
 	}
 }
+
+func TestListeningStatsOverlayCursorActions(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	// Load playlists so the add-to-playlist overlay opens without waiting.
+	if err := a.st.AddTrackToPlaylist(store.FavoritesPlaylistID, "t1", 0); err == nil {
+		_ = a.st.RemoveTrackFromPlaylist(store.FavoritesPlaylistID, "t1")
+	}
+	openListeningStats(t, a)
+	for key, want := range map[string]ActionID{
+		"a": actionAddToPlaylist,
+		"L": actionLike,
+		"i": actionTrackInfo,
+		"c": actionJumpPlaying,
+	} {
+		got, ok := registry.Resolve(a.activeScopes(), runeMsg(key), a)
+		if !ok || got != want {
+			t.Fatalf("overlay %s resolved to %q, want %s", key, got, want)
+		}
+	}
+	// Like target is the cursor's top track (t1, two plays).
+	if target := a.likeTarget(); target == nil || target.ID != "t1" {
+		t.Fatalf("likeTarget = %+v, want t1", target)
+	}
+	if target := a.infoTarget(); target == nil || target.ID != "t1" {
+		t.Fatalf("infoTarget = %+v, want t1", target)
+	}
+	// L toggles the favorite through the global handler and keeps the overlay.
+	a.handleKey(runeMsg("L"))
+	if a.activeOvl != overlayListeningStats {
+		t.Fatalf("like closed overlay: %v", a.activeOvl)
+	}
+	// i opens the info overlay for the selected top track.
+	a.handleKey(runeMsg("i"))
+	if a.activeOvl != overlayInfo || a.infoOverlayTrackID != "t1" {
+		t.Fatalf("info: ovl=%v id=%q", a.activeOvl, a.infoOverlayTrackID)
+	}
+	a.handleKey(runeMsg("esc"))
+	if a.activeOvl != overlayNone {
+		t.Fatalf("esc did not close info: %v", a.activeOvl)
+	}
+
+	// c moves the cursor to the playing track's top-track row.
+	b, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, b)
+	playing := library.Track{ID: "t2", Path: "/m/2.mp3", Title: "Beta", Artist: "Bill"}
+	b.currentTrack = &playing
+	b.handleKey(runeMsg("c"))
+	if b.lsCursor != 1 {
+		t.Fatalf("cursor after c = %d, want 1", b.lsCursor)
+	}
+	// Playing track not in the top list shows a status and keeps the cursor.
+	other := library.Track{ID: "t3", Path: "/m/3.flac", Title: "Gamma"}
+	b.currentTrack = &other
+	b.statusMsg = ""
+	b.handleKey(runeMsg("c"))
+	if b.lsCursor != 1 || b.statusMsg != T("track_not_in_list") {
+		t.Fatalf("c on unlisted: cursor=%d status=%q", b.lsCursor, b.statusMsg)
+	}
+	other.ID = ""
+	b.currentTrack = nil
+	b.statusMsg = ""
+	b.handleKey(runeMsg("c"))
+	if b.statusMsg != T("no_track_selected") {
+		t.Fatalf("c with no track: status=%q", b.statusMsg)
+	}
+}
+
+func TestListeningStatsAddToPlaylistOpensForSelected(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	a.handleKey(runeMsg("j"))
+	cmd := a.handleListeningStatsKey(runeMsg("a"))
+	if a.activeOvl != overlayAddToPlaylist {
+		t.Fatalf("a did not open add overlay: %v", a.activeOvl)
+	}
+	if a.ovlTrackID != "t2" {
+		t.Fatalf("ovlTrackID = %q, want t2", a.ovlTrackID)
+	}
+	if cmd != nil {
+		_ = cmd()
+	}
+}
