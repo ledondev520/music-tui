@@ -677,10 +677,18 @@ func runImportAllPlaylists(st *store.Store, dir, nameTemplate string, dryRun boo
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		paths, err := library.ParseTrackListFile(path)
+		allTracks, err := st.AllTracks()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+			return 1
+		}
+		paths, missing, err := library.ResolveTrackListFile(path, allTracks)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: read m3u %s: %v\n", e.Name(), err)
 			return 1
+		}
+		for _, title := range missing {
+			_, _ = fmt.Fprintf(stderr, "music-tui: %s: no track matches %q\n", path, title)
 		}
 		if dryRun {
 			count, err := countM3ULibraryTracks(st, paths)
@@ -884,10 +892,18 @@ func runListPlaylistsJSON(st *store.Store, query, sortBy string, limit int, stdo
 // (named name, or derived from the file name when empty), printing a
 // one-line summary.  It returns the process exit code.
 func runImportPlaylist(st *store.Store, path, name string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseTrackListFile(path)
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	paths, missing, err := library.ResolveTrackListFile(path, tracks)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
 		return 1
+	}
+	for _, title := range missing {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %s: no track matches %q\n", path, title)
 	}
 	if strings.TrimSpace(name) == "" {
 		name = library.M3UImportName(path)

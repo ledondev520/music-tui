@@ -93,6 +93,27 @@ func ParseTrackListFile(path string) ([]string, error) {
 	return ParseM3U(path)
 }
 
+// ResolveTrackListFile parses the track list at path for importing against
+// tracks, returning the paths to import and any #EXTINF titles that matched
+// no library track.  CSV files are parsed with ParseCSV.  For other files the
+// M3U path lines are used when present; when an M3U has no path lines at all
+// but carries #EXTINF titles, the titles are matched against tracks with
+// MatchTrackPathsByTitle instead.
+func ResolveTrackListFile(path string, tracks []Track) (paths, missingTitles []string, err error) {
+	if strings.EqualFold(filepath.Ext(strings.TrimSpace(path)), ".csv") {
+		paths, err = ParseCSV(path)
+		return paths, nil, err
+	}
+	paths, titles, err := ParseM3UWithTitles(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(paths) == 0 && len(titles) > 0 {
+		paths, missingTitles = MatchTrackPathsByTitle(tracks, titles)
+	}
+	return paths, missingTitles, nil
+}
+
 // resolveTrackListPaths rewrites relative entries in place against the
 // directory containing listPath.
 func resolveTrackListPaths(listPath string, paths []string) {

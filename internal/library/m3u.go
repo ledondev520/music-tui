@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,15 +121,35 @@ func WriteM3U(path string, tracks []Track) error {
 // ParseM3UReader reads an M3U playlist from r and returns the track paths in
 // order of first appearance.  Blank lines and lines starting with "#"
 // (#EXTM3U, #EXTINF, comments) are ignored; duplicate paths are dropped.
+// Path lines written as file:// URIs are decoded to local paths.
 func ParseM3UReader(r io.Reader) ([]string, error) {
+	paths, _, err := ParseM3UReaderWithTitles(r)
+	return paths, err
+}
+
+// ParseM3UReaderWithTitles reads an M3U playlist from r and returns its track
+// paths (like ParseM3UReader) together with the titles carried by #EXTINF
+// lines in order of first appearance.  file:// URI path lines are decoded to
+// local paths; undecodable URIs are kept as written.
+func ParseM3UReaderWithTitles(r io.Reader) (paths, titles []string, err error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	seen := make(map[string]bool)
-	var paths []string
+	seenTitle := make(map[string]bool)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
+		if line == "" {
 			continue
+		}
+		if strings.HasPrefix(line, "#") {
+			if title, ok := extInfTitle(line); ok && !seenTitle[strings.ToLower(title)] {
+				seenTitle[strings.ToLower(title)] = true
+				titles = append(titles, title)
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "file://") {
+			line = decodeFileURI(line)
 		}
 		if seen[line] {
 			continue
@@ -137,25 +158,43 @@ func ParseM3UReader(r io.Reader) ([]string, error) {
 		paths = append(paths, line)
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("parse m3u: %w", err)
+		return nil, nil, fmt.Errorf("parse m3u: %w", err)
 	}
-	return paths, nil
+	return paths, titles, nil
 }
 
-// ParseM3U parses the M3U file at path.  Relative entries are resolved
-// against the directory containing the playlist so exported or hand-written
-// playlists with relative paths still match the library; URLs (containing
-// "://") are returned unchanged.
-func ParseM3U(path string) ([]string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+// extInfTitle extracts the title from an #EXTINF:<secs>,<title> line.  The
+// title is everything after the first comma, trimmed; a line without a comma
+// or with an empty title yields ok=false.
+func extInfTitle(line string) (string, bool) {
+	if !strings.HasPrefix(line, "#EXTINF:") {
+		return "", false
 	}
-	defer func() { _ = f.Close() }()
-	raw, err := ParseM3UReader(f)
-	if err != nil {
-		return nil, err
+	rest := strings.TrimPrefix(line, "#EXTINF:")
+	comma := strings.IndexByte(rest, ',')
+	if comma < 0 {
+		return "", false
 	}
+	title := strings.TrimSpace(strings.TrimSuffix(rest[comma+1:], "\r"))
+	if title == "" {
+		return "", false
+	}
+	return title, true
+}
+
+// decodeFileURI turns a file:// URI into a local path.  Decoding errors leave
+// the input unchanged.
+func decodeFileURI(uri string) string {
+	raw := strings.TrimPrefix(uri, "file://")
+	if decoded, err := url.PathUnescape(raw); err == nil {
+		return filepath.Clean(decoded)
+	}
+	return filepath.Clean(raw)
+}
+
+// resolveM3UPaths resolves relative entries in raw against the directory
+// containing path; URLs (containing "://") and absolute paths stay unchanged.
+func resolveM3UPaths(path string, raw []string) {
 	base := filepath.Dir(path)
 	if abs, err := filepath.Abs(base); err == nil {
 		base = abs
@@ -166,7 +205,79 @@ func ParseM3U(path string) ([]string, error) {
 		}
 		raw[i] = filepath.Clean(filepath.Join(base, p))
 	}
-	return raw, nil
+}
+
+// ParseM3U parses the M3U file at path.  Relative entries are resolved
+// against the directory containing the playlist so exported or hand-written
+// playlists with relative paths still match the library; URLs (containing
+// "://") are returned unchanged.
+func ParseM3U(path string) ([]string, error) {
+	raw, _, err := ParseM3UWithTitles(path)
+	return raw, err
+}
+
+// ParseM3UWithTitles parses the M3U file at path and returns its resolved
+// track paths together with the #EXTINF titles in order of first appearance.
+func ParseM3UWithTitles(path string) (paths, titles []string, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = f.Close() }()
+	raw, titles, err := ParseM3UReaderWithTitles(f)
+	if err != nil {
+		return nil, nil, err
+	}
+	resolveM3UPaths(path, raw)
+	return raw, titles, nil
+}
+
+// MatchTrackPathsByTitle maps #EXTINF titles to library track paths: a title
+// matches when it equals (case-insensitively, trimmed) the track's
+// "Artist - Title" entry title or its display title.  When several tracks
+// match one title the first in tracks order wins.  Paths are returned in
+// title order without duplicates; titles with no match are returned in
+// missing.
+func MatchTrackPathsByTitle(tracks []Track, titles []string) (paths, missing []string) {
+	byFull := make(map[string]string, len(tracks))
+	byTitle := make(map[string]string, len(tracks))
+	for i := range tracks {
+		p := strings.TrimSpace(tracks[i].Path)
+		if p == "" {
+			continue
+		}
+		if k := strings.ToLower(M3UEntryTitle(tracks[i])); k != "" {
+			if _, ok := byFull[k]; !ok {
+				byFull[k] = p
+			}
+		}
+		if k := strings.ToLower(strings.TrimSpace(tracks[i].DisplayTitle())); k != "" {
+			if _, ok := byTitle[k]; !ok {
+				byTitle[k] = p
+			}
+		}
+	}
+	seen := make(map[string]bool)
+	for _, title := range titles {
+		key := strings.ToLower(strings.TrimSpace(title))
+		if key == "" {
+			continue
+		}
+		p, ok := byFull[key]
+		if !ok {
+			p, ok = byTitle[key]
+		}
+		if !ok {
+			missing = append(missing, title)
+			continue
+		}
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		paths = append(paths, p)
+	}
+	return paths, missing
 }
 
 // ExpandImportName resolves an import naming template for one file base

@@ -179,15 +179,18 @@ func runQueueNext(st *store.Store, paths []string, dryRun bool, stdout, stderr i
 // path at the front of the persisted play queue, in file order.  Paths that do
 // not match a library track are skipped silently.
 func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseTrackListFile(path)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
-		return 1
-	}
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
+	}
+	paths, missing, err := library.ResolveTrackListFile(path, tracks)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
+		return 1
+	}
+	for _, title := range missing {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %s: no track matches %q\n", path, title)
 	}
 	byPath := make(map[string]string, len(tracks))
 	for i := range tracks {
@@ -217,15 +220,18 @@ func runImportQueueNext(st *store.Store, path string, dryRun bool, stdout, stder
 // the persisted play queue, in file order.  Paths that do not match a library
 // track are skipped silently.
 func runImportQueue(st *store.Store, path string, dryRun bool, stdout, stderr io.Writer) int {
-	paths, err := library.ParseTrackListFile(path)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
-		return 1
-	}
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
+	}
+	paths, missing, err := library.ResolveTrackListFile(path, tracks)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: read m3u: %v\n", err)
+		return 1
+	}
+	for _, title := range missing {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %s: no track matches %q\n", path, title)
 	}
 	byPath := make(map[string]string, len(tracks))
 	for i := range tracks {

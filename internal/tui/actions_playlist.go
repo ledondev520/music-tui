@@ -430,7 +430,11 @@ func (a *App) cmdImportPlaylist(path, name string) tea.Cmd {
 		if a.st == nil {
 			return playlistImportedMsg{err: fmt.Errorf("no store")}
 		}
-		paths, err := library.ParseM3U(path)
+		tracks, err := a.st.AllTracks()
+		if err != nil {
+			return playlistImportedMsg{err: err}
+		}
+		paths, _, err := library.ResolveTrackListFile(path, tracks)
 		if err != nil {
 			return playlistImportedMsg{err: err}
 		}
