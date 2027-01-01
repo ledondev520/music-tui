@@ -83,6 +83,9 @@ func TestRunListeningStats(t *testing.T) {
 		"2026-12-30\t2\t0:06:00",
 		"Weekday: Wed\t2\t0:06:00",
 		"Weekday: Thu\t1\t0:02:00",
+		"Hour: 09\t1\t0:02:00",
+		"Hour: 10\t1\t0:03:00",
+		"Hour: 11\t1\t0:03:00",
 		"Top: Miles\tAlpha\t2",
 		"Top: Bill\tBeta\t1",
 		"Top artist: Miles\t2",
@@ -599,5 +602,65 @@ func TestRunPlayLogExport(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {
 		t.Fatalf("empty m3u = %q", string(data))
+	}
+}
+
+func TestRunListeningStatsHoursTextAndJSON(t *testing.T) {
+	// The seeded store has plays at 09:00 (b, 2m) and 10:00/11:00 (a, 3m each).
+	st := seedListeningStatsStore(t)
+	var out, errOut bytes.Buffer
+	if code := runListeningStats(st, "", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	text := out.String()
+	weekdayIdx := strings.Index(text, "Weekday: ")
+	hour9 := strings.Index(text, "Hour: 09\t1\t0:02:00\n")
+	hour10 := strings.Index(text, "Hour: 10\t1\t0:03:00\n")
+	hour11 := strings.Index(text, "Hour: 11\t1\t0:03:00\n")
+	topIdx := strings.Index(text, "Top: ")
+	if weekdayIdx < 0 || hour9 < weekdayIdx || hour10 < hour9 || hour11 < hour10 || topIdx < hour11 {
+		t.Fatalf("hour lines missing or misordered:\n%s", text)
+	}
+	if strings.Contains(text, "Hour: 00") {
+		t.Fatalf("unplayed hour listed:\n%s", text)
+	}
+	out.Reset()
+	if code := runListeningStatsJSON(st, "", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d", code)
+	}
+	var got listeningStatsResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Hours) != 24 || got.Hours[0].Hour != "00" || got.Hours[23].Hour != "23" {
+		t.Fatalf("hours = %+v", got.Hours)
+	}
+	if got.Hours[9].Plays != 1 || got.Hours[10].Plays != 1 || got.Hours[11].Plays != 1 || got.Hours[12].Plays != 0 {
+		t.Fatalf("hour plays = %+v", got.Hours)
+	}
+	// Query filter narrows the hour buckets.
+	out.Reset()
+	if code := runListeningStatsJSON(st, "s:bill", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("filtered code=%d", code)
+	}
+	got = listeningStatsResult{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Hours[9].Plays != 1 || got.Hours[10].Plays != 0 || got.Hours[11].Plays != 0 {
+		t.Fatalf("filtered hours = %+v", got.Hours)
+	}
+	// Empty log emits the array with 24 zeroed buckets.
+	empty, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = empty.Close() }()
+	out.Reset()
+	if code := runListeningStatsJSON(empty, "", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("empty code=%d", code)
+	}
+	if !strings.Contains(out.String(), `"hours": [`) || !strings.Contains(out.String(), `"hour": "23"`) {
+		t.Fatalf("empty hours json = %s", out.String())
 	}
 }

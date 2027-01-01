@@ -92,6 +92,13 @@ func (a *App) renderListeningStatsOverlay() string {
 					store.FormatListeningStatsDuration(w.DurationMs), innerW, fast, tc))
 			}
 		}
+		if hrs := listeningStatsHourEntries(stats); len(hrs) > 0 {
+			header = append(header, renderListeningStatsSection(T("listening_by_hour"), fast, tc))
+			for _, h := range hrs {
+				header = append(header, renderListeningStatsPair(listeningStatsHourEntryName(h.Hour), fmt.Sprintf("%d", h.Plays),
+					store.FormatListeningStatsDuration(h.DurationMs), innerW, fast, tc))
+			}
+		}
 		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
 	}
 
@@ -191,6 +198,27 @@ func listeningStatsWeekdayEntries(stats store.ListeningStats) []store.ListeningS
 		}
 	}
 	return out
+}
+
+// listeningStatsHourEntries returns the hour buckets that have plays, in
+// 00..23 order.
+func listeningStatsHourEntries(stats store.ListeningStats) []store.ListeningStatsHour {
+	out := make([]store.ListeningStatsHour, 0, 24)
+	for _, h := range stats.Hours {
+		if h.Plays > 0 {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// listeningStatsHourEntryName formats a store hour label ("09") as the
+// display label "09:00".
+func listeningStatsHourEntryName(label string) string {
+	if label == "" {
+		return "00:00"
+	}
+	return label + ":00"
 }
 
 // listeningStatsWeekdayName maps a store weekday label to its localized

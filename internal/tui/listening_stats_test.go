@@ -638,6 +638,7 @@ func TestListeningStatsExportArtistsWritesM3U(t *testing.T) {
 func TestListeningStatsTopAlbumsSection(t *testing.T) {
 	a, _ := newListeningStatsApp(t)
 	lipgloss.SetColorProfile(termenv.Ascii)
+	a.W, a.H = 100, 60
 	openListeningStats(t, a)
 	if len(a.lsStats.TopAlbums) != 2 || a.lsStats.TopAlbums[0].Album != "Kind" || a.lsStats.TopAlbums[0].Artist != "Miles" || a.lsStats.TopAlbums[0].Plays != 2 {
 		t.Fatalf("top albums = %+v", a.lsStats.TopAlbums)
@@ -1068,5 +1069,55 @@ func TestListeningStatsClearPlayLogRespectsFilterWindow(t *testing.T) {
 	}
 	if table := ReadmeKeyTables(); !strings.Contains(table, "Clear play log") || !strings.Contains(table, "Undo clear play log") {
 		t.Fatalf("README key table missing clear/undo bindings")
+	}
+}
+
+func TestListeningStatsHourSection(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.W, a.H = 100, 60
+	openListeningStats(t, a)
+	// Seeded plays: t1 at 10:00 and 11:00, t2 at 09:00 (UTC).
+	hrs := listeningStatsHourEntries(a.lsStats)
+	if len(hrs) != 3 || hrs[0].Hour != "09" || hrs[1].Hour != "10" || hrs[2].Hour != "11" {
+		t.Fatalf("hour entries = %+v", hrs)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	wdIdx := strings.Index(out, "By weekday")
+	hrIdx := strings.Index(out, "By hour")
+	topIdx := strings.Index(out, "Top tracks")
+	h09 := strings.Index(out, "09:00")
+	h10 := strings.Index(out, "10:00")
+	h11 := strings.Index(out, "11:00")
+	if wdIdx < 0 || hrIdx < wdIdx || topIdx < hrIdx || h09 < hrIdx || h10 < h09 || h11 < h10 || topIdx < h11 {
+		t.Fatalf("hour section order wrong: wd=%d hr=%d 09=%d 10=%d 11=%d top=%d\n%s", wdIdx, hrIdx, h09, h10, h11, topIdx, out)
+	}
+	if strings.Contains(out, "00:00") {
+		t.Fatalf("hour section lists unplayed hours:\n%s", out)
+	}
+	if got := listeningStatsHourRows(a.lsStats); got != 4 {
+		t.Fatalf("hour rows = %d, want 4 (heading + 09 + 10 + 11)", got)
+	}
+	// Filter to Bill (t2, 09:00 only) narrows the hour section to 09:00.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "By hour") || !strings.Contains(out, "09:00") || strings.Contains(out, "10:00") || strings.Contains(out, "11:00") {
+		t.Fatalf("filtered hour section wrong:\n%s", out)
+	}
+	if got := listeningStatsHourRows(a.lsStats); got != 2 {
+		t.Fatalf("filtered hour rows = %d, want 2", got)
+	}
+	// Header rows include the hour section (5 summary + By day + 2 days + By weekday + 2 + By hour + 1 + Top tracks heading).
+	wantHeader := 5 + 1 + len(a.lsStats.Days) + listeningStatsWeekdayRows(a.lsStats) + listeningStatsHourRows(a.lsStats) + 1
+	if got := a.listeningStatsHeaderRows(); got != wantHeader {
+		t.Fatalf("header rows = %d, want %d", got, wantHeader)
+	}
+	// Empty log drops the section.
+	a.handleListeningStatsKey(runeMsg("C"))
+	if got := listeningStatsHourRows(a.lsStats); got != 0 {
+		t.Fatalf("empty hour rows = %d", got)
 	}
 }

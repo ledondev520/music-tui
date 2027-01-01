@@ -37,6 +37,13 @@ type ListeningStatsWeekday struct {
 	DurationMs int64  `json:"duration_ms"`
 }
 
+// ListeningStatsHour is one UTC hour-of-day bucket (00..23).
+type ListeningStatsHour struct {
+	Hour       string `json:"hour"`
+	Plays      int    `json:"plays"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
 // ListeningStatsWeekdayLabels are the Monday-first weekday labels used by
 // ListeningStatsWeekday.
 var ListeningStatsWeekdayLabels = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
@@ -66,6 +73,7 @@ type ListeningStats struct {
 	TopAlbums       []ListeningStatsTopAlbum  `json:"top_albums"`
 	TopGenres       []ListeningStatsTopGenre  `json:"top_genres"`
 	Weekdays        []ListeningStatsWeekday   `json:"weekdays"`
+	Hours           []ListeningStatsHour      `json:"hours"`
 	CurrentStreak   int                       `json:"current_streak"`
 	LongestStreak   int                       `json:"longest_streak"`
 }
@@ -174,6 +182,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	genrePlays := make(map[string]int)
 	genreNames := make(map[string]string)
 	weekdays := weekdayBuckets()
+	hours := hourBuckets()
 	for _, r := range rows {
 		tr, ok := match(r.TrackID)
 		if !ok {
@@ -215,9 +224,13 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		d.Plays++
 		d.DurationMs += tr.Duration.Milliseconds()
 		if !r.PlayedAt.IsZero() {
-			wi := (int(r.PlayedAt.UTC().Weekday()) + 6) % 7
+			u := r.PlayedAt.UTC()
+			wi := (int(u.Weekday()) + 6) % 7
 			weekdays[wi].Plays++
 			weekdays[wi].DurationMs += tr.Duration.Milliseconds()
+			hi := u.Hour()
+			hours[hi].Plays++
+			hours[hi].DurationMs += tr.Duration.Milliseconds()
 		}
 		counts[r.TrackID]++
 		res.TotalPlays++
@@ -326,6 +339,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	}
 	res.TopGenres = genres
 	res.Weekdays = weekdays
+	res.Hours = hours
 	res.CurrentStreak, res.LongestStreak = listeningStatsStreaks(res.Days, listeningStatsNow().UTC())
 	if limit > 0 && limit < len(res.Days) {
 		res.Days = res.Days[:limit]
@@ -355,6 +369,7 @@ func emptyListeningStats() ListeningStats {
 		TopAlbums:  []ListeningStatsTopAlbum{},
 		TopGenres:  []ListeningStatsTopGenre{},
 		Weekdays:   weekdayBuckets(),
+		Hours:      hourBuckets(),
 	}
 }
 
@@ -363,6 +378,15 @@ func weekdayBuckets() []ListeningStatsWeekday {
 	out := make([]ListeningStatsWeekday, 7)
 	for i := range out {
 		out[i].Weekday = ListeningStatsWeekdayLabels[i]
+	}
+	return out
+}
+
+// hourBuckets returns 24 zeroed UTC hour-of-day buckets labelled "00".."23".
+func hourBuckets() []ListeningStatsHour {
+	out := make([]ListeningStatsHour, 24)
+	for i := range out {
+		out[i].Hour = fmt.Sprintf("%02d", i)
 	}
 	return out
 }

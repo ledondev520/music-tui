@@ -166,7 +166,7 @@ func (a *App) listeningStatsHeaderRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return 5 + 1 + len(a.lsStats.Days) + listeningStatsWeekdayRows(a.lsStats) + 1
+	return 5 + 1 + len(a.lsStats.Days) + listeningStatsWeekdayRows(a.lsStats) + listeningStatsHourRows(a.lsStats) + 1
 }
 
 // listeningStatsWeekdayRows returns the body rows of the "By weekday"
@@ -179,7 +179,16 @@ func listeningStatsWeekdayRows(stats store.ListeningStats) int {
 	return 1 + n
 }
 
-// listeningStatsArtistRows returns the body rows rendered after the top-track
+// listeningStatsHourRows returns the body rows of the "By hour" section:
+// heading plus played hour rows, or 0 when none played.
+func listeningStatsHourRows(stats store.ListeningStats) int {
+	n := len(listeningStatsHourEntries(stats))
+	if n == 0 {
+		return 0
+	}
+	return 1 + n
+}
+
 // rows: the "Top artists" heading plus one row per ranked artist.
 func (a *App) listeningStatsArtistRows() int {
 	return listeningStatsSectionRows(len(a.lsStats.TopArtists))

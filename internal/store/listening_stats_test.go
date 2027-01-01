@@ -597,3 +597,68 @@ func TestPlayLogTrackEntries(t *testing.T) {
 		t.Fatalf("nil rows = %+v", none)
 	}
 }
+
+func TestStoreListeningStatsHours(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/music/a.mp3", Title: "Alpha", Artist: "Miles", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/music/b.mp3", Title: "Beta", Artist: "Bill", Duration: 2 * time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	for _, call := range []struct {
+		id string
+		at time.Time
+	}{
+		{"a", day.Add(9 * time.Hour)},                 // 09
+		{"a", day.Add(10 * time.Hour)},                // 10
+		{"b", day.Add(23*time.Hour + 59*time.Minute)}, // 23
+	} {
+		if err := st.RecordPlayAt(call.id, call.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := AggregateListeningStats(rows, tracks, "", 0)
+	if len(res.Hours) != 24 {
+		t.Fatalf("hours len = %d, want 24", len(res.Hours))
+	}
+	if res.Hours[0].Hour != "00" || res.Hours[23].Hour != "23" {
+		t.Fatalf("hour labels = %q .. %q", res.Hours[0].Hour, res.Hours[23].Hour)
+	}
+	if res.Hours[9].Plays != 1 || res.Hours[9].DurationMs != 3*60000 {
+		t.Fatalf("hour 09 = %+v", res.Hours[9])
+	}
+	if res.Hours[10].Plays != 1 || res.Hours[10].DurationMs != 3*60000 {
+		t.Fatalf("hour 10 = %+v", res.Hours[10])
+	}
+	if res.Hours[23].Plays != 1 || res.Hours[23].DurationMs != 2*60000 {
+		t.Fatalf("hour 23 = %+v", res.Hours[23])
+	}
+	// Zero timestamps are excluded from hour buckets but still counted.
+	rowsWithZero := append(append([]PlayHistoryEntry(nil), rows...), PlayHistoryEntry{TrackID: "a"})
+	zero := AggregateListeningStats(rowsWithZero, tracks, "", 0)
+	if zero.TotalPlays != 4 || zero.Hours[9].Plays != 1 {
+		t.Fatalf("zero-timestamp aggregate: total=%d hour09=%+v", zero.TotalPlays, zero.Hours[9])
+	}
+	// Query filter narrows hour buckets.
+	filtered := AggregateListeningStats(rows, tracks, "s:bill", 0)
+	if filtered.Hours[9].Plays != 0 || filtered.Hours[23].Plays != 1 {
+		t.Fatalf("filtered hours = %+v", filtered.Hours)
+	}
+	// Empty log still exposes 24 zeroed buckets.
+	empty := AggregateListeningStats(nil, tracks, "", 0)
+	if len(empty.Hours) != 24 || empty.Hours[0].Hour != "00" || empty.Hours[12].Plays != 0 {
+		t.Fatalf("empty hours = %+v", empty.Hours)
+	}
+}
