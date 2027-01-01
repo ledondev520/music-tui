@@ -1166,6 +1166,75 @@ func runMovePlaylist(st *store.Store, name string, to int, dryRun bool, stdout, 
 	return 0
 }
 
+// nonFavoritesPlaylists returns a copy of pls with the built-in Favorites
+// playlist removed (Favorites stays pinned first and is never reordered).
+func nonFavoritesPlaylists(pls []store.Playlist) []store.Playlist {
+	out := make([]store.Playlist, 0, len(pls))
+	for _, pl := range pls {
+		if pl.ID == store.FavoritesPlaylistID {
+			continue
+		}
+		out = append(out, pl)
+	}
+	return out
+}
+
+// runSortPlaylists sorts every non-Favorites playlist by field (name, tracks,
+// duration or added, honouring --sort-desc via reverseIfSortDesc) and
+// persists the new order.  Prints the number of reordered playlists.
+func runSortPlaylists(st *store.Store, field string, dryRun bool, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: sort playlists: %v\n", err)
+		return 1
+	}
+	nonFav := nonFavoritesPlaylists(pls)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would sort %d playlists\n", len(nonFav))
+		return 0
+	}
+	if len(nonFav) > 1 {
+		sortPlaylistList(nonFav, field)
+		ids := make([]string, len(nonFav))
+		for i := range nonFav {
+			ids[i] = nonFav[i].ID
+		}
+		if err := st.ReorderPlaylists(ids); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: sort playlists: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Sorted %d playlists\n", len(nonFav))
+	return 0
+}
+
+// runReversePlaylists reverses the non-Favorites playlist order in place and
+// persists it.  Prints the number of playlists in the reversed list.
+func runReversePlaylists(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: reverse playlists: %v\n", err)
+		return 1
+	}
+	nonFav := nonFavoritesPlaylists(pls)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would reverse %d playlists\n", len(nonFav))
+		return 0
+	}
+	if len(nonFav) > 1 {
+		ids := make([]string, len(nonFav))
+		for i := range nonFav {
+			ids[len(nonFav)-1-i] = nonFav[i].ID
+		}
+		if err := st.ReorderPlaylists(ids); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: reverse playlists: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Reversed %d playlists\n", len(nonFav))
+	return 0
+}
+
 // runDeletePlaylist deletes a user playlist and prints a one-line summary.
 func runDeletePlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)

@@ -481,6 +481,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.sortPlaylists {
+		code := runSortPlaylists(st, cli.sortBy, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.reversePlaylists {
+		code := runReversePlaylists(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.copyPlaylist != "" {
 		code := runCopyPlaylist(st, cli.copyPlaylist, cli.copyTo, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

@@ -723,6 +723,8 @@ pkill xbindkeys; xbindkeys
 | `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断；支持 `--dry-run`） |
 | `--query <查询>` | 配合 `--export-playlist` / `--export-queue` / `--export-all-playlists` / `--playlist-tracks` / `--playlist-tracks-json` / `--list-tracks[-json]` / `--queue-tracks[-json]` 筛选输出曲目（队列与队列列表仅保留仍在曲库且匹配的条目），配合 `--playlist-add-search` / `--playlist-remove-search` / `--playlist-insert-search` 按查询增删插入，或配合 `--queue-insert-search` 按查询插入队列指定位置，或配合 `--queue-playlist-insert` 过滤后把歌单曲目插入队列指定位置，或配合 `--merge-playlist` 过滤后合并歌单，配合 `--queue-playlist[-next]` 按查询整单入队，或配合 `--create-playlist` 按查询预置新歌单曲目（与 `--track` 互斥） |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`genre`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
+| `--sort-playlists --sort-by <字段>` | 按字段（`name` 不区分大小写升序、`tracks` 曲目数降序、`duration` 总时长降序、`added` 创建时间升序未知排后）排序全部非收藏歌单并持久化顺序（收藏固定首位；`--sort-desc` 反转；打印 `Sorted N playlists`；支持 `--dry-run` 预览 `Would sort N playlists`） |
+| `--reverse-playlists` | 反转非收藏歌单顺序并持久化（打印 `Reversed N playlists`；支持 `--dry-run` 预览 `Would reverse N playlists`） |
 | `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
 | `--move-playlist-track <名称> --track <路径> --to-position <下标>` | 把歌单中指定曲目移动到 0 起始位置（越界夹紧；支持 `--dry-run`） |
 | `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
