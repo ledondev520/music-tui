@@ -384,8 +384,14 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.keepQueueCursorVisible()
 		}
 	case actionQueueExport:
-		tracks := make([]library.Track, 0, len(a.ids))
-		for _, id := range a.ids {
+		// With a filter active only the visible (filtered) entries are
+		// exported, in queue order; without a filter this is the full queue.
+		tracks := make([]library.Track, 0, a.queueViewLen())
+		for pos := 0; pos < a.queueViewLen(); pos++ {
+			id := a.queueIDAt(pos)
+			if id == "" {
+				continue
+			}
 			t := a.findTrackByID(id)
 			if t == nil {
 				continue

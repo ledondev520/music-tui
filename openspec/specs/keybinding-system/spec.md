@@ -1184,3 +1184,12 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 
 - **WHEN** 用户在本地曲库平铺曲目列表按下 `w` 或 `W`
 - **THEN** 不解析为 `library.export_group_m3u` 或 `library.export_all_groups_m3u`
+
+### Requirement: 分组批量导出跳过未变化文件键位
+
+分组视图 `library.export_all_groups_m3u`（`W`）SHALL 在写入前检查基础文件名的目标文件：若已存在且内容与待写内容逐字节相同则跳过写入并复用该文件；内容不同时按既有规则追加 `-2`、`-3` 后缀。状态栏提示仍显示导出的分组数与目录。
+
+#### Scenario: 分组重复批量导出
+
+- **WHEN** 用户在专辑视图按 `W` 导出后未改动曲库再次按 `W`
+- **THEN** 不生成 `-2` 后缀文件，状态栏仍显示导出的分组数与目录

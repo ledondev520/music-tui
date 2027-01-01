@@ -694,17 +694,39 @@ func exportGroupsDir(dir string) string {
 	return filepath.Clean(strings.TrimSpace(dir))
 }
 
-// writeGroupExportDir writes one file per named track list into dir, using
-// unique "-N" suffixes so existing files are never overwritten.  Tracks are
-// written as M3U (or CSV with the shared header when csv is true).
-func writeGroupExportDir(dir string, names []string, tracks [][]library.Track, absolute, csv bool, label string) error {
+// formatTrackList renders tracks in the same bytes writeTrackList writes for
+// the given csv/absolute settings.
+func formatTrackList(tracks []library.Track, absolute, csv bool) string {
+	if csv {
+		return formatTracksCSV(tracks)
+	}
+	if absolute {
+		tracks = absoluteTrackPaths(tracks)
+	}
+	return library.FormatM3U(tracks)
+}
+
+// writeGroupExportDir writes one file per named track list into dir.  When the
+// base-name target already exists with identical bytes it is reused (no new
+// copy); otherwise unique "-N" suffixes keep existing files from being
+// overwritten.  Tracks are written as M3U (or CSV with the shared header when
+// csv is true).
+func writeGroupExportDir(dir string, names []string, tracks [][]library.Track, absolute, csv bool, _ string) error {
 	for i := range names {
 		ext := ".m3u"
 		if csv {
 			ext = ".csv"
 		}
-		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(names[i])+ext))
-		if err := writeTrackList(path, tracks[i], absolute, csv, label); err != nil {
+		data := []byte(formatTrackList(tracks[i], absolute, csv))
+		base := filepath.Join(dir, library.SanitizeFilename(names[i])+ext)
+		if existing, err := os.ReadFile(base); err == nil && string(existing) == string(data) {
+			continue
+		}
+		path := uniqueCLIExportPath(base)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
 			return err
 		}
 	}

@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/lonsty/music-tui/internal/library"
 )
 
 func TestParseArgsExportGroups(t *testing.T) {
@@ -85,8 +88,8 @@ func TestRunExportAlbumAndArtistGroups(t *testing.T) {
 	if code := runExportAlbumGroups(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("second export code=%d err=%q", code, errOut.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "Miles - Kind-2.m3u")); err != nil {
-		t.Fatalf("second Kind export missing: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "Miles - Kind.m3u")); err != nil {
+		t.Fatalf("Kind export missing: %v", err)
 	}
 	// Query + limit + sort: only Kind.
 	out.Reset()
@@ -120,5 +123,59 @@ func TestRunExportAlbumAndArtistGroups(t *testing.T) {
 	out.Reset()
 	if code := runExportAlbumGroups(openTestStore(t), edir, "", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 albums to "+edir+"\n" {
 		t.Fatalf("empty: code=%d out=%q", code, out.String())
+	}
+}
+
+func TestExportGroupViewsSkipUnchangedFiles(t *testing.T) {
+	st := seedListGroupsStore(t)
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runExportAlbumGroups(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("first: code=%d err=%q", code, errOut.String())
+	}
+	before, _ := os.ReadFile(filepath.Join(dir, "Miles - Kind.m3u"))
+	// Identical second run: no -2 copies created.
+	out.Reset()
+	if code := runExportAlbumGroups(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 3 albums to "+dir+"\n" {
+		t.Fatalf("second: code=%d out=%q", code, out.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Miles - Kind-2.m3u")); !os.IsNotExist(err) {
+		t.Fatalf("unchanged export created a copy: %v", err)
+	}
+	after, _ := os.ReadFile(filepath.Join(dir, "Miles - Kind.m3u"))
+	if string(before) != string(after) {
+		t.Fatal("unchanged export modified existing file")
+	}
+	// Changed album writes a new -2 file while other albums stay single.
+	if err := st.UpsertTrack(library.Track{ID: "a3", Path: "/m/a3.mp3", Title: "Three", Artist: "Miles", Album: "Kind", FileFormat: "MP3", Duration: 30 * time.Second}, 99); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runExportAlbumGroups(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("third: code=%d err=%q", code, errOut.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Miles - Kind-2.m3u")); err != nil {
+		t.Fatalf("changed album missing -2 file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Bill - Portrait-2.m3u")); !os.IsNotExist(err) {
+		t.Fatalf("unchanged Bill album created a copy: %v", err)
+	}
+}
+
+func TestExportAllPlaylistsSkipUnchangedFiles(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	if code := runExportAllPlaylists(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("first: code=%d err=%q", code, errOut.String())
+	}
+	out.Reset()
+	entriesBefore, _ := os.ReadDir(dir)
+	if code := runExportAllPlaylists(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("second: code=%d err=%q", code, errOut.String())
+	}
+	entriesAfter, _ := os.ReadDir(dir)
+	if len(entriesAfter) != len(entriesBefore) {
+		t.Fatalf("identical re-export created files: %d -> %d", len(entriesBefore), len(entriesAfter))
 	}
 }

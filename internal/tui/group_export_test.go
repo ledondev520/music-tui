@@ -83,8 +83,10 @@ func TestGroupExportM3U(t *testing.T) {
 	if wantDir := filepath.Join(dataHome, "music-tui", "exports"); bmsg.dir != wantDir {
 		t.Fatalf("batch dir = %q, want %q", bmsg.dir, wantDir)
 	}
-	if _, err := os.Stat(filepath.Join(bmsg.dir, "A-2.m3u")); err != nil {
-		t.Fatalf("second A export missing: %v", err)
+	// A.m3u already exists with identical bytes (from the single-export
+	// above), so the batch reuses it instead of creating A-2.m3u.
+	if _, err := os.Stat(filepath.Join(bmsg.dir, "A-2.m3u")); !os.IsNotExist(err) {
+		t.Fatalf("unchanged A export should not create A-2.m3u: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(bmsg.dir, "B.m3u")); err != nil {
 		t.Fatalf("B export missing: %v", err)

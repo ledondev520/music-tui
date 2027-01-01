@@ -133,8 +133,8 @@ func TestRunListAndExportGenres(t *testing.T) {
 	if code := runExportGenreGroups(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("second code=%d err=%q", code, errOut.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "jazz-2.m3u")); err != nil {
-		t.Fatalf("second Jazz export missing: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "jazz.m3u")); err != nil {
+		t.Fatalf("jazz export missing: %v", err)
 	}
 	// CSV export.
 	cdir := t.TempDir()

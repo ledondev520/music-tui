@@ -399,6 +399,11 @@ func (a *App) cmdExportGroups(kind libraryView, groups []trackGroup) tea.Cmd {
 			if dir == "" {
 				dir = filepath.Dir(path)
 			}
+			data := library.FormatM3U(lists[i])
+			if existing, err := os.ReadFile(path); err == nil && string(existing) == data {
+				dir = filepath.Dir(path)
+				continue
+			}
 			path = uniqueExportPath(path)
 			if err := library.WriteM3U(path, lists[i]); err != nil {
 				return groupBatchExportedMsg{count: i, dir: dir, err: err}

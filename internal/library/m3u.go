@@ -48,6 +48,27 @@ func M3UEntryTitle(t Track) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(title)
 }
 
+// FormatM3U renders tracks in the extended M3U format written by WriteM3U:
+// a "#EXTM3U" header followed by an "#EXTINF:<seconds>,<artist - title>" line
+// and a path line per track, skipping tracks with an empty path.
+func FormatM3U(tracks []Track) string {
+	var b strings.Builder
+	b.WriteString("#EXTM3U\n")
+	for _, t := range tracks {
+		p := strings.TrimSpace(t.Path)
+		if p == "" {
+			continue
+		}
+		secs := int64(t.Duration / time.Second)
+		if secs < 0 {
+			secs = 0
+		}
+		line := strings.NewReplacer("\r", " ", "\n", " ").Replace(p)
+		fmt.Fprintf(&b, "#EXTINF:%d,%s\n%s\n", secs, M3UEntryTitle(t), line)
+	}
+	return b.String()
+}
+
 // WriteM3U writes tracks to path in extended M3U format: a "#EXTM3U" header
 // followed by an "#EXTINF:<seconds>,<artist - title>" line and a path line
 // per track.  Tracks with an empty path are skipped.  The file is written to

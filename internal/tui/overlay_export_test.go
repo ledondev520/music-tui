@@ -135,3 +135,49 @@ func TestOverlayExportKeymapAndErrors(t *testing.T) {
 		t.Fatal("README key table missing overlay export labels")
 	}
 }
+
+func TestQueueExportHonorsFilter(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	a := testApp(
+		library.Track{ID: "t1", Path: "/m/t1.mp3", Title: "Alpha", Artist: "Art"},
+		library.Track{ID: "t2", Path: "/m/t2.mp3", Title: "Beta", Artist: "Art"},
+		library.Track{ID: "t3", Path: "/m/t3.mp3", Title: "Gamma", Artist: "Art"},
+	)
+	a.activeOvl = overlayQueue
+	a.ids = []string{"t1", "t2", "t3"}
+	a.searchInput.SetValue("alpha")
+	a.activeOvl = overlayQueueSearch
+	a.applyQueueFilter()
+	if a.queueViewLen() != 1 {
+		t.Fatalf("filtered view len = %d, want 1", a.queueViewLen())
+	}
+	msg := a.handleQueueKey(runeMsg("w"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("export err = %v", msg.err)
+	}
+	data, err := os.ReadFile(msg.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "/m/t1.mp3\n") || strings.Contains(string(data), "/m/t2.mp3") || strings.Contains(string(data), "/m/t3.mp3") {
+		t.Fatalf("filtered queue export = %q", string(data))
+	}
+}
+
+func TestGroupBatchExportSkipsUnchanged(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	a := groupExportApp(t, libraryViewAlbums)
+	bmsg := a.handleGroupKey(runeMsg("W"))().(groupBatchExportedMsg)
+	if bmsg.err != nil || bmsg.count != 2 {
+		t.Fatalf("first batch = %+v", bmsg)
+	}
+	bmsg2 := a.handleGroupKey(runeMsg("W"))().(groupBatchExportedMsg)
+	if bmsg2.err != nil || bmsg2.count != 2 {
+		t.Fatalf("second batch = %+v", bmsg2)
+	}
+	if _, err := os.Stat(filepath.Join(bmsg2.dir, "A - Alpha-2.m3u")); !os.IsNotExist(err) {
+		t.Fatalf("unchanged batch created a copy: %v", err)
+	}
+}

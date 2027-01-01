@@ -624,8 +624,18 @@ func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int
 		if csv {
 			ext = ".csv"
 		}
-		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(name)+ext))
-		if err := writeTrackList(path, tracks, absolute, csv, "playlists"); err != nil {
+		data := []byte(formatTrackList(tracks, absolute, csv))
+		base := filepath.Join(dir, library.SanitizeFilename(name)+ext)
+		if existing, err := os.ReadFile(base); err == nil && string(existing) == string(data) {
+			count++
+			continue
+		}
+		path := uniqueCLIExportPath(base)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
+			return 1
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
 			return 1
 		}

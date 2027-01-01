@@ -1943,14 +1943,23 @@ func TestRunExportAllPlaylists(t *testing.T) {
 	if len(paths) != 2 || paths[0] != "/m/a.mp3" || paths[1] != "/m/b.mp3" {
 		t.Fatalf("Road export paths = %v", paths)
 	}
-	// Second run does not overwrite: -2 suffixes.
+	// Second identical run reuses unchanged files (no -2 copies); changing
+	// one playlist produces a suffixed copy only for it.
+	if err := os.WriteFile(filepath.Join(dir, "Road.m3u"), []byte("#EXTM3U\n#EXTINF:0,Y - Old\n/m/old.mp3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	out.Reset()
 	if code := runExportAllPlaylists(st, dir, "", "", 0, false, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("second code=%d stderr=%q", code, errOut.String())
 	}
-	for _, name := range []string{"Favorites-2.m3u", "Road-2.m3u", "Late Night-2.m3u"} {
+	for _, name := range []string{"Road-2.m3u"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Fatalf("missing suffixed export %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"Favorites-2.m3u", "Late Night-2.m3u"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatalf("unchanged export should not create %s", name)
 		}
 	}
 	// Empty database prints 0.
