@@ -671,6 +671,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.lyricsOffsetSearch != "" {
+		code := runLyricsOffsetSearch(st, cli.lyricsOffsetSearch, cli.offsetMs, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.lyricsOffset != "" {
 		code := runLyricsOffset(st, cli.lyricsOffset, cli.offsetMs, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

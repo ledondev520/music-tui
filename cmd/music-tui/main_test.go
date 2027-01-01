@@ -3341,7 +3341,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--top-played-json", "--sort-playlist", "--sort-by", "--copy-playlist", "--copy-to",
 		"--merge-playlist", "--into-playlist", "--export-all-playlists", "--export-dir",
 		"--import-all-playlists", "--clear-queue", "--clear-history", "--clear-stats", "--clear-play-log",
-		"--lyrics-offset", "--offset-ms", "--clear-lyrics-offsets", "--export-backup",
+		"--lyrics-offset", "--lyrics-offset-search", "--offset-ms", "--clear-lyrics-offsets", "--export-backup",
 		"--import-backup", "--dedupe-playlist", "--dedupe-all-playlists", "--get-setting", "--set-setting",
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--lyrics-cache-info", "--queue-remove", "--queue-remove-playlist", "--queue-remove-search",
 		"--favorite", "--favorite-search", "--unfavorite-search", "--unfavorite", "--list-favorites", "--list-favorites-json", "--clear-favorites",

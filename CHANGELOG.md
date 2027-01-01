@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **Set lyrics offsets for query matches** — new one-shot `--lyrics-offset-search <query>` with `--offset-ms <ms>` saves the clamped offset for every library track matching the shared search syntax, printing `Set lyrics offset for N tracks to ±Xs` (`Would set ...` with `--dry-run`). Missing `--offset-ms`, empty queries and conflicts with `--lyrics-offset` or other modes exit 2.
 - **Shuffle-play a playlist without changing it** — `S` in the playlist list now plays the selected playlist from the top in a shuffled order (sharing the injectable Fisher-Yates random source used by playlist shuffle) without modifying the saved playlist order; empty playlists show the existing empty-playlist notice.
 - **Inspect the online lyrics cache** — new read-only `--lyrics-cache-info` prints `Lyrics cache: N files, X` with the cached entry count and total file size, mirroring `--cover-cache-info`. Combines with no other mode (including `--dry-run`), which exits 2.
 - **Remove dangling playlist rows for deleted tracks** — new `--remove-missing-from-playlist <name>` and `--remove-missing-from-all-playlists` options drop `playlist_tracks` rows whose track ID no longer exists in the library without touching surviving library tracks, printing `Removed N missing tracks from <name>` (and a `Removed N missing tracks from M playlists` summary for all playlists). Both support `--dry-run`, exit 1 on unknown playlists and exit 2 on empty names or mode conflicts.

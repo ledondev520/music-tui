@@ -50,6 +50,35 @@ func runLyricsOffset(st *store.Store, path string, offsetMs int64, dryRun bool, 
 	return 1
 }
 
+// runLyricsOffsetSearch matches library tracks with query and saves the
+// clamped lyrics offset (±30000 ms) for every match.  With dryRun it only
+// prints the summary.
+func runLyricsOffsetSearch(st *store.Store, query string, offsetMs int64, dryRun bool, stdout, stderr io.Writer) int {
+	if offsetMs > 30000 {
+		offsetMs = 30000
+	} else if offsetMs < -30000 {
+		offsetMs = -30000
+	}
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset search: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would set lyrics offset for %d tracks to %+.1fs\n", len(matched), float64(offsetMs)/1000)
+		return 0
+	}
+	value := strconv.FormatInt(offsetMs, 10)
+	for i := range matched {
+		if err := st.SetSetting(store.KeyLyricsOffsetPrefix+matched[i].ID, value); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: lyrics offset search: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Set lyrics offset for %d tracks to %+.1fs\n", len(matched), float64(offsetMs)/1000)
+	return 0
+}
+
 // formatLyricsTimestamp renders a lyric timestamp as MM:SS.CC (centiseconds),
 // the standard LRC tag precision.  Negative durations clamp to zero.
 func formatLyricsTimestamp(d time.Duration) string {
