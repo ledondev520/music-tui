@@ -2,7 +2,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -12,6 +11,7 @@
            │    ❮/❯             Search  (s: artist  a: album  t: title  f: format  g:…  │           
            │    ❮a❯             Add to a playlist                                       │           
            │    ❮i❯             Track info                                              │           
+           │    ❮w❯             Export track list to M3U                                │           
            │    ❮1❯             Show tracks view                                        │           
            │    ❮2❯             Show albums view                                        │           
            │    ❮3❯             Show artists view                                       │           

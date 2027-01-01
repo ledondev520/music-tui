@@ -127,6 +127,7 @@ const (
 	actionAddToPlaylist               ActionID = "library.add_to_playlist"
 	actionAddGroupToPlaylist          ActionID = "library.add_group_to_playlist"
 	actionGroupExportM3U              ActionID = "library.export_group_m3u"
+	actionExportM3U                   ActionID = "library.export_m3u"
 	actionGroupExportAllM3U           ActionID = "library.export_all_groups_m3u"
 	actionTrackInfo                   ActionID = "library.track_info"
 	actionLike                        ActionID = "library.like"
@@ -487,6 +488,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayQueue)),
 	b(actionQueuePrune, []string{"X"}, "X", "X", "hint_prune_missing", "action_queue_prune", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
+	b(actionExportM3U, []string{"w"}, "w", "w", "hint_playlist_export", "action_export_m3u", groupObject, 44,
+		allScopes(scopeLocalTracks, scopePlaylistTracks)),
 	b(actionQueueExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_queue_export", groupObject, 44,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveDown, []string{"J"}, "J", "J/K", "hint_move_track", "action_move_track_down", groupObject, 46,

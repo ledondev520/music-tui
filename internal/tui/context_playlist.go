@@ -55,6 +55,13 @@ func (a *App) playlistTrackCtx() TrackListContext {
 		},
 		OnExtraKeys: func(a *App, action ActionID, msg tea.KeyMsg) (bool, tea.Cmd) {
 			switch action {
+			case actionExportM3U:
+				// Export the currently displayed (filtered, sorted) playlist tracks.
+				tracks := make([]library.Track, 0, a.playlistViewLen())
+				for pos := 0; pos < a.playlistViewLen(); pos++ {
+					tracks = append(tracks, a.playlistTrackAt(pos))
+				}
+				return true, a.cmdExportTracks(a.playlistDisplayName(a.currentPlaylist()), tracks)
 			case actionPlaylistRemove:
 				// Remove cursor track from the playlist and arm undo.
 				if t, realIdx, ok := a.playlistCursorTrackInfo(); ok {

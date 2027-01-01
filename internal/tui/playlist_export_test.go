@@ -144,7 +144,7 @@ func TestPlaylistExportKeymapHelpAndReadme(t *testing.T) {
 	if got, ok := registry.Resolve(b.activeScopes(), runeMsg("E"), b); !ok || got != actionQueueInsert {
 		t.Fatalf("E in local tracks resolved to %q, want %s", got, actionQueueInsert)
 	}
-	if got, ok := registry.Resolve(b.activeScopes(), runeMsg("w"), b); ok {
-		t.Fatalf("w in local tracks resolved to %q, want unbound", got)
+	if got, ok := registry.Resolve(b.activeScopes(), runeMsg("w"), b); !ok || got != actionExportM3U {
+		t.Fatalf("w in local tracks resolved to %q (ok=%v), want %s", got, ok, actionExportM3U)
 	}
 }

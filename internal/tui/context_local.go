@@ -69,6 +69,14 @@ func (a *App) localTrackListCtx() TrackListContext {
 				}
 				return true, nil
 			}
+			if action == actionExportM3U {
+				// Export the currently displayed (filtered, sorted) library tracks.
+				tracks := make([]library.Track, 0, a.filteredLen())
+				for pos := 0; pos < a.filteredLen(); pos++ {
+					tracks = append(tracks, a.filteredTrack(pos))
+				}
+				return true, a.cmdExportTracks(T("library_title"), tracks)
+			}
 			return false, nil
 		},
 		OnEsc: func(a *App) {
