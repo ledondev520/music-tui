@@ -5022,12 +5022,64 @@ func TestCompletionScriptMatchesHelpFlags(t *testing.T) {
 		}
 	}
 	fish := parseArgsFull([]string{"--completion", "fish"}, &out, &errOut)
-	if !strings.Contains(fish.completionScript, "complete -c music-tui -l stats\n") || strings.Contains(fish.completionScript, "-l h\n") {
+	if !strings.Contains(fish.completionScript, "complete -c music-tui -l stats -d 'print library statistics and exit'\n") || strings.Contains(fish.completionScript, "-l h\n") {
 		t.Fatalf("fish script wrong:\n%s", fish.completionScript)
 	}
 	zsh := parseArgsFull([]string{"--completion", "zsh"}, &out, &errOut)
-	if !strings.HasPrefix(zsh.completionScript, "#compdef music-tui\n") || !strings.Contains(zsh.completionScript, "compdef _music_tui music-tui") || !strings.Contains(zsh.completionScript, "'--queue-json'") {
+	if !strings.HasPrefix(zsh.completionScript, "#compdef music-tui\n") || !strings.Contains(zsh.completionScript, "compdef _music_tui music-tui") || !strings.Contains(zsh.completionScript, "'--queue-json:print the saved play queue as JSON and exit'") {
 		t.Fatalf("zsh script wrong:\n%s", zsh.completionScript)
+	}
+	// Every fish completion line carries a -d description, and zsh entries
+	// all use the '--name:desc' form.
+	for _, line := range strings.Split(strings.TrimSpace(fish.completionScript), "\n") {
+		if strings.HasPrefix(line, "complete -c music-tui -l ") && !strings.Contains(line, " -d '") {
+			t.Fatalf("fish line without description: %q", line)
+		}
+	}
+	for _, tok := range strings.FieldsFunc(zsh.completionScript, func(r rune) bool { return r == ' ' || r == '(' || r == ')' || r == '\n' }) {
+		if strings.HasPrefix(tok, "'--") && !strings.Contains(tok, ":") {
+			t.Fatalf("zsh entry without description: %q", tok)
+		}
+	}
+}
+
+func TestCompletionDescriptionsEscaping(t *testing.T) {
+	flags := []completionFlag{
+		{Name: "z-empty", Usage: "  "},
+		{Name: "a-quote", Usage: "it's a 'quoted' flag with: colon and \\ backslash\n and tab\twords"},
+	}
+	if got := completionDesc("  one\n two\tthree  "); got != "one two three" {
+		t.Fatalf("completionDesc = %q", got)
+	}
+	zsh, err := completionScript("zsh", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(zsh, `'--a-quote:it'\''s a '\''quoted'\'' flag with\: colon and \\ backslash and tab words'`) {
+		t.Fatalf("zsh escaping wrong:\n%s", zsh)
+	}
+	if !strings.Contains(zsh, "'--z-empty'") || strings.Contains(zsh, "'--z-empty:") {
+		t.Fatalf("empty usage zsh entry wrong:\n%s", zsh)
+	}
+	fish, err := completionScript("fish", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fish, `complete -c music-tui -l a-quote -d 'it\'s a \'quoted\' flag with: colon and \\ backslash and tab words'`) {
+		t.Fatalf("fish escaping wrong:\n%s", fish)
+	}
+	if !strings.Contains(fish, "complete -c music-tui -l z-empty\n") || strings.Contains(fish, "z-empty -d") {
+		t.Fatalf("empty usage fish entry wrong:\n%s", fish)
+	}
+	bash, err := completionScript("bash", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(bash, "--a-quote:") || !strings.Contains(bash, "--a-quote ") || strings.Index(bash, "--a-quote") > strings.Index(bash, "--z-empty") {
+		t.Fatalf("bash output wrong:\n%s", bash)
+	}
+	if _, err := completionScript("powershell", flags); err == nil {
+		t.Fatal("powershell accepted")
 	}
 }
 

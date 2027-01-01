@@ -472,15 +472,15 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --completion requires a shell name (bash, zsh or fish)\n")
 			return cliArgs{code: 2}
 		}
-		var names []string
+		var flags []completionFlag
 		fs.VisitAll(func(f *flag.Flag) {
 			// Skip short-only aliases (h, v).
 			if len(f.Name) < 2 {
 				return
 			}
-			names = append(names, f.Name)
+			flags = append(flags, completionFlag{Name: f.Name, Usage: f.Usage})
 		})
-		script, err := completionScript(*completion, names)
+		script, err := completionScript(*completion, flags)
 		if err != nil {
 			_, _ = fmt.Fprintf(errOut, "music-tui: %v\n", err)
 			return cliArgs{code: 2}
@@ -1372,15 +1372,44 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 // flagProvided reports whether name was explicitly passed on the command line.
 // completionScript renders a shell completion script listing every long flag
 // name (without the leading dashes) for the given shell.
-func completionScript(shell string, names []string) (string, error) {
-	sorted := append([]string(nil), names...)
-	sort.Strings(sorted)
+// completionFlag is one command-line flag offered to the completion script
+// generator: its long name (without dashes) and its usage description.
+type completionFlag struct {
+	Name  string
+	Usage string
+}
+
+// completionDesc collapses whitespace in a flag usage into a single line
+// suitable for completion descriptions.
+func completionDesc(usage string) string {
+	return strings.Join(strings.Fields(usage), " ")
+}
+
+// escapeZshDesc escapes a description for a single-quoted zsh _describe
+// entry of the form '--name:desc'.
+func escapeZshDesc(desc string) string {
+	desc = strings.ReplaceAll(desc, `\`, `\\`)
+	desc = strings.ReplaceAll(desc, "'", `'\''`)
+	desc = strings.ReplaceAll(desc, ":", `\:`)
+	return desc
+}
+
+// escapeFishDesc escapes a description for a single-quoted fish -d value.
+func escapeFishDesc(desc string) string {
+	desc = strings.ReplaceAll(desc, `\`, `\\`)
+	desc = strings.ReplaceAll(desc, "'", `\'`)
+	return desc
+}
+
+func completionScript(shell string, flags []completionFlag) (string, error) {
+	sorted := append([]completionFlag(nil), flags...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
 	var sb strings.Builder
 	switch shell {
 	case "bash":
 		words := make([]string, 0, len(sorted)*2)
-		for _, n := range sorted {
-			words = append(words, "--"+n)
+		for _, f := range sorted {
+			words = append(words, "--"+f.Name)
 		}
 		sb.WriteString("# bash completion for music-tui\n")
 		sb.WriteString("_music_tui_complete() {\n")
@@ -1392,14 +1421,18 @@ func completionScript(shell string, names []string) (string, error) {
 		sb.WriteString("#compdef music-tui\n")
 		sb.WriteString("_music_tui() {\n")
 		sb.WriteString("  local -a opts\n")
-		sb.WriteString("  opts=(" + strings.Join(prefixFlags(sorted), " ") + ")\n")
+		sb.WriteString("  opts=(" + strings.Join(zshCompletionEntries(sorted), " ") + ")\n")
 		sb.WriteString("  _describe 'option' opts\n")
 		sb.WriteString("}\n")
 		sb.WriteString("compdef _music_tui music-tui\n")
 	case "fish":
 		sb.WriteString("# fish completion for music-tui\n")
-		for _, n := range sorted {
-			_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s\n", n)
+		for _, f := range sorted {
+			if desc := completionDesc(f.Usage); desc != "" {
+				_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s -d '%s'\n", f.Name, escapeFishDesc(desc))
+			} else {
+				_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s\n", f.Name)
+			}
 		}
 	default:
 		return "", fmt.Errorf("--completion supports bash, zsh or fish, not %q", shell)
@@ -1407,10 +1440,16 @@ func completionScript(shell string, names []string) (string, error) {
 	return sb.String(), nil
 }
 
-func prefixFlags(names []string) []string {
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = "'--" + n + "'"
+// zshCompletionEntries formats sorted flags as '--name:desc' (or '--name'
+// when the usage is empty) entries for _describe, descriptions escaped.
+func zshCompletionEntries(sorted []completionFlag) []string {
+	out := make([]string, len(sorted))
+	for i, f := range sorted {
+		entry := "--" + f.Name
+		if desc := completionDesc(f.Usage); desc != "" {
+			entry += ":" + escapeZshDesc(desc)
+		}
+		out[i] = "'" + entry + "'"
 	}
 	return out
 }

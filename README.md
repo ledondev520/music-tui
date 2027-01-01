@@ -606,7 +606,7 @@ pkill xbindkeys; xbindkeys
 | `-v`, `--version` | 打印版本号并退出 |
 | `--dry-run` | 预览任意受支持的写模式（清理 / 删除 / 排序 / 随机重排 / 复制 / 合并 / 改名 / 去重 / 队列变更 / 歌单曲目增删），只打印 `Would ...` 摘要，不改动数据；也适用于 M3U 导出模式（`--export-playlist` / `--export-queue` / `--export-all-playlists` / `--search`/`--list-tracks`/`--history`/`--top-played` 配合 `--export-out`），打印 `Would export N tracks to <路径>` 且不写文件 |
 | `--paths` / `--paths-json` | 输出解析后的数据目录、数据库文件、封面 / 歌词缓存目录与音乐目录（文本 / JSON） |
-| `--completion <shell>` | 输出 bash / zsh / fish 补全脚本（由当前全部选项生成） |
+| `--completion <shell>` | 输出 bash / zsh / fish 补全脚本（由当前全部选项生成；zsh 为 `--名称:说明`，fish 带 `-d` 说明，bash 为 `--名称` 词表） |
 
 **曲库 / Library**
 
