@@ -788,11 +788,12 @@ func runExportQueue(st *store.Store, path, query string, absolute, csv bool, sor
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(queue), path)
 		return 0
 	}
-	if err := writeTrackList(path, queue, absolute, csv, "queue"); err != nil {
+	unchanged, err := writeTrackListChecked(path, queue, absolute, csv, "queue")
+	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(queue), path)
+	printExportResult(stdout, path, len(queue), unchanged)
 	return 0
 }
 

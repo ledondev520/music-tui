@@ -1223,16 +1223,12 @@ func runPlaylistTracks(st *store.Store, name, outPath, query, sortBy string, lim
 			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 			return 0
 		}
-		if csv {
-			if err := writeTracksCSV(outPath, tracks); err != nil {
-				_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
-				return 1
-			}
-		} else if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
+		unchanged, err := writeTrackListChecked(outPath, tracks, absolute, csv, "playlist")
+		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 			return 1
 		}
-		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		printExportResult(stdout, outPath, len(tracks), unchanged)
 		return 0
 	}
 	for i := range tracks {
@@ -1420,16 +1416,12 @@ func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, lim
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 		return 0
 	}
-	if csv {
-		if err := writeTracksCSV(outPath, tracks); err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
-			return 1
-		}
-	} else if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
+	unchanged, err := writeTrackListChecked(outPath, tracks, absolute, csv, "playlist")
+	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+	printExportResult(stdout, outPath, len(tracks), unchanged)
 	return 0
 }
 

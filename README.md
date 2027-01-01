@@ -681,7 +681,7 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断，`--absolute` 写绝对路径；支持 `--dry-run` 预览） |
-| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--missing-files` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
+| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--missing-files` / `--playlist-tracks` / `--export-queue` / `--list-favorites` / `--listening-stats-export*` / `--duplicate-report-m3u*` / `--play-log-m3u` 的输出路径（配合 `--csv` 时写出 CSV）；目标文件已存在且字节内容完全相同时跳过写入并打印 `Unchanged <路径> (<N> tracks)`，内容有变化或文件不存在时照常写出并打印 `Exported N tracks to <路径>` |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--duplicate-report-m3u-all`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 或 CSV 曲目列表为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |

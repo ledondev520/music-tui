@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -344,22 +345,42 @@ func formatTracksCSV(tracks []library.Track) string {
 	return sb.String()
 }
 
-// writeTrackList writes tracks to path as CSV when csv is true, otherwise as
-// an M3U file via writeM3U with the given exporter label.
-func writeTrackList(outPath string, tracks []library.Track, absolute, csv bool, label string) error {
+// writeTrackListChecked writes tracks to path as CSV when csv is true,
+// otherwise as an M3U file with the given exporter label.  It reports whether
+// the destination already held identical content and was left untouched.
+func writeTrackListChecked(outPath string, tracks []library.Track, absolute, csv bool, label string) (bool, error) {
 	if csv {
-		return writeTracksCSV(outPath, tracks)
+		return writeTracksCSVChecked(outPath, tracks)
 	}
-	return writeM3U(trackExporter{label: label, absolute: absolute}, outPath, tracks)
+	return writeM3UChecked(trackExporter{label: label, absolute: absolute}, outPath, tracks)
 }
 
-// writeTracksCSV writes formatTracksCSV(tracks) to path, creating parent
-// directories as needed.
-func writeTracksCSV(path string, tracks []library.Track) error {
+// writeTracksCSVChecked writes formatTracksCSV(tracks) to path unless the
+// existing file already has byte-identical content, in which case it returns
+// (true, nil) without touching the file.
+func writeTracksCSVChecked(path string, tracks []library.Track) (bool, error) {
+	content := formatTracksCSV(tracks)
+	if existing, err := os.ReadFile(path); err == nil && string(existing) == content {
+		return true, nil
+	}
 	if dir := filepath.Dir(path); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return os.WriteFile(path, []byte(formatTracksCSV(tracks)), 0o644)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return false, err
+	}
+	return false, nil
+}
+
+// printExportResult prints the one-line summary shared by single-file
+// exports: "Unchanged <path> (<N> tracks)" when the destination already held
+// identical content, otherwise "Exported <N> tracks to <path>".
+func printExportResult(stdout io.Writer, path string, tracks int, unchanged bool) {
+	if unchanged {
+		_, _ = fmt.Fprintf(stdout, "Unchanged %s (%d tracks)\n", path, tracks)
+		return
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", tracks, path)
 }

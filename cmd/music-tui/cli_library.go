@@ -120,12 +120,20 @@ type trackExporter struct {
 	absolute bool
 }
 
-// writeM3U writes tracks to path, applying --absolute path resolution first.
-func writeM3U(e trackExporter, path string, tracks []library.Track) error {
+// writeM3UChecked writes tracks to path as an extended M3U file, applying
+// --absolute path resolution first.  It reports whether the destination already
+// held identical content and was left untouched.
+func writeM3UChecked(e trackExporter, path string, tracks []library.Track) (bool, error) {
 	if e.absolute {
 		tracks = absoluteTrackPaths(tracks)
 	}
-	return library.WriteM3U(path, tracks)
+	if existing, err := os.ReadFile(path); err == nil && string(existing) == library.FormatM3U(tracks) {
+		return true, nil
+	}
+	if err := library.WriteM3U(path, tracks); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // runListTracks prints every library track in library order as
@@ -145,11 +153,12 @@ func runListTracks(st *store.Store, outPath string, absolute, csv bool, query, s
 			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 			return 0
 		}
-		if err := writeTrackList(outPath, tracks, absolute, csv, "library"); err != nil {
+		unchanged, err := writeTrackListChecked(outPath, tracks, absolute, csv, "library")
+		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export library: %v\n", err)
 			return 1
 		}
-		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		printExportResult(stdout, outPath, len(tracks), unchanged)
 		return 0
 	}
 	for i := range tracks {
@@ -198,11 +207,12 @@ func runSearchExport(st *store.Store, query, path string, absolute, csv bool, so
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(matched), path)
 		return 0
 	}
-	if err := writeTrackList(path, matched, absolute, csv, "search"); err != nil {
+	unchanged, err := writeTrackListChecked(path, matched, absolute, csv, "search")
+	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(matched), path)
+	printExportResult(stdout, path, len(matched), unchanged)
 	return 0
 }
 
