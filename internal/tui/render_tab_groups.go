@@ -141,7 +141,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 		}
 	} else {
 		for _, g := range groups {
-			if w := strWidth(fmt.Sprintf(T("library_count"), len(g.IDs))); w > rightColW {
+			text, ok := formatCountTemplate(T("library_count"), len(g.IDs))
+			if !ok {
+				text = fmt.Sprintf(T("library_count"), len(g.IDs))
+			}
+			if w := strWidth(text); w > rightColW {
 				rightColW = w
 			}
 		}
@@ -263,7 +267,11 @@ func (a *App) renderGroupList(innerW, innerH int) string {
 			if countSimple {
 				writeFitWidthLeftRow(dst, prefix, len(g.IDs), suffix, rightColW)
 			} else {
-				dst.WriteString(fitWidthLeft(fmt.Sprintf(countTmpl, len(g.IDs)), rightColW))
+				text, ok := formatCountTemplate(countTmpl, len(g.IDs))
+				if !ok {
+					text = fmt.Sprintf(countTmpl, len(g.IDs))
+				}
+				dst.WriteString(fitWidthLeft(text, rightColW))
 			}
 		}
 		switch rowProfile {
@@ -302,4 +310,19 @@ func splitCountTemplate(tmpl string) (pre, suf string, ok bool) {
 	}
 	idx := strings.Index(tmpl, "%d")
 	return tmpl[:idx], tmpl[idx+2:], true
+}
+
+// formatCountTemplate fills a single-%d count template without fmt; ok is
+// false for any other template so callers fall back to fmt.Sprintf.
+func formatCountTemplate(tmpl string, n int) (string, bool) {
+	pre, suf, ok := splitCountTemplate(tmpl)
+	if !ok {
+		return "", false
+	}
+	var b strings.Builder
+	b.Grow(len(pre) + digitsWidth(n) + len(suf))
+	b.WriteString(pre)
+	writeIntBytes(&b, n)
+	b.WriteString(suf)
+	return b.String(), true
 }

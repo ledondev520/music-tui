@@ -370,7 +370,11 @@ func (a *App) renderStatusBarQuantized(displayState audio.State) string {
 
 	var queueChip string
 	if len(a.ids) > 0 {
-		queueChip = "  " + ansiStyled(" "+fmt.Sprintf(T("queue_count"), len(a.ids))+" ", blue, surface0, true)
+		text, ok := formatCountTemplate(T("queue_count"), len(a.ids))
+		if !ok {
+			text = fmt.Sprintf(T("queue_count"), len(a.ids))
+		}
+		queueChip = "  " + ansiStyled(" "+text+" ", blue, surface0, true)
 	}
 
 	var offsetChip string
