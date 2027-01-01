@@ -213,6 +213,32 @@ func (a *App) nextUntriedCandidate(failedID string) (tea.Cmd, bool) {
 			}
 		}
 		return nil, false
+	case playModeWeighted:
+		// Draw by weight from the untried visible tracks, excluding the
+		// failed track.  Bounded attempts fall back to a linear scan so a
+		// heavily weighted but failing track cannot stall the chain.
+		exclude := map[string]bool{failedID: true}
+		for attempt := 0; attempt < n*4; attempt++ {
+			pos := a.weightedPickPos(exclude)
+			if pos < 0 {
+				break
+			}
+			tr := a.filteredTrack(pos)
+			if tr.ID == "" || a.playFailTried[tr.ID] {
+				exclude[tr.ID] = true
+				continue
+			}
+			if cmd, ok := try(pos); ok {
+				return cmd, true
+			}
+			exclude[tr.ID] = true
+		}
+		for pos := 0; pos < n; pos++ {
+			if cmd, ok := try(pos); ok {
+				return cmd, true
+			}
+		}
+		return nil, false
 	default: // playModeSequential
 		start := 0
 		if base := a.filteredPos(failedID); base >= 0 {
@@ -224,6 +250,95 @@ func (a *App) nextUntriedCandidate(failedID string) (tea.Cmd, bool) {
 			}
 		}
 		return nil, false
+	}
+}
+
+// weightedRandIntn is the random draw used by the weighted shuffle mode;
+// tests override it to make picks deterministic.
+var weightedRandIntn = rand.Intn
+
+// trackWeight returns the weighted-shuffle weight of trackID:
+// 1 + cumulative play count + 3 when the track is a favourite.
+func (a *App) trackWeight(id string) int {
+	w := 1
+	if n := a.playCounts[id]; n > 0 {
+		w += n
+	}
+	if a.favoriteSetReady {
+		if _, ok := a.favoriteSet[id]; ok {
+			w += 3
+		}
+	}
+	return w
+}
+
+// weightedPickPos picks one visible track position by weight, skipping IDs
+// in exclude.  It returns -1 when no eligible candidate exists.
+func (a *App) weightedPickPos(exclude map[string]bool) int {
+	n := a.filteredLen()
+	if n == 0 {
+		return -1
+	}
+	total := 0
+	weights := make([]int, 0, n)
+	positions := make([]int, 0, n)
+	for pos := 0; pos < n; pos++ {
+		tr := a.filteredTrack(pos)
+		if tr.ID == "" || exclude[tr.ID] {
+			continue
+		}
+		w := a.trackWeight(tr.ID)
+		weights = append(weights, w)
+		positions = append(positions, pos)
+		total += w
+	}
+	if total <= 0 {
+		return -1
+	}
+	r := weightedRandIntn(total)
+	for i, w := range weights {
+		if r < w {
+			return positions[i]
+		}
+		r -= w
+	}
+	return positions[len(positions)-1]
+}
+
+// weightedNextPos picks the next visible position for the weighted shuffle
+// mode, excluding the current track when other candidates exist.
+func (a *App) weightedNextPos(curID string) int {
+	n := a.filteredLen()
+	if n == 0 {
+		return -1
+	}
+	exclude := map[string]bool{}
+	if curID != "" && n > 1 {
+		exclude[curID] = true
+	}
+	return a.weightedPickPos(exclude)
+}
+
+// weightedCountsLoadedMsg carries cumulative play counts loaded for the
+// weighted shuffle mode.
+type weightedCountsLoadedMsg struct{ counts map[string]int }
+
+// cmdLoadPlayCounts loads cumulative play counts from the store for the
+// weighted shuffle weight.
+func (a *App) cmdLoadPlayCounts() tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return weightedCountsLoadedMsg{}
+		}
+		entries, err := a.st.TopPlayedTracks(0)
+		if err != nil {
+			return weightedCountsLoadedMsg{}
+		}
+		counts := make(map[string]int, len(entries))
+		for i := range entries {
+			counts[entries[i].Track.ID] = entries[i].PlayCount
+		}
+		return weightedCountsLoadedMsg{counts: counts}
 	}
 }
 
@@ -289,6 +404,16 @@ func (a *App) nextTrackPos() (nextPos int, ended, ok bool) {
 				nextPos = p
 				break
 			}
+		}
+
+	case playModeWeighted:
+		curID := ""
+		if a.currentTrack != nil {
+			curID = a.currentTrack.ID
+		}
+		nextPos = a.weightedNextPos(curID)
+		if nextPos < 0 {
+			nextPos = basePos
 		}
 
 	case playModeLoop:

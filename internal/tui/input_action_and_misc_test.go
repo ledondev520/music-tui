@@ -95,8 +95,8 @@ func TestIconPlayModeAllSets(t *testing.T) {
 		set  iconSet
 		want map[playMode]string
 	}{
-		{iconSetPlain, map[playMode]string{playModeSequential: "-", playModeLoop: "o", playModeSingle: "1", playModeRandom: "~"}},
-		{iconSetEmoji, map[playMode]string{playModeSequential: "→", playModeLoop: "↺", playModeSingle: "1", playModeRandom: "⇄"}},
+		{iconSetPlain, map[playMode]string{playModeSequential: "-", playModeLoop: "o", playModeSingle: "1", playModeRandom: "~", playModeWeighted: "w"}},
+		{iconSetEmoji, map[playMode]string{playModeSequential: "→", playModeLoop: "↺", playModeSingle: "1", playModeRandom: "⇄", playModeWeighted: "⚖"}},
 	} {
 		setIconSet(tc.set)
 		for m, want := range tc.want {

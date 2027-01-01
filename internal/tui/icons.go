@@ -103,6 +103,8 @@ func iconPlayMode(m playMode) string {
 		return icon("󰑘", "1", "1")
 	case playModeRandom:
 		return icon("󰒝", "⇄", "~")
+	case playModeWeighted:
+		return icon("󰈊", "⚖", "w")
 	}
 	return "?"
 }

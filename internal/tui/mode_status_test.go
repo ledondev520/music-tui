@@ -17,9 +17,10 @@ func TestPlayModeStatusFeedback(t *testing.T) {
 		t.Fatal("statusMsgExpiry not set after mode change")
 	}
 	for mode, want := range map[playMode]string{
-		playModeLoop:   "Loop",
-		playModeSingle: "Repeat one",
-		playModeRandom: "Shuffle",
+		playModeLoop:     "Loop",
+		playModeSingle:   "Repeat one",
+		playModeRandom:   "Shuffle",
+		playModeWeighted: "Weighted shuffle",
 	} {
 		a.Update(playModeChangedMsg{mode: mode})
 		if a.statusMsg != want {

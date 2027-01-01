@@ -299,6 +299,7 @@ const (
 	playModeLoop                       // repeat list indefinitely
 	playModeSingle                     // repeat current track
 	playModeRandom                     // pick a random next track
+	playModeWeighted                   // pick by play-count and favourite weight
 	playModeCount                      // sentinel — must be the last constant
 )
 

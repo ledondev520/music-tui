@@ -551,6 +551,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if a.playMode == playModeRandom {
 			a.rebuildShuffleIDs()
 		}
+		var loadCounts tea.Cmd
+		if a.playMode == playModeWeighted {
+			loadCounts = a.cmdLoadPlayCounts()
+		}
 		switch a.playMode {
 		case playModeSequential:
 			a.statusMsg = T("mode_sequential")
@@ -560,8 +564,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.statusMsg = T("mode_single")
 		case playModeRandom:
 			a.statusMsg = T("mode_random")
+		case playModeWeighted:
+			a.statusMsg = T("mode_weighted")
 		}
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return a, loadCounts
+
+	case weightedCountsLoadedMsg:
+		if a.playCounts == nil {
+			a.playCounts = make(map[string]int, len(msg.counts))
+		}
+		for id, n := range msg.counts {
+			a.playCounts[id] = n
+		}
 		return a, nil
 
 	case retroChangedMsg:

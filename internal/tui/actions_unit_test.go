@@ -23,7 +23,7 @@ func TestClampVolumeBounds(t *testing.T) {
 func TestCmdNextPlayModeCycles(t *testing.T) {
 	a := testApp()
 	a.playMode = playModeSequential
-	for _, want := range []playMode{playModeLoop, playModeSingle, playModeRandom, playModeSequential} {
+	for _, want := range []playMode{playModeLoop, playModeSingle, playModeRandom, playModeWeighted, playModeSequential} {
 		msg := a.cmdNextPlayMode()().(playModeChangedMsg)
 		if msg.mode != want {
 			t.Fatalf("next mode = %v, want %v", msg.mode, want)

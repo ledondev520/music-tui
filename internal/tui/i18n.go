@@ -72,6 +72,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"mode_loop":                 "Loop",
 	"mode_single":               "Repeat one",
 	"mode_random":               "Shuffle",
+	"mode_weighted":             "Weighted shuffle",
 	"retro_status":              "Lo-Fi %s",
 
 	// ── Status bar ───────────────────────────────────────────────────────
@@ -551,6 +552,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"mode_loop":                 "列表循环",
 		"mode_single":               "单曲循环",
 		"mode_random":               "随机播放",
+		"mode_weighted":             "加权随机",
 		"retro_status":              "Lo-Fi %s",
 
 		// ── Status bar ───────────────────────────────────────────────────────

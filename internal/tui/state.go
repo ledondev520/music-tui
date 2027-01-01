@@ -68,16 +68,19 @@ type FavoriteState struct {
 
 type LibraryState struct {
 	tracks        []library.Track
-	filteredIdxs  []int             // positions in a.tracks that pass the current filter
-	identityIdxs  []int             // cached 0..len(tracks)-1 slice for the unfiltered view
-	posByID       map[string]int    // Track.ID → position in filteredIdxs (O(1) lookup)
-	posByIdentity bool              // filteredIdxs is the identity table; filteredPos uses trackPos
-	trackPosByID  map[string]int    // Track.ID → position in tracks (O(1) lookup)
-	shuffleIDs    []string          // Track.ID values in shuffled order (random play mode)
-	cursorPos     int               // position in filteredIdxs of the cursor-selected track
-	formatPref    formatPreference  // active format-display preference
-	sortOrder     library.SortOrder // active local library sort order
-	lastQuery     string            // last applied search query; used to detect query changes
+	filteredIdxs  []int          // positions in a.tracks that pass the current filter
+	identityIdxs  []int          // cached 0..len(tracks)-1 slice for the unfiltered view
+	posByID       map[string]int // Track.ID → position in filteredIdxs (O(1) lookup)
+	posByIdentity bool           // filteredIdxs is the identity table; filteredPos uses trackPos
+	trackPosByID  map[string]int // Track.ID → position in tracks (O(1) lookup)
+	shuffleIDs    []string       // Track.ID values in shuffled order (random play mode)
+	// playCounts holds cumulative play counts used to weight the weighted
+	// shuffle mode; loaded asynchronously when that mode is selected.
+	playCounts map[string]int
+	cursorPos  int               // position in filteredIdxs of the cursor-selected track
+	formatPref formatPreference  // active format-display preference
+	sortOrder  library.SortOrder // active local library sort order
+	lastQuery  string            // last applied search query; used to detect query changes
 
 	// Grouped browsing.  The group caches are rebuilt lazily whenever tracks or
 	// the format preference change; render and key handling only read them.
