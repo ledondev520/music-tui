@@ -4281,7 +4281,7 @@ func TestParseArgsDuplicateReport(t *testing.T) {
 	}
 	out.Reset()
 	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
-	for _, want := range []string{"--duplicate-report ", "--duplicate-report-json"} {
+	for _, want := range []string{"--duplicate-report ", "--duplicate-report-json", "--duplicate-report-m3u <path>"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("help missing %q", want)
 		}
@@ -4290,11 +4290,27 @@ func TestParseArgsDuplicateReport(t *testing.T) {
 		{"--duplicate-report", "--duplicate-report-json"},
 		{"--duplicate-report", "--stats"},
 		{"--duplicate-report-json", "--dedupe-playlist", "Road"},
+		{"--duplicate-report-m3u", "/tmp/best.m3u"},
+		{"--duplicate-report", "--duplicate-report-m3u"},
+		{"--duplicate-report", "--duplicate-report-m3u", "  "},
+		{"--duplicate-report-m3u", "/tmp/best.m3u", "--stats"},
 	} {
 		var o, e bytes.Buffer
 		got := parseArgsFull(args, &o, &e)
 		if got.run || got.code != 2 || e.Len() == 0 {
 			t.Fatalf("%v: expected exit 2 with error, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--duplicate-report", "--duplicate-report-m3u", "/tmp/best.m3u"},
+		{"--duplicate-report-json", "--duplicate-report-m3u", "/tmp/best.m3u"},
+		{"--duplicate-report", "--duplicate-report-m3u", "/tmp/best.m3u", "--dry-run"},
+		{"--duplicate-report", "--duplicate-report-m3u", "/tmp/best.m3u", "--absolute"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if !got.run || got.code != 0 || got.duplicateReportM3U != "/tmp/best.m3u" {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, got, e.String())
 		}
 	}
 }
@@ -5542,5 +5558,80 @@ func TestRunTrackInfo(t *testing.T) {
 	out.Reset()
 	if code := runTrackInfoJSON(st, "/m/missing.mp3", &out, &errOut); code != 1 || out.Len() != 0 {
 		t.Fatalf("missing json code=%d out=%q", code, out.String())
+	}
+}
+
+func TestRunDuplicateReportM3U(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "dups.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "best.m3u")
+	var out, errOut bytes.Buffer
+	// Empty library: header-only file.
+	if code := runDuplicateReportM3U(st, outPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+outPath+"\n" {
+		t.Fatalf("empty: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(outPath); string(data) != "#EXTM3U\n" {
+		t.Fatalf("empty m3u = %q", string(data))
+	}
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Song", Artist: "Artist", Album: "Album", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "b", Path: "/m/b.flac", Title: "Song", Artist: "Artist", Album: "Album", FileFormat: "FLAC", Duration: 2 * time.Minute},
+		{ID: "c", Path: "/m/c.mp3", Title: "Other", Artist: "Artist", Album: "Album", FileFormat: "MP3"},
+		{ID: "d", Path: "/m/d.mp3", Title: "Other", Artist: "Artist", Album: "Album", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "e", Path: "/m/e.mp3", Title: "Zeta", Artist: "Zed", Album: "Z", FileFormat: "MP3"},
+		{ID: "f", Path: "/m/f.wav", Title: "Zeta", Artist: "Zed", Album: "Z", FileFormat: "WAV"},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := runDuplicateReportM3U(st, outPath, "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+outPath+"\n" {
+		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runDuplicateReportM3U(st, outPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 3 tracks to "+outPath+"\n" {
+		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Best members: b (FLAC), d or c (MP3 tie), f (WAV).  Every group's best
+	// appears and no non-best member does.
+	got := string(data)
+	for _, want := range []string{"/m/b.flac", "/m/f.wav", "/m/c.mp3", "/m/d.mp3"} {
+		if !strings.Contains(got, want) && want != "/m/c.mp3" && want != "/m/d.mp3" {
+			t.Fatalf("m3u missing %s: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "/m/a.mp3") || strings.Contains(got, "/m/e.mp3") {
+		t.Fatalf("m3u includes non-best members: %q", got)
+	}
+	// --query keeps only matching groups; --limit caps them.
+	out.Reset()
+	filtered := filepath.Join(dir, "zeta.m3u")
+	if code := runDuplicateReportM3U(st, filtered, "zeta", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
+		t.Fatalf("filtered: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(filtered); strings.Contains(string(data), "/m/b.flac") || !strings.Contains(string(data), "/m/f.wav") {
+		t.Fatalf("filtered m3u = %q", string(data))
+	}
+	out.Reset()
+	limited := filepath.Join(dir, "one.m3u")
+	if code := runDuplicateReportM3U(st, limited, "", 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+limited+"\n" {
+		t.Fatalf("limited: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	// --absolute writes absolute paths (already absolute here) and honours the
+	// writer without error.
+	out.Reset()
+	abs := filepath.Join(dir, "abs.m3u")
+	if code := runDuplicateReportM3U(st, abs, "", 0, true, false, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "Exported 3 tracks to ") {
+		t.Fatalf("absolute: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

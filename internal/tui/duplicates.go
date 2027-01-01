@@ -230,8 +230,24 @@ func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.openAddToPlaylistOverlay([]string{best.ID})
 	case actionJumpPlaying:
 		a.jumpDuplicatesToPlaying()
+	case actionDuplicatesExportM3U:
+		return a.cmdExportTracks(T("duplicates_title"), a.duplicatesBestTracks())
 	}
 	return nil
+}
+
+// duplicatesBestTracks returns the best member of every displayed duplicate
+// group (filtered when a filter is active) in display order.
+func (a *App) duplicatesBestTracks() []library.Track {
+	out := make([]library.Track, 0, a.duplicatesViewLen())
+	for pos := 0; pos < a.duplicatesViewLen(); pos++ {
+		g, ok := a.duplicatesAt(pos)
+		if !ok || g.BestIndex < 0 || g.BestIndex >= len(g.Tracks) {
+			continue
+		}
+		out = append(out, g.Tracks[g.BestIndex])
+	}
+	return out
 }
 
 // duplicatesBestTrack returns the selected group's best member when it still

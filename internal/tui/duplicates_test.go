@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -243,5 +245,76 @@ func TestDuplicatesOverlayCursorActions(t *testing.T) {
 	// Enter in the search input plays the best member (d) and closes.
 	if cmd := d.handleKey(runeMsg("enter")); cmd == nil || d.activeOvl != overlayNone {
 		t.Fatalf("enter in duplicates search: cmd=%v ovl=%v", cmd, d.activeOvl)
+	}
+}
+
+func TestDuplicatesExportM3U(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a := duplicateOverlayApp()
+	a.handleKey(runeMsg("7"))
+	cmd := a.handleDuplicatesKey(runeMsg("w"))
+	if cmd == nil {
+		t.Fatal("w in duplicates returned nil")
+	}
+	msg := cmd().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("export err = %v", msg.err)
+	}
+	wantPath := filepath.Join(dataHome, "music-tui", "exports", "Duplicates.m3u")
+	if msg.path != wantPath {
+		t.Fatalf("path = %q, want %q", msg.path, wantPath)
+	}
+	data, err := os.ReadFile(wantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Green's best is d (WAV) and Blue's best is b (FLAC); display order is
+	// Green then Blue.
+	got := string(data)
+	if !strings.HasPrefix(got, "#EXTM3U\n") || strings.Index(got, "/m/d.wav") > strings.Index(got, "/m/b.flac") || strings.Contains(got, "/m/c.mp3") || strings.Contains(got, "/m/a.mp3") {
+		t.Fatalf("m3u = %q", got)
+	}
+	a.Update(msg)
+	if !strings.Contains(a.statusMsg, wantPath) {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	// Filtered export only contains the displayed group.
+	a.handleDuplicatesKey(runeMsg("/"))
+	for _, ch := range "blue" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	a.activeOvl = overlayDuplicates
+	fmsg := a.handleDuplicatesKey(runeMsg("w"))().(playlistExportedMsg)
+	if fmsg.err != nil {
+		t.Fatalf("filtered export err = %v", fmsg.err)
+	}
+	if data, _ := os.ReadFile(fmsg.path); strings.Contains(string(data), "/m/d.wav") || !strings.Contains(string(data), "/m/b.flac") {
+		t.Fatalf("filtered m3u = %q", string(data))
+	}
+	// The binding resolves only in the duplicates scope.
+	if got, ok := registry.Resolve([]Scope{scopeLocalTracks, scopeGlobal}, runeMsg("w"), a); ok && got == actionDuplicatesExportM3U {
+		t.Fatalf("w in track list resolved to duplicates export")
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Export duplicate report to M3U") {
+		t.Fatal("README key table missing duplicates export action")
+	}
+}
+
+func TestDuplicatesExportM3UEmptyReport(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a := testApp(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Solo", FileFormat: "MP3"})
+	a.W, a.H = 100, 30
+	a.searchInput = textinput.New()
+	a.handleKey(runeMsg("7"))
+	msg := a.handleDuplicatesKey(runeMsg("w"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("empty export err = %v", msg.err)
+	}
+	if data, _ := os.ReadFile(msg.path); string(data) != "#EXTM3U\n" {
+		t.Fatalf("empty m3u = %q", string(data))
 	}
 }

@@ -277,6 +277,37 @@ func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 	return 0
 }
 
+// runDuplicateReportM3U writes the best-format member of every duplicate
+// group (after query and limit) as an M3U file at outPath.  With dryRun it
+// prints the preview line and writes nothing.
+func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	groups, err := collectDuplicateGroups(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
+		return 1
+	}
+	groups = filterDuplicateGroups(groups, query)
+	groups = applyLimitGroups(groups, limit)
+	best := make([]library.Track, 0, len(groups))
+	for i := range groups {
+		g := &groups[i]
+		if g.BestIndex < 0 || g.BestIndex >= len(g.Tracks) {
+			continue
+		}
+		best = append(best, g.Tracks[g.BestIndex])
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(best), outPath)
+		return 0
+	}
+	if err := writeM3U(trackExporter{label: "duplicate report", absolute: absolute}, outPath, best); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export duplicate report: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(best), outPath)
+	return 0
+}
+
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
 // line per duplicate group followed by "<N> duplicate groups".
 func runDuplicateReport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
