@@ -61,6 +61,9 @@ func (a *App) renderListeningStatsOverlay() string {
 		if a.lsQuery != "" {
 			title += a.searchFilterChip(a.lsQuery)
 		}
+		if a.lsDays > 0 {
+			title += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.lsDays), subtext0, "", true)
+		}
 		titleRows = []string{title, div}
 	}
 

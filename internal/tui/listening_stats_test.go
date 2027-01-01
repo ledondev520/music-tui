@@ -748,3 +748,120 @@ func TestListeningStatsWeekdaySection(t *testing.T) {
 		t.Fatalf("empty overlay shows weekday section:\n%s", out)
 	}
 }
+
+func TestListeningStatsCycleWindow(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	oldNow := listeningStatsNow
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	listeningStatsNow = func() time.Time { return now }
+	t.Cleanup(func() { listeningStatsNow = oldNow })
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// The seeded log has t1 x2 on 2026-12-30 (2 days ago) and t2 x1 on 2026-12-31.
+	// Add an older play (20 days ago) for t3 to exercise the windows.
+	a.lsRows = append(a.lsRows, store.PlayHistoryEntry{TrackID: "t3", PlayedAt: now.AddDate(0, 0, -20)})
+	a.recomputeListeningStats()
+	if a.lsStats.TotalPlays != 4 || a.lsDays != 0 {
+		t.Fatalf("initial stats: plays=%d days=%d", a.lsStats.TotalPlays, a.lsDays)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if strings.Contains(out, "Last ") {
+		t.Fatalf("all-time overlay shows window chip:\n%s", out)
+	}
+	// d -> 7 days: drops the 20-day-old play.
+	cmd := a.handleListeningStatsKey(runeMsg("d"))
+	if cmd != nil {
+		t.Fatal("cycle window returned a command")
+	}
+	if a.lsDays != 7 || a.lsStats.TotalPlays != 3 {
+		t.Fatalf("after one d: days=%d plays=%d, want 7/3", a.lsDays, a.lsStats.TotalPlays)
+	}
+	if len(a.lsStats.TopArtists) != 2 {
+		t.Fatalf("7-day top artists = %+v", a.lsStats.TopArtists)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Last 7 days") {
+		t.Fatalf("7-day overlay missing window chip:\n%s", out)
+	}
+	// Windowed export only contains tracks played inside the window.
+	msg := a.handleListeningStatsKey(runeMsg("w"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("windowed export err = %v", msg.err)
+	}
+	if data, _ := os.ReadFile(msg.path); strings.Contains(string(data), "/m/3.flac") || !strings.Contains(string(data), "/m/1.mp3") {
+		t.Fatalf("windowed m3u = %q", string(data))
+	}
+	// d -> 30 days: includes the old play and shows the 30-day chip.
+	a.handleListeningStatsKey(runeMsg("d"))
+	if a.lsDays != 30 || a.lsStats.TotalPlays != 4 {
+		t.Fatalf("after two d: days=%d plays=%d, want 30/4", a.lsDays, a.lsStats.TotalPlays)
+	}
+	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); !strings.Contains(out, "Last 30 days") {
+		t.Fatalf("30-day overlay missing chip:\n%s", out)
+	}
+	// d -> 90 days -> all time.
+	a.handleListeningStatsKey(runeMsg("d"))
+	if a.lsDays != 90 {
+		t.Fatalf("after three d: days=%d, want 90", a.lsDays)
+	}
+	a.handleListeningStatsKey(runeMsg("d"))
+	if a.lsDays != 0 {
+		t.Fatalf("after four d: days=%d, want 0 (all time)", a.lsDays)
+	}
+	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); strings.Contains(out, "Last ") {
+		t.Fatalf("all-time overlay still shows window chip:\n%s", out)
+	}
+	// Window composes with the / filter; cursor and scroll reset on cycle.
+	a.handleListeningStatsKey(runeMsg("d"))
+	a.lsCursor = 1
+	a.ovlScrollRow = 1
+	a.handleListeningStatsKey(runeMsg("/"))
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if a.lsRows != nil && len(a.lsRows) != 4 {
+		t.Fatalf("rows mutated: %d", len(a.lsRows))
+	}
+	if a.lsStats.TopTracks[0].Artist != "Miles" || len(a.lsStats.TopArtists) != 1 {
+		t.Fatalf("filtered windowed stats = %+v", a.lsStats)
+	}
+	// Ensure search input's d does not resolve to cycle_window.
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch}, runeMsg("d"), a); ok && got == actionListeningStatsCycleWindow {
+		t.Fatalf("d in search input resolved to cycle_window")
+	}
+	if got, ok := registry.Resolve([]Scope{scopeOverlayListeningStats}, runeMsg("d"), a); !ok || got != actionListeningStatsCycleWindow {
+		t.Fatalf("d in listening stats resolved to %q (ok=%v)", got, ok)
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Cycle statistics window") {
+		t.Fatal("README key table missing listening stats cycle window action")
+	}
+	// Closing resets the window to all time.
+	a.closeOverlay()
+	if a.lsDays != 0 {
+		t.Fatalf("lsDays after close = %d, want 0", a.lsDays)
+	}
+}
+
+func TestListeningStatsCycleWindowResetsCursorAndScroll(t *testing.T) {
+	oldNow := listeningStatsNow
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	listeningStatsNow = func() time.Time { return now }
+	t.Cleanup(func() { listeningStatsNow = oldNow })
+	a, _ := newListeningStatsApp(t)
+	openListeningStats(t, a)
+	a.lsCursor = 1
+	a.ovlScrollRow = 3
+	a.handleListeningStatsAction(actionListeningStatsCycleWindow, runeMsg("d"))
+	if a.lsCursor != 0 || a.ovlScrollRow != 0 {
+		t.Fatalf("cursor=%d scroll=%d, want 0/0", a.lsCursor, a.ovlScrollRow)
+	}
+	// Re-opening the overlay resets the window even if state lingered.
+	a.lsDays = 30
+	a.activeOvl = overlayNone
+	a.openListeningStatsOverlay()
+	if a.lsDays != 0 {
+		t.Fatalf("open did not reset lsDays: %d", a.lsDays)
+	}
+}

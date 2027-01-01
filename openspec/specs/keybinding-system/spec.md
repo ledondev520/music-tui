@@ -1062,3 +1062,14 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 
 - **WHEN** 收听统计浮层显示 Miles（2 次）与 Bill（1 次）的艺术家排行，用户按 `W`
 - **THEN** 写出 `<数据目录>/exports/Listening stats artists.m3u`，文件按 Miles 的曲目在前、Bill 的曲目在后
+
+### Requirement: 收听统计时间窗口切换键位
+
+键位注册表 SHALL 在收听统计浮层作用域把 `listening_stats.cycle_window` 绑定到 `d`；搜索输入作用域 SHALL NOT 把 `d` 解析为该动作。帮助浮层与 README 生成键位表 SHALL 列出该绑定。
+
+#### Scenario: 浮层键解析
+
+- **WHEN** 收听统计浮层打开且用户按 `d`
+- **THEN** 按键解析为 `listening_stats.cycle_window`
+- **WHEN** 搜索输入框打开且用户按 `d`
+- **THEN** 解析结果不是 `listening_stats.cycle_window`，字符作为查询输入

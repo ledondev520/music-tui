@@ -114,6 +114,7 @@ func (a *App) closeOverlay() {
 		a.lsRows = nil
 		a.lsTracks = nil
 		a.lsQuery = ""
+		a.lsDays = 0
 		a.lsStats = store.ListeningStats{}
 		a.lsLoaded = false
 		a.lsCursor = 0

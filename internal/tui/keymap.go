@@ -169,6 +169,7 @@ const (
 	actionListeningStatsQInsert       ActionID = "listening_stats.queue_insert_next"
 	actionListeningStatsExport        ActionID = "listening_stats.export_m3u"
 	actionListeningStatsExportArtists ActionID = "listening_stats.export_artists_m3u"
+	actionListeningStatsCycleWindow   ActionID = "listening_stats.cycle_window"
 	actionTopPlayed                   ActionID = "library.top_played"
 	actionDuplicatesOpen              ActionID = "library.duplicate_report"
 	actionListeningStatsOpen          ActionID = "library.listening_stats"
@@ -514,6 +515,8 @@ var keyBindings = []Binding{
 	b(actionListeningStatsExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_listening_stats_export", groupObject, 39,
 		allScopes(scopeOverlayListeningStats)),
 	b(actionListeningStatsExportArtists, []string{"W"}, "W", "W", "hint_playlist_export", "action_listening_stats_export_artists", groupObject, 36,
+		allScopes(scopeOverlayListeningStats)),
+	b(actionListeningStatsCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_listening_stats_cycle_window", groupObject, 37,
 		allScopes(scopeOverlayListeningStats)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),

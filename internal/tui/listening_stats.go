@@ -53,11 +53,43 @@ func (a *App) listeningStatsSearchScope() bool {
 	return a.activeOvl == overlayListeningStatsSearch
 }
 
+// listeningStatsWindowPresets are the day windows cycled by
+// listening_stats.cycle_window; 0 means all time.
+var listeningStatsWindowPresets = []int{0, 7, 30, 90}
+
+// listeningStatsNow returns the current time for the overlay's days window;
+// tests override it.
+var listeningStatsNow = time.Now
+
+// listeningStatsVisibleRows returns the loaded play-log snapshot restricted
+// to the active day window (lsDays).
+func (a *App) listeningStatsVisibleRows() []store.PlayHistoryEntry {
+	return store.FilterPlayLogDays(a.lsRows, listeningStatsNow(), a.lsDays)
+}
+
 // recomputeListeningStats re-aggregates the loaded play log for lsQuery and
-// clamps the cursor to the filtered top-track list.
+// the active day window, then clamps the cursor to the top-track list.
 func (a *App) recomputeListeningStats() {
-	a.lsStats = store.AggregateListeningStats(a.lsRows, a.lsTracks, a.lsQuery, 0)
+	rows := a.listeningStatsVisibleRows()
+	a.lsStats = store.AggregateListeningStats(rows, a.lsTracks, a.lsQuery, 0)
 	a.clampListeningStatsCursor()
+}
+
+// cycleListeningStatsWindow advances lsDays through the window presets and
+// recomputes the statistics; cursor and scroll reset to the top.
+func (a *App) cycleListeningStatsWindow() {
+	next := listeningStatsWindowPresets[0]
+	for i, d := range listeningStatsWindowPresets {
+		if d == a.lsDays {
+			next = listeningStatsWindowPresets[(i+1)%len(listeningStatsWindowPresets)]
+			break
+		}
+	}
+	a.lsDays = next
+	a.recomputeListeningStats()
+	a.lsCursor = 0
+	a.ovlScrollRow = 0
+	a.keepListeningStatsCursorVisible()
 }
 
 // applyListeningStatsFilter rebuilds the aggregate from the shared search
@@ -91,6 +123,7 @@ func (a *App) openListeningStatsOverlay() {
 	a.activeOvl = overlayListeningStats
 	a.ovlScrollRow = 0
 	a.lsCursor = 0
+	a.lsDays = 0
 }
 
 // listeningStatsTopLen returns the number of selectable top-track rows.
@@ -245,11 +278,13 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 		}
 		a.enqueueTrackFeedback(*track, action == actionListeningStatsQInsert)
 	case actionListeningStatsExport:
-		tracks := store.ListeningStatsTracks(a.lsRows, a.lsTracks, a.lsQuery)
+		tracks := store.ListeningStatsTracks(a.listeningStatsVisibleRows(), a.lsTracks, a.lsQuery)
 		return a.cmdExportTracks(T("listening_title"), tracks)
 	case actionListeningStatsExportArtists:
-		tracks := store.ListeningStatsArtistTracks(a.lsRows, a.lsTracks, a.lsQuery)
+		tracks := store.ListeningStatsArtistTracks(a.listeningStatsVisibleRows(), a.lsTracks, a.lsQuery)
 		return a.cmdExportTracks(T("listening_artists_export_name"), tracks)
+	case actionListeningStatsCycleWindow:
+		a.cycleListeningStatsWindow()
 	case actionAddToPlaylist:
 		tr, ok := a.listeningStatsTopAt(a.lsCursor)
 		if !ok || a.findTrackByID(tr.ID) == nil {
