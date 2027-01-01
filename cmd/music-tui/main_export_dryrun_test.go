@@ -56,7 +56,7 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "road.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportPlaylist(st, "Road", path, "", "", 2, false, true, &out, &errOut); code != 0 {
+	if code := runExportPlaylist(st, "Road", path, "", "", 2, false, false, true, &out, &errOut); code != 0 {
 		t.Fatalf("export playlist dry-run code=%d stderr=%q", code, errOut.String())
 	}
 	want := "Would export 2 tracks to " + path + "\n"
@@ -68,13 +68,13 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	if code := runExportPlaylist(st, "Road", path, "", "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+path+"\n" {
+	if code := runExportPlaylist(st, "Road", path, "", "", 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+path+"\n" {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Missing playlist still fails at runtime even in dry-run.
 	out.Reset()
 	errOut.Reset()
-	if code := runExportPlaylist(st, "Nope", path, "", "", 0, false, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runExportPlaylist(st, "Nope", path, "", "", 0, false, false, true, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing playlist code=%d stderr=%q", code, errOut.String())
 	}
 	// Queue export.

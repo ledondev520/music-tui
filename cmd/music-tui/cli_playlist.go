@@ -1185,7 +1185,7 @@ func resolveCLITrackIDs(st *store.Store, paths []string, stderr io.Writer) ([]st
 
 // runPlaylistTracks prints the tracks of the named playlist one
 // "artist<TAB>title<TAB>path" line each, followed by "<N> tracks".
-func runPlaylistTracks(st *store.Store, name, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+func runPlaylistTracks(st *store.Store, name, outPath, query, sortBy string, limit int, csv, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1198,6 +1198,23 @@ func runPlaylistTracks(st *store.Store, name, query, sortBy string, limit int, s
 	tracks = filterTracksByQuery(tracks, query)
 	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
+	if outPath != "" {
+		if dryRun {
+			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
+			return 0
+		}
+		if csv {
+			if err := writeTracksCSV(outPath, tracks); err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
+				return 1
+			}
+		} else if err := writeM3U(trackExporter{label: "playlist", absolute: false}, outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
 	for i := range tracks {
 		tr := &tracks[i]
 		artist := ""
@@ -1361,7 +1378,7 @@ func runPlaylistRemoveTracks(st *store.Store, name string, paths []string, dryRu
 	return 0
 }
 
-func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, limit int, absolute, csv bool, dryRun bool, stdout, stderr io.Writer) int {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
 		return 1
@@ -1383,7 +1400,12 @@ func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, lim
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
+	if csv {
+		if err := writeTracksCSV(outPath, tracks); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
+			return 1
+		}
+	} else if err := writeM3U(trackExporter{label: "playlist", absolute: absolute}, outPath, tracks); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlist: %v\n", err)
 		return 1
 	}

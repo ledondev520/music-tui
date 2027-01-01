@@ -652,8 +652,9 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断，`--absolute` 写绝对路径；支持 `--dry-run` 预览） |
-| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` 的输出路径 |
+| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
+| `--csv` | 与 `--export-playlist <名称>` 或 `--playlist-tracks <名称>` 且同时提供 `--export-out <路径>` 同用（不能与 `--absolute` 同用，否则退出码 2）：把过滤、排序、截断后的曲目写出为 UTF-8 CSV 文件（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号），打印 `Exported N tracks to <路径>`；`--dry-run` 只打印 `Would export N tracks to <路径>` |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称 |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤、`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |

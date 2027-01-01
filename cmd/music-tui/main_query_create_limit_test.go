@@ -196,7 +196,7 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Playlist text and JSON limited after query filtering.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "", 2, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 2, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
 		t.Fatalf("playlist text code=%d out=%q", code, out.String())
 	}
 	out.Reset()
@@ -209,7 +209,7 @@ func TestRunListModesLimit(t *testing.T) {
 	}
 	// Larger than available keeps everything.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "", 99, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 99, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "3 tracks\n") {
 		t.Fatalf("playlist over limit code=%d out=%q", code, out.String())
 	}
 }
@@ -292,7 +292,7 @@ func TestRunSortReadLists(t *testing.T) {
 	// Playlist tracks: default order is c,b,a (added earlier via seedRoadQueryStore
 	// as a,b,c; after reorder it's c,b,a). Sorted by title -> Alpha,Beta,Gamma.
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "title", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", "title", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("playlist sort code=%d", code)
 	}
 	plines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
@@ -463,7 +463,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "top.m3u")
 	var out, errOut bytes.Buffer
-	if code := runExportPlaylist(st, "Road", outPath, "", "title", 2, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+	if code := runExportPlaylist(st, "Road", outPath, "", "title", 2, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, _ := os.ReadFile(outPath)
@@ -472,7 +472,7 @@ func TestRunExportSortLimit(t *testing.T) {
 	}
 	// Query + sort + limit.
 	out.Reset()
-	if code := runExportPlaylist(st, "Road", outPath, "t:alp", "title", 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
+	if code := runExportPlaylist(st, "Road", outPath, "t:alp", "title", 1, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
 		t.Fatalf("query code=%d out=%q", code, out.String())
 	}
 	data, _ = os.ReadFile(outPath)

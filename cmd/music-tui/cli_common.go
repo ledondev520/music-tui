@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -282,3 +285,61 @@ func jsonTimePtr(t time.Time) *string {
 
 // runHistoryJSON prints the recently played tracks as a JSON array in the
 // same newest-first order as --history.  An empty history prints [].
+
+// tracksCSVHeader is the fixed column order of CSV track exports.
+const tracksCSVHeader = "artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path"
+
+// csvField quotes s for RFC 4180 CSV when it contains a comma, double quote,
+// carriage return or newline; embedded double quotes are doubled.  Other
+// values are written verbatim.
+func csvField(s string) string {
+	if !strings.ContainsAny(s, ",\"\r\n") {
+		return s
+	}
+	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+}
+
+// formatTracksCSV renders tracks as a header row plus one RFC 4180 CSV row
+// per track with a trailing newline after every row.
+func formatTracksCSV(tracks []library.Track) string {
+	var sb strings.Builder
+	sb.Grow(len(tracksCSVHeader) + 1 + len(tracks)*96)
+	sb.WriteString(tracksCSVHeader)
+	sb.WriteByte('\n')
+	for i := range tracks {
+		tr := &tracks[i]
+		year := strings.TrimSpace(tr.Year)
+		trackNo := strings.TrimSpace(tr.TrackNumber)
+		fields := []string{
+			cliTrackArtist(tr),
+			tr.DisplayTitle(),
+			library.SanitizeDisplayText(tr.Album),
+			library.SanitizeDisplayText(tr.AlbumArtist),
+			year,
+			trackNo,
+			library.SanitizeDisplayText(tr.Genre),
+			strconv.FormatInt(tr.Duration.Milliseconds(), 10),
+			jsonTrackFormat(tr),
+			tr.Path,
+		}
+		for j, f := range fields {
+			if j > 0 {
+				sb.WriteByte(',')
+			}
+			sb.WriteString(csvField(f))
+		}
+		sb.WriteByte('\n')
+	}
+	return sb.String()
+}
+
+// writeTracksCSV writes formatTracksCSV(tracks) to path, creating parent
+// directories as needed.
+func writeTracksCSV(path string, tracks []library.Track) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(path, []byte(formatTracksCSV(tracks)), 0o644)
+}

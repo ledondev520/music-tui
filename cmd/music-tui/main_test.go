@@ -334,7 +334,7 @@ func TestRunExportPlaylistWritesM3U(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "road.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "Road / Trip", outPath, "", "", 0, false, false, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "Road / Trip", outPath, "", "", 0, false, false, false, &stdout, &stderr); code != 0 {
 		t.Fatalf("export code = %d, stderr = %q", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "Exported 2 tracks to "+outPath) {
@@ -363,7 +363,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	outPath := filepath.Join(t.TempDir(), "fav.m3u")
 	var stdout, stderr bytes.Buffer
-	if code := runExportPlaylist(st, "favorites", outPath, "", "", 0, false, false, &stdout, &stderr); code != 0 {
+	if code := runExportPlaylist(st, "favorites", outPath, "", "", 0, false, false, false, &stdout, &stderr); code != 0 {
 		t.Fatalf("favorites export code = %d stderr=%q", code, stderr.String())
 	}
 	data, _ := os.ReadFile(outPath)
@@ -372,7 +372,7 @@ func TestRunExportPlaylistFavoritesAndMissing(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := runExportPlaylist(st, "Missing", outPath, "", "", 0, false, false, &stdout, &stderr); code == 0 {
+	if code := runExportPlaylist(st, "Missing", outPath, "", "", 0, false, false, false, &stdout, &stderr); code == 0 {
 		t.Fatal("missing playlist export should fail")
 	}
 	if !strings.Contains(stderr.String(), "playlist not found: Missing") {
@@ -1385,7 +1385,7 @@ func seedPlaylistCLIStore(t *testing.T) (*store.Store, store.Playlist) {
 func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	st, pl := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runPlaylistTracks(st, "Road", "", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 tracks\n" {
@@ -1397,7 +1397,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runPlaylistTracks(st, "Road", "", "", 0, &out, &errOut); code != 0 {
+	if code := runPlaylistTracks(st, "Road", "", "", "", 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\nComp Artist\tGamma\t/m/c.mp3\n2 tracks\n"
@@ -1406,7 +1406,7 @@ func TestRunPlaylistTracksPrintsRows(t *testing.T) {
 	}
 	// Missing playlist fails with a readable error.
 	errOut.Reset()
-	if code := runPlaylistTracks(st, "Nope", "", "", 0, &out, &errOut); code != 1 || errOut.Len() == 0 {
+	if code := runPlaylistTracks(st, "Nope", "", "", "", 0, false, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing code=%d stderr=%q", code, errOut.String())
 	}
 }
@@ -3318,7 +3318,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 		"--save-queue-playlist", "--create-playlist", "--clear-lyrics-cache", "--queue-remove",
 		"--favorite", "--unfavorite", "--list-favorites", "--list-favorites-json", "--clear-favorites",
 		"--queue-prune", "--queue-move", "--to-index", "--queue-reverse",
-		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--prune-missing", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query", "--absolute", "--playlist-diff-json", "--shuffle-queue", "--reverse-playlist", "--lyrics-export", "--lyrics-export-json", "--move-playlist", "--to-position", "--dedupe-queue", "--remove-history", "--remove-stats", "--move-playlist-track",
+		"--list-lyrics-offsets", "--list-lyrics-offsets-json", "--search-json", "--sort-by-field", "--dry-run", "--sort-queue", "--queue-playlist", "--queue-playlist-next", "--missing-files", "--missing-files-json", "--prune-missing", "--duplicate-report", "--duplicate-report-json", "--cover-cache-info", "--clear-cover-cache", "--paths", "--paths-json", "--session", "--session-json", "--limit", "--check-db", "--check-db-json", "--scrobble-export", "--scrobble-export-json", "--completion", "--playlist-add-search", "--playlist-remove-search", "--query", "--absolute", "--csv", "--playlist-diff-json", "--shuffle-queue", "--reverse-playlist", "--lyrics-export", "--lyrics-export-json", "--move-playlist", "--to-position", "--dedupe-queue", "--remove-history", "--remove-stats", "--move-playlist-track",
 	}
 	for _, f := range flags {
 		if !strings.Contains(help, f) {
@@ -5965,5 +5965,36 @@ func TestRunTopPlayedDaysWindow(t *testing.T) {
 	out.Reset()
 	if code := runTopPlayedJSON(st, "", "", 0, 1, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("stale json = %q", out.String())
+	}
+}
+
+func TestCSVFieldAndFormat(t *testing.T) {
+	cases := map[string]string{
+		"plain":        "plain",
+		"a,b":          `"a,b"`,
+		`say "hi"`:     `"say ""hi"""`,
+		"line1\nline2": "\"line1\nline2\"",
+		"cr\rhere":     "\"cr\rhere\"",
+		"":             "",
+		"tab\there":    "tab\there",
+	}
+	for in, want := range cases {
+		if got := csvField(in); got != want {
+			t.Fatalf("csvField(%q) = %q, want %q", in, got, want)
+		}
+	}
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: `Hello, "World"`, Artist: "Miles", Album: "Kind", AlbumArtist: "Miles Davis", Year: "1959", TrackNumber: "3/5", Genre: "Jazz", FileFormat: "MP3", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/m/b.flac", Title: "Plain", Artist: "", AlbumArtist: "Bill", Duration: 90 * time.Second},
+	}
+	got := formatTracksCSV(tracks)
+	want := "artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path\n" +
+		"Miles,\"Hello, \"\"World\"\"\",Kind,Miles Davis,1959,3/5,Jazz,180000,MP3,/m/a.mp3\n" +
+		"Bill,Plain,,Bill,,,,90000,FLAC,/m/b.flac\n"
+	if got != want {
+		t.Fatalf("formatTracksCSV =\n%q\nwant\n%q", got, want)
+	}
+	if header := formatTracksCSV(nil); header != tracksCSVHeader+"\n" {
+		t.Fatalf("empty csv = %q", header)
 	}
 }
