@@ -154,6 +154,9 @@ const (
 	undoKindRemove undoKind = iota
 	// undoKindOrder restores the full track order before a shuffle or sort.
 	undoKindOrder
+	// undoKindClear restores every track removed when the playlist was
+	// cleared; the playlist must still be empty for the undo to apply.
+	undoKindClear
 )
 
 // undoRemove records a removed playlist track or a pre-reorder track order

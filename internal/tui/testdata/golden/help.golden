@@ -90,6 +90,7 @@
            │    ❮b❯             Import playlist from M3U                                │           
            │    ❮Esc❯           Back to playlist list                                   │           
            │    ❮a❯             Add or remove track                                     │           
+           │    ❮C❯             Clear playlist tracks  (undo with u)                    │           
            │    ❮x❯             Remove track                                            │           
            │    ❮u❯             Undo remove or reorder  (5 seconds)                     │           
            │    ❮J❯             Move track down                                         │           
@@ -115,6 +116,5 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     

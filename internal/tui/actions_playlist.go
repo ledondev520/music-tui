@@ -697,6 +697,39 @@ func (a *App) cmdReorderPlaylist(playlistID string, ids []string) tea.Cmd {
 	}
 }
 
+// cmdClearPlaylistTracks removes every track from playlistID and reloads the
+// playlist track list and count.
+func (a *App) cmdClearPlaylistTracks(playlistID string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if _, err := a.st.ClearPlaylistTracks(playlistID); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
+// cmdRestoreClearedPlaylist writes ids back into playlistID in order after an
+// undone clear and reloads the playlist track list.
+func (a *App) cmdRestoreClearedPlaylist(playlistID string, ids []string) tea.Cmd {
+	order := append([]string(nil), ids...)
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if _, err := a.st.RestorePlaylistTracks(playlistID, order); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdInsertTrackAt restores a removed track at its original position.
 func (a *App) cmdInsertTrackAt(playlistID, trackID string, position int) tea.Cmd {
 	return func() tea.Msg {

@@ -1513,6 +1513,46 @@ func (s *Store) ClearPlaylistTracks(playlistID string) (int, error) {
 	return int(n), nil
 }
 
+// RestorePlaylistTracks replaces playlistID's tracks with ids in order,
+// skipping IDs that are unknown to the library or repeated.  It is used to
+// undo clearing a playlist and returns how many tracks were written.
+func (s *Store) RestorePlaylistTracks(playlistID string, ids []string) (int, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("restore playlist tracks begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM playlist_tracks WHERE playlist_id = ?`, playlistID); err != nil {
+		return 0, fmt.Errorf("restore playlist tracks delete: %w", err)
+	}
+	seen := make(map[string]bool, len(ids))
+	written := 0
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		var exists int
+		if err := tx.QueryRow(`SELECT 1 FROM tracks WHERE id = ?`, id).Scan(&exists); err != nil {
+			if err == sql.ErrNoRows {
+				continue
+			}
+			return 0, fmt.Errorf("restore playlist tracks lookup: %w", err)
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO playlist_tracks(playlist_id, track_id, position) VALUES (?, ?, ?)`,
+			playlistID, id, written,
+		); err != nil {
+			return 0, fmt.Errorf("restore playlist tracks insert: %w", err)
+		}
+		written++
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("restore playlist tracks commit: %w", err)
+	}
+	return written, nil
+}
+
 // PlaylistTrackCount returns the number of tracks in a playlist.
 // Returns 0 for an unknown playlist ID.
 func (s *Store) PlaylistTrackCount(playlistID string) (int, error) {

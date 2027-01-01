@@ -255,6 +255,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"action_playlist_export_filtered": "Export filtered playlists to M3U",
 	"action_playlist_import":          "Import playlist from M3U",
 	"action_remove_track":             "Remove track",
+	"action_playlist_clear_tracks":    "Clear playlist tracks  (undo with u)",
+	"playlist_cleared":                "Cleared %d tracks from %s",
 	"action_undo":                     "Undo remove or reorder  (5 seconds)",
 	"action_playlist_undo_delete":     "Undo delete or move  (5 seconds)",
 
@@ -578,6 +580,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 	"hint_playlist_delete":                     "Delete",
 	"hint_playlist_add_track":                  "Add tracks",
 	"hint_playlist_remove_track":               "Remove",
+	"hint_playlist_clear":                      "Clear",
 },
 	LangZH: {
 		// ── Player ───────────────────────────────────────────────────────────
@@ -778,6 +781,8 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"action_playlist_export_filtered": "导出过滤后的歌单为 M3U",
 		"action_playlist_import":          "从 M3U 导入歌单",
 		"action_remove_track":             "移除曲目",
+		"action_playlist_clear_tracks":    "清空歌单曲目（u 撤销）",
+		"playlist_cleared":                "已清空 %s 的 %d 首曲目",
 		"action_undo":                     "撤销移除或重排（5 秒内）",
 		"action_playlist_undo_delete":     "撤销删除或移动（5 秒内）",
 
@@ -1094,6 +1099,7 @@ var translations = map[Lang]map[string]string{LangEN: {
 		"hint_playlist_delete":                     "删除",
 		"hint_playlist_add_track":                  "添加曲目",
 		"hint_playlist_remove_track":               "移除",
+		"hint_playlist_clear":                      "清空",
 	},
 }
 
