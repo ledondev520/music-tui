@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -36,6 +38,9 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	case actionSearchHistNext:
 		a.searchHistoryStep(false)
+		return nil
+	case actionSearchHistDelete:
+		a.deleteSelectedSearchHistory()
 		return nil
 	case actionSearchPlay:
 		a.recordSearchQuery(a.searchInput.Value())
@@ -162,6 +167,31 @@ func (a *App) recordSearchQuery(raw string) {
 func (a *App) resetSearchHistoryCursor() {
 	a.searchHistIdx = -1
 	a.searchHistDraft = ""
+}
+
+// deleteSelectedSearchHistory removes the history entry currently recalled by
+// Ctrl+P / Ctrl+N and persists the shortened history.  The cursor moves on to
+// the next older entry; when the oldest entry is deleted it returns to the
+// draft.  It is a no-op unless an entry is selected.
+func (a *App) deleteSelectedSearchHistory() {
+	idx := a.searchHistIdx
+	if idx < 0 || idx >= len(a.searchHistory) {
+		return
+	}
+	removed := a.searchHistory[idx]
+	a.searchHistory = append(a.searchHistory[:idx:idx], a.searchHistory[idx+1:]...)
+	if idx >= len(a.searchHistory) {
+		a.searchHistIdx = -1
+		a.searchInput.SetValue(a.searchHistDraft)
+	} else {
+		a.searchHistIdx = idx
+		a.searchInput.SetValue(a.searchHistory[idx])
+	}
+	a.searchInput.CursorEnd()
+	a.applySearchInputValue()
+	a.saveSetting(store.KeySearchHistory, store.EncodeSearchHistory(a.searchHistory))
+	a.statusMsg = fmt.Sprintf(T("search_history_removed"), removed)
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // searchHistoryStep moves through recorded queries: back (older) or forward

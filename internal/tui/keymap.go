@@ -80,6 +80,7 @@ const (
 	actionSearchCancel       ActionID = "library.search_cancel"
 	actionSearchHistPrev     ActionID = "library.search_history_prev"
 	actionSearchHistNext     ActionID = "library.search_history_next"
+	actionSearchHistDelete   ActionID = "library.search_history_delete"
 	actionSettingsEdit       ActionID = "settings.edit"
 	actionSettingsCommit     ActionID = "settings.commit"
 	actionSettingsCancel     ActionID = "settings.cancel"
@@ -352,6 +353,8 @@ var keyBindings = []Binding{
 	b(actionSearchHistPrev, []string{"ctrl+p"}, "Ctrl+P", "Ctrl+P", "action_search_history_prev", "action_search_history_prev", groupNav, 72,
 		allScopes(scopeInputSearch)),
 	b(actionSearchHistNext, []string{"ctrl+n"}, "Ctrl+N", "Ctrl+N", "action_search_history_next", "action_search_history_next", groupNav, 71,
+		allScopes(scopeInputSearch)),
+	b(actionSearchHistDelete, []string{"ctrl+x"}, "Ctrl+X", "Ctrl+X", "action_search_history_delete", "action_search_history_delete", groupNav, 70,
 		allScopes(scopeInputSearch)),
 	b(actionSearchPlay, []string{"enter"}, "Enter", "Enter", "hint_play", "action_play", groupPrimary, 90,
 		allScopes(scopeInputSearch)),

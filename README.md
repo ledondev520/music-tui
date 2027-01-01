@@ -27,7 +27,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 渐变色与跑马灯 | 播放中行和播放器标题使用 Catppuccin 渐变；过长文本在列表与播放器中自动滚动 |
 | 封面艺术 | 读取内嵌封面渲染为终端色块图（无内嵌封面时回退到同目录 `cover.*` / `folder.*` / `front.*` 图片），懒加载并缓存到磁盘 |
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
-| 搜索过滤 | `/` 键实时搜索（搜索框内 `Ctrl+G` / `Ctrl+O` 跳到结果首行 / 末行，歌单添加曲目面板同理；`Ctrl+P` / `Ctrl+N` 在本次会话已提交的搜索查询历史中回退 / 前进，前进越过最新一条恢复草稿，历史去重并保留最近 50 条），曲目列表与歌单曲目列表支持 `w` 导出当前显示曲目为 M3U；支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 `g:` 流派 `y:` 年份 前缀；空格分隔多个词项按 AND 匹配，双引号保留短语（如 `a:"kind of blue"`）；本地曲库、歌单、队列浮层、最近播放浮层与最常播放浮层使用同一套搜索语义 |
+| 搜索过滤 | `/` 键实时搜索（搜索框内 `Ctrl+G` / `Ctrl+O` 跳到结果首行 / 末行，歌单添加曲目面板同理；`Ctrl+P` / `Ctrl+N` 在本次会话已提交的搜索查询历史中回退 / 前进，`Ctrl+X` 删除当前回填的历史条目并前移游标，前进越过最新一条恢复草稿，历史去重并保留最近 50 条），曲目列表与歌单曲目列表支持 `w` 导出当前显示曲目为 M3U；支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 `g:` 流派 `y:` 年份 前缀；空格分隔多个词项按 AND 匹配，双引号保留短语（如 `a:"kind of blue"`）；本地曲库、歌单、队列浮层、最近播放浮层与最常播放浮层使用同一套搜索语义 |
 | 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建（提交后光标定位到新歌单；重名自动追加 ` (2)` 后缀，保留名 `favorites` 与空白名称被拒绝）/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（如 `--export-playlist` / `--import-playlist` / `--list-playlists` / `--search` / `--stats` 等一次性命令行选项见[命令行](#命令行--command-line)）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`V` 反转歌单列表、`o` 按字段排序歌单列表、`S` 随机重排、`o` 按字段排序、`D` 去重（写回歌单）、移除与删除撤销（`u`，5 秒内）、内置收藏歌单 |
 | 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好、图标集、右面板模式与折叠状态、曲库排序与在线歌词开关，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 / 加权随机（按 `1 + 累计播放次数 + 3 × 收藏` 权重从可见列表抽取下一首并排除刚播放曲目，切换时异步加载累计播放次数） |
@@ -309,6 +309,7 @@ git tag v1.0.0 && git push origin v1.0.0
 | `Ctrl+O` | 跳到底部 |
 | `Ctrl+P` | 上一条搜索 |
 | `Ctrl+N` | 下一条搜索 |
+| `Ctrl+X` | 删除选中的搜索历史 |
 | `PgDn / Ctrl+D` | 向下翻页 |
 | `PgUp / Ctrl+U` | 向上翻页 |
 
@@ -749,6 +750,7 @@ pkill xbindkeys; xbindkeys
 | `--clear-lyrics-offsets` / `--clear-lyrics-cache` | 清除全部歌词偏移 / 在线歌词缓存 |
 | `--list-search-history` / `--list-search-history-json` | 列出持久化的搜索查询历史（默认最新在前；文本每条一行后打印 `<N> search history entries`，JSON 字符串数组；可用 `--query <查询>` 过滤、`--sort-by text|length` 排序、`--limit <N>` 截断），只读 |
 | `--clear-search-history` | 清除持久化的搜索查询历史（设置键 `search_history`；支持 `--dry-run` 预览 `Would clear N search history entries`），不影响其他设置 |
+| `--remove-search-history <查询>…` | 从持久化的搜索历史删除精确匹配（去除首尾空白）的查询（可重复；保持其余条目顺序；支持 `--dry-run` 预览 `Would remove N search history entries`） |
 | `--cover-cache-info` | 打印封面缓存文件数与总大小 |
 | `--clear-cover-cache` | 清空封面缓存文件（支持 `--dry-run` 预览） |
 | `--get-setting <键>` / `--set-setting <键>=<值>` | 读取单个设置项 / 写入设置项（可重复；`--set-setting` 支持 `--dry-run`） |

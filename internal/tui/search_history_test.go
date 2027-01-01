@@ -151,3 +151,56 @@ func TestSearchHistoryAppliesToOverlayScopesAndKeymap(t *testing.T) {
 		t.Fatal("README key table missing search history actions")
 	}
 }
+
+func TestSearchHistoryDeleteSelected(t *testing.T) {
+	a := newSearchHistoryApp(t)
+	submitSearch(a, "s:miles")
+	submitSearch(a, "a:portrait")
+	submitSearch(a, "t:blue")
+	// Not in recall mode: Ctrl+X is a no-op.
+	a.handleKey(runeMsg("/"))
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if len(a.searchHistory) != 3 {
+		t.Fatalf("delete without selection changed history: %v", a.searchHistory)
+	}
+	// Type a draft, recall newest, delete it -> cursor moves to next older.
+	a.searchInput.SetValue("draft")
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlP})
+	if a.searchInput.Value() != "t:blue" {
+		t.Fatalf("recall = %q", a.searchInput.Value())
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if len(a.searchHistory) != 2 || a.searchHistory[0] != "a:portrait" || a.searchHistory[1] != "s:miles" {
+		t.Fatalf("history after delete = %v", a.searchHistory)
+	}
+	if a.searchInput.Value() != "a:portrait" || a.searchHistIdx != 0 {
+		t.Fatalf("input=%q idx=%d, want a:portrait idx 0", a.searchInput.Value(), a.searchHistIdx)
+	}
+	if a.statusMsg != fmt.Sprintf(T("search_history_removed"), "t:blue") {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	// Delete remaining two: cursor advances then falls back to draft.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if a.searchInput.Value() != "s:miles" || len(a.searchHistory) != 1 {
+		t.Fatalf("second delete input=%q hist=%v", a.searchInput.Value(), a.searchHistory)
+	}
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if len(a.searchHistory) != 0 || a.searchInput.Value() != "draft" || a.searchHistIdx != -1 {
+		t.Fatalf("final delete input=%q hist=%v idx=%d", a.searchInput.Value(), a.searchHistory, a.searchHistIdx)
+	}
+	// Empty history: further Ctrl+X is a no-op.
+	a.handleKey(tea.KeyMsg{Type: tea.KeyCtrlX})
+	if a.searchInput.Value() != "draft" {
+		t.Fatalf("noop changed input: %q", a.searchInput.Value())
+	}
+}
+
+func TestSearchHistoryDeleteKeymap(t *testing.T) {
+	a := newSearchHistoryApp(t)
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch}, runeMsg("ctrl+x"), a); !ok || got != actionSearchHistDelete {
+		t.Fatalf("ctrl+x in search = %q ok=%v", got, ok)
+	}
+	if got, ok := registry.Resolve([]Scope{scopeTracklist}, runeMsg("ctrl+x"), a); ok && got == actionSearchHistDelete {
+		t.Fatal("ctrl+x resolved to history delete outside search")
+	}
+}

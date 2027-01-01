@@ -217,6 +217,44 @@ func runListSearchHistoryJSON(st *store.Store, query, sortBy string, limit int, 
 	return 0
 }
 
+// runRemoveSearchHistory deletes every query whose trimmed text exactly
+// matches one of queries from the persisted search history, keeping the
+// newest-first order of the remaining entries.  Prints how many entries were
+// removed ("Would remove" with dryRun).
+func runRemoveSearchHistory(st *store.Store, queries []string, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeySearchHistory)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove search history: %v\n", err)
+		return 1
+	}
+	drop := make(map[string]struct{}, len(queries))
+	for _, q := range queries {
+		drop[strings.TrimSpace(q)] = struct{}{}
+	}
+	entries := store.DecodeSearchHistory(raw)
+	kept := make([]string, 0, len(entries))
+	removed := 0
+	for _, e := range entries {
+		if _, ok := drop[e]; ok {
+			removed++
+			continue
+		}
+		kept = append(kept, e)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d search history entries\n", removed)
+		return 0
+	}
+	if removed > 0 {
+		if err := st.SetSetting(store.KeySearchHistory, store.EncodeSearchHistory(kept)); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove search history: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d search history entries\n", removed)
+	return 0
+}
+
 // runClearSearchHistory deletes the persisted search query history setting
 // (search_history) and prints how many entries it held.  Other settings are
 // untouched.
