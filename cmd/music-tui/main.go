@@ -401,6 +401,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.removeMissingAllPlaylists {
+		code := runRemoveMissingFromAllPlaylists(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.removeMissingFromPlaylist != "" {
+		code := runRemoveMissingFromPlaylist(st, cli.removeMissingFromPlaylist, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.clearPlaylist != "" {
 		code := runClearPlaylist(st, cli.clearPlaylist, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

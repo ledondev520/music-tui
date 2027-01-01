@@ -1471,6 +1471,76 @@ func runClearPlaylist(st *store.Store, name string, dryRun bool, stdout, stderr 
 	return 0
 }
 
+// runRemoveMissingFromPlaylist deletes dangling playlist rows (tracks no
+// longer in the library) from the named playlist and prints the count.
+func runRemoveMissingFromPlaylist(st *store.Store, name string, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	if dryRun {
+		n, err := st.MissingTrackCount(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove missing from playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would remove %d missing tracks from %s\n", n, pl.Name)
+		return 0
+	}
+	removed, err := st.RemoveMissingTracksFromPlaylist(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove missing from playlist: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks from %s\n", removed, pl.Name)
+	return 0
+}
+
+// runRemoveMissingFromAllPlaylists deletes dangling playlist rows from every
+// non-Favorites playlist, printing one row per playlist with missing tracks
+// and a final summary.
+func runRemoveMissingFromAllPlaylists(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	pls, err := st.GetPlaylists()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: remove missing from all playlists: %v\n", err)
+		return 1
+	}
+	total := 0
+	affected := 0
+	for i := range pls {
+		pl := pls[i]
+		if pl.ID == store.FavoritesPlaylistID {
+			continue
+		}
+		var n int
+		if dryRun {
+			n, err = st.MissingTrackCount(pl.ID)
+		} else {
+			n, err = st.RemoveMissingTracksFromPlaylist(pl.ID)
+		}
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: remove missing from all playlists: %v\n", err)
+			return 1
+		}
+		if n == 0 {
+			continue
+		}
+		total += n
+		affected++
+		if dryRun {
+			_, _ = fmt.Fprintf(stdout, "Would remove %d missing tracks from %s\n", n, pl.Name)
+		} else {
+			_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks from %s\n", n, pl.Name)
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would remove %d missing tracks from %d playlists\n", total, affected)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "Removed %d missing tracks from %d playlists\n", total, affected)
+	}
+	return 0
+}
+
 // runTrimPlaylist removes the track at zero-based position and every track
 // after it from the named playlist, printing how many were removed (or would
 // be removed with dryRun).

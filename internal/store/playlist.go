@@ -1565,6 +1565,37 @@ func (s *Store) ClearPlaylistTracks(playlistID string) (int, error) {
 	return int(n), nil
 }
 
+// MissingTrackCount returns how many playlist_tracks rows of playlistID refer
+// to track IDs no longer present in the tracks table.
+func (s *Store) MissingTrackCount(playlistID string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`
+		SELECT COUNT(*) FROM playlist_tracks pt
+		LEFT JOIN tracks t ON t.id = pt.track_id
+		WHERE pt.playlist_id = ? AND t.id IS NULL
+	`, playlistID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("missing track count: %w", err)
+	}
+	return n, nil
+}
+
+// RemoveMissingTracksFromPlaylist deletes every playlist_tracks row of
+// playlistID whose track ID no longer exists in the library and returns the
+// number of rows removed.  Tracks still in the library keep their order.
+func (s *Store) RemoveMissingTracksFromPlaylist(playlistID string) (int, error) {
+	res, err := s.db.Exec(`
+		DELETE FROM playlist_tracks
+		WHERE playlist_id = ?
+		  AND track_id NOT IN (SELECT id FROM tracks)
+	`, playlistID)
+	if err != nil {
+		return 0, fmt.Errorf("remove missing playlist tracks: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 // TrimPlaylistFrom removes the track at position and every track after it in
 // playlistID, keeping the tracks before position in their order (position is
 // the first removed index).  It returns

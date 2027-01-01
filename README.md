@@ -711,6 +711,8 @@ pkill xbindkeys; xbindkeys
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |
 | `--clear-playlist <名称>` | 清空指定歌单全部曲目并打印 `Cleared N tracks from <歌单名>`；支持 `--dry-run` 仅打印 `Would clear N tracks from <歌单名>` 预览；未知歌单退出 1，名称为空或与其它一次性模式组合退出 2 |
+| `--remove-missing-from-playlist <名称>` | 删除指定歌单中曲目已不在曲库的孤立行并打印 `Removed N missing tracks from <歌单名>`；支持 `--dry-run` 仅打印 `Would remove ...` 预览；未知歌单退出 1，名称为空或与其它一次性模式组合退出 2 |
+| `--remove-missing-from-all-playlists` | 对全部非收藏歌单移除孤立行，逐个输出有缺失的歌单行并打印汇总 `Removed N missing tracks from M playlists`；支持 `--dry-run` |
 | `--trim-playlist <名称> --to-position <下标>` | 移除歌单从 0 起始下标及之后的全部曲目（下标为负退出 2，超过歌单长度时移除 0 首）并打印 `Removed N tracks from <歌单名>`；支持 `--dry-run` 仅打印 `Would remove N tracks from <歌单名>` 预览 |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
 | `--playlist-insert <名称> --track <路径>… --to-position <下标>` | 把曲库中对应曲目按参数顺序插入歌单从 0 起始的下标位置（每插入一首位置顺延一位，越界夹紧到末尾），跳过已在歌单中的曲目，打印 `Inserted N tracks into <歌单名> at position <下标+1>`；支持 `--dry-run` 仅打印预览；未知歌单/路径退出 1，缺少名称、`--track` 或 `--to-position` 退出 2 |
