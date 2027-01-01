@@ -508,6 +508,22 @@ func (a *App) cmdAddTracksToPlaylist(playlistID string, ids []string) tea.Cmd {
 	}
 }
 
+// cmdMoveTrackToPosition moves trackID to the absolute index to in the
+// playlist and returns the reloaded list.
+func (a *App) cmdMoveTrackToPosition(playlistID, trackID string, to int) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID}
+		}
+		if err := a.st.MoveTrackToPosition(playlistID, trackID, to); err != nil {
+			return playlistTracksLoadedMsg{playlistID: playlistID, err: err}
+		}
+		tracks, err := a.st.GetPlaylistTracks(playlistID)
+		count, _ := a.st.PlaylistTrackCount(playlistID)
+		return playlistTracksLoadedMsg{playlistID: playlistID, tracks: tracks, count: count, err: err}
+	}
+}
+
 // cmdMoveTrack moves a track within its playlist and returns the reloaded list.
 func (a *App) cmdMoveTrack(playlistID, trackID string, delta int) tea.Cmd {
 	return func() tea.Msg {

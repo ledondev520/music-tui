@@ -151,6 +151,8 @@ const (
 	actionQueuePrune                  ActionID = "queue.prune"
 	actionQueueMoveDown               ActionID = "queue.move_down"
 	actionQueueMoveUp                 ActionID = "queue.move_up"
+	actionQueueMoveTop                ActionID = "queue.move_top"
+	actionQueueMoveBottom             ActionID = "queue.move_bottom"
 	actionQueuePlaySel                ActionID = "queue.play_selected"
 	actionQueueClose                  ActionID = "queue.close"
 	actionQueueExport                 ActionID = "queue.export_m3u"
@@ -205,6 +207,8 @@ const (
 	actionPlaylistUndoDelete          ActionID = "playlist.undo_delete"
 	actionPlaylistMoveDown            ActionID = "playlist.move_down"
 	actionPlaylistMoveUp              ActionID = "playlist.move_up"
+	actionPlaylistMoveTop             ActionID = "playlist.move_top"
+	actionPlaylistMoveBottom          ActionID = "playlist.move_bottom"
 	actionPlaylistShuffle             ActionID = "playlist.shuffle"
 	actionPlaylistSort                ActionID = "playlist.sort"
 	actionPlaylistSortDesc            ActionID = "playlist.sort_desc"
@@ -212,6 +216,8 @@ const (
 	actionPlaylistReverse             ActionID = "playlist.reverse"
 	actionPlaylistListMoveDown        ActionID = "playlist.list_move_down"
 	actionPlaylistListMoveUp          ActionID = "playlist.list_move_up"
+	actionPlaylistListMoveTop         ActionID = "playlist.list_move_top"
+	actionPlaylistListMoveBottom      ActionID = "playlist.list_move_bottom"
 	actionPlaylistListReverse         ActionID = "playlist.list_reverse"
 	actionPlaylistListSort            ActionID = "playlist.list_sort"
 	actionPlaylistDuplicate           ActionID = "playlist.duplicate"
@@ -519,6 +525,10 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 45,
 		allScopes(scopeOverlayQueue)),
+	b(actionQueueMoveTop, []string{"T"}, "T", "T/B", "hint_move_top", "action_move_track_top", groupObject, 44,
+		allScopes(scopeOverlayQueue)),
+	b(actionQueueMoveBottom, []string{"B"}, "B", "T/B", "hint_move_bottom", "action_move_track_bottom", groupObject, 43,
+		allScopes(scopeOverlayQueue)),
 	b(actionQueuePlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_queue_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayQueue)),
 	b(actionReplayPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_replay_play_selected", groupPrimary, 90,
@@ -607,6 +617,10 @@ var keyBindings = []Binding{
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistMoveUp, []string{"K"}, "K", "J/K", "hint_move_track", "action_move_track_up", groupObject, 39,
 		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistMoveTop, []string{"T"}, "T", "T/B", "hint_move_top", "action_move_track_top", groupObject, 38,
+		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistMoveBottom, []string{"B"}, "B", "T/B", "hint_move_bottom", "action_move_track_bottom", groupObject, 37,
+		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistShuffle, []string{"S"}, "S", "S", "hint_shuffle", "action_playlist_shuffle", groupObject, 38,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_playlist_sort_desc", groupObject, 36,
@@ -620,6 +634,10 @@ var keyBindings = []Binding{
 	b(actionPlaylistListMoveDown, []string{"J"}, "J", "J/K", "hint_move_playlist", "action_playlist_list_move_down", groupObject, 39,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistListMoveUp, []string{"K"}, "K", "J/K", "hint_move_playlist", "action_playlist_list_move_up", groupObject, 39,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistListMoveTop, []string{"T"}, "T", "T/B", "hint_move_playlist_top", "action_playlist_list_move_top", groupObject, 38,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistListMoveBottom, []string{"B"}, "B", "T/B", "hint_move_playlist_bottom", "action_playlist_list_move_bottom", groupObject, 37,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistListReverse, []string{"V"}, "V", "V", "hint_reverse", "action_playlist_list_reverse", groupObject, 39,
 		allScopes(scopePlaylistList)),

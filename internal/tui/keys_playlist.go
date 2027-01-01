@@ -209,6 +209,42 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			}
 		}
 		return a.cmdMovePlaylist(pl.ID, delta)
+	case actionPlaylistListMoveTop, actionPlaylistListMoveBottom:
+		pl := a.currentPlaylist()
+		order := a.playlistListOrderIDs()
+		if pl.ID == "" || pl.ID == store.FavoritesPlaylistID || len(order) < 2 {
+			return nil
+		}
+		to := 0
+		if action == actionPlaylistListMoveBottom {
+			to = len(order) - 1
+		}
+		from := -1
+		for i, id := range order {
+			if id == pl.ID {
+				from = i
+				break
+			}
+		}
+		if from < 0 || from == to {
+			return nil
+		}
+		rest := make([]string, 0, len(order)-1)
+		rest = append(rest, order[:from]...)
+		rest = append(rest, order[from+1:]...)
+		moved := make([]string, 0, len(order))
+		moved = append(moved, rest[:to]...)
+		moved = append(moved, pl.ID)
+		moved = append(moved, rest[to:]...)
+		a.undoDelete = &undoPlaylistDelete{
+			kind:          undoPlaylistKindMove,
+			order:         order,
+			target:        moved,
+			movedID:       pl.ID,
+			restoreCursor: -1,
+			expiresAt:     time.Now().Add(playlistUndoWindow),
+		}
+		return a.movePlaylistListOrder(moved, pl.ID)
 	case actionPlaylistListReverse:
 		return a.reversePlaylistList()
 	case actionPlaylistListSort:
@@ -217,6 +253,43 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 		return a.cmdTogglePause()
 	}
 	return nil
+}
+
+// movePlaylistListOrder reorders the cached playlist list (Favorites stays
+// first) to match the given non-Favorites order, keeps the cursor on focusID
+// and persists the new order.
+func (a *App) movePlaylistListOrder(order []string, focusID string) tea.Cmd {
+	byID := make(map[string]store.Playlist, len(a.playlists))
+	var fav *store.Playlist
+	for i := range a.playlists {
+		pl := a.playlists[i]
+		if pl.ID == store.FavoritesPlaylistID {
+			cp := pl
+			fav = &cp
+			continue
+		}
+		byID[pl.ID] = pl
+	}
+	reordered := make([]store.Playlist, 0, len(a.playlists))
+	if fav != nil {
+		reordered = append(reordered, *fav)
+	}
+	for _, id := range order {
+		if pl, ok := byID[id]; ok {
+			reordered = append(reordered, pl)
+		}
+	}
+	a.playlists = reordered
+	if a.plListFiltered != nil {
+		a.plListFiltered = nil
+		a.refreshPlaylistListFilter(focusID)
+	}
+	if idx := a.playlistListIndexOfForID(focusID); idx >= 0 {
+		a.listCursor = idx
+	}
+	a.clampPlaylistCursor()
+	a.syncPlaylistRowMarquee()
+	return a.cmdReorderPlaylists(order, focusID)
 }
 
 // reversePlaylistList reverses every non-Favorites playlist in the list,

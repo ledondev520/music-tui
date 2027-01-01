@@ -294,6 +294,47 @@ func (a *App) playlistTrackCtx() TrackListContext {
 					}
 				}
 				return true, a.cmdMoveTrack(pl.ID, t.ID, delta)
+			case actionPlaylistMoveTop, actionPlaylistMoveBottom:
+				t, realIdx, ok := a.playlistCursorTrackInfo()
+				if !ok || len(a.plTracks) <= 1 {
+					return true, nil
+				}
+				to := 0
+				if action == actionPlaylistMoveBottom {
+					to = len(a.plTracks) - 1
+				}
+				if realIdx == to {
+					return true, nil
+				}
+				pl := a.currentPlaylist()
+				order := playlistIDSequence(a.plTracks)
+				moved := append([]library.Track(nil), a.plTracks[realIdx])
+				moved[0] = a.plTracks[realIdx]
+				rest := make([]library.Track, 0, len(a.plTracks)-1)
+				rest = append(rest, a.plTracks[:realIdx]...)
+				rest = append(rest, a.plTracks[realIdx+1:]...)
+				nextTracks := make([]library.Track, 0, len(a.plTracks))
+				nextTracks = append(nextTracks, rest[:to]...)
+				nextTracks = append(nextTracks, moved...)
+				nextTracks = append(nextTracks, rest[to:]...)
+				target := playlistIDSequence(nextTracks)
+				a.undoRemove = &undoRemove{
+					kind:       undoKindOrder,
+					playlistID: pl.ID,
+					order:      order,
+					target:     target,
+					cursorID:   t.ID,
+					expiresAt:  time.Now().Add(playlistUndoWindow),
+				}
+				if a.plFiltered != nil {
+					a.clearPlaylistSearch(false)
+				}
+				a.plTracks = nextTracks
+				a.plTotalDurDirty = true
+				a.trackCursor = to
+				a.clampPlaylistTrackCursor()
+				a.syncPlaylistTrackMarquee()
+				return true, a.cmdMoveTrackToPosition(pl.ID, t.ID, to)
 			case actionPlaylistShuffle:
 				pl := a.currentPlaylist()
 				if pl.ID == "" || len(a.plTracks) <= 1 {

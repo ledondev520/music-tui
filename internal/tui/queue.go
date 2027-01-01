@@ -405,6 +405,10 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.moveQueueCursorUndoable(1)
 	case actionQueueMoveUp:
 		a.moveQueueCursorUndoable(-1)
+	case actionQueueMoveTop:
+		a.moveQueueCursorEdge(true)
+	case actionQueueMoveBottom:
+		a.moveQueueCursorEdge(false)
 	case actionQueueShuffle:
 		if len(a.ids) <= 1 {
 			return nil
@@ -776,6 +780,51 @@ func (a *App) moveQueueCursorUndoable(delta int) {
 		expiresAt: time.Now().Add(queueUndoWindow),
 	}
 	a.moveQueueCursor(delta)
+	snap.expected = append([]string(nil), a.ids...)
+	a.undoClear = snap
+}
+
+// moveQueueCursorEdge moves the selected queue entry to the first (top) or
+// last slot, following it with the cursor and recording the same 5-second
+// undo snapshot as moveQueueCursorUndoable.  Moving an entry already at the
+// target edge is a no-op and keeps any earlier snapshot.
+func (a *App) moveQueueCursorEdge(top bool) {
+	cur := a.queueIndexOf(a.cursor)
+	if cur < 0 || a.cursor < 0 || a.cursor >= a.queueViewLen() {
+		return
+	}
+	target := 0
+	if !top {
+		target = len(a.ids) - 1
+	}
+	if cur == target || target < 0 {
+		return
+	}
+	snap := &undoQueueClear{
+		kind:      undoQueueMoveOp,
+		ids:       append([]string(nil), a.ids...),
+		cursor:    cur,
+		expiresAt: time.Now().Add(queueUndoWindow),
+	}
+	movedID := a.ids[cur]
+	rest := make([]string, 0, len(a.ids)-1)
+	rest = append(rest, a.ids[:cur]...)
+	rest = append(rest, a.ids[cur+1:]...)
+	next := make([]string, 0, len(a.ids))
+	next = append(next, rest[:target]...)
+	next = append(next, movedID)
+	next = append(next, rest[target:]...)
+	a.ids = next
+	a.refreshQueueFilter()
+	a.cursor = 0
+	for i := 0; i < a.queueViewLen(); i++ {
+		if a.queueIDAt(i) == movedID {
+			a.cursor = i
+			break
+		}
+	}
+	a.clampQueueCursor()
+	a.keepQueueCursorVisible()
 	snap.expected = append([]string(nil), a.ids...)
 	a.undoClear = snap
 }
