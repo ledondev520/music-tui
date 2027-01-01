@@ -275,6 +275,7 @@ func ReadmeKeyTables() string {
 		{"分组视图 / Groups", []Scope{scopeGroup, scopeLocalGroups}},
 		{"歌单列表 / Playlists", []Scope{scopePlaylistList}},
 		{"歌单曲目 / Playlist tracks", []Scope{scopePlaylistTracks, scopeTracklist}},
+		{"添加到歌单浮层 / Add to playlist", []Scope{scopeOverlayAddList}},
 		{"全屏 / Fullscreen", []Scope{scopeFullscreen}},
 		{"搜索输入 / Search input", []Scope{scopeInputSearch}},
 		{"队列浮层 / Queue", []Scope{scopeOverlayQueue}},

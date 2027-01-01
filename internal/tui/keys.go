@@ -144,9 +144,16 @@ func (a *App) closeOverlay() {
 		a.searchInput.SetValue("")
 		a.searchInput.Blur()
 	}
-	// Drop any add-to-playlist target captured for the closed overlay.
+	// Drop any add-to-playlist target captured for the closed overlay and
+	// clear its search filter.
 	a.ovlTrackID = ""
 	a.ovlTrackIDs = nil
+	if a.activeOvl == overlayAddToPlaylistSearch || a.activeOvl == overlayAddToPlaylist {
+		a.ovlPlFiltered = nil
+		a.ovlPlQuery = ""
+		a.searchInput.SetValue("")
+		a.searchInput.Blur()
+	}
 	a.activeOvl = overlayNone
 	a.ovlScrollRow = 0
 }
@@ -506,6 +513,21 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			a.searchInput.CursorEnd()
 			return cmd, true
 		}
+		if a.activeOvl == overlayAddToPlaylist && !a.overlayCreating {
+			// Add-to-playlist overlay search: reuse the shared input to
+			// filter the displayed playlists without touching playlist data.
+			a.activeOvl = overlayAddToPlaylistSearch
+			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
+			switch {
+			case a.ovlPlQuery != "":
+				a.searchInput.SetValue(a.ovlPlQuery)
+			case a.searchInput.Value() != "":
+				a.searchInput.SetValue("")
+			}
+			cmd := a.searchInput.Focus()
+			a.searchInput.CursorEnd()
+			return cmd, true
+		}
 		if a.activeOvl == overlayListeningStats {
 			a.activeOvl = overlayListeningStatsSearch
 			a.syncSearchInputWidth(a.overlayInnerW(idealOverlayW, minOverlayW))
@@ -746,6 +768,11 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 // applySearchInputValue re-evaluates the active search scope after the
 // shared search input text changed (typing or a history recall).
 func (a *App) applySearchInputValue() {
+	if a.ovlAddSearchScope() {
+		// Add-to-playlist overlay search: filter displayed playlists only.
+		a.applyOvlPlaylistFilter()
+		return
+	}
 	if a.queueSearchScope() {
 		// Queue overlay search: filter displayed queue rows only.
 		a.applyQueueFilter()

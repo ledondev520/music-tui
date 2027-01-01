@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **TUI add-to-playlist overlay search** — pressing `/` (`library.search`) inside the add-to-playlist picker filters the displayed playlists with the shared search syntax; navigation and confirm act on the displayed rows, Esc clears the filter before closing, the title shows the query chip, no match shows an empty state, and the README gain a dedicated add-to-playlist key table
 - **TUI playlist favorites-only filter** — `F` (`library.only_favorites`) now binds in the playlist track level too, toggling a session-only favorites filter for the current playlist (combines with `/`, shows the `Favorites only` chip and status, `Esc` clears it before returning to the playlist list, leaving or opening another playlist resets it, and the persisted Local `favorites_only` setting is untouched)
 - feat(cli): prepend tracks to a playlist with `--playlist-prepend`, and prepend one playlist into another with `--prepend-playlist` (with `--query`, `--sort-by`, `--limit`, `--dry-run`).
 - **CLI remove history, stats and play log by playlist** — repeatable `--remove-history-playlist <name>`, `--remove-stats-playlist <name>` and `--remove-play-log-playlist <name>` (Favorites accepted case-insensitively) union with the existing path and query selectors and drop the playlist's tracks from play history / cumulative stats / append-only play log respectively, reusing the existing summaries and `--dry-run` previews; unknown playlists exit 1, blank names exit 2.

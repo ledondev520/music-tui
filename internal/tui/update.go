@@ -230,15 +230,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// The add-to-playlist overlay holds a snapshot of the playlist
 			// list.  Refresh it when it is open so a load triggered on open
 			// (or any background reload) is reflected immediately.
-			if a.activeOvl == overlayAddToPlaylist {
+			if a.activeOvl == overlayAddToPlaylist || a.activeOvl == overlayAddToPlaylistSearch {
 				a.ovlPlaylists = msg.playlists
-				if a.ovlPlCursor >= len(a.ovlPlaylists) {
-					a.ovlPlCursor = len(a.ovlPlaylists) - 1
-				}
-				if a.ovlPlCursor < 0 {
-					a.ovlPlCursor = 0
-				}
-				a.keepOvlCursorVisible()
+				a.refreshOvlPlaylistFilter()
 			}
 			if msg.deletedSnapshot != nil && msg.deletedSnapshot.ID != "" {
 				snap := *msg.deletedSnapshot
@@ -777,7 +771,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Forward to search input while search overlay is active.
-	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch || a.activeOvl == overlayListeningStatsSearch {
+	if a.activeOvl == overlaySearch || a.activeOvl == overlayQueueSearch || a.activeOvl == overlayRecentSearch || a.activeOvl == overlayTopPlayedSearch || a.activeOvl == overlayDuplicatesSearch || a.activeOvl == overlayListeningStatsSearch || a.activeOvl == overlayAddToPlaylistSearch {
 		var cmd tea.Cmd
 		before := a.searchInput.Value()
 		a.searchInput, cmd = a.searchInput.Update(msg)
@@ -790,6 +784,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if a.playlistListSearchScope() {
 				a.applyPlaylistListFilter()
 				a.syncPlaylistRowMarquee()
+			} else if a.ovlAddSearchScope() {
+				a.applyOvlPlaylistFilter()
 			} else if a.queueSearchScope() {
 				a.applyQueueFilter()
 				a.keepQueueCursorVisible()
@@ -835,7 +831,7 @@ func (a *App) blinkActiveInput(msg tea.Msg) tea.Cmd {
 		a.nameInput, cmd = a.nameInput.Update(msg)
 	case a.addingTracks:
 		a.addInput, cmd = a.addInput.Update(msg)
-	case a.activeOvl == overlaySearch:
+	case a.activeOvl == overlaySearch, a.activeOvl == overlayAddToPlaylistSearch:
 		a.searchInput, cmd = a.searchInput.Update(msg)
 	default:
 		return nil

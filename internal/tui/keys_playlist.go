@@ -655,6 +655,8 @@ func (a *App) handleAddToPlaylistKey(msg tea.KeyMsg) tea.Cmd {
 	scopes := []Scope{scopeOverlayAddList, scopeGlobal}
 	if a.overlayCreating {
 		scopes = []Scope{scopeOverlayAddCreate, scopeGlobal}
+	} else if a.activeOvl == overlayAddToPlaylistSearch {
+		scopes = []Scope{scopeInputSearch, scopeGlobal}
 	}
 	return a.runAction(scopes, msg, func(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return a.handleAddToPlaylistAction(action, msg, scopes[0])
@@ -665,9 +667,14 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 	if top == scopeOverlayAddCreate {
 		return a.handleAddCreateAction(action, msg)
 	}
+	if top == scopeInputSearch {
+		return a.handleAddToPlaylistSearchAction(action, msg)
+	}
 	switch action {
 	case actionCancel:
 		a.closeOverlay()
+	case actionClearFilter:
+		a.clearOvlPlaylistFilter()
 	case actionPlaylistNew:
 		ct := a.ovlPickedTrack()
 		if ct == nil && len(a.ovlTrackIDs) == 0 {
@@ -682,7 +689,7 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		a.nameInput.SetValue("")
 		return a.nameInput.Focus()
 	case actionNavDown:
-		if a.ovlPlCursor < len(a.ovlPlaylists)-1 {
+		if a.ovlPlCursor < a.ovlPlaylistViewLen()-1 {
 			a.ovlPlCursor++
 			a.keepOvlCursorVisible()
 		}
@@ -695,20 +702,20 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 		a.ovlPlCursor = 0
 		a.keepOvlCursorVisible()
 	case actionNavBottom:
-		if len(a.ovlPlaylists) > 0 {
-			a.ovlPlCursor = len(a.ovlPlaylists) - 1
+		if n := a.ovlPlaylistViewLen(); n > 0 {
+			a.ovlPlCursor = n - 1
 			a.keepOvlCursorVisible()
 		}
 	case actionNavPageDown:
-		if len(a.ovlPlaylists) > 0 {
+		if n := a.ovlPlaylistViewLen(); n > 0 {
 			a.ovlPlCursor += a.overlayBodyAvail()
-			if a.ovlPlCursor >= len(a.ovlPlaylists) {
-				a.ovlPlCursor = len(a.ovlPlaylists) - 1
+			if a.ovlPlCursor >= n {
+				a.ovlPlCursor = n - 1
 			}
 			a.keepOvlCursorVisible()
 		}
 	case actionNavPageUp:
-		if len(a.ovlPlaylists) > 0 {
+		if n := a.ovlPlaylistViewLen(); n > 0 {
 			a.ovlPlCursor -= a.overlayBodyAvail()
 			if a.ovlPlCursor < 0 {
 				a.ovlPlCursor = 0
@@ -716,27 +723,241 @@ func (a *App) handleAddToPlaylistAction(action ActionID, msg tea.KeyMsg, top Sco
 			a.keepOvlCursorVisible()
 		}
 	case actionConfirm:
-		if a.ovlPlCursor < 0 || a.ovlPlCursor >= len(a.ovlPlaylists) {
-			a.closeOverlay()
-			return nil
-		}
-		pl := a.ovlPlaylists[a.ovlPlCursor]
-		ids := a.ovlPickedTrackIDs()
-		if len(ids) == 0 {
-			a.closeOverlay()
-			return nil
-		}
-		wasGroup := len(a.ovlTrackIDs) > 1
-		a.closeOverlay()
-		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-		if wasGroup {
-			a.statusMsg = fmt.Sprintf(T("playlist_group_added"), len(ids), pl.Name)
-			return a.cmdAddTracksToPlaylist(pl.ID, ids)
-		}
-		a.statusMsg = fmt.Sprintf(T("playlist_added"), pl.Name)
-		return a.cmdAddTrackToPlaylist(pl.ID, ids[0])
+		return a.confirmAddToPlaylist()
 	}
 	return nil
+}
+
+// ── Add-to-playlist overlay filter ───────────────────────────────────────────
+
+// ovlPlaylistViewLen returns the number of playlist rows shown by the
+// add-to-playlist overlay (filtered count while a filter is active).
+func (a *App) ovlPlaylistViewLen() int {
+	if a.ovlPlFiltered != nil {
+		return len(a.ovlPlFiltered)
+	}
+	return len(a.ovlPlaylists)
+}
+
+// ovlPlaylistIndexOf maps a displayed row position to the real index in
+// ovlPlaylists. Returns -1 when pos is out of range.
+func (a *App) ovlPlaylistIndexOf(pos int) int {
+	if a.ovlPlFiltered != nil {
+		if pos < 0 || pos >= len(a.ovlPlFiltered) {
+			return -1
+		}
+		return a.ovlPlFiltered[pos]
+	}
+	if pos < 0 || pos >= len(a.ovlPlaylists) {
+		return -1
+	}
+	return pos
+}
+
+// ovlPlaylistAt returns the playlist at displayed position pos.
+func (a *App) ovlPlaylistAt(pos int) store.Playlist {
+	idx := a.ovlPlaylistIndexOf(pos)
+	if idx < 0 {
+		return store.Playlist{}
+	}
+	return a.ovlPlaylists[idx]
+}
+
+// ovlAddSearchScope reports whether the shared search input currently drives
+// the add-to-playlist overlay filter.
+func (a *App) ovlAddSearchScope() bool {
+	return a.activeOvl == overlayAddToPlaylistSearch
+}
+
+// applyOvlPlaylistFilter rebuilds ovlPlFiltered from ovlPlaylists and the
+// shared search input.  An empty query clears the filter while the selected
+// playlist keeps its position in the full list.
+func (a *App) applyOvlPlaylistFilter() {
+	raw := strings.TrimSpace(a.searchInput.Value())
+	if raw == "" {
+		if a.ovlPlFiltered == nil && a.ovlPlQuery == "" {
+			return
+		}
+		keepIdx := -1
+		if a.ovlPlFiltered != nil && a.ovlPlCursor >= 0 && a.ovlPlCursor < len(a.ovlPlFiltered) {
+			keepIdx = a.ovlPlFiltered[a.ovlPlCursor]
+		}
+		a.ovlPlFiltered = nil
+		a.ovlPlQuery = ""
+		if keepIdx >= 0 {
+			a.ovlPlCursor = keepIdx
+		}
+		a.clampOvlPlCursor()
+		return
+	}
+	prevReal := -1
+	if a.ovlPlFiltered != nil && a.ovlPlCursor >= 0 && a.ovlPlCursor < len(a.ovlPlFiltered) {
+		prevReal = a.ovlPlFiltered[a.ovlPlCursor]
+	}
+	idxs := make([]int, 0, len(a.ovlPlaylists))
+	for i := range a.ovlPlaylists {
+		if playlistNameMatches(a.playlistDisplayName(a.ovlPlaylists[i]), raw) {
+			idxs = append(idxs, i)
+		}
+	}
+	a.ovlPlFiltered = idxs
+	a.ovlPlQuery = raw
+	a.ovlPlCursor = 0
+	if prevReal >= 0 {
+		for i, idx := range idxs {
+			if idx == prevReal {
+				a.ovlPlCursor = i
+				break
+			}
+		}
+	}
+	a.clampOvlPlCursor()
+	a.keepOvlCursorVisible()
+}
+
+// refreshOvlPlaylistFilter recomputes an active add-to-playlist filter after
+// the playlist list changed, keeping the cursor on the selected playlist.
+func (a *App) refreshOvlPlaylistFilter() {
+	prevReal := a.ovlPlaylistIndexOf(a.ovlPlCursor)
+	if a.ovlPlQuery == "" {
+		a.ovlPlFiltered = nil
+	} else {
+		idxs := make([]int, 0, len(a.ovlPlaylists))
+		for i := range a.ovlPlaylists {
+			if playlistNameMatches(a.playlistDisplayName(a.ovlPlaylists[i]), a.ovlPlQuery) {
+				idxs = append(idxs, i)
+			}
+		}
+		a.ovlPlFiltered = idxs
+	}
+	a.ovlPlCursor = 0
+	if prevReal >= 0 {
+		if a.ovlPlFiltered == nil {
+			a.ovlPlCursor = prevReal
+		} else {
+			for i, idx := range a.ovlPlFiltered {
+				if idx == prevReal {
+					a.ovlPlCursor = i
+					break
+				}
+			}
+		}
+	}
+	a.clampOvlPlCursor()
+	a.keepOvlCursorVisible()
+}
+
+// clearOvlPlaylistFilter resets the add-to-playlist filter and the shared
+// input, returning the cursor to the selected real playlist.
+func (a *App) clearOvlPlaylistFilter() {
+	keepIdx := -1
+	if a.ovlPlFiltered != nil && a.ovlPlCursor >= 0 && a.ovlPlCursor < len(a.ovlPlFiltered) {
+		keepIdx = a.ovlPlFiltered[a.ovlPlCursor]
+	}
+	a.ovlPlFiltered = nil
+	a.ovlPlQuery = ""
+	a.searchInput.SetValue("")
+	a.searchInput.Blur()
+	if keepIdx >= 0 {
+		a.ovlPlCursor = keepIdx
+	}
+	a.clampOvlPlCursor()
+	a.keepOvlCursorVisible()
+}
+
+// clampOvlPlCursor keeps ovlPlCursor inside the displayed playlist rows.
+func (a *App) clampOvlPlCursor() {
+	n := a.ovlPlaylistViewLen()
+	if a.ovlPlCursor >= n {
+		a.ovlPlCursor = n - 1
+	}
+	if a.ovlPlCursor < 0 {
+		a.ovlPlCursor = 0
+	}
+}
+
+// handleAddToPlaylistSearchAction routes actions resolved in the
+// add-to-playlist overlay's search input: Enter confirms the displayed
+// playlist, Esc cancels and clears the filter, navigation moves the displayed
+// cursor, and all other keys go to the shared text input.
+func (a *App) handleAddToPlaylistSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchPlay:
+		return a.confirmAddToPlaylist()
+	case actionSearchCancel:
+		// Return to the browse view with the filter still applied; a later
+		// Esc in browse clears the filter first (library.clear_filter).
+		a.activeOvl = overlayAddToPlaylist
+		a.searchInput.Blur()
+		a.keepOvlCursorVisible()
+		return nil
+	case actionNavDown:
+		if a.ovlPlCursor < a.ovlPlaylistViewLen()-1 {
+			a.ovlPlCursor++
+			a.keepOvlCursorVisible()
+		}
+		return nil
+	case actionNavUp:
+		if a.ovlPlCursor > 0 {
+			a.ovlPlCursor--
+			a.keepOvlCursorVisible()
+		}
+		return nil
+	case actionNavTop:
+		a.ovlPlCursor = 0
+		a.keepOvlCursorVisible()
+		return nil
+	case actionNavBottom:
+		if n := a.ovlPlaylistViewLen(); n > 0 {
+			a.ovlPlCursor = n - 1
+			a.keepOvlCursorVisible()
+		}
+		return nil
+	case actionNavPageDown:
+		if n := a.ovlPlaylistViewLen(); n > 0 {
+			a.ovlPlCursor += a.overlayBodyAvail()
+			if a.ovlPlCursor >= n {
+				a.ovlPlCursor = n - 1
+			}
+			a.keepOvlCursorVisible()
+		}
+		return nil
+	case actionNavPageUp:
+		if n := a.ovlPlaylistViewLen(); n > 0 {
+			a.ovlPlCursor -= a.overlayBodyAvail()
+			if a.ovlPlCursor < 0 {
+				a.ovlPlCursor = 0
+			}
+			a.keepOvlCursorVisible()
+		}
+		return nil
+	}
+	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// confirmAddToPlaylist adds the overlay target track(s) to the playlist under
+// the overlay cursor and closes the overlay.  Shared by the browse confirm
+// action and the search input's Enter.
+func (a *App) confirmAddToPlaylist() tea.Cmd {
+	pl := a.ovlPlaylistAt(a.ovlPlCursor)
+	if pl.ID == "" {
+		a.closeOverlay()
+		return nil
+	}
+	ids := a.ovlPickedTrackIDs()
+	if len(ids) == 0 {
+		a.closeOverlay()
+		return nil
+	}
+	wasGroup := len(a.ovlTrackIDs) > 1
+	a.closeOverlay()
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+	if wasGroup {
+		a.statusMsg = fmt.Sprintf(T("playlist_group_added"), len(ids), pl.Name)
+		return a.cmdAddTracksToPlaylist(pl.ID, ids)
+	}
+	a.statusMsg = fmt.Sprintf(T("playlist_added"), pl.Name)
+	return a.cmdAddTrackToPlaylist(pl.ID, ids[0])
 }
 
 // openAddToPlaylistOverlay opens the add-to-playlist picker for ids (one ID
@@ -749,6 +970,8 @@ func (a *App) openAddToPlaylistOverlay(ids []string) tea.Cmd {
 	a.ovlScrollRow = 0
 	a.ovlPlaylists = a.playlists
 	a.ovlPlCursor = 0
+	a.ovlPlFiltered = nil
+	a.ovlPlQuery = ""
 	a.ovlTrackID = ids[0]
 	if len(ids) > 1 {
 		a.ovlTrackIDs = append([]string(nil), ids...)

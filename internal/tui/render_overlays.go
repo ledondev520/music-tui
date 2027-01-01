@@ -1534,6 +1534,10 @@ func (a *App) renderAddToPlaylistOverlay() string {
 	innerW := a.overlayInnerW(idealOverlayW, minOverlayW)
 	div := dividerRow(innerW, overlay0)
 
+	if a.activeOvl == overlayAddToPlaylistSearch && !a.overlayCreating {
+		return a.renderAddToPlaylistSearchOverlay(innerW, div)
+	}
+
 	if a.overlayCreating {
 		var createTitle string
 		{
@@ -1571,15 +1575,22 @@ func (a *App) renderAddToPlaylistOverlay() string {
 			addTitle = ansiStyled(iconWithSpace(iconPlaylist())+T("playlist_add_title"), mauve, "", true)
 		}
 	}
+	if a.ovlPlQuery != "" {
+		addTitle += a.searchFilterChip(a.ovlPlQuery)
+	}
 	titleRows := []string{addTitle, div}
 
-	total := len(a.ovlPlaylists)
+	total := a.ovlPlaylistViewLen()
+	if len(a.ovlPlaylists) == 0 {
+		total = 0
+	}
 	profile := lipgloss.ColorProfile().Name()
 	cursorPrefix := "  " + iconCursor() + " "
 	cursorPrefixW := strWidth(cursorPrefix)
 	const blankPrefixW = 4
 	emptyRow := ""
-	if total == 0 {
+	noMatch := len(a.ovlPlaylists) > 0 && a.ovlPlQuery != "" && total == 0
+	if len(a.ovlPlaylists) == 0 {
 		var eb strings.Builder
 		if writeOverlayBodyRow(&eb, T("playlist_empty"), overlay0) {
 			emptyRow = eb.String()
@@ -1588,10 +1599,15 @@ func (a *App) renderAddToPlaylistOverlay() string {
 		}
 	}
 	rowAt := func(i int) string {
+		if noMatch {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.ovlPlQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
 		if total == 0 {
 			return emptyRow
 		}
-		pl := a.ovlPlaylists[i]
+		pl := a.ovlPlaylistAt(i)
 		name := a.playlistDisplayName(pl)
 		selected := i == a.ovlPlCursor
 		prefix, prefixW := "    ", blankPrefixW
@@ -1647,6 +1663,122 @@ func (a *App) renderAddToPlaylistOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayAddList)}
 
+	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// renderAddToPlaylistSearchOverlay renders the search-input variant of the
+// add-to-playlist overlay: the title row becomes the shared search input and
+// the footer lists the search-input chips.
+func (a *App) renderAddToPlaylistSearchOverlay(innerW int, div string) string {
+	a.syncSearchInputWidth(innerW)
+	view := a.searchInput.View()
+	prof := lipgloss.ColorProfile().Name()
+	var inputRow string
+	if prof == "TrueColor" || prof == "Ascii" {
+		var rb strings.Builder
+		rb.Grow(innerW + 64)
+		if prof == "TrueColor" {
+			writeStyledOpen(&rb, yellow, "", true)
+			rb.WriteString(iconSearch())
+			rb.WriteByte(' ')
+			rb.WriteString("\x1b[0m")
+		} else {
+			rb.WriteString(iconSearch())
+			rb.WriteByte(' ')
+		}
+		rb.WriteString(view)
+		inputRow = rb.String()
+		if strWidth(inputRow) > innerW {
+			inputRow = clipToWidth(ansiStyled(iconSearch()+" ", yellow, "", true)+view, innerW)
+		}
+	} else {
+		prompt := ansiStyled(iconSearch()+" ", yellow, "", true)
+		inputRow = clipToWidth(prompt+view, innerW)
+	}
+	titleRows := []string{
+		inputRow,
+		clipToWidth(a.renderFooterChips(scopeInputSearch), innerW),
+		div,
+	}
+	total := a.ovlPlaylistViewLen()
+	if len(a.ovlPlaylists) == 0 {
+		total = 0
+	}
+	noMatch := len(a.ovlPlaylists) > 0 && a.ovlPlQuery != "" && total == 0
+	emptyRow := ""
+	if len(a.ovlPlaylists) == 0 {
+		var eb strings.Builder
+		if writeOverlayBodyRow(&eb, T("playlist_empty"), overlay0) {
+			emptyRow = eb.String()
+		} else {
+			emptyRow = "  " + ansiStyled(T("playlist_empty"), overlay0, "", false)
+		}
+	}
+	cursorPrefix := "  " + iconCursor() + " "
+	cursorPrefixW := strWidth(cursorPrefix)
+	const blankPrefixW = 4
+	rowAt := func(i int) string {
+		if noMatch {
+			emptyText := fmt.Sprintf(T("no_search_results"), a.ovlPlQuery) + "\n" + T("search_clear_hint") +
+				" " + a.renderChip(actionClearFilter)
+			return centerEmptyLines(strings.Split(emptyText, "\n"), innerW, 1)
+		}
+		if total == 0 {
+			return emptyRow
+		}
+		pl := a.ovlPlaylistAt(i)
+		name := a.playlistDisplayName(pl)
+		selected := i == a.ovlPlCursor
+		prefix, prefixW := "    ", blankPrefixW
+		if selected {
+			prefix, prefixW = cursorPrefix, cursorPrefixW
+		}
+		nameW := strWidth(name)
+		rowW := prefixW + nameW
+		if rowW > innerW || innerW <= 0 {
+			if selected {
+				return ansiStyled(padRight(prefix+name, innerW), text, surface0, true)
+			}
+			return ansiStyled(padRight(prefix+name, innerW), subtext0, "", false)
+		}
+		var rb strings.Builder
+		rb.Grow(max(innerW, 0) + 64)
+		pad := innerW - rowW
+		switch prof {
+		case "TrueColor":
+			if selected {
+				writeStyledOpen(&rb, text, surface0, true)
+				rb.WriteString(prefix)
+				rb.WriteString(name)
+				rb.WriteString("\x1b[0m")
+				if pad > 0 {
+					rb.WriteString("\x1b[48;2;")
+					writeHexColor(&rb, "", surface0)
+					rb.WriteByte('m')
+					writeSpaces(&rb, pad)
+					rb.WriteString("\x1b[0m")
+				}
+			} else {
+				writeStyledOpen(&rb, subtext0, "", false)
+				rb.WriteString(prefix)
+				rb.WriteString(name)
+				rb.WriteString("\x1b[0m")
+				writeSpaces(&rb, pad)
+			}
+		case "Ascii":
+			rb.WriteString(prefix)
+			rb.WriteString(name)
+			writeSpaces(&rb, pad)
+		default:
+			if selected {
+				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), text, surface0, true))
+			} else {
+				rb.WriteString(ansiStyled(padRight(prefix+name, innerW), subtext0, "", false))
+			}
+		}
+		return rb.String()
+	}
+	hintRows := []string{div, a.renderFooterChips(scopeInputSearch)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
 }
 

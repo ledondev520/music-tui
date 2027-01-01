@@ -751,7 +751,7 @@ func (a *App) renderUnclippedWidthSafe() (string, bool) {
 		return a.renderInfoOverlay(), a.frameWidthSafe
 	case overlaySettings:
 		return a.renderSettingsOverlay(), a.frameWidthSafe
-	case overlayAddToPlaylist:
+	case overlayAddToPlaylist, overlayAddToPlaylistSearch:
 		return a.renderAddToPlaylistOverlay(), a.frameWidthSafe
 	case overlayDeletePlaylist:
 		return a.renderDeletePlaylistOverlay(), a.frameWidthSafe

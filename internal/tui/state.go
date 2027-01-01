@@ -362,7 +362,13 @@ type OverlayState struct {
 	// ovlPlaylists is the cached playlist list used by overlayAddToPlaylist.
 	// It is loaded when the overlay opens.
 	ovlPlaylists []store.Playlist
-	ovlPlCursor  int // cursor inside the overlay list
+	ovlPlCursor  int // cursor inside the overlay list (display row while filtered)
+
+	// Add-to-playlist overlay search state.  ovlPlFiltered holds positions
+	// into ovlPlaylists of the rows that pass ovlPlQuery; nil means the full
+	// playlist list is shown.
+	ovlPlFiltered []int
+	ovlPlQuery    string
 
 	// deletePlaylistID is the playlist ID for which the delete-confirm
 	// overlay was opened.  Confirm/display resolve the target from this ID

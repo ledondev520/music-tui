@@ -51,6 +51,9 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 	if a.playlistListSearchScope() {
 		return a.handlePlaylistListSearchAction(action, msg)
 	}
+	if a.ovlAddSearchScope() {
+		return a.handleAddToPlaylistSearchAction(action, msg)
+	}
 	if a.queueSearchScope() {
 		return a.handleQueueSearchAction(action, msg)
 	}

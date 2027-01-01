@@ -245,6 +245,7 @@ const (
 	overlayInfo                         // i key — track detail
 	overlaySettings                     // , key — settings
 	overlayAddToPlaylist                // a key in Library tab — add cursor track to a playlist
+	overlayAddToPlaylistSearch          // / inside the add-to-playlist overlay — filter playlists
 	overlayDeletePlaylist               // d key in Playlist list — confirm delete
 	overlayQueue                        // Q key — temporary play queue
 	overlayRecent                       // 5 key — recently played history
