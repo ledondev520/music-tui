@@ -318,3 +318,80 @@ func TestDuplicatesExportM3UEmptyReport(t *testing.T) {
 		t.Fatalf("empty m3u = %q", string(data))
 	}
 }
+
+func TestDuplicatesExportAllMembers(t *testing.T) {
+	a := duplicateOverlayApp()
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.handleKey(runeMsg("7"))
+	if got, ok := registry.Resolve(a.activeScopes(), runeMsg("W"), a); !ok || got != actionDuplicatesExportAllM3U {
+		t.Fatalf("W in duplicates resolved to %q (ok=%v), want export all members", got, ok)
+	}
+	if got, ok := registry.Resolve([]Scope{scopeLocalTracks, scopeGlobal}, runeMsg("W"), a); ok && got == actionDuplicatesExportAllM3U {
+		t.Fatalf("W in track list resolved to duplicates export all")
+	}
+	// Unfiltered: every member of both groups (Green group first, then Blue).
+	all := a.duplicatesAllMemberTracks()
+	gotIDs := ""
+	for _, tr := range all {
+		gotIDs += tr.ID
+	}
+	if gotIDs != "cdab" && gotIDs != "dcab" && gotIDs != "cdba" && gotIDs != "dcba" {
+		t.Fatalf("all members = %q, want Green group then Blue group members", gotIDs)
+	}
+	if len(all) != 4 {
+		t.Fatalf("all members len = %d, want 4", len(all))
+	}
+	// Export writes Duplicates all.m3u with all 4 tracks.
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	msg := a.handleDuplicatesKey(runeMsg("W"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("export err = %v", msg.err)
+	}
+	wantPath := filepath.Join(dataHome, "music-tui", "exports", "Duplicates all.m3u")
+	if msg.path != wantPath {
+		t.Fatalf("path = %q, want %q", msg.path, wantPath)
+	}
+	data, err := os.ReadFile(wantPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/m/c.mp3", "/m/d.wav", "/m/a.mp3", "/m/b.flac"} {
+		if !strings.Contains(string(data), p+"\n") {
+			t.Fatalf("all-members m3u missing %s: %q", p, string(data))
+		}
+	}
+	// Filtered export only includes the matching group's members.
+	a.handleDuplicatesKey(runeMsg("/"))
+	for _, ch := range "blue" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	a.activeOvl = overlayDuplicates
+	fmsg := a.handleDuplicatesKey(runeMsg("W"))().(playlistExportedMsg)
+	if fmsg.err != nil {
+		t.Fatalf("filtered export err = %v", fmsg.err)
+	}
+	if data, _ := os.ReadFile(fmsg.path); strings.Contains(string(data), "/m/c.mp3") || strings.Contains(string(data), "/m/d.wav") || !strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.flac") {
+		t.Fatalf("filtered all-members m3u = %q", string(data))
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Export all duplicate members to M3U") {
+		t.Fatal("README key table missing duplicates all-members export action")
+	}
+}
+
+func TestDuplicatesExportAllMembersEmpty(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a := testApp(library.Track{ID: "a", Path: "/m/a.mp3", Title: "Solo", FileFormat: "MP3"})
+	a.W, a.H = 100, 30
+	a.searchInput = textinput.New()
+	a.handleKey(runeMsg("7"))
+	msg := a.handleDuplicatesKey(runeMsg("W"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("empty export err = %v", msg.err)
+	}
+	if data, _ := os.ReadFile(msg.path); string(data) != "#EXTM3U\n" {
+		t.Fatalf("empty m3u = %q", string(data))
+	}
+}

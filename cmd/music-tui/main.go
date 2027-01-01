@@ -245,6 +245,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.duplicateReportM3UAll != "" && (cli.duplicateReport || cli.duplicateReportJSON) {
+		code := runDuplicateReportM3UAll(st, cli.duplicateReportM3UAll, cli.exportQuery, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.duplicateReport {
 		code := runDuplicateReport(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()

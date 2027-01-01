@@ -22,7 +22,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 播放队列 | 临时队列支持“下一首播放”与“加入队尾”，队列面板显示每行时长与队列总时长，收藏集合加载后队列/最近/最常播放浮层行首显示收藏心形标记，`L` 切换收藏、`c` 跳到正在播放项，`a` 把选中项加入歌单、`i` 查看曲目信息，可移除、移动、`S` 随机重排、`o` 按字段排序、`D` 去重、`V` 反转、`X` 移除缺失、清空（入队、清空、移除、移动、重排、排序、反转、去重或移除缺失后 5 秒内可 `u` 撤销最近一次操作）与另存为歌单（`s`）；退出时保存，重启后恢复（跳过已删除曲目） |
 | 最近播放 | `5` 打开最近播放浮层，按最新在前显示历史曲目与相对播放时间（刚刚 / 分钟前 / 小时前 / 昨天 / 天前），`d` 在全部 / 近 1 / 7 / 30 / 90 / 365 天时间窗口间循环切换历史（标题显示窗口标签，导出与操作随窗口生效），支持重播、入队、收藏、`a` 加入歌单、`i` 查看曲目信息、`c` 跳到正在播放、逐条移除、`o` 按字段排序、清空与排序撤销（5 秒内 `u` 可撤销最近一次操作，关闭浮层恢复默认排序），历史持久化并去重置顶 |
 | 播放统计 | 每首曲目累计播放次数与最近播放时间持久化；曲目信息浮层（`i`）展示统计、添加时间、最近播放的相对/绝对时间、文件大小与解码得到的音频属性（采样率 / 声道 / 位深，如 `44.1 kHz · Stereo · 16-bit`），`6` 打开最常播放浮层（按次数排序、`d` 在全部 / 近 1 / 7 / 30 / 90 / 365 天时间窗口间循环切换并显示窗口标签、导出与操作随窗口生效、`o` 按字段排序、`a` 加入歌单、`i` 查看曲目信息、`c` 跳到正在播放、支持搜索与清空统计，5 秒内 `u` 可撤销清空或排序），清空最近播放历史不影响累计次数 |
-| 重复曲目报告 | `7` 打开重复曲目浮层：按 艺术家·专辑·标题 分组列出重复曲目组（每组显示成员数与最佳格式），支持搜索过滤、`Enter` 播放最佳版本、`e` / `E` 把整组加入队尾 / 下一首播放、`w` 导出显示的最佳成员为 M3U，`a` / `L` / `i` / `c` 打开加入歌单 / 收藏 / 曲目信息 / 跳到正在播放 |
+| 重复曲目报告 | `7` 打开重复曲目浮层：按 艺术家·专辑·标题 分组列出重复曲目组（每组显示成员数与最佳格式），支持搜索过滤、`Enter` 播放最佳版本、`e` / `E` 把整组加入队尾 / 下一首播放、`w` 导出显示的最佳成员为 M3U、`W` 导出显示分组的全部成员为 M3U，`a` / `L` / `i` / `c` 打开加入歌单 / 收藏 / 曲目信息 / 跳到正在播放 |
 | 收听统计 | `8` 打开收听统计浮层：从追加播放日志聚合总播放次数、总收听时长、最繁忙 UTC 日期、当前连续与最长连续收听天数、按日期倒序的每日统计、按星期分布（`By weekday`）、按小时分布（`By hour`，UTC 00..23 仅列有播放的小时）、播放次数最多的前 5 首曲目（收藏集合加载后行首显示收藏心形标记）、最常播放艺术家、最常播放专辑与最常播放曲风区块（支持 `/` 过滤同步重算），支持导航、`Enter` 播放选中曲目、`e` / `E` 加入队尾 / 下一首播放与 `Esc` 关闭（与 CLI `--listening-stats` 共用 `Store.ListeningStats` 聚合），`d` 在全部 / 近 1 / 7 / 30 / 90 / 365 天时间窗口间循环切换统计（标题显示窗口标签，导出随窗口生效），`w` 导出收听曲目为 M3U、`W` 导出常听艺术家曲目为 M3U、`C` 清空播放日志、`x` 移除选中曲目的全部播放日志（共享 5 秒内按 `u` 撤销，保留最近播放与累计统计），`a` / `L` / `i` / `c` 打开加入歌单 / 收藏 / 曲目信息 / 跳到正在播放 |
 | 渐变色与跑马灯 | 播放中行和播放器标题使用 Catppuccin 渐变；过长文本在列表与播放器中自动滚动 |
 | 封面艺术 | 读取内嵌封面渲染为终端色块图（无内嵌封面时回退到同目录 `cover.*` / `folder.*` / `front.*` 图片），懒加载并缓存到磁盘 |
@@ -409,6 +409,7 @@ git tag v1.0.0 && git push origin v1.0.0
 | `L` | 收藏 / 取消收藏 |
 | `e` | 重复组全部入队 |
 | `E` | 重复组全部下一首播放 |
+| `W` | 导出全部重复成员为 M3U |
 | `w` | 导出重复报告为 M3U |
 
 ### 收听统计 / Listening stats
@@ -643,6 +644,7 @@ pkill xbindkeys; xbindkeys
 | `--listening-stats` / `--listening-stats-json` | 从每次成功播放的追加日志按 UTC 日期聚合：总播放次数、总收听时长、最繁忙日期、当前/最长连续收听天数（文本 `Current streak: N days` / `Longest streak: N days`，JSON `current_streak` / `longest_streak`）、按日期倒序的每日统计（文本 `YYYY-MM-DD<TAB>次数<TAB>时长` / JSON `days`）、按星期分布（文本 `Weekday: Mon..Sun<TAB>次数<TAB>时长` 仅列有播放的星期 / JSON `weekdays` 固定 7 项周一至周日）与按小时分布（文本 `Hour: 00..23<TAB>次数<TAB>时长` 仅列有播放的小时 / JSON `hours` 固定 24 项）与播放次数前 5 首曲目、前 5 位艺术家（文本 `Top artist: <艺术家><TAB><次数>` / JSON `top_artists`）、前 5 张专辑排行（文本 `Top album: <专辑><TAB><艺术家><TAB><次数>` / JSON `top_albums`）与前 5 个曲风排行（文本 `Top genre: <曲风><TAB><次数>` / JSON `top_genres`）；支持 `--query <查询>` 过滤与 `--limit <N>` 截断每日行数 |
 | `--listening-stats-days <N>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：只统计最近 `N` 个 UTC 日（今日计为第 1 天，仅含该窗口内时间戳非零的播放日志行），同时作用于文本统计、JSON 统计与 `--listening-stats-export` 导出，并与 `--query` 叠加；`N` 须为正整数，单独使用报错（退出码 2） |
 | `--play-log-m3u <路径>` | 与 `--play-log` 或 `--play-log-json` 同用：把列出的播放记录对应的曲目按新的在前顺序写出为扩展 M3U 文件（重复播放的曲目重复出现；遵守 `--days`、`--query`、`--limit`），打印 `Exported N tracks to <路径>`；支持 `--absolute`，`--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2） |
+| `--duplicate-report-m3u-all <路径>` | 与 `--duplicate-report` 或 `--duplicate-report-json` 同用：把每个显示分组（遵守 `--query` 与 `--limit`）的全部成员按报告顺序（组内按报告顺序）写出为扩展 M3U 文件并打印 `Exported N tracks to <路径>`；支持 `--absolute`、`--csv`（写出全部成员行的 CSV），`--dry-run` 只打印 `Would export N tracks to <路径>`；与 `--duplicate-report-m3u` 互斥，单独使用报错（退出码 2） |
 | `--play-log` / `--play-log-json` | 按时间倒序列出追加播放日志中曲库仍存在的每一条播放记录（重复播放各占一条）：文本每行 `RFC3339<TAB>艺术家<TAB>标题<TAB>专辑` 并以 `<N> plays` 结尾，JSON 数组字段 `track_id`、`artist`、`title`、`album`、`path`、`duration_ms`、`format`、`played_at`（空日志 `[]`）；支持 `--days <N>`、`--query <查询>` 与 `--limit <N>` |
 | `--listening-stats-export <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把收听统计涉及的已播放曲目（遵守 `--query`；播放次数降序、标题升序、ID 升序）写出为 M3U 文件并打印 `Exported N tracks to <路径>`；配合 `--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2），支持 `--absolute` |
 | `--listening-stats-export-artists <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把常听艺术家排行中各艺术家的已播放曲目按艺术家排行顺序（同一艺术家内播放次数降序、标题升序、ID 升序）写出为 M3U 并打印 `Exported N tracks to <路径>`；遵守 `--query`、`--listening-stats-days`、`--absolute`、`--csv` 与 `--dry-run`（只打印 `Would export N tracks to <路径>`）；单独使用或与 `--listening-stats-export` 同用报错（退出码 2） |
@@ -658,7 +660,7 @@ pkill xbindkeys; xbindkeys
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断，`--absolute` 写绝对路径；支持 `--dry-run` 预览） |
 | `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
-| `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
+| `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--duplicate-report-m3u-all`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称；配合 `--import-all-playlists` 时为命名模板（`{name}` 替换为文件基名，不含占位符时作为文件基名前缀） |
 | `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |

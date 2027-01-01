@@ -308,6 +308,33 @@ func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, ab
 	return 0
 }
 
+// runDuplicateReportM3UAll writes every member of every displayed duplicate
+// group (honouring query and limit) to outPath as M3U or CSV, preserving
+// display order and each group's member order.
+func runDuplicateReportM3UAll(st *store.Store, outPath, query string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	groups, err := collectDuplicateGroups(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
+		return 1
+	}
+	groups = filterDuplicateGroups(groups, query)
+	groups = applyLimitGroups(groups, limit)
+	all := make([]library.Track, 0, len(groups)*2)
+	for i := range groups {
+		all = append(all, groups[i].Tracks...)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(all), outPath)
+		return 0
+	}
+	if err := writeTrackList(outPath, all, absolute, csv, "duplicate report all"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export duplicate report: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(all), outPath)
+	return 0
+}
+
 // runDuplicateReport prints one "<artist>\t<album>\t<title>\t<count>\t<best format>"
 // line per duplicate group followed by "<N> duplicate groups".
 func runDuplicateReport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {

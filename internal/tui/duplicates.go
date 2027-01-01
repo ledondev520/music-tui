@@ -232,6 +232,8 @@ func (a *App) handleDuplicatesAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.jumpDuplicatesToPlaying()
 	case actionDuplicatesExportM3U:
 		return a.cmdExportTracks(T("duplicates_title"), a.duplicatesBestTracks())
+	case actionDuplicatesExportAllM3U:
+		return a.cmdExportTracks(T("duplicates_all_export_name"), a.duplicatesAllMemberTracks())
 	}
 	return nil
 }
@@ -246,6 +248,21 @@ func (a *App) duplicatesBestTracks() []library.Track {
 			continue
 		}
 		out = append(out, g.Tracks[g.BestIndex])
+	}
+	return out
+}
+
+// duplicatesAllMemberTracks returns every member of every displayed duplicate
+// group (filtered when a filter is active) in display order, keeping each
+// group's member order.
+func (a *App) duplicatesAllMemberTracks() []library.Track {
+	out := make([]library.Track, 0, a.duplicatesViewLen()*2)
+	for pos := 0; pos < a.duplicatesViewLen(); pos++ {
+		g, ok := a.duplicatesAt(pos)
+		if !ok {
+			continue
+		}
+		out = append(out, g.Tracks...)
 	}
 	return out
 }

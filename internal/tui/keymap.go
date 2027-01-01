@@ -168,6 +168,7 @@ const (
 	actionDuplicatesQueueAppend       ActionID = "duplicates.queue_append"
 	actionDuplicatesQueueInsert       ActionID = "duplicates.queue_insert_next"
 	actionDuplicatesExportM3U         ActionID = "duplicates.export_m3u"
+	actionDuplicatesExportAllM3U      ActionID = "duplicates.export_all_m3u"
 	actionListeningStatsClose         ActionID = "listening_stats.close"
 	actionListeningStatsPlaySel       ActionID = "listening_stats.play_selected"
 	actionListeningStatsQAppend       ActionID = "listening_stats.queue_append"
@@ -523,6 +524,8 @@ var keyBindings = []Binding{
 	b(actionDuplicatesQueueInsert, []string{"E"}, "E", "E", "hint_queue", "action_duplicates_queue_insert", groupObject, 49,
 		allScopes(scopeOverlayDuplicates)),
 	b(actionDuplicatesExportM3U, []string{"w"}, "w", "w", "hint_playlist_export", "action_duplicates_export_m3u", groupObject, 39,
+		allScopes(scopeOverlayDuplicates)),
+	b(actionDuplicatesExportAllM3U, []string{"W"}, "W", "W", "hint_playlist_export_all", "action_duplicates_export_all_m3u", groupObject, 39,
 		allScopes(scopeOverlayDuplicates)),
 	b(actionListeningStatsPlaySel, []string{"enter"}, "Enter", "Enter", "hint_play", "action_listening_stats_play_selected", groupPrimary, 90,
 		allScopes(scopeOverlayListeningStats)),
