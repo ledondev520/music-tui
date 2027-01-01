@@ -860,7 +860,7 @@ func TestRunStatsPrintsSummary(t *testing.T) {
 	if code := runStats(st, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr = %q", code, errOut.String())
 	}
-	want := "Tracks: 3\nTotal duration: 2:02:03\nFormats: FLAC 1, MP3 2\nPlaylists: 1\nPlay history entries: 2\n"
+	want := "Tracks: 3\nTotal duration: 2:02:03\nFormats: FLAC 1, MP3 2\nPlaylists: 1\nPlay history entries: 2\nFavorites: 0\nPlay log entries: 2\n"
 	if out.String() != want {
 		t.Fatalf("stats = %q, want %q", out.String(), want)
 	}
@@ -2706,7 +2706,7 @@ func TestRunStatsJSON(t *testing.T) {
 		t.Fatalf("invalid JSON %q: %v", out.String(), err)
 	}
 	if got.Tracks != 4 || got.TotalDurationMs != 601000 || got.TotalSizeBytes != 6005 ||
-		got.Playlists != 1 || got.HistoryEntries != 1 ||
+		got.Playlists != 1 || got.HistoryEntries != 1 || got.Favorites != 0 || got.PlayLogEntries != 1 ||
 		len(got.Formats) != 3 || got.Formats["MP3"] != 2 || got.Formats["FLAC"] != 1 || got.Formats["Unknown"] != 1 {
 		t.Fatalf("stats = %+v", got)
 	}
@@ -2723,7 +2723,7 @@ func TestRunStatsJSON(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &emptyRes); err != nil {
 		t.Fatalf("invalid empty JSON: %v", err)
 	}
-	if emptyRes.Tracks != 0 || emptyRes.Formats == nil || len(emptyRes.Formats) != 0 || emptyRes.TotalDurationMs != 0 || emptyRes.Playlists != 0 || emptyRes.HistoryEntries != 0 {
+	if emptyRes.Tracks != 0 || emptyRes.Formats == nil || len(emptyRes.Formats) != 0 || emptyRes.TotalDurationMs != 0 || emptyRes.Playlists != 0 || emptyRes.HistoryEntries != 0 || emptyRes.Favorites != 0 || emptyRes.PlayLogEntries != 0 {
 		t.Fatalf("empty stats = %+v", emptyRes)
 	}
 	if !strings.Contains(out.String(), `"formats": {}`) {

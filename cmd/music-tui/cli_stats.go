@@ -405,11 +405,23 @@ func runStats(st *store.Store, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
 		return 1
 	}
+	favorites, err := st.PlaylistTrackCount(store.FavoritesPlaylistID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	playLog, err := st.PlayLogCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
 	_, _ = fmt.Fprintf(stdout, "Tracks: %d\n", len(tracks))
 	_, _ = fmt.Fprintf(stdout, "Total duration: %s\n", formatTotalDuration(total))
 	_, _ = fmt.Fprintf(stdout, "Formats: %s\n", formatLine)
 	_, _ = fmt.Fprintf(stdout, "Playlists: %d\n", playlists)
 	_, _ = fmt.Fprintf(stdout, "Play history entries: %d\n", history)
+	_, _ = fmt.Fprintf(stdout, "Favorites: %d\n", favorites)
+	_, _ = fmt.Fprintf(stdout, "Play log entries: %d\n", playLog)
 	return 0
 }
 
@@ -421,6 +433,8 @@ type statsJSONResult struct {
 	Formats         map[string]int `json:"formats"`
 	Playlists       int            `json:"playlists"`
 	HistoryEntries  int            `json:"history_entries"`
+	Favorites       int            `json:"favorites"`
+	PlayLogEntries  int            `json:"play_log_entries"`
 }
 
 // runStatsJSON prints library statistics as a single JSON object.
@@ -458,6 +472,18 @@ func runStatsJSON(st *store.Store, stdout, stderr io.Writer) int {
 		return 1
 	}
 	res.HistoryEntries = history
+	favorites, err := st.PlaylistTrackCount(store.FavoritesPlaylistID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	res.Favorites = favorites
+	playLog, err := st.PlayLogCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)
+		return 1
+	}
+	res.PlayLogEntries = playLog
 	data, err := json.MarshalIndent(res, "", "  ")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: stats: %v\n", err)

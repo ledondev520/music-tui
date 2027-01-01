@@ -615,8 +615,8 @@ pkill xbindkeys; xbindkeys
 | `--track-info <路径>` | 打印单曲完整元数据（标签、格式、时长、大小、音频属性、统计、时间戳） |
 | `--track-info-json <路径>` | 同上，输出单个 JSON 对象 |
 | `--list-tracks` / `--list-tracks-json` | 按曲库默认顺序列出全部曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> tracks` / JSON 数组）；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断；`--list-tracks --export-out <路径>` 导出 M3U（支持 `--absolute` 与 `--dry-run`） |
-| `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数） |
-| `--stats-json` | 同上，输出 JSON 对象 |
+| `--stats` | 打印曲库统计（曲目数、总时长、格式分布、歌单数、历史条数、收藏数 `Favorites: N`、播放日志条数 `Play log entries: N`） |
+| `--stats-json` | 同上，输出 JSON 对象（另含 `favorites` 与 `play_log_entries` 字段） |
 | `--listening-stats` / `--listening-stats-json` | 从每次成功播放的追加日志按 UTC 日期聚合：总播放次数、总收听时长、最繁忙日期、按日期倒序的每日统计（文本 `YYYY-MM-DD<TAB>次数<TAB>时长` / JSON `days`）与播放次数前 5 首曲目与前 5 位艺术家排行（文本 `Top artist: <艺术家><TAB><次数>` / JSON `top_artists`）；支持 `--query <查询>` 过滤与 `--limit <N>` 截断每日行数 |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |

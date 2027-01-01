@@ -66,3 +66,56 @@ func TestRunClearPlayLog(t *testing.T) {
 		t.Fatalf("second clear: code=%d out=%q", code, out.String())
 	}
 }
+
+func TestRunStatsCountsFavoritesAndPlayLog(t *testing.T) {
+	st, _ := seedPlaylistCLIStore(t)
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist("favorites", "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist("favorites", "b", 1); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := st.RecordPlay("a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := runStats(st, &out, &errOut); code != 0 {
+		t.Fatalf("stats code=%d stderr=%q", code, errOut.String())
+	}
+	text := out.String()
+	histIdx := strings.Index(text, "Play history entries:")
+	if histIdx < 0 || !strings.Contains(text[histIdx:], "Favorites: 2\n") || !strings.Contains(text[histIdx:], "Play log entries: 3\n") {
+		t.Fatalf("stats text = %q", text)
+	}
+	out.Reset()
+	if code := runStatsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("stats json code=%d stderr=%q", code, errOut.String())
+	}
+	var got statsJSONResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("json: %v\n%s", err, out.String())
+	}
+	if got.Favorites != 2 || got.PlayLogEntries != 3 || got.HistoryEntries != 1 {
+		t.Fatalf("stats json = %+v", got)
+	}
+	// Clearing the play log resets play_log_entries but not favorites or history.
+	if _, err := st.ClearPlayLog(); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if code := runStatsJSON(st, &out, &errOut); code != 0 {
+		t.Fatalf("stats json 2 code=%d", code)
+	}
+	got = statsJSONResult{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Favorites != 2 || got.PlayLogEntries != 0 || got.HistoryEntries != 1 {
+		t.Fatalf("stats json after clear = %+v", got)
+	}
+}
