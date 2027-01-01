@@ -201,7 +201,7 @@ func (a *App) applyRecentSort(order recentSortOrder) {
 	}
 	a.recentTracks = tracks
 	a.recentTimes = times
-	a.refreshRecentFilter()
+	a.recomputeRecentWindow()
 	a.focusRecentTrackID(selectedID)
 }
 
@@ -235,7 +235,7 @@ func (a *App) restoreRecentDefaultOrder() {
 	}
 	a.recentTracks = tracks
 	a.recentTimes = times
-	a.refreshRecentFilter()
+	a.recomputeRecentWindow()
 	a.focusRecentTrackID(selectedID)
 }
 
@@ -515,7 +515,7 @@ func (a *App) undoRecentSort() bool {
 		a.recentTimes = times
 	}
 	a.recentSort = recentSortRecent
-	a.refreshRecentFilter()
+	a.recomputeRecentWindow()
 	a.focusRecentTrackID(cursorID)
 	a.keepRecentCursorVisible()
 	a.statusMsg = T("sort_restored")
@@ -592,7 +592,7 @@ func (a *App) applyRecentSortDefault() {
 		a.recentTracks = tracks
 		a.recentTimes = times
 	}
-	a.refreshRecentFilter()
+	a.recomputeRecentWindow()
 	a.clampRecentCursor()
 }
 

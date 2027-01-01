@@ -129,7 +129,7 @@ func (a *App) undoRecentRestore() tea.Cmd {
 		}
 		a.recentTracks = tracks
 		a.recentTimes = times
-		a.refreshRecentFilter()
+		a.recomputeRecentWindow()
 		a.recentCursor = undo.cursor
 		a.clampRecentCursor()
 		a.keepRecentCursorVisible()
@@ -164,7 +164,7 @@ func (a *App) undoRecentRestore() tea.Cmd {
 		times = append(times, a.recentTimes[idx:]...)
 	}
 	a.recentTimes = times
-	a.refreshRecentFilter()
+	a.recomputeRecentWindow()
 	a.recentCursor = undo.cursor
 	a.clampRecentCursor()
 	a.keepRecentCursorVisible()
@@ -189,11 +189,22 @@ func (a *App) cmdClearHistory() tea.Cmd {
 
 // ── Recent overlay filter ────────────────────────────────────────────────────
 
+// recentWindowPresets are the day windows cycled by replay.cycle_window;
+// 0 means all time.
+var recentWindowPresets = []int{0, 7, 30, 90}
+
+// recentClock returns the current time for the recent overlay's day window;
+// tests override it.
+var recentClock = time.Now
+
 // recentViewLen returns the number of rows shown in the recent overlay
-// (filtered count while a filter is active).
+// (filtered count while a filter is active, else the day-windowed count).
 func (a *App) recentViewLen() int {
 	if a.rFiltered != nil {
 		return len(a.rFiltered)
+	}
+	if a.recentWindow != nil {
+		return len(a.recentWindow)
 	}
 	return len(a.recentTracks)
 }
@@ -207,10 +218,105 @@ func (a *App) recentIndexOf(pos int) int {
 		}
 		return a.rFiltered[pos]
 	}
+	if a.recentWindow != nil {
+		if pos < 0 || pos >= len(a.recentWindow) {
+			return -1
+		}
+		return a.recentWindow[pos]
+	}
 	if pos < 0 || pos >= len(a.recentTracks) {
 		return -1
 	}
 	return pos
+}
+
+// recentDisplayedTracks returns the tracks visible in the recent overlay
+// after the day window and the active search filter, in display order.
+func (a *App) recentDisplayedTracks() []library.Track {
+	out := make([]library.Track, 0, a.recentViewLen())
+	for pos := 0; pos < a.recentViewLen(); pos++ {
+		if idx := a.recentIndexOf(pos); idx >= 0 {
+			out = append(out, a.recentTracks[idx])
+		}
+	}
+	return out
+}
+
+// recentWindowEntries pairs recentTracks with their play times for the
+// window filter.
+func (a *App) recentWindowEntries() []store.RecentEntry {
+	entries := make([]store.RecentEntry, len(a.recentTracks))
+	for i := range a.recentTracks {
+		entries[i].Track = a.recentTracks[i]
+		if i < len(a.recentTimes) {
+			entries[i].PlayedAt = a.recentTimes[i]
+		}
+	}
+	return entries
+}
+
+// recomputeRecentWindow rebuilds recentWindow for recentDays, then
+// refreshes the active filter on top of it.
+func (a *App) recomputeRecentWindow() {
+	if a.recentDays <= 0 {
+		a.recentWindow = nil
+	} else {
+		entries := a.recentWindowEntries()
+		filtered := store.FilterRecentDays(entries, recentClock(), a.recentDays)
+		ids := make([]string, len(filtered))
+		for i := range filtered {
+			ids[i] = filtered[i].Track.ID + "\x00" + filtered[i].PlayedAt.UTC().Format(time.RFC3339Nano)
+		}
+		// Map the surviving entries back to their original positions; entries
+		// keep relative order, so walk both slices together.
+		win := make([]int, 0, len(filtered))
+		si := 0
+		for i := range entries {
+			if si >= len(filtered) {
+				break
+			}
+			e := entries[i]
+			key := e.Track.ID + "\x00" + e.PlayedAt.UTC().Format(time.RFC3339Nano)
+			if key == ids[si] {
+				win = append(win, i)
+				si++
+			}
+		}
+		a.recentWindow = win
+	}
+	a.refreshRecentFilter()
+}
+
+// cycleRecentWindow advances recentDays through the window presets and
+// rebuilds the windowed view; cursor and scroll reset to the top.
+func (a *App) cycleRecentWindow() {
+	next := recentWindowPresets[0]
+	for i, d := range recentWindowPresets {
+		if d == a.recentDays {
+			next = recentWindowPresets[(i+1)%len(recentWindowPresets)]
+			break
+		}
+	}
+	a.recentDays = next
+	a.recentCursor = 0
+	a.ovlScrollRow = 0
+	a.recomputeRecentWindow()
+	a.recentCursor = 0
+	a.ovlScrollRow = 0
+	a.keepRecentCursorVisible()
+}
+
+// recentBaseIndices returns the real historical indices currently eligible
+// for display before the search filter (windowed when active).
+func (a *App) recentBaseIndices() []int {
+	if a.recentWindow != nil {
+		return a.recentWindow
+	}
+	all := make([]int, len(a.recentTracks))
+	for i := range all {
+		all[i] = i
+	}
+	return all
 }
 
 // recentTrackAt returns the track at displayed position pos.
@@ -268,8 +374,9 @@ func (a *App) applyRecentFilter() {
 	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
 		prevReal = a.rFiltered[a.recentCursor]
 	}
-	idxs := make([]int, 0, len(a.recentTracks))
-	for i := range a.recentTracks {
+	base := a.recentBaseIndices()
+	idxs := make([]int, 0, len(base))
+	for _, i := range base {
 		if a.recentMatches(i, raw) {
 			idxs = append(idxs, i)
 		}
@@ -291,6 +398,11 @@ func (a *App) applyRecentFilter() {
 // refreshRecentFilter recomputes the active filter after the history changed.
 func (a *App) refreshRecentFilter() {
 	if a.rQuery == "" {
+		if a.rFiltered != nil {
+			// The filter was dropped (e.g. history changed): fall back to the
+			// windowed view.
+			a.rFiltered = nil
+		}
 		a.clampRecentCursor()
 		return
 	}
@@ -298,8 +410,9 @@ func (a *App) refreshRecentFilter() {
 	if a.rFiltered != nil && a.recentCursor >= 0 && a.recentCursor < len(a.rFiltered) {
 		prevReal = a.rFiltered[a.recentCursor]
 	}
-	idxs := make([]int, 0, len(a.recentTracks))
-	for i := range a.recentTracks {
+	base := a.recentBaseIndices()
+	idxs := make([]int, 0, len(base))
+	for _, i := range base {
 		if a.recentMatches(i, a.rQuery) {
 			idxs = append(idxs, i)
 		}
@@ -400,7 +513,9 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.keepRecentCursorVisible()
 		}
 	case actionReplayExport:
-		return a.cmdExportTracks(T("recent_title"), a.recentTracks)
+		return a.cmdExportTracks(T("recent_title"), a.recentDisplayedTracks())
+	case actionReplayCycleWindow:
+		a.cycleRecentWindow()
 	case actionReplayPlaySel:
 		idx := a.recentIndexOf(a.recentCursor)
 		if idx < 0 {
@@ -455,7 +570,7 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			cursor:    a.recentCursor,
 			expiresAt: time.Now().Add(recentUndoWindow),
 		}
-		a.refreshRecentFilter()
+		a.recomputeRecentWindow()
 		a.clampRecentCursor()
 		a.keepRecentCursorVisible()
 		a.statusMsg = fmt.Sprintf(T("recent_removed"), t.DisplayTitle())
@@ -475,6 +590,7 @@ func (a *App) handleRecentAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		cursor := a.recentCursor
 		a.recentTracks = nil
 		a.recentTimes = nil
+		a.recentWindow = nil
 		a.rFiltered = nil
 		a.rQuery = ""
 		a.searchInput.SetValue("")

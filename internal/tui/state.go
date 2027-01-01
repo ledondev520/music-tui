@@ -450,6 +450,11 @@ type RecentState struct {
 	// recentTracks that pass rQuery; nil means the whole history is shown.
 	rFiltered []int
 	rQuery    string
+	// recentDays limits the overlay to the last N UTC days (0 = all time).
+	// recentWindow holds the positions in recentTracks that pass the window,
+	// newest first; nil when recentDays == 0.
+	recentDays   int
+	recentWindow []int
 
 	// recentSort is the overlay's display order cycle (replay.sort).  It is
 	// reset to the default (recent first) when the overlay closes.

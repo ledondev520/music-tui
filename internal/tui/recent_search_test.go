@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -259,5 +260,147 @@ func TestRecentSearchPrefixSemantics(t *testing.T) {
 		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
 			t.Errorf("recent query %q => %v, want %v", tc.q, got, tc.want)
 		}
+	}
+}
+
+func TestRecentCycleWindow(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	oldClock := recentClock
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	recentClock = func() time.Time { return now }
+	t.Cleanup(func() { recentClock = oldClock })
+	a, st := newRecentTestApp(t)
+	if err := st.RecordPlayAt("t1", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t2", now.Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t3", now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	a.activeOvl = overlayRecent
+	if a.recentViewLen() != 3 || a.recentDays != 0 {
+		t.Fatalf("initial view=%d days=%d", a.recentViewLen(), a.recentDays)
+	}
+	out := auditANSI.ReplaceAllString(a.renderRecentOverlay(), "")
+	if strings.Contains(out, "Last ") {
+		t.Fatalf("all-time recent overlay shows window chip:\n%s", out)
+	}
+	// d -> 7 days drops the 20-day-old entry.
+	if cmd := a.handleRecentKey(runeMsg("d")); cmd != nil {
+		t.Fatal("cycle window returned a command")
+	}
+	if a.recentDays != 7 || a.recentViewLen() != 2 {
+		t.Fatalf("after one d: days=%d view=%d, want 7/2", a.recentDays, a.recentViewLen())
+	}
+	if a.recentTrackAt(0).ID != "t3" || a.recentTrackAt(1).ID != "t2" {
+		t.Fatalf("windowed order = %s, %s", a.recentTrackAt(0).ID, a.recentTrackAt(1).ID)
+	}
+	out = auditANSI.ReplaceAllString(a.renderRecentOverlay(), "")
+	if !strings.Contains(out, "Last 7 days") || strings.Contains(out, "t1") {
+		t.Fatalf("7-day recent overlay wrong:\n%s", out)
+	}
+	// Windowed export contains only windowed tracks.
+	msg := a.handleRecentKey(runeMsg("w"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("windowed export err = %v", msg.err)
+	}
+	if data, _ := os.ReadFile(msg.path); strings.Contains(string(data), "/m/1.mp3") || !strings.Contains(string(data), "/m/3.mp3") {
+		t.Fatalf("windowed m3u = %q", string(data))
+	}
+	// d -> 30 days restores all three.
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentDays != 30 || a.recentViewLen() != 3 {
+		t.Fatalf("after two d: days=%d view=%d, want 30/3", a.recentDays, a.recentViewLen())
+	}
+	if out := auditANSI.ReplaceAllString(a.renderRecentOverlay(), ""); !strings.Contains(out, "Last 30 days") {
+		t.Fatalf("30-day overlay missing chip:\n%s", out)
+	}
+	// d -> 90 -> all.
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentDays != 90 {
+		t.Fatalf("after three d: days=%d, want 90", a.recentDays)
+	}
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentDays != 0 || a.recentWindow != nil {
+		t.Fatalf("after four d: days=%d window=%v, want 0/nil", a.recentDays, a.recentWindow)
+	}
+	// Window composes with / filter; cursor/scroll reset on cycle.
+	a.handleRecentKey(runeMsg("d"))
+	a.recentCursor = 1
+	a.ovlScrollRow = 2
+	a.handleRecentKey(runeMsg("d")) // 30 days again
+	a.recentCursor = 1
+	a.ovlScrollRow = 2
+	a.handleRecentKey(runeMsg("d")) // 90 days
+	if a.recentCursor != 0 || a.ovlScrollRow != 0 {
+		t.Fatalf("cursor=%d scroll=%d, want 0/0", a.recentCursor, a.ovlScrollRow)
+	}
+	a.handleRecentKey(runeMsg("d")) // back to all
+	a.handleRecentKey(runeMsg("/"))
+	a.activeOvl = overlayRecentSearch
+	a.searchInput.SetValue("t:Moon")
+	a.applyRecentFilter()
+	if a.recentViewLen() != 1 || a.recentTrackAt(0).ID != "t2" {
+		t.Fatalf("filtered view = %d first=%s", a.recentViewLen(), a.recentTrackAt(0).ID)
+	}
+	// Key resolution: d is not cycle_window in the search input scope.
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch}, runeMsg("d"), a); ok && got == actionReplayCycleWindow {
+		t.Fatalf("d in search input resolved to cycle_window")
+	}
+	if got, ok := registry.Resolve([]Scope{scopeOverlayRecent}, runeMsg("d"), a); !ok || got != actionReplayCycleWindow {
+		t.Fatalf("d in recent overlay resolved to %q (ok=%v)", got, ok)
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Cycle history window") {
+		t.Fatal("README key table missing recent cycle window action")
+	}
+	// Closing resets the window to all time.
+	a.activeOvl = overlayRecent
+	a.clearRecentFilter()
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentDays != 7 {
+		t.Fatalf("days before close = %d, want 7", a.recentDays)
+	}
+	a.closeOverlay()
+	if a.recentDays != 0 || a.recentWindow != nil {
+		t.Fatalf("after close: days=%d window=%v", a.recentDays, a.recentWindow)
+	}
+	// Re-opening resets a lingering window too.
+	a.recentDays = 30
+	a.handleKey(runeMsg("5"))
+	if a.recentDays != 0 || a.recentWindow != nil {
+		t.Fatalf("after reopen: days=%d window=%v", a.recentDays, a.recentWindow)
+	}
+}
+
+func TestRecentCycleWindowRemovesWindowedEntry(t *testing.T) {
+	oldClock := recentClock
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	recentClock = func() time.Time { return now }
+	t.Cleanup(func() { recentClock = oldClock })
+	a, st := newRecentTestApp(t)
+	if err := st.RecordPlayAt("t1", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t2", now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	a.handleKey(runeMsg("5"))
+	a.Update(a.cmdLoadRecent()())
+	a.activeOvl = overlayRecent
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentViewLen() != 1 || a.recentTrackAt(0).ID != "t2" {
+		t.Fatalf("windowed view = %d", a.recentViewLen())
+	}
+	a.handleRecentKey(runeMsg("x"))
+	if len(a.recentTracks) != 1 || a.recentTracks[0].ID != "t1" {
+		t.Fatalf("after removing windowed entry: %+v", a.recentTracks)
+	}
+	if a.recentViewLen() != 0 {
+		t.Fatalf("windowed view after removal = %d, want 0", a.recentViewLen())
 	}
 }

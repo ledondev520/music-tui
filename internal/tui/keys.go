@@ -95,13 +95,15 @@ func (a *App) closeOverlay() {
 	}
 	switch a.activeOvl {
 	case overlayRecent:
-		// The overlay sort is a transient view; reopen in the default
-		// recent-first order.
+		// The overlay sort and the day window are transient views; reopen in
+		// the default recent-first all-time order.
 		if a.recentSort != recentSortRecent {
 			a.recentSort = recentSortRecent
 			a.applyRecentSortDefault()
 		}
 		a.recentSortUndo = nil
+		a.recentDays = 0
+		a.recentWindow = nil
 	case overlayTopPlayed:
 		if a.tpSort != topPlayedSortCount {
 			a.tpSort = topPlayedSortCount
@@ -369,6 +371,8 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionReplayOpen:
 		a.activeOvl = overlayRecent
 		a.ovlScrollRow = 0
+		a.recentDays = 0
+		a.recentWindow = nil
 		if a.rQuery != "" {
 			a.searchInput.SetValue(a.rQuery)
 		}

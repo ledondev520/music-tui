@@ -1329,6 +1329,9 @@ func (a *App) renderRecentOverlay() string {
 		if a.rQuery != "" {
 			recentTitle += a.searchFilterChip(a.rQuery)
 		}
+		if a.recentDays > 0 {
+			recentTitle += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.recentDays), subtext0, "", true)
+		}
 		titleRows = []string{recentTitle, div}
 	}
 

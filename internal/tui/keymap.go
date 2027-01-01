@@ -152,6 +152,7 @@ const (
 	actionReplayUndo                  ActionID = "replay.undo"
 	actionReplaySort                  ActionID = "replay.sort"
 	actionReplayExport                ActionID = "replay.export_m3u"
+	actionReplayCycleWindow           ActionID = "replay.cycle_window"
 	actionTopPlayedClose              ActionID = "top_played.close"
 	actionTopPlayedPlaySel            ActionID = "top_played.play_selected"
 	actionTopPlayedRemove             ActionID = "top_played.remove"
@@ -486,6 +487,8 @@ var keyBindings = []Binding{
 	b(actionReplayUndo, []string{"u"}, "u", "u", "hint_undo", "action_replay_undo", groupObject, 45,
 		allScopes(scopeOverlayRecent)),
 	b(actionReplayExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_replay_export", groupObject, 39,
+		allScopes(scopeOverlayRecent)),
+	b(actionReplayCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_replay_cycle_window", groupObject, 37,
 		allScopes(scopeOverlayRecent)),
 	b(actionReplaySort, []string{"o"}, "o", "o", "hint_sort", "action_replay_sort", groupObject, 40,
 		allScopes(scopeOverlayRecent)),
