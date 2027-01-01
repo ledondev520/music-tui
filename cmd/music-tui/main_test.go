@@ -5032,7 +5032,7 @@ func TestCompletionScriptMatchesHelpFlags(t *testing.T) {
 	// Every fish completion line carries a -d description, and zsh entries
 	// all use the '--name:desc' form.
 	for _, line := range strings.Split(strings.TrimSpace(fish.completionScript), "\n") {
-		if strings.HasPrefix(line, "complete -c music-tui -l ") && !strings.Contains(line, " -d '") {
+		if strings.HasPrefix(line, "complete -c music-tui -l ") && !strings.Contains(line, " -d '") && !strings.Contains(line, " -a '") {
 			t.Fatalf("fish line without description: %q", line)
 		}
 	}
@@ -5799,5 +5799,84 @@ func TestRunHistoryDaysWindow(t *testing.T) {
 	out.Reset()
 	if code := runHistory(st, "", "", "", 0, 1, false, false, &out, &errOut); code != 0 || out.String() != "0 history entries\n" {
 		t.Fatalf("stale days=1 = %q", out.String())
+	}
+}
+
+func TestCompletionValueCandidates(t *testing.T) {
+	for _, name := range completionValueOrder {
+		cands := completionValueFlags[name]
+		if len(cands) == 0 {
+			t.Fatalf("no candidates for %s", name)
+		}
+		for i := 1; i < len(cands); i++ {
+			if cands[i-1] >= cands[i] {
+				t.Fatalf("%s candidates not sorted/unique: %v", name, cands)
+			}
+		}
+	}
+	flags := []completionFlag{
+		{Name: "completion", Usage: "print a shell completion script"},
+		{Name: "sort-by", Usage: "sort field"},
+		{Name: "sort-by-field", Usage: "history sort field"},
+		{Name: "stats", Usage: "print stats"},
+	}
+	// Every table key must be present in the real help flags too.
+	var out, errOut bytes.Buffer
+	real := parseArgsFull([]string{"--completion", "bash"}, &out, &errOut)
+	for name := range completionValueFlags {
+		if !strings.Contains(real.completionScript, "--"+name) {
+			t.Fatalf("value candidate table names unknown flag --%s", name)
+		}
+	}
+	bash, err := completionScript("bash", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`case "$prev" in`,
+		`--completion) COMPREPLY=( $(compgen -W "bash fish zsh" -- "$cur") ); return ;;`,
+		`--sort-by-field) COMPREPLY=( $(compgen -W "album artist duration format title year" -- "$cur") ); return ;;`,
+		`--sort-by) COMPREPLY=( $(compgen -W "added album artist_album duration format id key name offset path title tracks value year" -- "$cur") ); return ;;`,
+	} {
+		if !strings.Contains(bash, want) {
+			t.Fatalf("bash script missing %q:\n%s", want, bash)
+		}
+	}
+	zsh, err := completionScript("zsh", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`case "$words[CURRENT-1]" in`,
+		`--completion) compadd -- bash fish zsh ;;`,
+		`--sort-by-field) compadd -- album artist duration format title year ;;`,
+	} {
+		if !strings.Contains(zsh, want) {
+			t.Fatalf("zsh script missing %q:\n%s", want, zsh)
+		}
+	}
+	fish, err := completionScript("fish", flags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"complete -c music-tui -l completion -r -a 'bash fish zsh'\n",
+		"complete -c music-tui -l sort-by -r -a 'added album artist_album duration format id key name offset path title tracks value year'\n",
+		"complete -c music-tui -l sort-by-field -r -a 'album artist duration format title year'\n",
+	} {
+		if !strings.Contains(fish, want) {
+			t.Fatalf("fish script missing %q:\n%s", want, fish)
+		}
+	}
+	if strings.Contains(fish, "l stats -r") {
+		t.Fatalf("stats should have no value candidates:\n%s", fish)
+	}
+	// Table entries without a matching flag are simply omitted.
+	partial, err := completionScript("zsh", []completionFlag{{Name: "stats", Usage: "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(partial, "compadd") {
+		t.Fatalf("zsh script emitted candidates for absent flags:\n%s", partial)
 	}
 }

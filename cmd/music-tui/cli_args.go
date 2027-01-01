@@ -1401,6 +1401,18 @@ func escapeFishDesc(desc string) string {
 	return desc
 }
 
+// completionValueFlags lists the static value candidates for enumerable
+// flags; each slice is sorted and duplicates removed.
+var completionValueFlags = map[string][]string{
+	"completion":    {"bash", "fish", "zsh"},
+	"sort-by":       {"added", "album", "artist_album", "duration", "format", "id", "key", "name", "offset", "path", "title", "tracks", "value", "year"},
+	"sort-by-field": {"album", "artist", "duration", "format", "title", "year"},
+}
+
+// completionValueOrder fixes the order in which enumerable flags are emitted
+// so the generated scripts are deterministic.
+var completionValueOrder = []string{"completion", "sort-by", "sort-by-field"}
+
 func completionScript(shell string, flags []completionFlag) (string, error) {
 	sorted := append([]completionFlag(nil), flags...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
@@ -1413,7 +1425,16 @@ func completionScript(shell string, flags []completionFlag) (string, error) {
 		}
 		sb.WriteString("# bash completion for music-tui\n")
 		sb.WriteString("_music_tui_complete() {\n")
-		sb.WriteString("  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n")
+		sb.WriteString("  local cur=\"${COMP_WORDS[COMP_CWORD]}\" prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n")
+		sb.WriteString("  case \"$prev\" in\n")
+		for _, name := range completionValueOrder {
+			cands := completionValueFlags[name]
+			if !completionHasFlag(sorted, name) || len(cands) == 0 {
+				continue
+			}
+			sb.WriteString("    --" + name + ") COMPREPLY=( $(compgen -W \"" + strings.Join(cands, " ") + "\" -- \"$cur\") ); return ;;\n")
+		}
+		sb.WriteString("  esac\n")
 		sb.WriteString("  COMPREPLY=( $(compgen -W \"" + strings.Join(words, " ") + "\" -- \"$cur\") )\n")
 		sb.WriteString("}\n")
 		sb.WriteString("complete -F _music_tui_complete music-tui\n")
@@ -1422,6 +1443,15 @@ func completionScript(shell string, flags []completionFlag) (string, error) {
 		sb.WriteString("_music_tui() {\n")
 		sb.WriteString("  local -a opts\n")
 		sb.WriteString("  opts=(" + strings.Join(zshCompletionEntries(sorted), " ") + ")\n")
+		sb.WriteString("  case \"$words[CURRENT-1]\" in\n")
+		for _, name := range completionValueOrder {
+			cands := completionValueFlags[name]
+			if !completionHasFlag(sorted, name) || len(cands) == 0 {
+				continue
+			}
+			sb.WriteString("    --" + name + ") compadd -- " + strings.Join(cands, " ") + " ;;\n")
+		}
+		sb.WriteString("  esac\n")
 		sb.WriteString("  _describe 'option' opts\n")
 		sb.WriteString("}\n")
 		sb.WriteString("compdef _music_tui music-tui\n")
@@ -1433,11 +1463,24 @@ func completionScript(shell string, flags []completionFlag) (string, error) {
 			} else {
 				_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s\n", f.Name)
 			}
+			if cands := completionValueFlags[f.Name]; len(cands) > 0 {
+				_, _ = fmt.Fprintf(&sb, "complete -c music-tui -l %s -r -a '%s'\n", f.Name, strings.Join(cands, " "))
+			}
 		}
 	default:
 		return "", fmt.Errorf("--completion supports bash, zsh or fish, not %q", shell)
 	}
 	return sb.String(), nil
+}
+
+// completionHasFlag reports whether sorted contains name.
+func completionHasFlag(sorted []completionFlag, name string) bool {
+	for i := range sorted {
+		if sorted[i].Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // zshCompletionEntries formats sorted flags as '--name:desc' (or '--name'
