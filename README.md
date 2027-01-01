@@ -640,7 +640,7 @@ pkill xbindkeys; xbindkeys
 |------|------|
 | `-h`, `--help` | 按主题分组打印全部选项并退出 |
 | `-v`, `--version` | 打印版本号并退出 |
-| `--dry-run` | 预览任意受支持的写模式（清理 / 删除 / 排序 / 随机重排 / 复制 / 合并 / 改名 / 去重 / 队列变更 / 歌单曲目增删），只打印 `Would ...` 摘要，不改动数据；也适用于 M3U 导出模式（`--export-playlist` / `--export-queue` / `--export-all-playlists` / `--search`/`--list-tracks`/`--history`/`--top-played` 配合 `--export-out`），打印 `Would export N tracks to <路径>` 且不写文件 |
+| `--dry-run` | 预览任意受支持的写模式（清理 / 删除 / 排序 / 随机重排 / 复制 / 合并 / 改名 / 去重 / 队列变更 / 歌单曲目增删），只打印 `Would ...` 摘要，不改动数据；也适用于 M3U 导出模式（`--export-playlist` / `--export-queue` / `--export-all-playlists` / `--search`/`--list-tracks`/`--history`/`--top-played` 配合 `--export-out`），打印 `Would export N tracks to <路径>` 且不写文件；`--export-all-lyrics` 配合 `--dry-run` 打印 `Would export N lyrics files to <目录> (skipped M tracks without lyrics)` 且不创建目录 |
 | `--sort-desc` | 修饰旗标：把 `--sort-by` / `--sort-by-field` 排序结果反转为相反顺序（稳定排序的并列项同样反转）；缺少排序字段时退出 2 |
 | `--paths` / `--paths-json` | 输出解析后的数据目录、数据库文件、封面 / 歌词缓存目录与音乐目录（文本 / JSON） |
 | `--completion <shell>` | 输出 bash / zsh / fish 补全脚本（由当前全部选项生成；zsh 为 `--名称:说明`，fish 带 `-d` 说明，bash 为 `--名称` 词表）；`--completion`、`--sort-by`、`--sort-by-field` 额外提供取值候选 |
@@ -703,6 +703,7 @@ pkill xbindkeys; xbindkeys
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目（可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--playlist-diff-json <源> --against-playlist <目标>` | 同 `--playlist-diff`，输出 JSON 对象（`source` / `target` / `mode` / `count` / `tracks`；支持 `--query` / `--sort-by` / `--limit`） |
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（内容与已有同名文件逐字节相同则跳过不产生副本；不覆盖已有文件；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断每个歌单；支持 `--dry-run` 预览） |
+| `--export-all-lyrics [--export-dir <目录>]` | 把每首可加载本地歌词（相邻文件优先，其次内嵌 USLT，不访问网络）的曲目写出到 `<目录>`（缺省数据目录 `lyrics-export`）：同步歌词写为 `<艺术家> - <标题>.lrc`（每行 `[MM:SS.CC] 文本` 并应用已保存歌词偏移，夹紧到不小于 0），纯文本歌词写为 `.txt`；同名不同内容追加 `-2`、`-3` 后缀，已存在且内容相同的文件不重写；无本地歌词的曲目跳过并计数，打印 `Exported N lyrics files to <目录> (skipped M tracks without lyrics)`；可配合 `--query` / `--limit` / `--dry-run`（`Would export ...`） |
 | `--export-albums [--export-dir <目录>]` | 按与 TUI 专辑视图相同的分组键把每个专辑写出为 `<目录>/<艺术家> - <专辑>.m3u`（默认数据目录 `exports`，不覆盖已有文件而追加 `-2`、`-3` 后缀），打印 `Exported N albums to <目录>`；支持 `--query`、`--sort-by artist|album|tracks|duration`、`--limit`、`--absolute`、`--csv` 与 `--dry-run`（`Would export N albums to <目录>`） |
 | `--export-artists [--export-dir <目录>]` | 按曲目艺术家（回退专辑艺术家）聚合，把每位艺术家的全部曲目写出为 `<目录>/<艺术家>.m3u`（不覆盖，后缀规则同上），打印 `Exported N artists to <目录>`；修饰旗标同 `--export-albums`（`--sort-by name|albums|tracks|duration`，`--dry-run` 打印 `Would export N artists to <目录>`） |
 | `--export-genres [--export-dir <目录>]` | 为每种曲风写出 `<目录>/<曲风>.m3u`（`--csv` 为 `.csv`，不覆盖已有文件而追加 `-2`、`-3` 后缀），打印 `Exported N genres to <目录>`；修饰旗标同 `--export-albums`（`--sort-by name|artists|tracks|duration`，`--dry-run` 打印 `Would export N genres to <目录>`） |

@@ -461,6 +461,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.exportAllLyrics {
+		code := runExportAllLyrics(st, cli.exportDir, cli.exportQuery, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.exportAlbums {
 		code := runExportAlbumGroups(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
