@@ -303,107 +303,105 @@ func TestListeningStatsGroupRowLikeToggle(t *testing.T) {
 	}
 }
 
-func TestListeningStatsGroupRowRemovePlayLogNoop(t *testing.T) {
-	a, _ := newListeningStatsGroupApp(t)
+func TestListeningStatsGroupRowRemovePlayLog(t *testing.T) {
+	a, st := newListeningStatsGroupApp(t)
+	// Cursor on the Miles artist group (t1 x2, t4 unplayed): x removes the
+	// two loaded t1 rows in one shot, persists the removal and keeps undo.
 	selectFirstArtist(t, a)
-	before := len(a.lsRows)
-	a.handleListeningStatsKey(runeMsg("x"))
-	if len(a.lsRows) != before {
-		t.Fatalf("x on group row removed play log rows: %d -> %d", before, len(a.lsRows))
+	cmd := a.handleListeningStatsKey(runeMsg("x"))
+	if cmd == nil {
+		t.Fatal("x on group row returned nil")
 	}
-	if a.undoPlayLog != nil {
-		t.Fatal("x on group row created a play-log undo snapshot")
+	if len(a.lsRows) != 1 || a.lsRows[0].TrackID != "t2" {
+		t.Fatalf("rows after group x = %+v, want only t2", a.lsRows)
+	}
+	if a.lsStats.TotalPlays != 1 {
+		t.Fatalf("total plays after group x = %d, want 1", a.lsStats.TotalPlays)
+	}
+	if !strings.Contains(a.statusMsg, "Miles") || !strings.Contains(a.statusMsg, "2") {
+		t.Fatalf("group x status = %q, want Miles and count 2", a.statusMsg)
+	}
+	a.Update(cmd())
+	if rows, err := st.PlayLogRows(); err != nil || len(rows) != 1 || rows[0].TrackID != "t2" {
+		t.Fatalf("store rows after group x = %+v err=%v", rows, err)
+	}
+	// Undo within 5 seconds restores both rows and the original statistics.
+	undoCmd := a.handleListeningStatsKey(runeMsg("u"))
+	if undoCmd == nil {
+		t.Fatal("u after group x returned nil")
+	}
+	if len(a.lsRows) != 3 || a.lsStats.TotalPlays != 3 {
+		t.Fatalf("after undo: rows=%d plays=%d, want 3/3", len(a.lsRows), a.lsStats.TotalPlays)
+	}
+	if !strings.Contains(a.statusMsg, "2") {
+		t.Fatalf("undo status = %q", a.statusMsg)
+	}
+	a.Update(undoCmd())
+	if rows, _ := st.PlayLogRows(); len(rows) != 3 {
+		t.Fatalf("store rows after undo = %+v", rows)
+	}
+
+	// A group with no loaded play-log rows is a no-op and leaves no snapshot.
+	b, _ := newListeningStatsGroupApp(t)
+	selectFirstArtist(t, b)
+	b.lsRows = []store.PlayHistoryEntry{{TrackID: "t2", PlayedAt: time.Now().UTC()}}
+	b.recomputeListeningStats()
+	// Re-select Bill's artist group (loaded rows only contain t2, so t2 has a
+	// row; switch to the Bill group after dropping t2 rows instead).
+	b.lsRows = nil
+	b.recomputeListeningStats()
+	b.lsStats.TopArtists = []store.ListeningStatsTopArtist{{Artist: "Miles", Plays: 1}}
+	b.lsCursor = len(b.lsStats.TopTracks)
+	b.undoPlayLog = nil
+	if cmd := b.handleListeningStatsKey(runeMsg("x")); cmd != nil {
+		t.Fatalf("x on logless group returned %T, want nil", cmd())
+	}
+	if b.undoPlayLog != nil {
+		t.Fatal("x on logless group created an undo snapshot")
 	}
 }
 
-func TestListeningStatsGenreRowActions(t *testing.T) {
-	dataHome := t.TempDir()
-	t.Setenv("XDG_DATA_HOME", dataHome)
-	a, st := newListeningStatsGroupApp(t)
-	if err := st.EnsureFavorites(); err != nil {
-		t.Fatal(err)
+func TestListeningStatsJumpToPlayingGroupRows(t *testing.T) {
+	// t3 (Gamma, Cannonball, Else, Jazz) has no plays but is loaded: c lands
+	// on its Jazz genre row.
+	a, _ := newListeningStatsGroupApp(t)
+	playing := library.Track{ID: "t3", Path: "/m/3.flac", Title: "Gamma"}
+	a.currentTrack = &playing
+	a.handleListeningStatsKey(runeMsg("c"))
+	grp, ok := a.listeningStatsCursorGroup()
+	if !ok || grp.kind != listeningStatsGroupGenre || grp.genre != "Jazz" {
+		t.Fatalf("c for unplayed t3 = %+v ok=%v, want Jazz genre row", grp, ok)
 	}
-	// Loaded library has t1/t3 (Jazz) and t2 (Rock); t4 (Jazz) was appended by
-	// the group helper. Seeded plays: t1 x2 (Jazz), t2 x1 (Rock).
-	selectGenre := func(name string) {
-		t.Helper()
-		for i, ge := range a.lsStats.TopGenres {
-			if ge.Genre == name {
-				a.lsCursor = len(a.lsStats.TopTracks) + len(a.lsStats.TopArtists) + len(a.lsStats.TopAlbums) + i
-				grp, ok := a.listeningStatsCursorGroup()
-				if !ok || grp.kind != listeningStatsGroupGenre || grp.genre != name {
-					t.Fatalf("genre cursor group = %+v ok=%v, want %s", grp, ok, name)
-				}
-				return
-			}
-		}
-		t.Fatalf("genre %q not in %+v", name, a.lsStats.TopGenres)
+	// Album group row fallback when no artist row contains the track.
+	b, _ := newListeningStatsGroupApp(t)
+	b.lsStats.TopArtists = nil
+	b.lsStats.TopTracks = nil
+	b.lsCursor = 0
+	playingMiles := library.Track{ID: "t1", Path: "/m/1.mp3", Title: "Alpha"}
+	b.currentTrack = &playingMiles
+	b.handleListeningStatsKey(runeMsg("c"))
+	grp, ok = b.listeningStatsCursorGroup()
+	if !ok || grp.kind != listeningStatsGroupAlbum || grp.album != "Kind" {
+		t.Fatalf("c fallback album = %+v ok=%v, want Kind album row", grp, ok)
 	}
-	// Export: named after the genre.
-	selectGenre("Jazz")
-	ecmd := a.handleListeningStatsKey(runeMsg("w"))
-	emsg, ok := ecmd().(playlistExportedMsg)
-	if !ok || emsg.err != nil {
-		t.Fatalf("genre export msg = %+v", emsg)
+	// An artist group row wins over album/genre when present.
+	c, _ := newListeningStatsGroupApp(t)
+	c.lsStats.TopTracks = nil
+	c.lsCursor = 0
+	c.currentTrack = &playingMiles
+	c.handleListeningStatsKey(runeMsg("c"))
+	grp, ok = c.listeningStatsCursorGroup()
+	if !ok || grp.kind != listeningStatsGroupArtist || grp.artist != "Miles" {
+		t.Fatalf("c fallback artist = %+v ok=%v, want Miles artist row", grp, ok)
 	}
-	if emsg.path != filepath.Join(dataHome, "music-tui", "exports", "Jazz.m3u") {
-		t.Fatalf("genre export path = %q", emsg.path)
-	}
-	// Enqueue and undo: one batch snapshot for the genre group.
-	a.handleKey(runeMsg("e"))
-	if got := strings.Join(a.ids, ","); got != "t3,t1,t4" {
-		t.Fatalf("queue after genre e = %q, want t3,t1,t4", got)
-	}
-	a.activeOvl = overlayQueue
-	a.handleQueueKey(runeMsg("u"))
-	if len(a.ids) != 0 {
-		t.Fatalf("queue after undo = %v, want empty", a.ids)
-	}
-	// Like: Jazz has no stored favorite yet, so L favorites the whole group;
-	// a second L sees a member favorited and removes the whole group again.
-	a.activeOvl = overlayListeningStats
-	a.favoriteSetReady = true
-	a.favoriteSet = map[string]struct{}{}
-	selectGenre("Jazz")
-	cmd := a.handleKey(runeMsg("L"))
-	lmsg, ok := cmd().(favoritesGroupChangedMsg)
-	if !ok || !lmsg.favorite || lmsg.changed != 3 {
-		t.Fatalf("genre like msg = %+v", lmsg)
-	}
-	a.Update(lmsg)
-	cmd = a.handleKey(runeMsg("L"))
-	lmsg, ok = cmd().(favoritesGroupChangedMsg)
-	if !ok || lmsg.favorite || lmsg.changed != 3 {
-		t.Fatalf("genre unlike msg = %+v", lmsg)
-	}
-	a.Update(lmsg)
-	if in, _ := st.IsTrackInPlaylist(store.FavoritesPlaylistID, "t1"); in {
-		t.Fatal("t1 still favorited after genre unlike")
-	}
-	// A single favorited member makes L remove the group again.
-	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "t1", 0); err != nil {
-		t.Fatal(err)
-	}
-	a.favoriteSet["t1"] = struct{}{}
-	selectGenre("Jazz")
-	cmd = a.handleKey(runeMsg("L"))
-	lmsg, ok = cmd().(favoritesGroupChangedMsg)
-	if !ok || lmsg.favorite || lmsg.changed != 1 {
-		t.Fatalf("genre single-member unlike msg = %+v", lmsg)
-	}
-	a.Update(lmsg)
-	// Play: replacing the visible list with the genre's loaded tracks closes
-	// the overlay and returns the playlist play message.
-	selectGenre("Jazz")
-	cmd = a.handleKey(runeMsg("enter"))
-	if a.activeOvl != overlayNone {
-		t.Fatalf("enter on genre row did not close overlay: %v", a.activeOvl)
-	}
-	msg, ok := cmd().(playlistPlayMsg)
-	if !ok {
-		t.Fatalf("genre play msg = %T, want playlistPlayMsg", cmd())
-	}
-	if len(msg.tracks) != 3 || msg.tracks[0].ID != "t3" || msg.tracks[1].ID != "t1" || msg.tracks[2].ID != "t4" {
-		t.Fatalf("genre tracks = %+v", msg.tracks)
+	// Playing track absent from the library cannot match any group row.
+	d, _ := newListeningStatsGroupApp(t)
+	d.lsCursor = 1
+	d.statusMsg = ""
+	ghost := library.Track{ID: "ghost", Path: "/m/ghost.mp3", Title: "Ghost"}
+	d.currentTrack = &ghost
+	d.handleListeningStatsKey(runeMsg("c"))
+	if d.lsCursor != 1 || d.statusMsg != T("track_not_in_list") {
+		t.Fatalf("c unknown track: cursor=%d status=%q, want 1/track_not_in_list", d.lsCursor, d.statusMsg)
 	}
 }

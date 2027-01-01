@@ -365,7 +365,7 @@ func (a *App) handleListeningStatsAction(action ActionID, msg tea.KeyMsg) tea.Cm
 	case actionListeningStatsUndoClear:
 		return a.undoListeningStatsClear()
 	case actionListeningStatsRemovePlayLog:
-		return a.removeListeningStatsTrackPlayLog()
+		return a.removeListeningStatsPlayLog()
 	case actionAddToPlaylist:
 		if grp, ok := a.listeningStatsCursorGroup(); ok {
 			ids := make([]string, 0, 4)
@@ -639,6 +639,34 @@ func (a *App) jumpListeningStatsToPlaying() {
 			return
 		}
 	}
+	// Not in the top tracks: fall back to the first visible group row whose
+	// group contains the playing track (artists, then albums, then genres).
+	if tr := a.findTrackByID(id); tr != nil {
+		nBase := len(a.lsStats.TopTracks)
+		for i, ar := range a.lsStats.TopArtists {
+			if listeningStatsArtistMatch(ar.Artist)(tr) {
+				a.lsCursor = nBase + i
+				a.keepListeningStatsCursorVisible()
+				return
+			}
+		}
+		nArtists := len(a.lsStats.TopArtists)
+		for i, ab := range a.lsStats.TopAlbums {
+			if listeningStatsAlbumMatch(ab.Artist, ab.Album)(tr) {
+				a.lsCursor = nBase + nArtists + i
+				a.keepListeningStatsCursorVisible()
+				return
+			}
+		}
+		nAlbums := len(a.lsStats.TopAlbums)
+		for i, ge := range a.lsStats.TopGenres {
+			if listeningStatsGenreMatch(ge.Genre)(tr) {
+				a.lsCursor = nBase + nArtists + nAlbums + i
+				a.keepListeningStatsCursorVisible()
+				return
+			}
+		}
+	}
 	a.statusMsg = T("track_not_in_list")
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
@@ -657,13 +685,20 @@ func (a *App) cmdClearPlayLog() tea.Cmd {
 	}
 }
 
-// cmdRemovePlayLogTrack deletes every persisted play-log row of trackID.
-func (a *App) cmdRemovePlayLogTrack(trackID string) tea.Cmd {
+// cmdRemovePlayLogTracks deletes every persisted play-log row of each track
+// ID in ids.
+func (a *App) cmdRemovePlayLogTracks(ids []string) tea.Cmd {
+	copied := append([]string(nil), ids...)
 	return func() tea.Msg {
-		if a.st == nil || trackID == "" {
+		if a.st == nil {
 			return noopMsg{}
 		}
-		_, _ = a.st.RemovePlayLogTrack(trackID)
+		for _, id := range copied {
+			if id == "" {
+				continue
+			}
+			_, _ = a.st.RemovePlayLogTrack(id)
+		}
 		return noopMsg{}
 	}
 }
@@ -743,20 +778,42 @@ func (a *App) undoListeningStatsClear() tea.Cmd {
 	return a.cmdRestorePlayLog(undo.removed)
 }
 
-// removeListeningStatsTrackPlayLog deletes every loaded play-log row of the
-// top track under the overlay cursor (and the persisted rows), re-aggregating
-// the statistics and keeping a 5-second undo snapshot. It is a no-op when
-// the track has no loaded rows.
-func (a *App) removeListeningStatsTrackPlayLog() tea.Cmd {
+// removeListeningStatsPlayLog deletes every loaded play-log row of the top
+// track under the overlay cursor, or of every loaded track of the selected
+// artist/album/genre group row, re-aggregating the statistics once and keeping
+// a 5-second undo snapshot. It is a no-op when no loaded row matches.
+func (a *App) removeListeningStatsPlayLog() tea.Cmd {
+	if grp, ok := a.listeningStatsCursorGroup(); ok {
+		tracks := a.listeningStatsGroupTracks(grp)
+		ids := make([]string, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		return a.removeListeningStatsPlayLogFor(ids, a.listeningStatsGroupLabel(grp))
+	}
 	tr, ok := a.listeningStatsTopAt(a.lsCursor)
 	if !ok {
 		return nil
+	}
+	return a.removeListeningStatsPlayLogFor([]string{tr.ID}, tr.Title)
+}
+
+// removeListeningStatsPlayLogFor deletes every loaded play-log row whose
+// track ID is in ids (and the persisted rows), re-aggregates the statistics
+// and keeps a 5-second undo snapshot labelled label.
+func (a *App) removeListeningStatsPlayLogFor(ids []string, label string) tea.Cmd {
+	if len(ids) == 0 {
+		return nil
+	}
+	drop := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		drop[id] = struct{}{}
 	}
 	before := append([]store.PlayHistoryEntry(nil), a.lsRows...)
 	after := make([]store.PlayHistoryEntry, 0, len(before))
 	removed := make([]store.PlayHistoryEntry, 0, 2)
 	for _, r := range before {
-		if r.TrackID == tr.ID {
+		if _, ok := drop[r.TrackID]; ok {
 			removed = append(removed, r)
 			continue
 		}
@@ -778,9 +835,9 @@ func (a *App) removeListeningStatsTrackPlayLog() tea.Cmd {
 	a.recomputeListeningStats()
 	a.clampListeningStatsCursor()
 	a.keepListeningStatsCursorVisible()
-	a.statusMsg = fmt.Sprintf(T("playlog_removed"), tr.Title, len(removed))
+	a.statusMsg = fmt.Sprintf(T("playlog_removed"), label, len(removed))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
-	return a.cmdRemovePlayLogTrack(tr.ID)
+	return a.cmdRemovePlayLogTracks(ids)
 }
 
 // handleListeningStatsSearchAction routes actions resolved in the overlay's

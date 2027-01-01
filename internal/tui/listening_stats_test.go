@@ -517,13 +517,23 @@ func TestListeningStatsOverlayCursorActions(t *testing.T) {
 	if b.lsCursor != 1 {
 		t.Fatalf("cursor after c = %d, want 1", b.lsCursor)
 	}
-	// Playing track not in the top list shows a status and keeps the cursor.
+	// Playing track not in the top list falls back to the first group row
+	// containing it: t3 is unplayed but belongs to the Jazz genre row.
 	other := library.Track{ID: "t3", Path: "/m/3.flac", Title: "Gamma"}
 	b.currentTrack = &other
 	b.statusMsg = ""
 	b.handleKey(runeMsg("c"))
-	if b.lsCursor != 1 || b.statusMsg != T("track_not_in_list") {
-		t.Fatalf("c on unlisted: cursor=%d status=%q", b.lsCursor, b.statusMsg)
+	if grp, ok := b.listeningStatsCursorGroup(); !ok || grp.kind != listeningStatsGroupGenre || grp.genre != "Jazz" {
+		t.Fatalf("c on unplayed t3: cursor=%d group=%+v ok=%v status=%q, want Jazz genre row", b.lsCursor, grp, ok, b.statusMsg)
+	}
+	// Playing track absent from the library cannot match any group.
+	missing := library.Track{ID: "ghost", Path: "/m/ghost.mp3", Title: "Ghost"}
+	b.currentTrack = &missing
+	b.statusMsg = ""
+	before := b.lsCursor
+	b.handleKey(runeMsg("c"))
+	if b.lsCursor != before || b.statusMsg != T("track_not_in_list") {
+		t.Fatalf("c on unknown track: cursor=%d status=%q, want %d/track_not_in_list", b.lsCursor, b.statusMsg, before)
 	}
 	other.ID = ""
 	b.currentTrack = nil
