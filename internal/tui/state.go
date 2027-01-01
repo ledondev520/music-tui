@@ -584,6 +584,7 @@ const (
 	recentSortFormat
 	recentSortYear
 	recentSortDuration
+	recentSortGenre
 	recentSortOrderCount
 )
 
@@ -598,6 +599,7 @@ const (
 	topPlayedSortFormat
 	topPlayedSortYear
 	topPlayedSortDuration
+	topPlayedSortGenre
 	topPlayedSortOrderCount
 )
 

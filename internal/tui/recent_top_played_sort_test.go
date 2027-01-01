@@ -12,9 +12,9 @@ import (
 
 func recentSortTestApp() *App {
 	a := testApp(
-		library.Track{ID: "r1", Path: "/m/1.mp3", Title: "Zebra", Artist: "B", Album: "Beta", Year: "2001", FileFormat: "MP3", Duration: 5 * time.Minute},
-		library.Track{ID: "r2", Path: "/m/2.mp3", Title: "apple", Artist: "A", Album: "Gamma", Year: "1999", FileFormat: "FLAC", Duration: 2 * time.Minute},
-		library.Track{ID: "r3", Path: "/m/3.mp3", Title: "Album", Artist: "C", Album: "Alpha", Year: "2005", FileFormat: "WAV", Duration: 3 * time.Minute},
+		library.Track{ID: "r1", Path: "/m/1.mp3", Title: "Zebra", Artist: "B", Album: "Beta", Year: "2001", FileFormat: "MP3", Duration: 5 * time.Minute, Genre: ""},
+		library.Track{ID: "r2", Path: "/m/2.mp3", Title: "apple", Artist: "A", Album: "Gamma", Year: "1999", FileFormat: "FLAC", Duration: 2 * time.Minute, Genre: "rock"},
+		library.Track{ID: "r3", Path: "/m/3.mp3", Title: "Album", Artist: "C", Album: "Alpha", Year: "2005", FileFormat: "WAV", Duration: 3 * time.Minute, Genre: "Jazz"},
 	)
 	a.W, a.H = 100, 30
 	a.activeOvl = overlayRecent
@@ -71,9 +71,9 @@ func TestRecentSortCyclesAndKeepsCursor(t *testing.T) {
 // the empty-last rule is exercised.
 func recentSortAllFieldsApp() *App {
 	a := testApp(
-		library.Track{ID: "r1", Path: "/m/1.mp3", Title: "Zebra", Artist: "B", Album: "Beta", Year: "", FileFormat: "MP3", Duration: 5 * time.Minute},
-		library.Track{ID: "r2", Path: "/m/2.mp3", Title: "apple", Artist: "A", Album: "Gamma", Year: "1999", FileFormat: "FLAC", Duration: 2 * time.Minute},
-		library.Track{ID: "r3", Path: "/m/3.mp3", Title: "Album", Artist: "C", Album: "Alpha", Year: "2005", FileFormat: "WAV", Duration: 3 * time.Minute},
+		library.Track{ID: "r1", Path: "/m/1.mp3", Title: "Zebra", Artist: "B", Album: "Beta", Year: "", FileFormat: "MP3", Duration: 5 * time.Minute, Genre: ""},
+		library.Track{ID: "r2", Path: "/m/2.mp3", Title: "apple", Artist: "A", Album: "Gamma", Year: "1999", FileFormat: "FLAC", Duration: 2 * time.Minute, Genre: "rock"},
+		library.Track{ID: "r3", Path: "/m/3.mp3", Title: "Album", Artist: "C", Album: "Alpha", Year: "2005", FileFormat: "WAV", Duration: 3 * time.Minute, Genre: "Jazz"},
 	)
 	a.W, a.H = 100, 30
 	a.activeOvl = overlayRecent
@@ -102,6 +102,8 @@ func TestRecentSortAllFields(t *testing.T) {
 		{recentSortYear, "r2,r3,r1", "Year (newest)"},
 		// Duration ascending: 2m(r2), 3m(r3), 5m(r1).
 		{recentSortDuration, "r2,r3,r1", "Duration (shortest)"},
+		// Genre ascending, missing last: Jazz(r3), rock(r2), ""(r1).
+		{recentSortGenre, "r3,r2,r1", "Genre"},
 		// Back to default: newest first r1, r2, r3.
 		{recentSortRecent, "r1,r2,r3", "Recent"},
 	}
@@ -156,6 +158,8 @@ func TestTopPlayedSortAllFields(t *testing.T) {
 		{topPlayedSortYear, "r2,r1,r3", "Year (newest)"},
 		// Durations: 2m(r2), 3m(r3), 5m(r1).
 		{topPlayedSortDuration, "r2,r3,r1", "Duration (shortest)"},
+		// Genre ascending, missing last: Jazz(r3), rock(r2), ""(r1).
+		{topPlayedSortGenre, "r3,r2,r1", "Genre"},
 		// Back to play count desc: r3(9), r1(5), r2(3).
 		{topPlayedSortCount, "r3,r1,r2", "Play count"},
 	}

@@ -716,7 +716,7 @@ pkill xbindkeys; xbindkeys
 | `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断；`--export-out` 配合 `--dry-run` 预览） |
 | `--days <N>` | 与 `--history`、`--history-json`、`--top-played`、`--top-played-json`、`--scrobble-export` 或 `--scrobble-export-json` 同用：只保留最近 `N` 个 UTC 日内（今日计为第 1 天，时间戳为零或无最近播放时间的条目排除）的条目（`--top-played[-json]` 按最近播放时间筛选），再应用 `--query`、`--sort-by`、`--sort-by-field`、`--limit` 与 `--export-out` M3U 导出；`N` 须为正整数，单独使用报错（退出码 2） |
 | `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断；`--export-out` 配合 `--dry-run` 预览） |
-| `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
+| `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration`、`genre` 稳定排序（`genre` 按曲风名大小写不敏感升序，缺失曲风排最后） |
 | `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
 | `--remove-stats <路径>…` | 从累计播放统计移除指定曲目（可重复；未知或无统计静默跳过；不改播放历史；支持 `--dry-run`） |

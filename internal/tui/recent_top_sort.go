@@ -64,6 +64,20 @@ func sortDurationCmp(a, b library.Track) int {
 	return 0
 }
 
+func sortGenreCmp(a, b library.Track) int {
+	ga := strings.ToLower(library.SanitizeDisplayText(a.Genre))
+	gb := strings.ToLower(library.SanitizeDisplayText(b.Genre))
+	switch {
+	case ga == gb:
+		return 0
+	case ga == "":
+		return 1
+	case gb == "":
+		return -1
+	}
+	return strings.Compare(ga, gb)
+}
+
 // compareRecentPlayedAt compares two play timestamps for the default
 // newest-first recent order: newer first, zero times last, equal returns 0.
 func compareRecentPlayedAt(tx, ty time.Time) int {
@@ -115,6 +129,8 @@ func recentSortLabel(o recentSortOrder) string {
 		return T("sort_year")
 	case recentSortDuration:
 		return T("sort_duration")
+	case recentSortGenre:
+		return T("sort_genre")
 	default:
 		return T("sort_recent_label")
 	}
@@ -135,6 +151,8 @@ func topPlayedSortLabel(o topPlayedSortOrder) string {
 		return T("sort_year")
 	case topPlayedSortDuration:
 		return T("sort_duration")
+	case topPlayedSortGenre:
+		return T("sort_genre")
 	default:
 		return T("sort_play_count")
 	}
@@ -142,7 +160,7 @@ func topPlayedSortLabel(o topPlayedSortOrder) string {
 
 // compareTracksByField returns the comparison for the given shared field
 // selector: 0 = title, 1 = artist, 2 = album, 3 = format, 4 = year,
-// 5 = duration.  Negative values mean "keep order" (no comparator).
+// 5 = duration, 6 = genre.  Negative values mean "keep order" (no comparator).
 func compareTracksByField(field int, a, b library.Track) int {
 	switch field {
 	case 0:
@@ -157,6 +175,8 @@ func compareTracksByField(field int, a, b library.Track) int {
 		return sortYearCmp(a, b)
 	case 5:
 		return sortDurationCmp(a, b)
+	case 6:
+		return sortGenreCmp(a, b)
 	}
 	return 0
 }
@@ -253,6 +273,8 @@ func recentSortFieldIndex(order recentSortOrder) int {
 		return 4
 	case recentSortDuration:
 		return 5
+	case recentSortGenre:
+		return 6
 	}
 	return -1
 }
@@ -271,6 +293,8 @@ func topPlayedSortFieldIndex(order topPlayedSortOrder) int {
 		return 4
 	case topPlayedSortDuration:
 		return 5
+	case topPlayedSortGenre:
+		return 6
 	}
 	return -1
 }

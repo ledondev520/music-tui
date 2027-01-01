@@ -233,7 +233,7 @@ func runClearStats(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
 // validHistorySortField reports whether f is a field --sort-by-field accepts.
 func validHistorySortField(f string) bool {
 	switch strings.TrimSpace(f) {
-	case "title", "artist", "album", "format", "year", "duration":
+	case "title", "artist", "album", "format", "year", "duration", "genre":
 		return true
 	}
 	return false
@@ -277,6 +277,18 @@ func compareHistoryTracks(field string, a, b library.Track) int {
 		case a.Duration > b.Duration:
 			return 1
 		}
+	case "genre":
+		ga := strings.ToLower(library.SanitizeDisplayText(a.Genre))
+		gb := strings.ToLower(library.SanitizeDisplayText(b.Genre))
+		switch {
+		case ga == gb:
+			return 0
+		case ga == "":
+			return 1
+		case gb == "":
+			return -1
+		}
+		return strings.Compare(ga, gb)
 	}
 	return 0
 }

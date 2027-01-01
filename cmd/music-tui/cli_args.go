@@ -232,7 +232,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	history := fs.Bool("history", false, "print recently played tracks and exit")
 	topPlayed := fs.Bool("top-played", false, "print most played tracks and exit")
 	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
-	historySortField := fs.String("sort-by-field", "", "field to sort --history / --top-played output by (title, artist, album, format, year, duration)")
+	historySortField := fs.String("sort-by-field", "", "field to sort --history / --top-played output by (title, artist, album, format, year, duration, genre)")
 	historyLimit := fs.Int("limit", 0, "limit output to the first n entries (--history / --top-played and read-only list modes)")
 	historyDaysFlag := fs.Int("days", 0, "restrict --history[-json], --top-played[-json] and --scrobble-export[-json] to the last N UTC days")
 	sessionInfo := fs.Bool("session", false, "print the saved playback session and exit")
@@ -382,7 +382,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --to-position <n>              zero-based target position for --move-playlist\n" +
 			"    --shuffle-playlist <name>      shuffle the named playlist's tracks and exit\n" +
 			"    --reverse-playlist <name>      reverse the named playlist's tracks and exit\n" +
-			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / M3U exports (title, album, year, duration, format, added, artist_album; --list-settings[-json]: key, value)\n" +
+			"    --sort-by <field>              sort field for --sort-playlist / --sort-queue / read-only lists / M3U exports (title, album, year, duration, format, added, genre, artist_album; --list-settings[-json]: key, value)\n" +
 			"                                   (--list-lyrics-offsets[-json]: path, offset, id; --list-playlists[-json]: name, tracks, duration, added)\n" +
 			"    --copy-playlist <name>         duplicate the named playlist and exit\n" +
 			"    --copy-to <name>               new name for --copy-playlist\n" +
@@ -430,7 +430,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --history-json                 print recently played tracks as JSON and exit\n" +
 			"    --top-played                   print most played tracks and exit\n" +
 			"    --top-played-json              print most played tracks as JSON and exit\n" +
-			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
+			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year, duration or genre\n" +
 			"    --days <n>                     restrict --history[-json] / --top-played[-json] / --scrobble-export[-json] to the last n UTC days\n" +
 			"    --limit <n>                    limit --history / --top-played / --scrobble-export / --playlist-diff, --search-queue / --queue-playlist[-next] / --create-playlist / --playlist-add-search / --playlist-remove-search, read-only list output or --missing-files / --list-settings to the first n entries\n" +
 			"    --remove-history <path>        remove a track path from the recently-played history (repeatable)\n" +
@@ -564,7 +564,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			return cliArgs{code: 2}
 		}
 		if !validHistorySortField(*historySortField) {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by-field must be one of title, artist, album, format, year or duration\n")
+			_, _ = fmt.Fprintf(errOut, "music-tui: --sort-by-field must be one of title, artist, album, format, year, duration or genre\n")
 			return cliArgs{code: 2}
 		}
 	}
@@ -1511,8 +1511,8 @@ func escapeFishDesc(desc string) string {
 // flags; each slice is sorted and duplicates removed.
 var completionValueFlags = map[string][]string{
 	"completion":    {"bash", "fish", "zsh"},
-	"sort-by":       {"added", "album", "artist_album", "duration", "format", "id", "key", "name", "offset", "path", "title", "tracks", "value", "year"},
-	"sort-by-field": {"album", "artist", "duration", "format", "title", "year"},
+	"sort-by":       {"added", "album", "artist_album", "duration", "format", "genre", "id", "key", "name", "offset", "path", "title", "tracks", "value", "year"},
+	"sort-by-field": {"album", "artist", "duration", "format", "genre", "title", "year"},
 }
 
 // completionValueOrder fixes the order in which enumerable flags are emitted

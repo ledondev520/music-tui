@@ -2846,7 +2846,7 @@ func TestParseArgsHistoryTopSort(t *testing.T) {
 		t.Fatalf("help missing --sort-by-field: %q", out.String())
 	}
 	for _, args := range [][]string{
-		{"--history", "--sort-by-field", "genre"},
+		{"--history", "--sort-by-field", "nope"},
 		{"--history", "--sort-by-field", ""},
 		{"--sort-by-field", "title"},
 		{"--sort-by-field", "title", "--stats"},
@@ -2865,10 +2865,10 @@ func TestRunHistoryTopSort(t *testing.T) {
 	st := openTestStore(t)
 	// 5 seed tracks with distinct titles/artists/albums/formats/years/durations.
 	for i, tr := range []library.Track{
-		{ID: "a", Path: "/m/a.mp3", Title: "Beta", Artist: "Zed", Album: "Two", Year: "2001", Duration: 3 * time.Minute},
-		{ID: "b", Path: "/m/b.mp3", Title: "Alpha", Artist: "Amy", Album: "One", Year: "1999", Duration: 1 * time.Minute},
+		{ID: "a", Path: "/m/a.mp3", Title: "Beta", Artist: "Zed", Album: "Two", Year: "2001", Duration: 3 * time.Minute, Genre: "Rock"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Alpha", Artist: "Amy", Album: "One", Year: "1999", Duration: 1 * time.Minute, Genre: "jazz"},
 		{ID: "c", Path: "/m/c.flac", Title: "Gamma", Artist: "Amy", Album: "", Year: "", Duration: 2 * time.Minute},
-		{ID: "d", Path: "/m/d.wav", Title: "Delta", Artist: "X", Album: "Zed", Year: "2005", Duration: 4 * time.Minute},
+		{ID: "d", Path: "/m/d.wav", Title: "Delta", Artist: "X", Album: "Zed", Year: "2005", Duration: 4 * time.Minute, Genre: "Blues"},
 	} {
 		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
 			t.Fatal(err)
@@ -2917,6 +2917,11 @@ func TestRunHistoryTopSort(t *testing.T) {
 	ls = lines(t, func() { _ = runHistory(st, "", "", "album", 0, 0, false, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("album order = %q", ls)
+	}
+	// Genre: case-insensitive ascending with missing last; ties keep default (newer first): Blues(d), jazz(b), Rock(a), missing(c).
+	ls = lines(t, func() { _ = runHistory(st, "", "", "genre", 0, 0, false, false, false, &out, &errOut) })
+	if !strings.Contains(ls[0], "\tDelta\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tGamma\t") {
+		t.Fatalf("genre order = %q", ls)
 	}
 	// JSON uses the same order as text.
 	out.Reset()
@@ -2973,6 +2978,20 @@ func TestRunHistoryTopSort(t *testing.T) {
 	gotIDs := []string{tv[0].ID, tv[1].ID, tv[2].ID, tv[3].ID}
 	if strings.Join(gotIDs, ",") != "c,b,d,a" {
 		t.Fatalf("top artist order = %v", gotIDs)
+	}
+	// Top played genre: count order a(4), then b/c/d (1 each, newer first d,c,b); genre asc missing last:
+	// missing(c), then count-tie stable order among Blues(d), jazz(b), Rock(a) → c,d,b,a.
+	out.Reset()
+	if code := runTopPlayedJSON(st, "", "genre", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("top genre json code=%d", code)
+	}
+	tv = nil
+	if err := json.Unmarshal(out.Bytes(), &tv); err != nil {
+		t.Fatal(err)
+	}
+	gotIDs = []string{tv[0].ID, tv[1].ID, tv[2].ID, tv[3].ID}
+	if strings.Join(gotIDs, ",") != "d,b,a,c" {
+		t.Fatalf("top genre order = %v", gotIDs)
 	}
 }
 
@@ -5836,8 +5855,8 @@ func TestCompletionValueCandidates(t *testing.T) {
 	for _, want := range []string{
 		`case "$prev" in`,
 		`--completion) COMPREPLY=( $(compgen -W "bash fish zsh" -- "$cur") ); return ;;`,
-		`--sort-by-field) COMPREPLY=( $(compgen -W "album artist duration format title year" -- "$cur") ); return ;;`,
-		`--sort-by) COMPREPLY=( $(compgen -W "added album artist_album duration format id key name offset path title tracks value year" -- "$cur") ); return ;;`,
+		`--sort-by-field) COMPREPLY=( $(compgen -W "album artist duration format genre title year" -- "$cur") ); return ;;`,
+		`--sort-by) COMPREPLY=( $(compgen -W "added album artist_album duration format genre id key name offset path title tracks value year" -- "$cur") ); return ;;`,
 	} {
 		if !strings.Contains(bash, want) {
 			t.Fatalf("bash script missing %q:\n%s", want, bash)
@@ -5850,7 +5869,7 @@ func TestCompletionValueCandidates(t *testing.T) {
 	for _, want := range []string{
 		`case "$words[CURRENT-1]" in`,
 		`--completion) compadd -- bash fish zsh ;;`,
-		`--sort-by-field) compadd -- album artist duration format title year ;;`,
+		`--sort-by-field) compadd -- album artist duration format genre title year ;;`,
 	} {
 		if !strings.Contains(zsh, want) {
 			t.Fatalf("zsh script missing %q:\n%s", want, zsh)
@@ -5862,8 +5881,8 @@ func TestCompletionValueCandidates(t *testing.T) {
 	}
 	for _, want := range []string{
 		"complete -c music-tui -l completion -r -a 'bash fish zsh'\n",
-		"complete -c music-tui -l sort-by -r -a 'added album artist_album duration format id key name offset path title tracks value year'\n",
-		"complete -c music-tui -l sort-by-field -r -a 'album artist duration format title year'\n",
+		"complete -c music-tui -l sort-by -r -a 'added album artist_album duration format genre id key name offset path title tracks value year'\n",
+		"complete -c music-tui -l sort-by-field -r -a 'album artist duration format genre title year'\n",
 	} {
 		if !strings.Contains(fish, want) {
 			t.Fatalf("fish script missing %q:\n%s", want, fish)
