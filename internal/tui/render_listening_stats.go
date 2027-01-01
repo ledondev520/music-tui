@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -142,7 +143,8 @@ func (a *App) renderListeningStatsOverlay() string {
 			i--
 			if i < len(stats.TopArtists) {
 				ar := stats.TopArtists[i]
-				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false, "", false)
+				favMark, favOK := a.listeningStatsArtistFavorite(ar.Artist)
+				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false, favMark, favOK)
 			}
 			i -= len(stats.TopArtists)
 		}
@@ -157,7 +159,8 @@ func (a *App) renderListeningStatsOverlay() string {
 				if ab.Artist != "" {
 					label += " · " + ab.Artist
 				}
-				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false, "", false)
+				favMark, favOK := a.listeningStatsAlbumFavorite(ab.Artist, ab.Album)
+				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false, favMark, favOK)
 			}
 			i -= len(stats.TopAlbums)
 		}
@@ -177,6 +180,48 @@ func (a *App) renderListeningStatsOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// listeningStatsFavoriteMark returns the 2-column favorite marker for a
+// listening-statistics group row: filled heart when any loaded library track
+// matching the group is in Favorites, two spaces otherwise. ok is false while
+// the favorite set has not been loaded (the column is omitted).
+func (a *App) listeningStatsFavoriteMark(match func(tr *library.Track) bool) (string, bool) {
+	if !a.favoriteSetReady {
+		return "", false
+	}
+	for i := range a.lsTracks {
+		tr := &a.lsTracks[i]
+		if _, ok := a.favoriteSet[tr.ID]; !ok {
+			continue
+		}
+		if match(tr) {
+			return iconHeartFilled() + " ", true
+		}
+	}
+	return "  ", true
+}
+
+// listeningStatsArtistFavorite returns the favorite marker for a top-artists
+// row using the same artist grouping label as the store aggregate.
+func (a *App) listeningStatsArtistFavorite(artist string) (string, bool) {
+	return a.listeningStatsFavoriteMark(func(tr *library.Track) bool {
+		return strings.EqualFold(store.ListeningStatsArtistLabel(tr), artist)
+	})
+}
+
+// listeningStatsAlbumFavorite returns the favorite marker for a top-albums
+// row keyed by album name and artist, matching the store aggregate grouping.
+func (a *App) listeningStatsAlbumFavorite(artist, album string) (string, bool) {
+	want := strings.ToLower(album) + "\x00" + strings.ToLower(artist)
+	return a.listeningStatsFavoriteMark(func(tr *library.Track) bool {
+		trAlbum := store.ListeningStatsAlbumLabel(tr)
+		if trAlbum == "" {
+			return false
+		}
+		key := strings.ToLower(trAlbum) + "\x00" + strings.ToLower(store.ListeningStatsArtistLabel(tr))
+		return key == want
+	})
 }
 
 // windowChip renders the title chip shown while a day window is active, e.g.

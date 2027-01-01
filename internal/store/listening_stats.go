@@ -188,7 +188,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		if !ok {
 			continue
 		}
-		label := listeningStatsArtistLabel(tr)
+		label := ListeningStatsArtistLabel(tr)
 		if label != "" {
 			key := strings.ToLower(label)
 			if _, seen := artistNames[key]; !seen {
@@ -196,7 +196,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 			}
 			artistPlays[key]++
 		}
-		if album := listeningStatsAlbumLabel(tr); album != "" {
+		if album := ListeningStatsAlbumLabel(tr); album != "" {
 			key := strings.ToLower(album) + "\x00" + strings.ToLower(label)
 			if _, seen := albumNames[key]; !seen {
 				albumNames[key] = album
@@ -347,9 +347,10 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	return res
 }
 
-// listeningStatsArtistLabel returns the display artist for the top-artists
-// ranking: the sanitized Artist, falling back to AlbumArtist, else "".
-func listeningStatsArtistLabel(tr *library.Track) string {
+// ListeningStatsArtistLabel returns the display artist used by the
+// top-artists ranking and grouping: the sanitized Artist, falling back to
+// AlbumArtist, else "".
+func ListeningStatsArtistLabel(tr *library.Track) string {
 	if tr.Artist != "" {
 		return library.SanitizeDisplayText(tr.Artist)
 	}
@@ -455,8 +456,9 @@ func ListenStreakLabel(n int) string {
 	return fmt.Sprintf("%d days", n)
 }
 
-// listeningStatsAlbumLabel returns the sanitized album name, or "".
-func listeningStatsAlbumLabel(tr *library.Track) string {
+// ListeningStatsAlbumLabel returns the sanitized album name used by the
+// top-albums ranking and grouping, or "".
+func ListeningStatsAlbumLabel(tr *library.Track) string {
 	if tr.Album == "" {
 		return ""
 	}
@@ -568,7 +570,7 @@ func ListeningStatsArtistTracks(rows []PlayHistoryEntry, tracks []library.Track,
 		if !ok || !match(tr) {
 			continue
 		}
-		label := listeningStatsArtistLabel(tr)
+		label := ListeningStatsArtistLabel(tr)
 		if label == "" {
 			continue
 		}

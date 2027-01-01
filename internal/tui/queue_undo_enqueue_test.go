@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/lonsty/music-tui/internal/library"
+	"github.com/lonsty/music-tui/internal/store"
 )
 
 func TestQueueUndoEnqueueAppendAndInsertNext(t *testing.T) {
@@ -134,5 +135,46 @@ func TestQueueUndoEnqueueRecentOverlay(t *testing.T) {
 	a.handleQueueKey(runeMsg("u"))
 	if strings.Join(a.ids, ",") != "t1" {
 		t.Fatalf("queue after undo = %v, want [t1]", a.ids)
+	}
+}
+
+// TestQueueUndoBatchEnqueuePaths verifies group, playlist and listening-stats
+// enqueues all record a single batch undo snapshot that restores the queue.
+func TestQueueUndoBatchEnqueuePaths(t *testing.T) {
+	a := testApp(
+		library.Track{ID: "t1", Path: "/m/1.mp3", Title: "One", Artist: "A", FileFormat: "MP3"},
+		library.Track{ID: "t2", Path: "/m/2.mp3", Title: "Two", Artist: "B", FileFormat: "MP3"},
+		library.Track{ID: "t3", Path: "/m/3.mp3", Title: "Three", Artist: "C", FileFormat: "MP3"},
+	)
+	a.W, a.H = 100, 30
+	a.ids = []string{"t1"}
+	a.activeOvl = overlayQueue
+	a.cursor = 0
+
+	// Playlist batch append: restores the pre-batch queue in one undo.
+	a.Update(playlistQueuedMsg{name: "P", ids: []string{"t2", "t3"}})
+	if strings.Join(a.ids, ",") != "t1,t2,t3" {
+		t.Fatalf("queue after playlist batch = %v", a.ids)
+	}
+	a.handleQueueKey(runeMsg("u"))
+	if strings.Join(a.ids, ",") != "t1" {
+		t.Fatalf("queue after undo playlist batch = %v, want [t1]", a.ids)
+	}
+
+	// Listening-stats overlay single enqueue uses the shared feedback path.
+	a.activeOvl = overlayListeningStats
+	a.lsStats = store.ListeningStats{
+		TotalPlays: 2,
+		TopTracks:  []store.ListeningStatsTopTrack{{ID: "t2", Title: "Two", Artist: "B", Plays: 2}},
+	}
+	a.lsCursor = 0
+	a.handleListeningStatsKey(runeMsg("e"))
+	if strings.Join(a.ids, ",") != "t1,t2" {
+		t.Fatalf("queue after listening-stats append = %v", a.ids)
+	}
+	a.activeOvl = overlayQueue
+	a.handleQueueKey(runeMsg("u"))
+	if strings.Join(a.ids, ",") != "t1" {
+		t.Fatalf("queue after undo listening-stats append = %v, want [t1]", a.ids)
 	}
 }

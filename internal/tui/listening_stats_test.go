@@ -1161,16 +1161,45 @@ func TestListeningStatsTopTracksFavoriteMarks(t *testing.T) {
 	if strings.Contains(betaLine, heart) || !strings.Contains(betaLine, "   2  Beta · Bill") {
 		t.Fatalf("unfavorited top-track row wrong: %q", betaLine)
 	}
-	// Artist section rows do not gain a favorite column.
-	if strings.Contains(milesLine, heart) || !strings.Contains(milesLine, " 1  Miles") {
-		t.Fatalf("artist row should not show favorite mark: %q", milesLine)
+	// Artist and album rows show the same favorite column: Miles and Kind are
+	// marked because their member t1 is favorited, Bill and Portrait are not.
+	if !strings.Contains(milesLine, heart) || !strings.Contains(milesLine, heart+"   1  Miles") {
+		t.Fatalf("artist row missing favorite mark: %q", milesLine)
 	}
-	// Toggling the like updates the mark immediately without reopening.
-	a.handleKey(runeMsg("L"))
-	a.setFavoriteMembership("t1", false)
+	var billLine, kindLine, portraitLine string
+	for _, ln := range lines {
+		switch {
+		case strings.Contains(ln, " 2  Bill") && !strings.Contains(ln, "·"):
+			billLine = ln
+		case strings.Contains(ln, "Kind · Miles"):
+			kindLine = ln
+		case strings.Contains(ln, "Portrait · Bill"):
+			portraitLine = ln
+		}
+	}
+	if billLine == "" || kindLine == "" || portraitLine == "" {
+		t.Fatalf("missing artist/album rows:\nbill=%q\nkind=%q\nportrait=%q\n%s", billLine, kindLine, portraitLine, out)
+	}
+	if strings.Contains(billLine, heart) {
+		t.Fatalf("unfavorited artist row should not show heart: %q", billLine)
+	}
+	if !strings.Contains(kindLine, heart+"   1  Kind · Miles") {
+		t.Fatalf("favorited album row missing heart: %q", kindLine)
+	}
+	if strings.Contains(portraitLine, heart) {
+		t.Fatalf("unfavorited album row should not show heart: %q", portraitLine)
+	}
+	// Toggling the like updates track, artist and album marks immediately
+	// without reopening. The stored favorite state drives the async toggle.
+	if err := a.st.AddTrackToPlaylist(store.FavoritesPlaylistID, "t1", 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range []tea.Msg{runeMsg("L"), favoritesSetLoadedMsg{ids: map[string]struct{}{}}} {
+		a.Update(msg)
+	}
 	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
 	for _, ln := range strings.Split(out, "\n") {
-		if strings.Contains(ln, "Alpha · Miles") && strings.Contains(ln, heart) {
+		if strings.Contains(ln, heart) {
 			t.Fatalf("heart not removed after unlike: %q", ln)
 		}
 	}
@@ -1317,5 +1346,56 @@ func TestListeningStatsRemoveTrackPlayLogStates(t *testing.T) {
 	}
 	if table := ReadmeKeyTables(); !strings.Contains(table, "Remove selected track's play log entries") {
 		t.Fatalf("README key table missing remove play log action")
+	}
+}
+
+func TestListeningStatsArtistAlbumFavoriteAnyMember(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.W, a.H = 100, 60
+	// Second Miles track, same album group, not played yet: it is a loaded
+	// member for the favorite grouping but not part of the top ranking.
+	openListeningStats(t, a)
+	a.lsTracks = append(a.lsTracks, library.Track{
+		ID: "t2b", Path: "/m/2b.mp3", Title: "Beta", Artist: "Miles", Album: "Kind", Genre: "Jazz", FileFormat: "MP3", Duration: time.Minute,
+	})
+	// Only the unplayed second Miles track is favorited: the artist row and
+	// album row must still be marked via the any-member rule.
+	a.favoriteSetReady = true
+	a.favoriteSet = map[string]struct{}{"t2b": {}}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	heart := iconHeartFilled()
+	var miles, bill, kind, portrait, jazz string
+	for _, ln := range strings.Split(out, "\n") {
+		switch {
+		case strings.Contains(ln, " 1  Miles") && !strings.Contains(ln, "·"):
+			miles = ln
+		case strings.Contains(ln, " 2  Bill") && !strings.Contains(ln, "·"):
+			bill = ln
+		case strings.Contains(ln, "Kind · Miles"):
+			kind = ln
+		case strings.Contains(ln, "Portrait · Bill"):
+			portrait = ln
+		case strings.Contains(ln, "Jazz"):
+			jazz = ln
+		}
+	}
+	if miles == "" || bill == "" || kind == "" || portrait == "" {
+		t.Fatalf("missing rows:\n%s", out)
+	}
+	if !strings.Contains(miles, heart) || !strings.Contains(kind, heart) {
+		t.Fatalf("any-member favorite not shown: miles=%q kind=%q", miles, kind)
+	}
+	if strings.Contains(bill, heart) || strings.Contains(portrait, heart) {
+		t.Fatalf("unrelated rows marked: bill=%q portrait=%q", bill, portrait)
+	}
+	if jazz != "" && strings.Contains(jazz, heart) {
+		t.Fatalf("genre row should not show favorite column: %q", jazz)
+	}
+	// Clearing the only favorite clears both group marks.
+	a.favoriteSet = map[string]struct{}{}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if strings.Contains(out, heart) {
+		t.Fatalf("heart remained with empty favorite set:\n%s", out)
 	}
 }
