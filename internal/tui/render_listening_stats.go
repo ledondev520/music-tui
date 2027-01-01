@@ -83,7 +83,7 @@ func (a *App) renderListeningStatsOverlay() string {
 		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
 	}
 
-	total := len(header) + len(stats.TopTracks)
+	total := len(header) + len(stats.TopTracks) + a.listeningStatsArtistRows()
 	if stats.TotalPlays == 0 {
 		total = 0
 	}
@@ -99,25 +99,38 @@ func (a *App) renderListeningStatsOverlay() string {
 		if i < len(header) {
 			return header[i]
 		}
-		ti := i - len(header)
-		if ti < 0 || ti >= len(stats.TopTracks) {
+		i -= len(header)
+		if i < len(stats.TopTracks) {
+			tr := stats.TopTracks[i]
+			label := tr.Title
+			if tr.Artist != "" {
+				label += " · " + tr.Artist
+			}
+			playsLabel := fmt.Sprintf(T("listening_plays"), tr.Plays)
+			if tr.Plays == 1 {
+				playsLabel = fmt.Sprintf(T("listening_plays_one"), tr.Plays)
+			}
+			selected := i == a.lsCursor
+			fg, bg := subtext0, ""
+			if selected {
+				fg, bg = text, surface0
+			}
+			return renderListeningStatsTopRow(i+1, label, playsLabel, innerW, profile, fg, bg, selected)
+		}
+		i -= len(stats.TopTracks)
+		if i == 0 {
+			return renderListeningStatsSection(T("listening_top_artists"), fast, tc)
+		}
+		ai := i - 1
+		if ai < 0 || ai >= len(stats.TopArtists) {
 			return ""
 		}
-		tr := stats.TopTracks[ti]
-		label := tr.Title
-		if tr.Artist != "" {
-			label += " · " + tr.Artist
+		ar := stats.TopArtists[ai]
+		playsLabel := fmt.Sprintf(T("listening_plays"), ar.Plays)
+		if ar.Plays == 1 {
+			playsLabel = fmt.Sprintf(T("listening_plays_one"), ar.Plays)
 		}
-		playsLabel := fmt.Sprintf(T("listening_plays"), tr.Plays)
-		if tr.Plays == 1 {
-			playsLabel = fmt.Sprintf(T("listening_plays_one"), tr.Plays)
-		}
-		selected := ti == a.lsCursor
-		fg, bg := subtext0, ""
-		if selected {
-			fg, bg = text, surface0
-		}
-		return renderListeningStatsTopRow(ti+1, label, playsLabel, innerW, profile, fg, bg, selected)
+		return renderListeningStatsTopRow(ai+1, ar.Artist, playsLabel, innerW, profile, subtext0, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}

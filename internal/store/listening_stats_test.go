@@ -145,3 +145,60 @@ func TestStoreListeningStatsTracksOrderAndFilter(t *testing.T) {
 		t.Fatalf("no-match = %+v", none)
 	}
 }
+
+func TestStoreListeningStatsTopArtists(t *testing.T) {
+	st := openHistoryStore(t)
+	mk := func(id, title, artist, albumArtist string, dur time.Duration) library.Track {
+		return library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: title, Artist: artist, AlbumArtist: albumArtist, FileFormat: "MP3", Duration: dur}
+	}
+	for i, tr := range []library.Track{
+		mk("a", "Alpha", "Miles", "", time.Minute),
+		mk("b", "Beta", "miles", "", time.Minute),
+		mk("c", "Gamma", "Bill", "", time.Minute),
+		mk("d", "Delta", "", "Comp", time.Minute),
+		mk("e", "Epsilon", "", "", time.Minute),
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// Miles (a + b, case-insensitive merge) x3, Bill x2, Comp x1, no-artist x1.
+	for i, id := range []string{"a", "b", "a", "c", "c", "d", "e"} {
+		if err := st.RecordPlayAt(id, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := st.ListeningStats("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.TopArtists) != 3 {
+		t.Fatalf("top artists = %+v, want 3 entries", res.TopArtists)
+	}
+	if res.TopArtists[0].Artist != "Miles" || res.TopArtists[0].Plays != 3 {
+		t.Fatalf("first artist = %+v, want Miles x3", res.TopArtists[0])
+	}
+	if res.TopArtists[1].Artist != "Bill" || res.TopArtists[1].Plays != 2 {
+		t.Fatalf("second artist = %+v, want Bill x2", res.TopArtists[1])
+	}
+	if res.TopArtists[2].Artist != "Comp" || res.TopArtists[2].Plays != 1 {
+		t.Fatalf("third artist = %+v, want Comp x1", res.TopArtists[2])
+	}
+	// Query restricts artists to matching tracks: Miles only.
+	filtered, err := st.ListeningStats("s:bill", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered.TopArtists) != 1 || filtered.TopArtists[0].Artist != "Bill" || filtered.TopArtists[0].Plays != 2 {
+		t.Fatalf("filtered artists = %+v", filtered.TopArtists)
+	}
+	// No matching plays yields an empty (non-nil) slice.
+	empty, err := st.ListeningStats("nomatchxyz", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.TopArtists == nil || len(empty.TopArtists) != 0 {
+		t.Fatalf("empty artists = %#v, want empty non-nil slice", empty.TopArtists)
+	}
+}

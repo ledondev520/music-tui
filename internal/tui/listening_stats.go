@@ -129,6 +129,15 @@ func (a *App) listeningStatsHeaderRows() int {
 	return 3 + 1 + len(a.lsStats.Days) + 1
 }
 
+// listeningStatsArtistRows returns the body rows rendered after the top-track
+// rows: the "Top artists" heading plus one row per ranked artist.
+func (a *App) listeningStatsArtistRows() int {
+	if len(a.lsStats.TopArtists) == 0 {
+		return 0
+	}
+	return 1 + len(a.lsStats.TopArtists)
+}
+
 // keepListeningStatsCursorVisible scrolls the overlay body so the selected
 // top-track row stays inside the visible window.
 func (a *App) keepListeningStatsCursorVisible() {
@@ -158,7 +167,7 @@ func (a *App) listeningStatsTotalRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks)
+	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows()
 }
 
 // handleListeningStatsKey is the test-facing entry point for the overlay.

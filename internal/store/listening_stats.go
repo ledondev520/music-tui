@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/lonsty/music-tui/internal/library"
 )
@@ -22,14 +23,21 @@ type ListeningStatsTopTrack struct {
 	Plays  int    `json:"plays"`
 }
 
+// ListeningStatsTopArtist is one entry of the top-artists ranking.
+type ListeningStatsTopArtist struct {
+	Artist string `json:"artist"`
+	Plays  int    `json:"plays"`
+}
+
 // ListeningStats is the aggregated play-log payload shared by the CLI
 // --listening-stats output and the TUI listening-statistics overlay.
 type ListeningStats struct {
-	TotalPlays      int                      `json:"total_plays"`
-	TotalDurationMs int64                    `json:"total_duration_ms"`
-	BusiestDay      *string                  `json:"busiest_day"`
-	Days            []ListeningStatsDay      `json:"days"`
-	TopTracks       []ListeningStatsTopTrack `json:"top_tracks"`
+	TotalPlays      int                       `json:"total_plays"`
+	TotalDurationMs int64                     `json:"total_duration_ms"`
+	BusiestDay      *string                   `json:"busiest_day"`
+	Days            []ListeningStatsDay       `json:"days"`
+	TopTracks       []ListeningStatsTopTrack  `json:"top_tracks"`
+	TopArtists      []ListeningStatsTopArtist `json:"top_artists"`
 }
 
 // ListeningStatsTopLimit is the number of top tracks reported.
@@ -42,11 +50,11 @@ const ListeningStatsTopLimit = 5
 func (s *Store) ListeningStats(query string, limit int) (ListeningStats, error) {
 	rows, err := s.PlayLogRows()
 	if err != nil {
-		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}, err
+		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}, TopArtists: []ListeningStatsTopArtist{}}, err
 	}
 	tracks, err := s.AllTracks()
 	if err != nil {
-		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}, err
+		return ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}, TopArtists: []ListeningStatsTopArtist{}}, err
 	}
 	return AggregateListeningStats(rows, tracks, query, limit), nil
 }
@@ -58,7 +66,7 @@ func (s *Store) ListeningStats(query string, limit int) (ListeningStats, error) 
 // order does not matter.  The TUI uses it to re-filter a loaded play log in
 // memory without re-reading the database.
 func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, query string, limit int) ListeningStats {
-	res := ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}}
+	res := ListeningStats{Days: []ListeningStatsDay{}, TopTracks: []ListeningStatsTopTrack{}, TopArtists: []ListeningStatsTopArtist{}}
 	byID := make(map[string]*library.Track, len(tracks))
 	for i := range tracks {
 		byID[tracks[i].ID] = &tracks[i]
@@ -78,10 +86,19 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	dayStats := make(map[string]*ListeningStatsDay)
 	dayOrder := make([]string, 0)
 	counts := make(map[string]int)
+	artistPlays := make(map[string]int)
+	artistNames := make(map[string]string)
 	for _, r := range rows {
 		tr, ok := match(r.TrackID)
 		if !ok {
 			continue
+		}
+		if label := listeningStatsArtistLabel(tr); label != "" {
+			key := strings.ToLower(label)
+			if _, seen := artistNames[key]; !seen {
+				artistNames[key] = label
+			}
+			artistPlays[key]++
 		}
 		date := "unknown"
 		if !r.PlayedAt.IsZero() {
@@ -143,10 +160,40 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		top = top[:ListeningStatsTopLimit]
 	}
 	res.TopTracks = top
+	artists := make([]ListeningStatsTopArtist, 0, len(artistPlays))
+	for key, n := range artistPlays {
+		artists = append(artists, ListeningStatsTopArtist{Artist: artistNames[key], Plays: n})
+	}
+	sort.SliceStable(artists, func(i, j int) bool {
+		if artists[i].Plays != artists[j].Plays {
+			return artists[i].Plays > artists[j].Plays
+		}
+		li, lj := strings.ToLower(artists[i].Artist), strings.ToLower(artists[j].Artist)
+		if li != lj {
+			return li < lj
+		}
+		return artists[i].Artist < artists[j].Artist
+	})
+	if len(artists) > ListeningStatsTopLimit {
+		artists = artists[:ListeningStatsTopLimit]
+	}
+	res.TopArtists = artists
 	if limit > 0 && limit < len(res.Days) {
 		res.Days = res.Days[:limit]
 	}
 	return res
+}
+
+// listeningStatsArtistLabel returns the display artist for the top-artists
+// ranking: the sanitized Artist, falling back to AlbumArtist, else "".
+func listeningStatsArtistLabel(tr *library.Track) string {
+	if tr.Artist != "" {
+		return library.SanitizeDisplayText(tr.Artist)
+	}
+	if tr.AlbumArtist != "" {
+		return library.SanitizeDisplayText(tr.AlbumArtist)
+	}
+	return ""
 }
 
 // FormatListeningStatsDuration formats a millisecond total as H:MM:SS.

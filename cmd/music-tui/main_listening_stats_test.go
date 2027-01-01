@@ -80,6 +80,8 @@ func TestRunListeningStats(t *testing.T) {
 		"2026-12-30\t2\t0:06:00",
 		"Top: Miles\tAlpha\t2",
 		"Top: Bill\tBeta\t1",
+		"Top artist: Miles\t2",
+		"Top artist: Bill\t1",
 		"",
 	}, "\n")
 	if out.String() != want {
@@ -148,7 +150,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if code := runListeningStatsJSON(empty, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
-	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) {
+	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) {
 		t.Fatalf("empty json = %s", out.String())
 	}
 }

@@ -547,3 +547,47 @@ func TestListeningStatsAddToPlaylistOpensForSelected(t *testing.T) {
 		_ = cmd()
 	}
 }
+
+func TestListeningStatsTopArtistsSection(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if len(a.lsStats.TopArtists) != 2 || a.lsStats.TopArtists[0].Artist != "Miles" || a.lsStats.TopArtists[0].Plays != 2 {
+		t.Fatalf("top artists = %+v", a.lsStats.TopArtists)
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Top artists") {
+		t.Fatalf("overlay missing Top artists section:\n%s", out)
+	}
+	// Artists section appears after the top-track rows.
+	topIdx := strings.Index(out, "Top tracks")
+	artIdx := strings.Index(out, "Top artists")
+	alphaIdx := strings.Index(out, "Alpha · Miles")
+	if topIdx < 0 || artIdx < topIdx || alphaIdx > artIdx {
+		t.Fatalf("section order wrong: top=%d alpha=%d artists=%d\n%s", topIdx, alphaIdx, artIdx, out)
+	}
+	// Total rows = header + top tracks + artists rows.
+	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists); got != want {
+		t.Fatalf("total rows = %d, want %d", got, want)
+	}
+	// Navigation past the last top track does not enter artist rows.
+	a.handleKey(runeMsg("G"))
+	for i := 0; i < 5; i++ {
+		a.handleKey(runeMsg("j"))
+	}
+	if a.lsCursor != len(a.lsStats.TopTracks)-1 {
+		t.Fatalf("cursor = %d, want clamped to last top track", a.lsCursor)
+	}
+	// Filter re-aggregates artists too.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if len(a.lsStats.TopArtists) != 1 || a.lsStats.TopArtists[0].Artist != "Bill" {
+		t.Fatalf("filtered top artists = %+v", a.lsStats.TopArtists)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Top artists") || strings.Contains(out, "Miles") {
+		t.Fatalf("filtered overlay wrong:\n%s", out)
+	}
+}
