@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **Favorite or unfavorite a whole playlist from the CLI** — new `--favorite-playlist <name>` and `--unfavorite-playlist <name>` add or remove every track of the named playlist in Favorites, counting only membership changes and printing `Favorited N tracks` / `Unfavorited N tracks` (`Would favorite ...` with `--dry-run`). Unknown playlists exit 1; blank names, combining the two or mixing with the other favorite flags and other modes exit 2.
 - **Set lyrics offsets for query matches** — new one-shot `--lyrics-offset-search <query>` with `--offset-ms <ms>` saves the clamped offset for every library track matching the shared search syntax, printing `Set lyrics offset for N tracks to ±Xs` (`Would set ...` with `--dry-run`). Missing `--offset-ms`, empty queries and conflicts with `--lyrics-offset` or other modes exit 2.
 - **Shuffle-play a playlist without changing it** — `S` in the playlist list now plays the selected playlist from the top in a shuffled order (sharing the injectable Fisher-Yates random source used by playlist shuffle) without modifying the saved playlist order; empty playlists show the existing empty-playlist notice.
 - **Inspect the online lyrics cache** — new read-only `--lyrics-cache-info` prints `Lyrics cache: N files, X` with the cached entry count and total file size, mirroring `--cover-cache-info`. Combines with no other mode (including `--dry-run`), which exits 2.

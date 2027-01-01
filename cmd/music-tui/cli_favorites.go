@@ -34,6 +34,13 @@ func runFavoriteTracks(st *store.Store, paths []string, add, dryRun bool, stdout
 	if !ok {
 		return 1
 	}
+	return applyFavoriteMembership(st, ids, add, dryRun, stdout, stderr)
+}
+
+// applyFavoriteMembership adds (add=true) or removes (add=false) ids in the
+// built-in favorites playlist, counting only membership changes, then prints
+// the favorite/unfavorite summary (or its dry-run preview).
+func applyFavoriteMembership(st *store.Store, ids []string, add, dryRun bool, stdout, stderr io.Writer) int {
 	changed := 0
 	for _, id := range ids {
 		in, err := st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
@@ -75,6 +82,25 @@ func runFavoriteTracks(st *store.Store, paths []string, add, dryRun bool, stdout
 	return 0
 }
 
+// runFavoritePlaylist adds (add=true) or removes (add=false) every track of
+// the named playlist in favorites, skipping no-op membership changes.
+func runFavoritePlaylist(st *store.Store, name string, add, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	tracks, err := st.GetPlaylistTracks(pl.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+		return 1
+	}
+	ids := make([]string, len(tracks))
+	for i := range tracks {
+		ids[i] = tracks[i].ID
+	}
+	return applyFavoriteMembership(st, ids, add, dryRun, stdout, stderr)
+}
+
 // runFavoriteSearchMutation adds (add=true) or removes (add=false) every
 // library track matching any of queries using the shared search semantics.
 // Multiple queries are unioned and deduplicated; already-members (or
@@ -96,45 +122,7 @@ func runFavoriteSearchMutation(st *store.Store, queries []string, add, dryRun bo
 			ids = append(ids, matched[i].ID)
 		}
 	}
-	changed := 0
-	for _, id := range ids {
-		in, err := st.IsTrackInPlaylist(store.FavoritesPlaylistID, id)
-		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
-			return 1
-		}
-		if in == add {
-			continue
-		}
-		changed++
-		if dryRun {
-			continue
-		}
-		if add {
-			count, _ := st.PlaylistTrackCount(store.FavoritesPlaylistID)
-			if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, id, count); err != nil {
-				_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
-				return 1
-			}
-		} else if err := st.RemoveTrackFromPlaylist(store.FavoritesPlaylistID, id); err != nil {
-			_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
-			return 1
-		}
-	}
-	if dryRun {
-		if add {
-			_, _ = fmt.Fprintf(stdout, "Would favorite %d tracks\n", changed)
-		} else {
-			_, _ = fmt.Fprintf(stdout, "Would unfavorite %d tracks\n", changed)
-		}
-		return 0
-	}
-	if add {
-		_, _ = fmt.Fprintf(stdout, "Favorited %d tracks\n", changed)
-	} else {
-		_, _ = fmt.Fprintf(stdout, "Unfavorited %d tracks\n", changed)
-	}
-	return 0
+	return applyFavoriteMembership(st, ids, add, dryRun, stdout, stderr)
 }
 
 // favoritesTrackCount returns the number of live tracks in the built-in

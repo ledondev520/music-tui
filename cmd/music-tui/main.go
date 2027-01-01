@@ -366,6 +366,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.favoritePlaylist != "" {
+		code := runFavoritePlaylist(st, cli.favoritePlaylist, true, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.unfavoritePlaylist != "" {
+		code := runFavoritePlaylist(st, cli.unfavoritePlaylist, false, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.unfavoriteSearch) > 0 {
 		code := runFavoriteSearchMutation(st, cli.unfavoriteSearch, false, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
