@@ -35,6 +35,27 @@ func runClearHistory(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 	return 0
 }
 
+// runClearPlayLog empties the append-only play log used by listening
+// statistics; play history and cumulative statistics are left untouched.
+func runClearPlayLog(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	n, err := st.PlayLogCount()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear play log: %v\n", err)
+		return 1
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would clear %d play-log entries\n", n)
+		return 0
+	}
+	cleared, err := st.ClearPlayLog()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: clear play log: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Cleared %d play-log entries\n", cleared)
+	return 0
+}
+
 // runRemoveHistory drops every play-history entry whose track path matches
 // one of paths (cleaned comparison against the library).  Unknown paths and
 // tracks not in the history are skipped silently; cumulative stats are kept.

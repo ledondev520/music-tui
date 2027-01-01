@@ -688,6 +688,7 @@ pkill xbindkeys; xbindkeys
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
 | `--remove-stats <路径>…` | 从累计播放统计移除指定曲目（可重复；未知或无统计静默跳过；不改播放历史；支持 `--dry-run`） |
 | `--clear-history` / `--clear-stats` | 清空最近播放历史 / 累计播放统计 |
+| `--clear-play-log` | 清空追加播放日志（收听统计来源；支持 `--dry-run` 预览 `Would clear N play-log entries`），不影响最近播放历史与累计播放统计 |
 | `--session` / `--session-json` | 输出已保存的播放会话（上次曲目、位置、音量、播放模式、Lo-fi、队列条数；文本 / JSON），只读 |
 | `--scrobble-export` / `--scrobble-export-json` | 按播放时间从旧到新导出播放历史为 `艺术家<TAB>标题<TAB>专辑<TAB>时间` 记录（文本 / JSON），可配合 `--query <查询>` 过滤与 `--limit <N>` 截断，只读 |
 

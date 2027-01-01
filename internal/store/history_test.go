@@ -604,3 +604,29 @@ func TestPlayLogRecordsEveryPlayNewestFirst(t *testing.T) {
 		t.Fatalf("play log after clear = %d, want 3", len(rows))
 	}
 }
+
+func TestClearPlayLogKeepsHistoryAndStats(t *testing.T) {
+	st := openHistoryStore(t)
+	t1 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	for _, id := range []string{"a", "a", "b"} {
+		if err := st.RecordPlayAt(id, t1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := st.PlayLogCount(); err != nil || n != 3 {
+		t.Fatalf("PlayLogCount = %d err=%v, want 3", n, err)
+	}
+	cleared, err := st.ClearPlayLog()
+	if err != nil || cleared != 3 {
+		t.Fatalf("ClearPlayLog = %d err=%v, want 3", cleared, err)
+	}
+	if n, _ := st.PlayLogCount(); n != 0 {
+		t.Fatalf("PlayLogCount after clear = %d", n)
+	}
+	if n, _ := st.HistoryCount(); n != 2 {
+		t.Fatalf("history count = %d, want 2", n)
+	}
+	if stat, err := st.TrackPlayStats("a"); err != nil || stat.PlayCount != 2 {
+		t.Fatalf("stats a = %+v err=%v", stat, err)
+	}
+}

@@ -180,6 +180,27 @@ func (s *Store) RemovePlayHistory(trackID string) error {
 	return nil
 }
 
+// PlayLogCount returns the number of append-only play-log rows.
+func (s *Store) PlayLogCount() (int, error) {
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM play_log`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("play log count: %w", err)
+	}
+	return n, nil
+}
+
+// ClearPlayLog deletes every append-only play-log row and returns how many
+// rows were removed.  Play history, cumulative statistics, tracks, playlists
+// and settings are unaffected.
+func (s *Store) ClearPlayLog() (int, error) {
+	res, err := s.db.Exec(`DELETE FROM play_log`)
+	if err != nil {
+		return 0, fmt.Errorf("clear play log: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 // ClearHistory removes every play-history row.  Tracks, playlists and
 // settings are unaffected.
 func (s *Store) ClearHistory() error {
