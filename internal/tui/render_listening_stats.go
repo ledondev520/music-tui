@@ -83,7 +83,7 @@ func (a *App) renderListeningStatsOverlay() string {
 		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
 	}
 
-	total := len(header) + len(stats.TopTracks) + a.listeningStatsArtistRows()
+	total := len(header) + len(stats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows()
 	if stats.TotalPlays == 0 {
 		total = 0
 	}
@@ -106,10 +106,7 @@ func (a *App) renderListeningStatsOverlay() string {
 			if tr.Artist != "" {
 				label += " · " + tr.Artist
 			}
-			playsLabel := fmt.Sprintf(T("listening_plays"), tr.Plays)
-			if tr.Plays == 1 {
-				playsLabel = fmt.Sprintf(T("listening_plays_one"), tr.Plays)
-			}
+			playsLabel := listeningStatsPlaysLabel(tr.Plays)
 			selected := i == a.lsCursor
 			fg, bg := subtext0, ""
 			if selected {
@@ -118,23 +115,45 @@ func (a *App) renderListeningStatsOverlay() string {
 			return renderListeningStatsTopRow(i+1, label, playsLabel, innerW, profile, fg, bg, selected)
 		}
 		i -= len(stats.TopTracks)
-		if i == 0 {
-			return renderListeningStatsSection(T("listening_top_artists"), fast, tc)
+		if len(stats.TopArtists) > 0 {
+			if i == 0 {
+				return renderListeningStatsSection(T("listening_top_artists"), fast, tc)
+			}
+			i--
+			if i < len(stats.TopArtists) {
+				ar := stats.TopArtists[i]
+				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false)
+			}
+			i -= len(stats.TopArtists)
 		}
-		ai := i - 1
-		if ai < 0 || ai >= len(stats.TopArtists) {
+		if len(stats.TopAlbums) == 0 {
 			return ""
 		}
-		ar := stats.TopArtists[ai]
-		playsLabel := fmt.Sprintf(T("listening_plays"), ar.Plays)
-		if ar.Plays == 1 {
-			playsLabel = fmt.Sprintf(T("listening_plays_one"), ar.Plays)
+		if i == 0 {
+			return renderListeningStatsSection(T("listening_top_albums"), fast, tc)
 		}
-		return renderListeningStatsTopRow(ai+1, ar.Artist, playsLabel, innerW, profile, subtext0, "", false)
+		al := i - 1
+		if al < 0 || al >= len(stats.TopAlbums) {
+			return ""
+		}
+		ab := stats.TopAlbums[al]
+		label := ab.Album
+		if ab.Artist != "" {
+			label += " · " + ab.Artist
+		}
+		return renderListeningStatsTopRow(al+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// listeningStatsPlaysLabel formats "<N> plays" with the singular key for 1.
+func listeningStatsPlaysLabel(plays int) string {
+	if plays == 1 {
+		return fmt.Sprintf(T("listening_plays_one"), plays)
+	}
+	return fmt.Sprintf(T("listening_plays"), plays)
 }
 
 // listeningBusiestDay returns the busiest UTC day label or "-".

@@ -21,8 +21,8 @@ func seedListeningStatsStore(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	for _, tr := range []library.Track{
-		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", Duration: 3 * time.Minute},
-		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", Duration: 2 * time.Minute},
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", Duration: 2 * time.Minute},
 	} {
 		if err := st.UpsertTrack(tr, 1); err != nil {
 			t.Fatal(err)
@@ -83,6 +83,8 @@ func TestRunListeningStats(t *testing.T) {
 		"Top: Bill\tBeta\t1",
 		"Top artist: Miles\t2",
 		"Top artist: Bill\t1",
+		"Top album: Kind\tMiles\t2",
+		"Top album: Portrait\tBill\t1",
 		"",
 	}, "\n")
 	if out.String() != want {
@@ -130,6 +132,9 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if len(got.TopTracks) != 2 || got.TopTracks[0].ID != "a" || got.TopTracks[0].Plays != 2 {
 		t.Fatalf("top = %+v", got.TopTracks)
 	}
+	if len(got.TopAlbums) != 2 || got.TopAlbums[0].Album != "Kind" || got.TopAlbums[0].Artist != "Miles" || got.TopAlbums[0].Plays != 2 {
+		t.Fatalf("top albums = %+v", got.TopAlbums)
+	}
 	// Limit truncates days; top tracks unaffected; empty log yields [] and null.
 	out.Reset()
 	if code := runListeningStatsJSON(st, "", 1, &out, &errOut); code != 0 {
@@ -151,7 +156,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if code := runListeningStatsJSON(empty, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
-	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) {
+	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) {
 		t.Fatalf("empty json = %s", out.String())
 	}
 }

@@ -261,3 +261,54 @@ func TestStoreListeningStatsTopArtists(t *testing.T) {
 		t.Fatalf("empty artists = %#v, want empty non-nil slice", empty.TopArtists)
 	}
 }
+
+func TestStoreListeningStatsTopAlbums(t *testing.T) {
+	st := openHistoryStore(t)
+	mk := func(id, title, artist, album string) library.Track {
+		return library.Track{ID: id, Path: "/music/" + id + ".mp3", Title: title, Artist: artist, Album: album, FileFormat: "MP3", Duration: time.Minute}
+	}
+	for i, tr := range []library.Track{
+		mk("a", "Alpha", "Miles", "Kind"),
+		mk("b", "Beta", "miles", "kind"),
+		mk("c", "Gamma", "Bill", "Portrait"),
+		mk("d", "Delta", "Bill", ""),
+	} {
+		if err := st.UpsertTrack(tr, int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// Kind (a + b, case-insensitive merge on album+artist) x3, Portrait x2, no-album d x1.
+	for i, id := range []string{"a", "b", "c", "a", "c", "d"} {
+		if err := st.RecordPlayAt(id, at.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := st.ListeningStats("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.TopAlbums) != 2 {
+		t.Fatalf("top albums = %+v, want 2 entries", res.TopAlbums)
+	}
+	if res.TopAlbums[0].Album != "Kind" || res.TopAlbums[0].Plays != 3 || res.TopAlbums[0].Artist != "Miles" {
+		t.Fatalf("first album = %+v, want Kind x3 by Miles", res.TopAlbums[0])
+	}
+	if res.TopAlbums[1].Album != "Portrait" || res.TopAlbums[1].Plays != 2 || res.TopAlbums[1].Artist != "Bill" {
+		t.Fatalf("second album = %+v, want Portrait x2 by Bill", res.TopAlbums[1])
+	}
+	filtered, err := st.ListeningStats("s:bill", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filtered.TopAlbums) != 1 || filtered.TopAlbums[0].Album != "Portrait" {
+		t.Fatalf("filtered albums = %+v", filtered.TopAlbums)
+	}
+	empty, err := st.ListeningStats("nomatchxyz", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.TopAlbums == nil || len(empty.TopAlbums) != 0 {
+		t.Fatalf("empty albums = %#v, want empty non-nil slice", empty.TopAlbums)
+	}
+}

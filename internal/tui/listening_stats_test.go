@@ -566,8 +566,8 @@ func TestListeningStatsTopArtistsSection(t *testing.T) {
 	if topIdx < 0 || artIdx < topIdx || alphaIdx > artIdx {
 		t.Fatalf("section order wrong: top=%d alpha=%d artists=%d\n%s", topIdx, alphaIdx, artIdx, out)
 	}
-	// Total rows = header + top tracks + artists rows.
-	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists); got != want {
+	// Total rows = header + top tracks + artists rows + albums rows.
+	if got, want := a.listeningStatsTotalRows(), a.listeningStatsHeaderRows()+len(a.lsStats.TopTracks)+1+len(a.lsStats.TopArtists)+a.listeningStatsAlbumRows(); got != want {
 		t.Fatalf("total rows = %d, want %d", got, want)
 	}
 	// Navigation past the last top track does not enter artist rows.
@@ -632,5 +632,40 @@ func TestListeningStatsExportArtistsWritesM3U(t *testing.T) {
 	}
 	if table := ReadmeKeyTables(); !strings.Contains(table, "Export top artist tracks to M3U") {
 		t.Fatal("README key table missing listening stats artists export action")
+	}
+}
+
+func TestListeningStatsTopAlbumsSection(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if len(a.lsStats.TopAlbums) != 2 || a.lsStats.TopAlbums[0].Album != "Kind" || a.lsStats.TopAlbums[0].Artist != "Miles" || a.lsStats.TopAlbums[0].Plays != 2 {
+		t.Fatalf("top albums = %+v", a.lsStats.TopAlbums)
+	}
+	if a.lsStats.TopAlbums[1].Album != "Portrait" || a.lsStats.TopAlbums[1].Plays != 1 {
+		t.Fatalf("second album = %+v", a.lsStats.TopAlbums[1])
+	}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	artIdx := strings.Index(out, "Top artists")
+	albIdx := strings.Index(out, "Top albums")
+	kindIdx := strings.Index(out, "Kind · Miles")
+	portIdx := strings.Index(out, "Portrait · Bill")
+	if artIdx < 0 || albIdx < artIdx || kindIdx < albIdx || portIdx < kindIdx {
+		t.Fatalf("album section order wrong: artists=%d albums=%d kind=%d portrait=%d\n%s", artIdx, albIdx, kindIdx, portIdx, out)
+	}
+	if !strings.Contains(out, "2 plays") || !strings.Contains(out, "1 play") {
+		t.Fatalf("album plays label missing:\n%s", out)
+	}
+	// Filter re-aggregates albums too.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:bill" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	if len(a.lsStats.TopAlbums) != 1 || a.lsStats.TopAlbums[0].Album != "Portrait" {
+		t.Fatalf("filtered top albums = %+v", a.lsStats.TopAlbums)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Portrait · Bill") || strings.Contains(out, "Kind") {
+		t.Fatalf("filtered album section wrong:\n%s", out)
 	}
 }

@@ -132,10 +132,22 @@ func (a *App) listeningStatsHeaderRows() int {
 // listeningStatsArtistRows returns the body rows rendered after the top-track
 // rows: the "Top artists" heading plus one row per ranked artist.
 func (a *App) listeningStatsArtistRows() int {
-	if len(a.lsStats.TopArtists) == 0 {
+	return listeningStatsSectionRows(len(a.lsStats.TopArtists))
+}
+
+// listeningStatsAlbumRows returns the body rows rendered after the artist
+// rows: the "Top albums" heading plus one row per ranked album.
+func (a *App) listeningStatsAlbumRows() int {
+	return listeningStatsSectionRows(len(a.lsStats.TopAlbums))
+}
+
+// listeningStatsSectionRows returns 1 heading row plus n entries, or 0 when
+// the section is empty.
+func listeningStatsSectionRows(n int) int {
+	if n == 0 {
 		return 0
 	}
-	return 1 + len(a.lsStats.TopArtists)
+	return 1 + n
 }
 
 // keepListeningStatsCursorVisible scrolls the overlay body so the selected
@@ -167,7 +179,7 @@ func (a *App) listeningStatsTotalRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows()
+	return a.listeningStatsHeaderRows() + len(a.lsStats.TopTracks) + a.listeningStatsArtistRows() + a.listeningStatsAlbumRows()
 }
 
 // handleListeningStatsKey is the test-facing entry point for the overlay.
