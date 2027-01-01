@@ -1194,26 +1194,68 @@ func formatQueueTotalDuration(d time.Duration) string {
 	if d <= 0 {
 		return ""
 	}
+	var b strings.Builder
+	b.Grow(16)
+	writeQueueTotalDuration(&b, d)
+	return b.String()
+}
+
+// writeQueueTotalDuration writes d (positive) as mm:ss below one hour or
+// H:MM:SS otherwise, matching formatQueueTotalDuration without an
+// intermediate string.  It returns false for non-positive durations.
+func writeQueueTotalDuration(b *strings.Builder, d time.Duration) bool {
+	if d <= 0 {
+		return false
+	}
 	if d < time.Hour {
-		return formatDuration(d)
+		var buf [32]byte
+		b.Write(buf[:writeDuration(buf[:], 0, d)])
+		return true
 	}
 	hours := int(d / time.Hour)
 	rem := d % time.Hour
 	mins := int(rem / time.Minute)
 	secs := int((rem % time.Minute) / time.Second)
-	var b strings.Builder
-	writeIntBytes(&b, hours)
+	writeIntBytes(b, hours)
 	b.WriteByte(':')
 	if mins < 10 {
 		b.WriteByte('0')
 	}
-	writeIntBytes(&b, mins)
+	writeIntBytes(b, mins)
 	b.WriteByte(':')
 	if secs < 10 {
 		b.WriteByte('0')
 	}
-	writeIntBytes(&b, secs)
-	return b.String()
+	writeIntBytes(b, secs)
+	return true
+}
+
+// writeTrackListDurationLabel writes the localized total-duration annotation
+// (template + " · <duration>") directly into b and returns its display width.
+// Single-%s templates are filled without fmt; anything else falls back to
+// fmt.Sprintf so custom templates keep working.
+func writeTrackListDurationLabel(b *strings.Builder, tmpl string, d time.Duration) int {
+	if d <= 0 {
+		return 0
+	}
+	if idx := strings.Index(tmpl, "%s"); idx >= 0 && strings.Count(tmpl, "%") == 1 {
+		w := strWidth(tmpl[:idx])
+		b.WriteString(tmpl[:idx])
+		writeQueueTotalDuration(b, d)
+		if w2 := queueTotalDurationWidth(d); w2 > 0 {
+			w += w2
+		}
+		b.WriteString(tmpl[idx+2:])
+		w += strWidth(tmpl[idx+2:])
+		return w
+	}
+	label := formatQueueTotalDuration(d)
+	if label == "" {
+		return 0
+	}
+	text := fmt.Sprintf(tmpl, label)
+	b.WriteString(text)
+	return strWidth(text)
 }
 
 // renderQueueTotalLabel writes the "  Total h:mm:ss" suffix of the queue
@@ -1935,4 +1977,27 @@ func (a *App) renderDuplicatesOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayDuplicates)}
 	return a.renderScrollableOverlayLazy(titleRows, viewLen, rowAt, hintRows, innerW)
+}
+
+// queueTotalDurationWidth returns the display width writeQueueTotalDuration
+// would produce for d without formatting it (0 for non-positive durations).
+func queueTotalDurationWidth(d time.Duration) int {
+	if d <= 0 {
+		return 0
+	}
+	if d < time.Hour {
+		return durationTextWidth(d)
+	}
+	hours := int(d / time.Hour)
+	mins := int((d % time.Hour) / time.Minute)
+	secs := int((d % time.Minute) / time.Second)
+	return digitsWidth(hours) + 1 + twoDigitsWidth(mins) + 1 + twoDigitsWidth(secs)
+}
+
+// twoDigitsWidth returns the width of a zero-padded at-least-two-digit value.
+func twoDigitsWidth(n int) int {
+	if n < 10 {
+		return 2
+	}
+	return digitsWidth(n)
 }

@@ -108,9 +108,13 @@ func (a *App) renderSharedTrackList(ctx TrackListContext, innerW, innerH int) st
 		var durText string
 		durW := 0
 		if ctx.TotalDuration != nil {
-			if label := formatQueueTotalDuration(ctx.TotalDuration()); label != "" {
-				durText = fmt.Sprintf(T("track_list_total_duration"), label)
-				durW = strWidth(durText)
+			// Build the " · <total>" annotation into a stack-free builder once
+			// per frame instead of fmt.Sprintf + strWidth over a fresh string.
+			var db strings.Builder
+			db.Grow(24)
+			if w := writeTrackListDurationLabel(&db, T("track_list_total_duration"), ctx.TotalDuration()); w > 0 {
+				durText = db.String()
+				durW = w
 			}
 		}
 
