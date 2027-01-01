@@ -31,7 +31,7 @@ A terminal music player built with Go and Bubble Tea. Plays local MP3, FLAC, WAV
 | 全屏播放器 | `f` 键切换（封面 + 播放信息 + 进度条 + 歌词面板 + 控制条） |
 | 复制路径 | 在曲目列表、歌单曲目、分组视图与队列 / 最近播放 / 最常播放 / 重复曲目 / 收听统计浮层按 `y` 把当前选中曲目的文件路径以 OSC 52 序列写入终端剪贴板（无需 xclip/wl-copy 等外部工具，SSH 内同样可用；列表无选中项时回退到正在播放曲目），状态栏提示 `Copied path: <路径>`（2 秒后清除），无可复制曲目时提示 `No track to copy`；歌单列表的 `y` 仍为复制歌单 |
 | 搜索过滤 | `/` 键实时搜索（搜索框内 `Ctrl+G` / `Ctrl+O` 跳到结果首行 / 末行，歌单添加曲目面板同理；`Ctrl+P` / `Ctrl+N` 在本次会话已提交的搜索查询历史中回退 / 前进，`Ctrl+X` 删除当前回填的历史条目并前移游标，前进越过最新一条恢复草稿，历史去重并保留最近 50 条），曲目列表与歌单曲目列表支持 `w` 导出当前显示曲目为 M3U；支持 `s:` 艺术家 `a:` 专辑 `t:` 标题 `f:` 格式 `g:` 流派 `y:` 年份 前缀；空格分隔多个词项按 AND 匹配，双引号保留短语（如 `a:"kind of blue"`），前缀 `-` 排除词项（如 `-live`、`-f:mp3`、`-a:"kind of blue"`，单独的 `-` 与引号内的 `-` 按字面处理，歌单列表/设置列表名称过滤同样支持）；本地曲库、歌单、队列浮层、最近播放浮层与最常播放浮层使用同一套搜索语义 |
-| 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建（提交后光标定位到新歌单；重名自动追加 ` (2)` 后缀，保留名 `favorites` 与空白名称被拒绝）/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（如 `--export-playlist` / `--import-playlist` / `--list-playlists` / `--search` / `--stats` 等一次性命令行选项见[命令行](#命令行--command-line)）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`V` 反转歌单列表、`o` 按字段排序歌单列表、`S` 随机重排、`o` 按字段排序、`D` 去重（写回歌单）、`C` 清空当前歌单全部曲目（状态栏提示清空数量，5 秒内 `u` 撤销按原顺序恢复，空歌单按 `C` 无操作）、`X` 移除光标之后的全部曲目（保留光标曲目，5 秒内 `u` 撤销恢复原顺序）、移除与删除撤销（`u`，5 秒内）、歌单列表层 `L` 整单切换收藏（任一曲目已收藏则取消歌单内全部已收藏曲目，否则全部加入并提示变化数量）、内置收藏歌单 |
+| 歌单与收藏 | 歌单列表右侧显示曲目数与总时长（`N tracks · mm:ss`）；曲目列表行首在心形列标记已收藏曲目（收藏集合加载后显示，`L` 切换即时更新）；新建（提交后光标定位到新歌单；重名自动追加 ` (2)` 后缀，保留名 `favorites` 与空白名称被拒绝）/重命名/删除/复制歌单、`w` 导出 / `W` 批量导出过滤结果 / `b` 导入 M3U（如 `--export-playlist` / `--import-playlist` / `--list-playlists` / `--search` / `--stats` 等一次性命令行选项见[命令行](#命令行--command-line)）、`P` 从头播放整单、`I`/`H` 整单追加到队尾 / 下一首播放、`J`/`K` 调整歌单顺序、`V` 反转歌单列表、`o` 按字段排序歌单列表、`S` 随机重排、`o` 按字段排序、`D` 去重（写回歌单）、`C` 清空当前歌单全部曲目（状态栏提示清空数量，5 秒内 `u` 撤销按原顺序恢复，空歌单按 `C` 无操作）、`X` 移除光标之后的全部曲目（保留光标曲目，5 秒内 `u` 撤销恢复原顺序）、移除与删除撤销（`u`，5 秒内）、歌单列表层 `L` 整单切换收藏（任一曲目已收藏则取消歌单内全部已收藏曲目，否则全部加入并提示变化数量）、缺失行提示（曲目数后显示 ` · N missing`）与 `X` 清理当前歌单缺失行、内置收藏歌单 |
 | 设置面板 | `,` 键配置音乐目录、p2chip 参数、语言、格式偏好、图标集、右面板模式与折叠状态、曲库排序与在线歌词开关，`Ctrl+R` 触发增量扫描 |
 | 多播放模式 | 顺序 / 循环 / 单曲 / 随机 / 加权随机（按 `1 + 累计播放次数 + 3 × 收藏` 权重从可见列表抽取下一首并排除刚播放曲目，切换时异步加载累计播放次数） |
 | 睡眠定时 | `t` 在 15 / 30 / 60 分钟与关闭之间循环，`T` 取消；状态栏显示剩余分钟倒计时，到期自动暂停并保留播放位置 |
@@ -254,6 +254,7 @@ git tag v1.0.0 && git push origin v1.0.0
 | `F2` | 重命名歌单 |
 | `d` | 删除歌单 |
 | `I` | 歌单追加到队列 |
+| `X` | 移除歌单中的缺失曲目 |
 | `H` | 下一首播放整个歌单 |
 | `u` | 撤销删除或移动（5 秒内） |
 | `J` | 歌单下移一位 |
@@ -708,7 +709,7 @@ pkill xbindkeys; xbindkeys
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--duplicate-report-m3u-all`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 或 CSV 曲目列表为新歌单（`--import-name` 指定名称；支持 `--dry-run`）；M3U 路径行优先（`file://` URI 自动解码为本地路径），文件中没有任何路径行但含 `#EXTINF` 标题时按 `艺术家 - 标题`（或纯标题）大小写不敏感精确匹配曲库曲目，未匹配标题在 stderr 打印 `no track matches` 警告并继续导入 |
 | `--import-name <名称>` | `--import-playlist` 的歌单名称；配合 `--import-all-playlists` 时为命名模板（`{name}` 替换为文件基名，不含占位符时作为文件基名前缀） |
-| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
+| `--list-playlists` / `--list-playlists-json` | 列出歌单及曲目数（文本 / JSON，JSON 另含 `missing` 缺失行数字段；可用 `--query <查询>` 按名称过滤，语义同曲目搜索：空白分词 AND、双引号短语、字段前缀剥离为词干、大小写不敏感子串，下同；`--sort-by name|tracks|duration|added` 排序、`--limit <N>` 截断） |
 | `--playlist-tracks <名称>` / `--playlist-tracks-json <名称>` | 列出歌单曲目（文本 / JSON，`favorites` 不区分大小写；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--rename-playlist <旧名> --rename-to <新名>` | 重命名歌单（去除首尾空白；目标名已被占用或为保留名 `favorites` 时报错；支持 `--dry-run`） |
 | `--delete-playlist <名称>` | 删除歌单（内置收藏不可删除；支持 `--dry-run`） |

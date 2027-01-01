@@ -75,6 +75,27 @@ func (a *App) cmdDeletePlaylist(id string) tea.Cmd {
 	}
 }
 
+// cmdRemoveMissingFromPlaylist deletes playlistID's dangling playlist_tracks
+// rows (IDs no longer in the library), keeping live tracks in order, and
+// reloads the playlist list with a localized status summary.
+func (a *App) cmdRemoveMissingFromPlaylist(id, name string) tea.Cmd {
+	return func() tea.Msg {
+		if a.st == nil {
+			return playlistsLoadedMsg{}
+		}
+		removed, err := a.st.RemoveMissingTracksFromPlaylist(id)
+		if err != nil {
+			return playlistsLoadedMsg{err: err}
+		}
+		pls, loadErr := a.st.GetPlaylists()
+		status := T("playlist_no_missing")
+		if removed > 0 {
+			status = fmt.Sprintf(T("playlist_missing_removed"), removed, name)
+		}
+		return playlistsLoadedMsg{playlists: pls, err: loadErr, successMsg: status}
+	}
+}
+
 // cmdRestorePlaylist restores a deleted playlist from snap, reloads the list
 // and focuses the restored playlist.  When the playlist ID already exists
 // again, the playlist is left untouched and the status reports undo expired.

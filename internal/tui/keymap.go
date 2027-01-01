@@ -201,6 +201,7 @@ const (
 	actionPlaylistNew                 ActionID = "playlist.new"
 	actionPlaylistRename              ActionID = "playlist.rename"
 	actionPlaylistDelete              ActionID = "playlist.delete"
+	actionPlaylistRemoveMissing       ActionID = "playlist.remove_missing"
 	actionPlaylistAddTrack            ActionID = "playlist.add_track"
 	actionPlaylistRemove              ActionID = "playlist.remove_track"
 	actionPlaylistClearTracks         ActionID = "playlist.clear_tracks"
@@ -606,6 +607,8 @@ var keyBindings = []Binding{
 	b(actionPlaylistRename, []string{"f2"}, "F2", "F2", "hint_playlist_rename", "action_rename_playlist", groupObject, 45,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistDelete, []string{"d"}, "d", "d", "hint_playlist_delete", "action_delete_playlist", groupObject, 44,
+		allScopes(scopePlaylistList)),
+	b(actionPlaylistRemoveMissing, []string{"X"}, "X", "X", "hint_playlist_remove_missing", "action_playlist_remove_missing", groupObject, 42,
 		allScopes(scopePlaylistList)),
 	b(actionPlaylistAddTrack, []string{"a"}, "a", "a", "hint_playlist_add_track", "action_add_track", groupObject, 43,
 		allScopes(scopePlaylistTracks)),

@@ -859,6 +859,7 @@ type playlistJSON struct {
 	Tracks    int    `json:"tracks"`
 	Duration  int64  `json:"duration_ms"`
 	Favorites bool   `json:"favorites"`
+	Missing   int    `json:"missing"`
 }
 
 // runListPlaylistsJSON prints every playlist (Favorites first, optionally
@@ -880,6 +881,7 @@ func runListPlaylistsJSON(st *store.Store, query, sortBy string, limit int, stdo
 			Tracks:    pl.TrackCount,
 			Duration:  pl.TotalDuration.Milliseconds(),
 			Favorites: pl.ID == store.FavoritesPlaylistID,
+			Missing:   pl.MissingCount,
 		})
 	}
 	data, err := json.MarshalIndent(out, "", "  ")

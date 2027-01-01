@@ -107,6 +107,12 @@ func (a *App) handlePlaylistListAction(action ActionID, msg tea.KeyMsg) tea.Cmd 
 			a.ovlScrollRow = 0
 			a.deletePlaylistID = pl.ID
 		}
+	case actionPlaylistRemoveMissing:
+		pl := a.currentPlaylist()
+		if pl.ID == "" {
+			return nil
+		}
+		return a.cmdRemoveMissingFromPlaylist(pl.ID, a.playlistDisplayName(pl))
 	case actionPlaylistImport:
 		a.inputMode = playlistInputImport
 		a.renamePlaylistID = ""

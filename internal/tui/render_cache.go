@@ -192,7 +192,7 @@ func (a *App) refreshPlListMaxColW() {
 	tmpl := T("playlist_track_count")
 	for _, pl := range a.playlists {
 		durSuffix := playlistListDurationSuffix(pl)
-		durW := strWidth(durSuffix)
+		durW := strWidth(durSuffix) + strWidth(playlistListMissingSuffix(pl))
 		if w, ok := countTextWidth(tmpl, pl.TrackCount); ok {
 			w += durW
 			if w > a.plListMaxColW {

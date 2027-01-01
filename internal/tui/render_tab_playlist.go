@@ -250,12 +250,13 @@ func (a *App) renderPlaylistListLevel(innerW, innerH int) string {
 			if !plain {
 				writeOpenFgHex(dst, overlay0)
 			}
+			missSuffix := playlistListMissingSuffix(pl)
 			if durSuffix := playlistListDurationSuffix(pl); durSuffix != "" {
-				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)+durSuffix, rightColW))
-			} else if countSimple {
+				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)+durSuffix+missSuffix, rightColW))
+			} else if countSimple && missSuffix == "" {
 				writeFitWidthLeftRow(dst, countPre, pl.TrackCount, countSuf, rightColW)
 			} else {
-				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount), rightColW))
+				dst.WriteString(fitWidthLeft(fmt.Sprintf(T("playlist_track_count"), pl.TrackCount)+missSuffix, rightColW))
 			}
 			if direct {
 				if useFg {
@@ -473,6 +474,15 @@ func (a *App) applyAddFilter() {
 // playlistListDurationSuffix returns the " · mm:ss" suffix shown after the
 // track count in the playlist list, or "" when the playlist has no known
 // total duration.
+// playlistListMissingSuffix returns the " · N missing" suffix shown after the
+// playlist's track count when it has dangling playlist_tracks rows.
+func playlistListMissingSuffix(pl store.Playlist) string {
+	if pl.MissingCount <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(T("playlist_missing_suffix"), pl.MissingCount)
+}
+
 func playlistListDurationSuffix(pl store.Playlist) string {
 	if pl.TotalDuration <= 0 {
 		return ""
