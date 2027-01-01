@@ -812,6 +812,205 @@ func runExportArtistGroups(st *store.Store, dir, query, sortBy string, limit int
 	return 0
 }
 
+// genreListGroup is one genre group printed by --list-genres[-json].
+type genreListGroup struct {
+	Genre      string `json:"genre"`
+	Artists    int    `json:"artists"`
+	Tracks     int    `json:"tracks"`
+	DurationMs int64  `json:"duration_ms"`
+	BestFormat string `json:"best_format"`
+}
+
+// collectGenreGroups aggregates tracks by cleaned genre label (case-insensitive
+// merge, blank genres skipped), preserving the first-seen label spelling and
+// the order of tracks.  Artists counts distinct artists (fallback album artist)
+// and BestFormat is the highest-quality member format.
+func collectGenreGroups(tracks []library.Track) []genreListGroup {
+	out := make([]genreListGroup, 0)
+	index := map[string]int{}
+	quality := make([]int, 0)
+	artists := make([]map[string]struct{}, 0)
+	for i := range tracks {
+		tr := &tracks[i]
+		label := library.SanitizeDisplayText(tr.Genre)
+		if label == "" {
+			continue
+		}
+		key := strings.ToLower(label)
+		q := library.QualityOf(tr.Format())
+		artistKey := strings.ToLower(cliTrackArtist(tr))
+		if j, ok := index[key]; ok {
+			out[j].Tracks++
+			out[j].DurationMs += tr.Duration.Milliseconds()
+			if q > quality[j] {
+				quality[j] = q
+				out[j].BestFormat = jsonTrackFormat(tr)
+			}
+			if artistKey != "" {
+				if _, dup := artists[j][artistKey]; !dup {
+					artists[j][artistKey] = struct{}{}
+					out[j].Artists++
+				}
+			}
+			continue
+		}
+		index[key] = len(out)
+		quality = append(quality, q)
+		set := map[string]struct{}{}
+		artistCount := 0
+		if artistKey != "" {
+			set[artistKey] = struct{}{}
+			artistCount = 1
+		}
+		artists = append(artists, set)
+		out = append(out, genreListGroup{
+			Genre:      label,
+			Artists:    artistCount,
+			Tracks:     1,
+			DurationMs: tr.Duration.Milliseconds(),
+			BestFormat: jsonTrackFormat(tr),
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Genre) < strings.ToLower(out[j].Genre)
+	})
+	return out
+}
+
+// filterGenreGroups keeps the genre groups whose genre label or any member
+// artist name matches the shared substring query grammar.
+func filterGenreGroups(groups []genreListGroup, tracks []library.Track, query string) []genreListGroup {
+	if strings.TrimSpace(query) == "" {
+		return groups
+	}
+	artistsByGenre := map[string][]string{}
+	for i := range tracks {
+		label := strings.ToLower(library.SanitizeDisplayText(tracks[i].Genre))
+		if label == "" {
+			continue
+		}
+		if a := cliTrackArtist(&tracks[i]); a != "" {
+			artistsByGenre[label] = append(artistsByGenre[label], a)
+		}
+	}
+	out := make([]genreListGroup, 0, len(groups))
+	for _, g := range groups {
+		fields := append([]string{g.Genre}, artistsByGenre[strings.ToLower(g.Genre)]...)
+		if library.MatchSubstringTerms(fields, query) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// sortGenreGroups sorts genre groups in place by the requested field; ties
+// keep the original (genre-name) order.
+func sortGenreGroups(groups []genreListGroup, sortBy string) {
+	switch strings.TrimSpace(sortBy) {
+	case "name":
+		sort.SliceStable(groups, func(i, j int) bool {
+			return strings.ToLower(groups[i].Genre) < strings.ToLower(groups[j].Genre)
+		})
+	case "artists":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].Artists > groups[j].Artists })
+	case "tracks":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].Tracks > groups[j].Tracks })
+	case "duration":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].DurationMs > groups[j].DurationMs })
+	}
+}
+
+func applyLimitGenres(groups []genreListGroup, limit int) []genreListGroup {
+	if limit > 0 && limit < len(groups) {
+		return groups[:limit]
+	}
+	return groups
+}
+
+func loadGenreListGroups(st *store.Store, query, sortBy string, limit int) ([]genreListGroup, []library.Track, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, nil, err
+	}
+	groups := collectGenreGroups(tracks)
+	groups = filterGenreGroups(groups, tracks, query)
+	sortGenreGroups(groups, sortBy)
+	return applyLimitGenres(groups, limit), tracks, nil
+}
+
+// runListGenres prints one tab-separated genre group per line followed by
+// "<N> genres".
+func runListGenres(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, _, err := loadGenreListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list genres: %v\n", err)
+		return 1
+	}
+	for _, g := range groups {
+		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%d\t%d\t%s\n", g.Genre, g.Artists, g.Tracks, g.DurationMs, g.BestFormat)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d genres\n", len(groups))
+	return 0
+}
+
+// runListGenresJSON prints the genre groups as a JSON array ([] when empty).
+func runListGenresJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, _, err := loadGenreListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list genres: %v\n", err)
+		return 1
+	}
+	if groups == nil {
+		groups = []genreListGroup{}
+	}
+	data, err := json.MarshalIndent(groups, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list genres: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// genreGroupTracks returns the tracks whose genre merges into label.
+func genreGroupTracks(tracks []library.Track, label string) []library.Track {
+	key := strings.ToLower(label)
+	out := make([]library.Track, 0)
+	for i := range tracks {
+		if strings.ToLower(library.SanitizeDisplayText(tracks[i].Genre)) == key {
+			out = append(out, tracks[i])
+		}
+	}
+	return out
+}
+
+// runExportGenreGroups writes one M3U (or CSV) file per genre group into
+// dir using the cleaned genre label as the file base name.
+func runExportGenreGroups(st *store.Store, dir, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	groups, tracks, err := loadGenreListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export genres: %v\n", err)
+		return 1
+	}
+	dir = exportGroupsDir(dir)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d genres to %s\n", len(groups), dir)
+		return 0
+	}
+	names := make([]string, len(groups))
+	lists := make([][]library.Track, len(groups))
+	for i, g := range groups {
+		names[i] = g.Genre
+		lists[i] = genreGroupTracks(tracks, g.Genre)
+	}
+	if err := writeGroupExportDir(dir, names, lists, absolute, csv, "genres"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export genres: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d genres to %s\n", len(groups), dir)
+	return 0
+}
+
 // runSync performs an incremental library sync of dir and prints a one-line
 // summary.  A missing or non-directory root fails without touching the
 // database.  Non-fatal parse errors are reported as warnings and the sync

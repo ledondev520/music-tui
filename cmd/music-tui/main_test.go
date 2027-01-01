@@ -2743,7 +2743,7 @@ func TestParseArgsListPlaylistsJSON(t *testing.T) {
 		t.Fatalf("help missing --list-playlists-json: %q", out.String())
 	}
 	for _, args := range [][]string{
-		{"--list-playlists-json", "--list-albums", "--list-albums-json", "--list-artists", "--list-artists-json", "--list-playlists"},
+		{"--list-playlists-json", "--list-albums", "--list-albums-json", "--list-artists", "--list-artists-json", "--list-genres", "--list-genres-json", "--export-genres", "--list-playlists"},
 		{"--list-playlists-json", "--stats"},
 		{"--list-playlists-json", "--export-playlist", "Road"},
 		{"--list-playlists-json", "--queue", "/m/a.mp3"},

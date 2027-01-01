@@ -125,6 +125,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listGenres {
+		code := runListGenres(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listGenresJSON {
+		code := runListGenresJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.queuePaths) > 0 {
 		code := runQueueTracks(st, cli.queuePaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -437,6 +447,11 @@ func main() {
 	}
 	if cli.exportArtists {
 		code := runExportArtistGroups(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.exportGenres {
+		code := runExportGenreGroups(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
