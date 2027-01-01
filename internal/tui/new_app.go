@@ -131,6 +131,7 @@ func NewApp(player *audio.Player, st *store.Store, musicDir string, tracks []lib
 		LibraryState: LibraryState{
 			formatPref:    prefs.formatPref,
 			sortOrder:     prefs.sortOrder,
+			sortDesc:      prefs.sortDesc,
 			favoritesOnly: prefs.favoritesOnly,
 		},
 		ChipState: ChipState{
@@ -188,6 +189,7 @@ type restoredPrefs struct {
 	tab            tabID
 	formatPref     formatPreference
 	sortOrder      library.SortOrder
+	sortDesc       bool
 	rightCollapsed bool
 	rightMode      rightPanelMode
 	depth          playlistDepth
@@ -224,7 +226,7 @@ func restorePreferences(st *store.Store) restoredPrefs {
 	return restorePreferencesMap(loadSettingMap(st, store.KeyFormatPreference,
 		store.KeySortOrder, store.KeyRightCollapsed, store.KeyLocalCursor, store.KeyRightPanelMode,
 		store.KeyLastActiveTab, store.KeyPlaylistDepth, store.KeyPlaylistCursor,
-		store.KeyPlaylistTrackCursor, store.KeyPlaylistID, store.KeySearchHistory, store.KeyFavoritesOnly))
+		store.KeyPlaylistTrackCursor, store.KeyPlaylistID, store.KeySearchHistory, store.KeyFavoritesOnly, store.KeySortDesc))
 }
 
 // loadSettingMap reads the given keys in one batched query (nil store yields
@@ -264,6 +266,7 @@ func restorePreferencesMap(settings map[string]string) restoredPrefs {
 		prefs.searchHistory = store.DecodeSearchHistory(raw)
 	}
 	prefs.favoritesOnly = settings[store.KeyFavoritesOnly] == store.ValFavoritesOnlyYes
+	prefs.sortDesc = settings[store.KeySortDesc] == store.ValSortDescYes
 
 	// Restore last active tab. Default to tabLocal on first run.
 	if v := settings[store.KeyLastActiveTab]; v != "" {
@@ -315,7 +318,7 @@ func (a *App) seedLibraryTracks(tracks []library.Track, sess *SessionState) {
 		a.statusMsg = T("no_tracks_hint")
 		return
 	}
-	library.SortTracks(tracks, a.sortOrder)
+	a.sortLocalTracks(tracks)
 	a.tracks = tracks
 	a.rebuildTrackPos()
 	a.groupsDirty = true

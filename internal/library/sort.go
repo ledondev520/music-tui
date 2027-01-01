@@ -96,9 +96,22 @@ func NextSortOrder(o SortOrder) SortOrder {
 // SortTracks sorts tracks in place using the given order.  Ties in the primary
 // key always fall back to the default artist-album ordering so results are
 // deterministic for every order.
-func SortTracks(tracks []Track, order SortOrder) {
+func SortTracks(tracks []Track, order SortOrder) { sortTracksDirection(tracks, order, false) }
+
+// SortTracksDesc sorts tracks like SortTracks but reverses the primary key
+// direction: missing years, empty genres and zero added times still sort last,
+// and ties still fall back to the default artist-album order.  The default
+// artist-album order itself is reversed as a whole.
+func SortTracksDesc(tracks []Track, order SortOrder) { sortTracksDirection(tracks, order, true) }
+
+func sortTracksDirection(tracks []Track, order SortOrder, desc bool) {
 	if len(tracks) < 2 || order == SortArtistAlbum {
 		SortByArtistAlbum(tracks)
+		if desc {
+			for i, j := 0, len(tracks)-1; i < j; i, j = i+1, j-1 {
+				tracks[i], tracks[j] = tracks[j], tracks[i]
+			}
+		}
 		return
 	}
 	keys := make([]sortKey, len(tracks))
@@ -130,7 +143,7 @@ func SortTracks(tracks []Track, order SortOrder) {
 		orderIdx[i] = i
 	}
 	slices.SortStableFunc(orderIdx, func(x, y int) int {
-		if c := sortPrimaryCompare(order, &keys[x], &keys[y]); c != 0 {
+		if c := sortPrimaryCompare(order, &keys[x], &keys[y], desc); c != 0 {
 			return c
 		}
 		return sortKeyCompare(&keys[x], &keys[y])
@@ -159,27 +172,24 @@ func SortTracks(tracks []Track, order SortOrder) {
 // sortPrimaryCompare compares the primary key for the non-default orders.
 // It returns 0 when the primary keys are equal so the caller can fall back to
 // the default ordering.
-func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
+func sortPrimaryCompare(order SortOrder, a, b *sortKey, desc bool) int {
+	flip := func(c int) int {
+		if desc {
+			return -c
+		}
+		return c
+	}
 	switch order {
 	case SortTitle:
 		if a.title != b.title {
-			if a.title < b.title {
-				return -1
-			}
-			return 1
+			return flip(cmpString(a.title, b.title))
 		}
 	case SortAlbum:
 		if a.album != b.album {
-			if a.album < b.album {
-				return -1
-			}
-			return 1
+			return flip(cmpString(a.album, b.album))
 		}
 		if a.artist != b.artist {
-			if a.artist < b.artist {
-				return -1
-			}
-			return 1
+			return flip(cmpString(a.artist, b.artist))
 		}
 	case SortYear:
 		if a.year != b.year {
@@ -189,7 +199,13 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 			if b.year == 0 {
 				return -1
 			}
-			// Newest first.
+			// Newest first unless reversed.
+			if desc {
+				if a.year < b.year {
+					return -1
+				}
+				return 1
+			}
 			if a.year > b.year {
 				return -1
 			}
@@ -197,14 +213,14 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 		}
 	case SortDuration:
 		if a.duration != b.duration {
-			if a.duration < b.duration {
+			if (a.duration < b.duration) != desc {
 				return -1
 			}
 			return 1
 		}
 	case SortFormat:
 		if a.quality != b.quality {
-			if a.quality > b.quality {
+			if (a.quality > b.quality) != desc {
 				return -1
 			}
 			return 1
@@ -217,8 +233,8 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 			if b.added == 0 {
 				return -1
 			}
-			// Newest first.
-			if a.added > b.added {
+			// Newest first unless reversed.
+			if (a.added > b.added) != desc {
 				return -1
 			}
 			return 1
@@ -231,11 +247,19 @@ func sortPrimaryCompare(order SortOrder, a, b *sortKey) int {
 			if b.genre == "" {
 				return -1
 			}
-			if a.genre < b.genre {
-				return -1
-			}
-			return 1
+			return flip(cmpString(a.genre, b.genre))
 		}
+	}
+	return 0
+}
+
+// cmpString returns -1, 0 or 1 comparing two strings.
+func cmpString(a, b string) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
 	}
 	return 0
 }

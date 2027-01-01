@@ -64,6 +64,9 @@ const (
 	// KeySearchHistory stores committed search queries as a JSON array of
 	// strings, newest first (see DecodeSearchHistory / EncodeSearchHistory).
 	KeySearchHistory = "search_history"
+	// KeySortDesc stores whether the Local library sort order runs in reverse
+	// ("1" on, anything else off; missing means off).
+	KeySortDesc = "sort_desc"
 	// KeyFavoritesOnly stores whether the Local library view shows only
 	// Favorites tracks ("1" on, anything else off; missing means off).
 	KeyFavoritesOnly = "favorites_only"
@@ -80,6 +83,9 @@ const (
 	// ValFavoritesOnlyYes / ValFavoritesOnlyNo are the two states for KeyFavoritesOnly.
 	ValFavoritesOnlyYes = "1"
 	ValFavoritesOnlyNo  = "0"
+	// ValSortDescYes / ValSortDescNo are the two states for KeySortDesc.
+	ValSortDescYes = "1"
+	ValSortDescNo  = "0"
 )
 
 // Settings value constants for keys with a fixed set of valid values.

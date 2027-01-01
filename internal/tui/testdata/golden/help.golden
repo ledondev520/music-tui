@@ -1,7 +1,6 @@
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -17,6 +16,7 @@
            │    ❮2❯             Show albums view                                        │           
            │    ❮3❯             Show artists view                                       │           
            │    ❮o❯             Cycle library sort order                                │           
+           │    ❮O❯             Reverse library sort order                              │           
            │    ❮,❯             Settings  (music dir · p2chip options)                  │           
            │                                                                            │           
            │    ── Global ────────────────────────────────                              │           
@@ -98,6 +98,7 @@
            │    ❮o❯             Sort playlist tracks                                    │           
            │    ❮D❯             Remove duplicate playlist tracks                        │           
            │    ❮V❯             Reverse playlist                                        │           
+           │    ❮O❯             Reverse playlist sort order                             │           
            │    ❮Enter❯         Confirm                                                 │           
            │    ❮Enter❯         Create playlist and add the track                       │           
            │                                                                            │           
@@ -114,7 +115,6 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

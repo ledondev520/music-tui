@@ -1,6 +1,7 @@
 package library
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -151,5 +152,60 @@ func TestSortGenreOrderAndMissingLast(t *testing.T) {
 	// default artist/album order (B then E).
 	if got != "fcdabe" {
 		t.Fatalf("genre order = %q, want fcdabe", got)
+	}
+}
+
+func TestSortTracksDesc(t *testing.T) {
+	mk := func() []Track {
+		return []Track{
+			{ID: "a", Title: "Alpha", Artist: "A", Album: "One", Year: "2001", Genre: "Rock", FileFormat: "MP3", Duration: 3 * time.Second, AddedAt: time.Unix(100, 0)},
+			{ID: "b", Title: "Bravo", Artist: "B", Album: "Two", Year: "2005", Genre: "Jazz", FileFormat: "FLAC", Duration: 1 * time.Second, AddedAt: time.Unix(300, 0)},
+			{ID: "c", Title: "Charlie", Artist: "C", Album: "Three", Year: "", Genre: "", FileFormat: "WAV", Duration: 2 * time.Second},
+		}
+	}
+	order := func(tt []Track) string {
+		var b strings.Builder
+		for _, tr := range tt {
+			b.WriteString(tr.ID)
+		}
+		return b.String()
+	}
+	asc := mk()
+	SortTracks(asc, SortTitle)
+	desc := mk()
+	SortTracksDesc(desc, SortTitle)
+	if order(asc) != "abc" || order(desc) != "cba" {
+		t.Fatalf("title asc=%s desc=%s", order(asc), order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortYear)
+	// Missing year stays last; real years ascending.
+	if order(desc) != "abc" {
+		t.Fatalf("year desc=%s", order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortDuration)
+	if order(desc) != "acb" {
+		t.Fatalf("duration desc=%s", order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortGenre)
+	if order(desc) != "abc" {
+		t.Fatalf("genre desc=%s", order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortRecentlyAdded)
+	if order(desc) != "abc" {
+		t.Fatalf("added desc=%s", order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortFormat)
+	if order(desc) != "acb" {
+		t.Fatalf("format desc=%s", order(desc))
+	}
+	desc = mk()
+	SortTracksDesc(desc, SortArtistAlbum)
+	if order(desc) != "cba" {
+		t.Fatalf("artist_album desc=%s", order(desc))
 	}
 }

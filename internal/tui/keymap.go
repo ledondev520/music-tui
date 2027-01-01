@@ -143,6 +143,7 @@ const (
 	actionQueueSavePlaylist           ActionID = "queue.save_playlist"
 	actionQueueShuffle                ActionID = "queue.shuffle"
 	actionQueueSort                   ActionID = "queue.sort"
+	actionQueueSortDesc               ActionID = "queue.sort_desc"
 	actionQueueDedupe                 ActionID = "queue.dedupe"
 	actionQueueReverse                ActionID = "queue.reverse"
 	actionQueuePrune                  ActionID = "queue.prune"
@@ -199,6 +200,7 @@ const (
 	actionPlaylistMoveUp              ActionID = "playlist.move_up"
 	actionPlaylistShuffle             ActionID = "playlist.shuffle"
 	actionPlaylistSort                ActionID = "playlist.sort"
+	actionPlaylistSortDesc            ActionID = "playlist.sort_desc"
 	actionPlaylistDedupe              ActionID = "playlist.dedupe"
 	actionPlaylistReverse             ActionID = "playlist.reverse"
 	actionPlaylistListMoveDown        ActionID = "playlist.list_move_down"
@@ -211,20 +213,21 @@ const (
 	actionPlaylistImport              ActionID = "playlist.import_m3u"
 	actionPlaylistBack                ActionID = "playlist.back"
 
-	actionCycleSort    ActionID = "library.cycle_sort"
-	actionViewTracks   ActionID = "library.view_tracks"
-	actionViewAlbums   ActionID = "library.view_albums"
-	actionViewArtists  ActionID = "library.view_artists"
-	actionDrillDown    ActionID = "library.drill_down"
-	actionGroupBack    ActionID = "library.back"
-	actionQueueOpen    ActionID = "queue.open"
-	actionFullscreen   ActionID = "playback.fullscreen"
-	actionRightPanel   ActionID = "playback.right_panel"
-	actionCollapse     ActionID = "playback.collapse_panel"
-	actionSwitchTab    ActionID = "global.switch_tab"
-	actionSettingsOpen ActionID = "settings.open"
-	actionHelp         ActionID = "global.help"
-	actionReload       ActionID = "global.reload"
+	actionCycleSort     ActionID = "library.cycle_sort"
+	actionCycleSortDesc ActionID = "library.sort_desc"
+	actionViewTracks    ActionID = "library.view_tracks"
+	actionViewAlbums    ActionID = "library.view_albums"
+	actionViewArtists   ActionID = "library.view_artists"
+	actionDrillDown     ActionID = "library.drill_down"
+	actionGroupBack     ActionID = "library.back"
+	actionQueueOpen     ActionID = "queue.open"
+	actionFullscreen    ActionID = "playback.fullscreen"
+	actionRightPanel    ActionID = "playback.right_panel"
+	actionCollapse      ActionID = "playback.collapse_panel"
+	actionSwitchTab     ActionID = "global.switch_tab"
+	actionSettingsOpen  ActionID = "settings.open"
+	actionHelp          ActionID = "global.help"
+	actionReload        ActionID = "global.reload"
 )
 
 // Binding is one registry row. Keys are the physical key strings understood by
@@ -487,6 +490,8 @@ var keyBindings = []Binding{
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueShuffle, []string{"S"}, "S", "S", "hint_shuffle", "action_queue_shuffle", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
+	b(actionQueueSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_queue_sort_desc", groupObject, 45,
+		allScopes(scopeOverlayQueue)),
 	b(actionQueueSort, []string{"o"}, "o", "o", "hint_sort", "action_queue_sort", groupObject, 46,
 		allScopes(scopeOverlayQueue)),
 	b(actionQueueDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_queue_dedupe", groupObject, 46,
@@ -583,6 +588,8 @@ var keyBindings = []Binding{
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistShuffle, []string{"S"}, "S", "S", "hint_shuffle", "action_playlist_shuffle", groupObject, 38,
 		allScopes(scopePlaylistTracks)),
+	b(actionPlaylistSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_playlist_sort_desc", groupObject, 36,
+		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistSort, []string{"o"}, "o", "o", "hint_sort", "action_playlist_sort", groupObject, 37,
 		allScopes(scopePlaylistTracks)),
 	b(actionPlaylistDedupe, []string{"D"}, "D", "D", "hint_dedupe", "action_playlist_dedupe", groupObject, 36,
@@ -631,6 +638,8 @@ var keyBindings = []Binding{
 		allScopes(scopeGlobal)),
 	b(actionSwitchTab, []string{"tab"}, "Tab", "Tab", "hint_switch_tab", "action_switch_tab", groupView, 31,
 		allScopes(scopeGlobal)),
+	b(actionCycleSortDesc, []string{"O"}, "O", "O", "hint_sort_desc", "action_sort_desc", groupView, 30,
+		allScopes(scopeLocalTracks, scopeLocalGroups, scopeGroup)),
 	b(actionCycleSort, []string{"o"}, "o", "o", "hint_sort", "action_cycle_sort", groupView, 31,
 		allScopes(scopeLocalTracks, scopeLocalGroups, scopeGroup)),
 	b(actionSettingsOpen, []string{","}, ",", ",", "hint_settings", "action_settings", groupView, 30,

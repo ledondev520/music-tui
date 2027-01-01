@@ -26,7 +26,11 @@ func (a *App) cycleSortOrder() tea.Cmd {
 	if a.st != nil {
 		a.saveSetting(store.KeySortOrder, library.SortOrderKey(next))
 	}
-	library.SortTracks(a.tracks, a.sortOrder)
+	a.sortDesc = false
+	if a.st != nil {
+		a.saveSetting(store.KeySortDesc, store.ValSortDescNo)
+	}
+	a.sortLocalTracks(a.tracks)
 	a.rebuildTrackPos()
 	a.groupsDirty = true
 	a.applyFilter()
@@ -51,6 +55,59 @@ func (a *App) cycleSortOrder() tea.Cmd {
 	a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	return nil
+}
+
+// sortLocalTracks orders tracks by the active library sort order and
+// direction.
+func (a *App) sortLocalTracks(tracks []library.Track) {
+	if a.sortDesc {
+		library.SortTracksDesc(tracks, a.sortOrder)
+		return
+	}
+	library.SortTracks(tracks, a.sortOrder)
+}
+
+// toggleSortDesc flips the local library sort direction, persists it and
+// re-sorts the library while keeping the cursor on the same track.
+func (a *App) toggleSortDesc() {
+	prevID := ""
+	if t := a.cursorTrack(); t != nil {
+		prevID = t.ID
+	}
+	a.sortDesc = !a.sortDesc
+	if a.st != nil {
+		v := store.ValSortDescNo
+		if a.sortDesc {
+			v = store.ValSortDescYes
+		}
+		a.saveSetting(store.KeySortDesc, v)
+	}
+	a.sortLocalTracks(a.tracks)
+	a.rebuildTrackPos()
+	a.groupsDirty = true
+	a.applyFilter()
+	a.rebuildShuffleIDs()
+	if prevID != "" {
+		if pos := a.filteredPos(prevID); pos >= 0 {
+			a.cursorPos = pos
+		}
+	}
+	if a.cursorPos >= a.filteredLen() {
+		a.cursorPos = a.filteredLen() - 1
+	}
+	if a.cursorPos < 0 {
+		a.cursorPos = 0
+	}
+	a.syncRowMarquee()
+	if a.view != libraryViewTracks {
+		a.clampGroupCursor()
+	}
+	if a.sortDesc {
+		a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(a.sortOrder)) + " " + T("sort_desc_suffix")
+	} else {
+		a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(a.sortOrder))
+	}
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
 // clampGroupCursor keeps groupCursor inside the active group list.

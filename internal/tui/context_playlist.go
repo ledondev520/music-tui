@@ -227,7 +227,7 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				a.statusMsg = fmt.Sprintf(T("playlist_reversed"), len(a.plTracks))
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return true, a.cmdReorderPlaylist(pl.ID, target)
-			case actionPlaylistSort:
+			case actionPlaylistSort, actionPlaylistSortDesc:
 				pl := a.currentPlaylist()
 				if pl.ID == "" || len(a.plTracks) == 0 {
 					return true, nil
@@ -236,14 +236,25 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				if t, ok := a.playlistCursorTrack(); ok {
 					prevID = t.ID
 				}
-				next := library.NextSortOrder(a.plSortOrder)
-				a.plSortOrder = next
+				var next library.SortOrder
+				if action == actionPlaylistSortDesc {
+					a.plSortDesc = !a.plSortDesc
+					next = a.plSortOrder
+				} else {
+					next = library.NextSortOrder(a.plSortOrder)
+					a.plSortOrder = next
+					a.plSortDesc = false
+				}
 				order := playlistIDSequence(a.plTracks)
 				if a.plFiltered != nil {
 					a.clearPlaylistSearch(false)
 				}
 				sorted := append([]library.Track(nil), a.plTracks...)
-				library.SortTracks(sorted, next)
+				if a.plSortDesc {
+					library.SortTracksDesc(sorted, next)
+				} else {
+					library.SortTracks(sorted, next)
+				}
 				target := playlistIDSequence(sorted)
 				a.undoRemove = &undoRemove{
 					kind:       undoKindOrder,
@@ -262,7 +273,15 @@ func (a *App) playlistTrackCtx() TrackListContext {
 				}
 				a.clampPlaylistTrackCursor()
 				a.syncPlaylistTrackMarquee()
-				a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+				if action == actionPlaylistSortDesc {
+					if a.plSortDesc {
+						a.statusMsg = T("sort_desc_on")
+					} else {
+						a.statusMsg = T("sort_desc_off")
+					}
+				} else {
+					a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+				}
 				a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 				return true, a.cmdReorderPlaylist(pl.ID, target)
 			case actionPlaylistDedupe:

@@ -80,6 +80,7 @@ type LibraryState struct {
 	cursorPos  int               // position in filteredIdxs of the cursor-selected track
 	formatPref formatPreference  // active format-display preference
 	sortOrder  library.SortOrder // active local library sort order
+	sortDesc   bool              // reverse the local library sort order
 	// favoritesOnly hides non-Favorites tracks in the Local library views.
 	favoritesOnly bool
 	lastQuery     string // last applied search query; used to detect query changes
@@ -261,6 +262,8 @@ type PlaylistState struct {
 	// playlist.sort.  It is session-only and independent of the local
 	// library sort order.
 	plSortOrder library.SortOrder
+	// plSortDesc reverses the playlist track-level sort field.
+	plSortDesc bool
 
 	// plTotalDur caches the summed duration of the displayed playlist rows;
 	// plTotalDurDirty marks it stale after plTracks or plFiltered changes.
@@ -379,6 +382,8 @@ type QueueState struct {
 	// queueSortOrder is the independent sort cycle state of the queue
 	// overlay (queue.sort).  It never affects the library sort order.
 	queueSortOrder library.SortOrder
+	// queueSortDesc reverses the queue overlay sort field.
+	queueSortDesc bool
 }
 
 // undoQueueKind distinguishes the queue mutation captured by an undo

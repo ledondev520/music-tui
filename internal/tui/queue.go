@@ -572,7 +572,7 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		a.ovlScrollRow = 0
 	case actionQueueUndoClear:
 		return a.undoQueueClear()
-	case actionQueueSort:
+	case actionQueueSort, actionQueueSortDesc:
 		if len(a.ids) <= 1 {
 			return nil
 		}
@@ -586,8 +586,15 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			cursor:    realCursor,
 			expiresAt: time.Now().Add(queueUndoWindow),
 		}
-		next := library.NextSortOrder(a.queueSortOrder)
-		a.queueSortOrder = next
+		var next library.SortOrder
+		if action == actionQueueSortDesc {
+			a.queueSortDesc = !a.queueSortDesc
+			next = a.queueSortOrder
+		} else {
+			next = library.NextSortOrder(a.queueSortOrder)
+			a.queueSortOrder = next
+			a.queueSortDesc = false
+		}
 		// Sort only the entries that still exist in the library; missing
 		// entries keep their original queue positions.
 		present := make([]library.Track, 0, len(a.ids))
@@ -600,7 +607,11 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			present = append(present, a.tracks[pos])
 			slots = append(slots, i)
 		}
-		library.SortTracks(present, next)
+		if a.queueSortDesc {
+			library.SortTracksDesc(present, next)
+		} else {
+			library.SortTracks(present, next)
+		}
 		sorted := append([]string(nil), a.ids...)
 		for k, slot := range slots {
 			sorted[slot] = present[k].ID
@@ -616,7 +627,15 @@ func (a *App) handleQueueAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.cursor = 0
 		a.ovlScrollRow = 0
-		a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+		if action == actionQueueSortDesc {
+			if a.queueSortDesc {
+				a.statusMsg = T("sort_desc_on")
+			} else {
+				a.statusMsg = T("sort_desc_off")
+			}
+		} else {
+			a.statusMsg = fmt.Sprintf(T("sort_status"), sortOrderLabel(next))
+		}
 		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 	case actionJumpPlaying:
 		a.jumpQueueToPlaying()
