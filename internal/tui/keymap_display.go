@@ -46,7 +46,7 @@ var footerSlots = map[Scope][]ActionID{
 	scopeOverlayAddCreate:      {actionCreateAndAdd, actionCancel},
 	scopeConfirm:               {actionDeleteConfirm, actionCancel},
 	scopeInputName:             {actionCommitName, actionCancel},
-	scopeInputAddTracks:        {actionAddTracksToggle, actionCancel},
+	scopeInputAddTracks:        {actionAddTracksToggle, actionAddTracksToggleAll, actionCancel},
 	scopeInputSearch:           {actionSearchPlay, actionSearchCancel},
 	scopeOverlaySettingsBrowse: {actionSettingsEdit, actionSettingsClose},
 	scopeOverlaySettingsEdit:   {actionSettingsCommit, actionSettingsCancel},

@@ -545,6 +545,51 @@ func (a *App) handleAddTracksAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		}
 		a.addDelta[t.ID] = +1
 		return a.cmdAddTrackToPlaylist(pl.ID, t.ID)
+	case actionAddTracksToggleAll:
+		if len(a.addResults) == 0 {
+			return nil
+		}
+		pl := a.currentPlaylist()
+		inSet := a.playlistTrackSet()
+		inPlaylist := func(id string) bool {
+			if v := a.addDelta[id]; v != 0 {
+				return v > 0
+			}
+			_, ok := inSet[id]
+			return ok
+		}
+		listed := make([]library.Track, 0, len(a.addResults))
+		addMode := false
+		for _, idx := range a.addResults {
+			if idx < 0 || idx >= len(a.tracks) {
+				continue
+			}
+			t := a.tracks[idx]
+			listed = append(listed, t)
+			if !inPlaylist(t.ID) {
+				addMode = true
+			}
+		}
+		var cmds []tea.Cmd
+		for _, t := range listed {
+			if addMode {
+				if inPlaylist(t.ID) {
+					continue
+				}
+				a.addDelta[t.ID] = +1
+				cmds = append(cmds, a.cmdAddTrackToPlaylist(pl.ID, t.ID))
+				continue
+			}
+			if !inPlaylist(t.ID) {
+				continue
+			}
+			a.addDelta[t.ID] = -1
+			cmds = append(cmds, a.cmdRemoveTrackFromPlaylist(pl.ID, t.ID))
+		}
+		if len(cmds) == 0 {
+			return nil
+		}
+		return tea.Batch(cmds...)
 	case actionNavDown:
 		if a.addCursor < len(a.addResults)-1 {
 			a.addCursor++
