@@ -788,6 +788,9 @@ pkill xbindkeys; xbindkeys
 | `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
 | `--remove-history <路径>…` | 从最近播放历史移除指定曲目（可重复；未知或不在历史中静默跳过；支持 `--dry-run`） |
 | `--remove-history-search <查询>…` | 按共享搜索语义匹配曲库曲目并从最近播放历史移除其记录（可重复；可与 `--remove-history` 同用合并匹配集合；支持 `--dry-run` 仅打印 `Would remove N history entries` 预览；空查询或与其它一次性模式组合退出 2） |
+| `--remove-history-playlist <名称>…` | 移除指定歌单（收藏不区分大小写）全部曲目在最近播放历史中的记录（可重复；可与路径 / 查询选择器合并去重；支持 `--dry-run`；未知歌单退出 1） |
+| `--remove-stats-playlist <名称>…` | 移除指定歌单全部曲目在累计播放统计中的记录（可重复；可与路径 / 查询选择器合并去重；支持 `--dry-run`；未知歌单退出 1） |
+| `--remove-play-log-playlist <名称>…` | 移除指定歌单全部曲目在追加播放日志中的记录（可重复；可与路径 / 查询选择器合并去重；支持 `--dry-run`；未知歌单退出 1） |
 | `--remove-stats <路径>…` | 从累计播放统计移除指定曲目（可重复；未知或无统计静默跳过；不改播放历史；支持 `--dry-run`） |
 | `--remove-stats-search <查询>…` | 按共享搜索语义匹配曲库曲目并从累计播放统计移除其记录（可重复；可与 `--remove-stats` 同用；支持 `--dry-run` 仅打印 `Would remove N play stats` 预览；空查询或与其它一次性模式组合退出 2） |
 | `--remove-play-log <路径>…` | 移除指定曲目在追加播放日志中的全部记录（可重复；重复路径只计一次；未知或无日志行静默跳过；不改播放历史与累计统计；支持 `--dry-run`） |

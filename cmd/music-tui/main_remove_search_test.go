@@ -84,14 +84,14 @@ func TestParseArgsRemoveSearch(t *testing.T) {
 func TestRunRemoveHistorySearch(t *testing.T) {
 	st := removeSearchStore(t)
 	var out, errOut bytes.Buffer
-	if code := runRemoveHistory(st, nil, []string{"g:Jazz"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 history entries\n" {
+	if code := runRemoveHistory(st, nil, []string{"g:Jazz"}, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 2 history entries\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if n, _ := st.HistoryCount(); n != 3 {
 		t.Fatalf("dry changed history: %d", n)
 	}
 	out.Reset()
-	if code := runRemoveHistory(st, nil, []string{"g:Jazz"}, false, &out, &errOut); code != 0 || out.String() != "Removed 2 history entries\n" {
+	if code := runRemoveHistory(st, nil, []string{"g:Jazz"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 2 history entries\n" {
 		t.Fatalf("remove: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	entries, err := st.RecentTrackEntries(0)
@@ -108,12 +108,12 @@ func TestRunRemoveHistorySearch(t *testing.T) {
 	}
 	// Combined path + query union: query matches Rock (c), path removes a.
 	out.Reset()
-	if code := runRemoveHistory(st, []string{"/nonexistent.mp3"}, []string{"g:Rock"}, false, &out, &errOut); code != 0 || out.String() != "Removed 1 history entries\n" {
+	if code := runRemoveHistory(st, []string{"/nonexistent.mp3"}, []string{"g:Rock"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 1 history entries\n" {
 		t.Fatalf("combined: code=%d out=%q", code, out.String())
 	}
 	// Negation query excludes matched term.
 	out.Reset()
-	if code := runRemoveHistory(st, nil, []string{"g:Jazz -t:Alpha"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 0 history entries\n" {
+	if code := runRemoveHistory(st, nil, []string{"g:Jazz -t:Alpha"}, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 0 history entries\n" {
 		t.Fatalf("negation: code=%d out=%q", code, out.String())
 	}
 }
@@ -121,14 +121,14 @@ func TestRunRemoveHistorySearch(t *testing.T) {
 func TestRunRemoveStatsSearch(t *testing.T) {
 	st := removeSearchStore(t)
 	var out, errOut bytes.Buffer
-	if code := runRemoveStats(st, nil, []string{"t:Bravo"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 1 play stats\n" {
+	if code := runRemoveStats(st, nil, []string{"t:Bravo"}, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 1 play stats\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if stat, _ := st.TrackPlayStats("b"); stat.PlayCount == 0 {
 		t.Fatal("dry changed stats")
 	}
 	out.Reset()
-	if code := runRemoveStats(st, nil, []string{"g:Jazz"}, false, &out, &errOut); code != 0 || out.String() != "Removed 2 play stats\n" {
+	if code := runRemoveStats(st, nil, []string{"g:Jazz"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 2 play stats\n" {
 		t.Fatalf("remove: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if stat, _ := st.TrackPlayStats("a"); stat.PlayCount != 0 {
@@ -139,7 +139,7 @@ func TestRunRemoveStatsSearch(t *testing.T) {
 	}
 	// Query with no stats prints 0.
 	out.Reset()
-	if code := runRemoveStats(st, nil, []string{"g:Jazz"}, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play stats\n" {
+	if code := runRemoveStats(st, nil, []string{"g:Jazz"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play stats\n" {
 		t.Fatalf("repeat: code=%d out=%q", code, out.String())
 	}
 }
@@ -148,19 +148,19 @@ func TestRunRemovePlayLogSearch(t *testing.T) {
 	st := removeSearchStore(t)
 	var out, errOut bytes.Buffer
 	// Play log has 3 rows for a/b (a twice, b twice actually 4 rows total).
-	if code := runRemovePlayLog(st, nil, []string{"g:Jazz"}, true, &out, &errOut); code != 0 || out.String() != "Would remove 4 play-log entries\n" {
+	if code := runRemovePlayLog(st, nil, []string{"g:Jazz"}, nil, true, &out, &errOut); code != 0 || out.String() != "Would remove 4 play-log entries\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if n, _ := st.PlayLogCount(); n != 5 {
 		t.Fatalf("dry changed play log: %d", n)
 	}
 	out.Reset()
-	if code := runRemovePlayLog(st, nil, []string{"t:Charlie"}, false, &out, &errOut); code != 0 || out.String() != "Removed 1 play-log entries\n" {
+	if code := runRemovePlayLog(st, nil, []string{"t:Charlie"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 1 play-log entries\n" {
 		t.Fatalf("charles: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	// Combined: query Jazz plus path for c (already gone) counts remaining 4.
-	if code := runRemovePlayLog(st, []string{"/m/c.mp3"}, []string{"g:Jazz", "g:Rock"}, false, &out, &errOut); code != 0 || out.String() != "Removed 4 play-log entries\n" {
+	if code := runRemovePlayLog(st, []string{"/m/c.mp3"}, []string{"g:Jazz", "g:Rock"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 4 play-log entries\n" {
 		t.Fatalf("combined: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if n, _ := st.PlayLogCount(); n != 0 {

@@ -42,7 +42,7 @@ func TestRunRemoveStats(t *testing.T) {
 	}
 	beforeHistory, _ := st.HistoryCount()
 	var out, errOut bytes.Buffer
-	if code := runRemoveStats(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, true, &out, &errOut); code != 0 {
+	if code := runRemoveStats(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, nil, true, &out, &errOut); code != 0 {
 		t.Fatalf("dry-run code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Would remove 1 play stats\n" {
@@ -52,7 +52,7 @@ func TestRunRemoveStats(t *testing.T) {
 		t.Fatalf("dry-run changed stats: %+v", stat)
 	}
 	out.Reset()
-	if code := runRemoveStats(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, nil, false, &out, &errOut); code != 0 {
+	if code := runRemoveStats(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, nil, nil, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Removed 1 play stats\n" {
@@ -68,7 +68,7 @@ func TestRunRemoveStats(t *testing.T) {
 		t.Fatalf("history changed: %d -> %d", beforeHistory, after)
 	}
 	out.Reset()
-	if code := runRemoveStats(st, []string{"/m/a.mp3"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play stats\n" {
+	if code := runRemoveStats(st, []string{"/m/a.mp3"}, nil, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play stats\n" {
 		t.Fatalf("repeat code=%d out=%q", code, out.String())
 	}
 }

@@ -41,7 +41,7 @@ func TestRunRemoveHistory(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runRemoveHistory(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, true, &out, &errOut); code != 0 {
+	if code := runRemoveHistory(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, nil, true, &out, &errOut); code != 0 {
 		t.Fatalf("dry-run code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Would remove 1 history entries\n" {
@@ -51,7 +51,7 @@ func TestRunRemoveHistory(t *testing.T) {
 		t.Fatalf("dry-run changed history: %d", n)
 	}
 	out.Reset()
-	if code := runRemoveHistory(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, false, &out, &errOut); code != 0 {
+	if code := runRemoveHistory(st, []string{"/m/a.mp3", "/m/unknown.mp3"}, nil, nil, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Removed 1 history entries\n" {
@@ -71,7 +71,7 @@ func TestRunRemoveHistory(t *testing.T) {
 	}
 	// Removing an entry not in the history prints 0.
 	out.Reset()
-	if code := runRemoveHistory(st, []string{"/m/a.mp3"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 history entries\n" {
+	if code := runRemoveHistory(st, []string{"/m/a.mp3"}, nil, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 history entries\n" {
 		t.Fatalf("repeat code=%d out=%q", code, out.String())
 	}
 }

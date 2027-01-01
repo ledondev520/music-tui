@@ -88,11 +88,34 @@ func trackIDsForQueries(st *store.Store, queries []string) (map[string]struct{},
 	return out, nil
 }
 
+// trackIDsForPlaylists resolves each named playlist (Favorites accepted
+// case-insensitively) to the IDs of its library tracks, reporting the first
+// unknown playlist through stderr.  The returned set is empty when names is
+// empty.
+func trackIDsForPlaylists(st *store.Store, names []string, stderr io.Writer) (map[string]struct{}, bool) {
+	out := make(map[string]struct{})
+	for _, name := range names {
+		pl, ok := lookupPlaylistForCLI(st, name, stderr)
+		if !ok {
+			return nil, false
+		}
+		tracks, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+			return nil, false
+		}
+		for i := range tracks {
+			out[tracks[i].ID] = struct{}{}
+		}
+	}
+	return out, true
+}
+
 // runRemoveHistory drops every play-history entry whose track path matches
 // one of paths (cleaned comparison against the library) or whose track
 // matches one of queries.  Unknown paths and tracks not in the history are
 // skipped silently; cumulative stats are kept.
-func runRemoveHistory(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
+func runRemoveHistory(st *store.Store, paths, queries, playlists []string, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove history: %v\n", err)
@@ -110,6 +133,13 @@ func runRemoveHistory(st *store.Store, paths, queries []string, dryRun bool, std
 		return 1
 	}
 	for id := range qIDs {
+		drop[id] = struct{}{}
+	}
+	pIDs, ok := trackIDsForPlaylists(st, playlists, stderr)
+	if !ok {
+		return 1
+	}
+	for id := range pIDs {
 		drop[id] = struct{}{}
 	}
 	matched := make([]string, 0, len(drop))
@@ -136,7 +166,7 @@ func runRemoveHistory(st *store.Store, paths, queries []string, dryRun bool, std
 // tracks whose paths are given (cleaned comparison, repeated paths counted
 // once).  Unknown paths and tracks without log rows are skipped silently;
 // play history and cumulative statistics are left untouched.
-func runRemovePlayLog(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
+func runRemovePlayLog(st *store.Store, paths, queries, playlists []string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove play log: %v\n", err)
@@ -149,6 +179,13 @@ func runRemovePlayLog(st *store.Store, paths, queries []string, dryRun bool, std
 		return 1
 	}
 	for id := range qIDs {
+		seen[id] = struct{}{}
+	}
+	pIDs, ok := trackIDsForPlaylists(st, playlists, stderr)
+	if !ok {
+		return 1
+	}
+	for id := range pIDs {
 		seen[id] = struct{}{}
 	}
 	matched := make([]string, 0, len(seen))
@@ -193,7 +230,7 @@ func runRemovePlayLog(st *store.Store, paths, queries []string, dryRun bool, std
 // runRemoveStats drops the cumulative play-statistics rows of every track
 // path that matches a library track with recorded plays.  Unknown paths and
 // tracks without statistics are skipped silently; play history is kept.
-func runRemoveStats(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
+func runRemoveStats(st *store.Store, paths, queries, playlists []string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
@@ -206,6 +243,13 @@ func runRemoveStats(st *store.Store, paths, queries []string, dryRun bool, stdou
 		return 1
 	}
 	for id := range qIDs {
+		seen[id] = struct{}{}
+	}
+	pIDs, ok := trackIDsForPlaylists(st, playlists, stderr)
+	if !ok {
+		return 1
+	}
+	for id := range pIDs {
 		seen[id] = struct{}{}
 	}
 	matched := make([]string, 0, len(seen))
