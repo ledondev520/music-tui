@@ -622,6 +622,54 @@ func runQueueMove(st *store.Store, path string, toIndex int, dryRun bool, stdout
 	return 0
 }
 
+// runQueueInsertAt inserts the library tracks matching paths into the
+// persisted queue at the zero-based index (clamped to [0, len]) in parameter
+// order, skipping IDs already queued.  Any unknown or unsupported path fails
+// the whole command without writing.
+func runQueueInsertAt(st *store.Store, paths []string, index int, dryRun bool, stdout, stderr io.Writer) int {
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	raw, _ := st.GetSetting(store.KeyQueueIDs)
+	existing := parseQueueIDs(raw)
+	seen := make(map[string]struct{}, len(existing)+len(ids))
+	for _, id := range existing {
+		seen[id] = struct{}{}
+	}
+	fresh := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		fresh = append(fresh, id)
+	}
+	at := index
+	if at < 0 {
+		at = 0
+	}
+	if at > len(existing) {
+		at = len(existing)
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would insert %d tracks into the queue at position %d\n", len(fresh), at+1)
+		return 0
+	}
+	if len(fresh) > 0 {
+		combined := make([]string, 0, len(existing)+len(fresh))
+		combined = append(combined, existing[:at]...)
+		combined = append(combined, fresh...)
+		combined = append(combined, existing[at:]...)
+		if err := saveQueueIDs(st, combined); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: save queue: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Inserted %d tracks into the queue at position %d\n", len(fresh), at+1)
+	return 0
+}
+
 // runQueueReverse reverses the persisted queue order and prints how many
 // entries it contains.
 func runQueueReverse(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {

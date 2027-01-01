@@ -741,6 +741,7 @@ pkill xbindkeys; xbindkeys
 | `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |
 | `--queue-prune` | 移除队列中已不在曲库的条目（支持 `--dry-run`） |
 | `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛；支持 `--dry-run`） |
+| `--queue-insert <路径>… --to-index <下标>` | 把曲库中对应曲目按参数顺序插入持久化队列的 0 起始下标（越界夹紧到 `[0, 队列长度]`；已在队列中的曲目跳过；保留已失效条目；打印 `Inserted N tracks into the queue at position <n+1>`；支持 `--dry-run` 仅打印预览） |
 | `--queue-reverse` | 反转队列顺序（支持 `--dry-run`） |
 | `--shuffle-queue` | 随机重排持久化队列（含缺失条目，Fisher-Yates；支持 `--dry-run`） |
 | `--dedupe-queue` | 移除持久化队列中的重复条目（保留首次出现顺序，含悬空 ID；支持 `--dry-run`） |

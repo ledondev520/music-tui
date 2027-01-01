@@ -556,6 +556,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.queueInsert) > 0 {
+		code := runQueueInsertAt(st, cli.queueInsert, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.queueMove != "" {
 		code := runQueueMove(st, cli.queueMove, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
