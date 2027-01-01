@@ -590,6 +590,100 @@ func runListeningStatsExport(st *store.Store, outPath, query string, days int, a
 	return 0
 }
 
+// playLogEntries loads the play-log rows joined with library tracks,
+// restricted to the days window and the query filter, then truncated to
+// limit rows.  Rows keep newest-first order.
+func playLogEntries(st *store.Store, query string, limit, days int) ([]store.PlayLogTrackEntry, error) {
+	rows, err := loadListeningStatsRows(st, days)
+	if err != nil {
+		return nil, err
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	entries := store.PlayLogTrackEntries(rows, tracks)
+	if strings.TrimSpace(query) != "" {
+		matched := make(map[string]bool)
+		for _, tr := range filterTracksByQuery(tracks, query) {
+			matched[tr.ID] = true
+		}
+		out := entries[:0]
+		for _, e := range entries {
+			if matched[e.TrackID] {
+				out = append(out, e)
+			}
+		}
+		entries = out
+	}
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	return entries, nil
+}
+
+// playLogJSONEntry is one play-log row printed by --play-log-json.
+type playLogJSONEntry struct {
+	TrackID  string  `json:"track_id"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Album    string  `json:"album"`
+	Path     string  `json:"path"`
+	Duration int64   `json:"duration_ms"`
+	Format   string  `json:"format"`
+	PlayedAt *string `json:"played_at"`
+}
+
+// runPlayLog prints every play-log row as
+// "<played_at>\t<artist>\t<title>\t<album>" lines followed by "<N> plays".
+func runPlayLog(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := playLogEntries(st, query, limit, days)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: play log: %v\n", err)
+		return 1
+	}
+	for i := range entries {
+		tr := &entries[i].Track
+		played := "-"
+		if !entries[i].PlayedAt.IsZero() {
+			played = entries[i].PlayedAt.UTC().Format(time.RFC3339)
+		}
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\n", played, cliTrackArtist(tr), tr.DisplayTitle(), library.SanitizeDisplayText(tr.Album))
+	}
+	_, _ = fmt.Fprintf(stdout, "%d plays\n", len(entries))
+	return 0
+}
+
+// runPlayLogJSON prints every play-log row as a JSON array (newest first).
+func runPlayLogJSON(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := playLogEntries(st, query, limit, days)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: play log: %v\n", err)
+		return 1
+	}
+	out := make([]playLogJSONEntry, 0, len(entries))
+	for i := range entries {
+		tr := &entries[i].Track
+		out = append(out, playLogJSONEntry{
+			TrackID:  entries[i].TrackID,
+			Artist:   cliTrackArtist(tr),
+			Title:    tr.DisplayTitle(),
+			Album:    library.SanitizeDisplayText(tr.Album),
+			Path:     tr.Path,
+			Duration: tr.Duration.Milliseconds(),
+			Format:   jsonTrackFormat(tr),
+			PlayedAt: jsonTimePtr(entries[i].PlayedAt),
+		})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: play log: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
 // runListeningStats prints the aggregated listening statistics as text.
 func runListeningStats(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
 	res, err := computeListeningStats(st, query, limit, days)

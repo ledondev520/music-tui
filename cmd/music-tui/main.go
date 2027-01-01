@@ -175,6 +175,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playLog {
+		code := runPlayLog(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.playLogJSON {
+		code := runPlayLogJSON(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.listeningStats {
 		code := runListeningStats(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
 		_ = st.Close()

@@ -488,3 +488,36 @@ func TestFilterPlayLogDays(t *testing.T) {
 		t.Fatalf("local zone row missing from 3-day window: %v", got)
 	}
 }
+
+func TestPlayLogTrackEntries(t *testing.T) {
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha"},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta"},
+	}
+	at := time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC)
+	rows := []PlayHistoryEntry{
+		{TrackID: "b", PlayedAt: at.Add(2 * time.Minute)},
+		{TrackID: "ghost", PlayedAt: at.Add(time.Minute)},
+		{TrackID: "a", PlayedAt: at},
+		{TrackID: "b", PlayedAt: at.Add(time.Hour)},
+	}
+	got := PlayLogTrackEntries(rows, tracks)
+	if len(got) != 3 {
+		t.Fatalf("entries = %+v, want 3", got)
+	}
+	wantIDs := []string{"b", "a", "b"}
+	for i, want := range wantIDs {
+		if got[i].TrackID != want {
+			t.Fatalf("entry %d id = %q, want %q", i, got[i].TrackID, want)
+		}
+	}
+	if got[0].Track.Title != "Beta" || !got[0].PlayedAt.Equal(at.Add(2*time.Minute)) {
+		t.Fatalf("first = %+v", got[0])
+	}
+	if got[2].Track.Title != "Beta" {
+		t.Fatalf("repeat play missing: %+v", got[2])
+	}
+	if none := PlayLogTrackEntries(nil, tracks); len(none) != 0 {
+		t.Fatalf("nil rows = %+v", none)
+	}
+}

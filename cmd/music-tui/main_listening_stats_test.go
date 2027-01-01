@@ -364,3 +364,135 @@ func TestRunListeningStatsExportDaysWindow(t *testing.T) {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
+
+func TestParseArgsPlayLog(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--play-log"},
+		{"--play-log-json"},
+		{"--play-log", "--days", "7", "--query", "miles", "--limit", "2"},
+		{"--play-log-json", "--days", "1"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || (!cli.playLog && !cli.playLogJSON) {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--play-log", "--play-log-json"},
+		{"--play-log", "--stats"},
+		{"--play-log-json", "--listening-stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--play-log ") || !strings.Contains(out.String(), "--play-log-json ") {
+		t.Fatal("help missing --play-log flags")
+	}
+}
+
+func TestRunPlayLog(t *testing.T) {
+	st := seedListeningStatsStore(t)
+	oldClock := listeningStatsClock
+	listeningStatsClock = func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { listeningStatsClock = oldClock })
+	var out, errOut bytes.Buffer
+	if code := runPlayLog(st, "", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	got := out.String()
+	wantLines := []string{
+		"2026-12-31T09:00:00Z\tBill\tBeta\tPortrait",
+		"2026-12-30T11:00:00Z\tMiles\tAlpha\tKind",
+		"2026-12-30T10:00:00Z\tMiles\tAlpha\tKind",
+	}
+	for _, line := range wantLines {
+		if !strings.Contains(got, line) {
+			t.Fatalf("play log missing %q:\n%s", line, got)
+		}
+	}
+	if strings.Index(got, "Beta") > strings.Index(got, "Alpha") {
+		t.Fatalf("play log not newest first:\n%s", got)
+	}
+	if !strings.HasSuffix(got, "3 plays\n") {
+		t.Fatalf("play log tail = %q", got)
+	}
+	// Limit truncates the newest rows.
+	out.Reset()
+	if code := runPlayLog(st, "", 2, 0, &out, &errOut); code != 0 || strings.Count(out.String(), "\n") != 3 || !strings.HasSuffix(out.String(), "2 plays\n") {
+		t.Fatalf("limit: code=%d out=%q", code, out.String())
+	}
+	// Days window keeps only today's rows.
+	out.Reset()
+	if code := runPlayLog(st, "", 0, 1, &out, &errOut); code != 0 || out.String() != "2026-12-31T09:00:00Z\tBill\tBeta\tPortrait\n1 plays\n" {
+		t.Fatalf("days=1: code=%d out=%q", code, out.String())
+	}
+	// Query filter keeps matching rows.
+	out.Reset()
+	if code := runPlayLog(st, "s:miles", 0, 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 plays\n") || strings.Contains(out.String(), "Beta") {
+		t.Fatalf("query: code=%d out=%q", code, out.String())
+	}
+	// Empty log prints 0 plays.
+	empty, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = empty.Close() }()
+	out.Reset()
+	if code := runPlayLog(empty, "", 0, 0, &out, &errOut); code != 0 || out.String() != "0 plays\n" {
+		t.Fatalf("empty: code=%d out=%q", code, out.String())
+	}
+}
+
+func TestRunPlayLogJSON(t *testing.T) {
+	st := seedListeningStatsStore(t)
+	oldClock := listeningStatsClock
+	listeningStatsClock = func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { listeningStatsClock = oldClock })
+	var out, errOut bytes.Buffer
+	if code := runPlayLogJSON(st, "", 0, 0, &out, &errOut); code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var got []playLogJSONEntry
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].TrackID != "b" || got[0].Artist != "Bill" || got[0].Title != "Beta" || got[0].Album != "Portrait" || got[0].Path != "/m/b.mp3" || got[0].Duration != 120000 || got[0].Format != "MP3" || got[0].PlayedAt == nil || *got[0].PlayedAt != "2026-12-31T09:00:00Z" {
+		t.Fatalf("first entry = %+v", got[0])
+	}
+	if got[1].TrackID != "a" || got[1].PlayedAt == nil || *got[1].PlayedAt != "2026-12-30T11:00:00Z" || got[2].TrackID != "a" {
+		t.Fatalf("entries = %+v", got[1:])
+	}
+	// Limit keeps the newest rows; days and query compose.
+	out.Reset()
+	if code := runPlayLogJSON(st, "", 1, 0, &out, &errOut); code != 0 {
+		t.Fatalf("limit code=%d", code)
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 || got[0].TrackID != "b" {
+		t.Fatalf("limited = %+v err=%v", got, err)
+	}
+	out.Reset()
+	if code := runPlayLogJSON(st, "s:bill", 0, 1, &out, &errOut); code != 0 {
+		t.Fatalf("days+query code=%d", code)
+	}
+	got = nil
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != 1 || got[0].TrackID != "b" {
+		t.Fatalf("days+query = %+v err=%v", got, err)
+	}
+	// Empty log prints [].
+	empty, err := store.Open(filepath.Join(t.TempDir(), "empty.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = empty.Close() }()
+	out.Reset()
+	if code := runPlayLogJSON(empty, "", 0, 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("empty json = %q", out.String())
+	}
+}

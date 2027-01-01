@@ -87,6 +87,32 @@ func FilterPlayLogDays(rows []PlayHistoryEntry, now time.Time, days int) []PlayH
 	return out
 }
 
+// PlayLogTrackEntry pairs one play-log row with the library track it
+// references.
+type PlayLogTrackEntry struct {
+	TrackID  string
+	Track    library.Track
+	PlayedAt time.Time
+}
+
+// PlayLogTrackEntries joins play-log rows (kept in input order) with their
+// library tracks; rows whose track is no longer in the library are skipped.
+func PlayLogTrackEntries(rows []PlayHistoryEntry, tracks []library.Track) []PlayLogTrackEntry {
+	byID := make(map[string]*library.Track, len(tracks))
+	for i := range tracks {
+		byID[tracks[i].ID] = &tracks[i]
+	}
+	out := make([]PlayLogTrackEntry, 0, len(rows))
+	for _, r := range rows {
+		tr, ok := byID[r.TrackID]
+		if !ok {
+			continue
+		}
+		out = append(out, PlayLogTrackEntry{TrackID: r.TrackID, Track: *tr, PlayedAt: r.PlayedAt})
+	}
+	return out
+}
+
 // ListeningStatsTopLimit is the number of top tracks reported.
 const ListeningStatsTopLimit = 5
 
