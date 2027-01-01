@@ -172,3 +172,96 @@ func TestMatchSubstringTerms(t *testing.T) {
 		t.Fatal("non-ASCII folded matching failed")
 	}
 }
+
+func TestNegatedSearchTokens(t *testing.T) {
+	tr := Track{
+		Title:       "Kind of Blue (Live)",
+		Artist:      "Miles Davis",
+		AlbumArtist: "Miles Davis",
+		Album:       "Kind of Blue",
+		Genre:       "Jazz",
+		Year:        "1959",
+		FileFormat:  "MP3",
+		Path:        "/m/kob.mp3",
+	}
+	yes := []string{"miles -coltrane", "-coltrane -sacd", "g:jazz -f:flac", `live -"two three"`, "-sacd", "-s:coltrane", "-f: flac", "miles -jazz"}
+	for _, q := range yes {
+		if !MatchTrackQuery(tr, q) {
+			t.Errorf("query %q unexpectedly did not match", q)
+		}
+	}
+	no := []string{"miles -miles", "-s:miles", "jazz -g:jazz", `-a:"kind of blue"`, "miles -live"}
+	for _, q := range no {
+		if MatchTrackQuery(tr, q) {
+			t.Errorf("query %q unexpectedly matched", q)
+		}
+	}
+	// A lone "-" is literal text; a quoted phrase beginning with "-" stays
+	// literal because only an unquoted leading "-" marks exclusion.
+	if !MatchTrackQuery(Track{Title: "A - B"}, "-") {
+		t.Error("lone dash should match a literal dash")
+	}
+	if MatchTrackQuery(Track{Title: "A - B"}, "- x") {
+		t.Error("lone dash with another missing term should not match")
+	}
+	if MatchTrackQuery(Track{Title: "Release-blue"}, "-blue") {
+		t.Error(`-blue should exclude the matching track`)
+	}
+	if !MatchTrackQuery(Track{Title: "Release -blue"}, `"-blue"`) {
+		t.Error(`"-blue" should be a literal phrase that matches`)
+	}
+	if MatchTrackQuery(Track{Title: "Release blue"}, `"-blue"`) {
+		t.Error(`"-blue" should not match without the dash`)
+	}
+	// Negation inside tokens is parsed with the field prefix intact.
+	toks := TokenizeSearch(`-s:"Miles Davis" -f: mp3 blue`)
+	if len(toks) != 3 {
+		t.Fatalf("tokens = %+v, want 3", toks)
+	}
+	if !toks[0].Negated || toks[0].Field != SearchFieldArtist || toks[0].Term != "miles davis" {
+		t.Fatalf("token0 = %+v", toks[0])
+	}
+	if !toks[1].Negated || toks[1].Field != SearchFieldFormat || toks[1].Term != "mp3" {
+		t.Fatalf("token1 = %+v", toks[1])
+	}
+	if toks[2].Negated || toks[2].Field != SearchFieldAny || toks[2].Term != "blue" {
+		t.Fatalf("token2 = %+v", toks[2])
+	}
+	if got := TokenizeSearch(`""   `); got != nil {
+		t.Fatalf("empty tokens = %+v, want nil", got)
+	}
+	if got := TokenizeSearch(`-`); len(got) != 1 || got[0].Term != "-" || got[0].Negated {
+		t.Fatalf("lone dash token = %+v, want literal", got)
+	}
+	// TrackMatchesTokens honours negation with and without precomputed flags.
+	neg := TokenizeSearch("miles -coltrane")
+	if !TrackMatchesTokens(tr, neg, TokenASCIIFlags(neg)) || !TrackMatchesTokens(tr, neg, nil) {
+		t.Fatal("negated query should match")
+	}
+	negMiss := TokenizeSearch("miles -miles")
+	if TrackMatchesTokens(tr, negMiss, TokenASCIIFlags(negMiss)) || TrackMatchesTokens(tr, negMiss, nil) {
+		t.Fatal("negated query should not match")
+	}
+}
+
+func TestSearchTermsMatchNegation(t *testing.T) {
+	fields := []string{"Late Night Hits", "Favorites"}
+	if !SearchTermsMatch(fields, TokenizeSearch("late night -zzz")) {
+		t.Error("late night -zzz should match")
+	}
+	if SearchTermsMatch(fields, TokenizeSearch("late night -favorites")) {
+		t.Error("late night -favorites should not match")
+	}
+	if SearchTermsMatch(fields, TokenizeSearch("late night -hits")) {
+		t.Error("late night -hits should not match")
+	}
+	if SearchTermsMatch(fields, TokenizeSearch("-favorites -late")) {
+		t.Error("both negated terms hit, should not match")
+	}
+	if !SearchTermsMatch(fields, TokenizeSearch("-zzz")) {
+		t.Error("-zzz should match everything")
+	}
+	if !MatchSubstringTerms(fields, "late night -zzz") || MatchSubstringTerms(fields, "late night -favorites") {
+		t.Error("MatchSubstringTerms should also honour negation")
+	}
+}

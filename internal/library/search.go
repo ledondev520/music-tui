@@ -153,19 +153,26 @@ func TrackMatchesQuery(t Track, field SearchField, q string) bool {
 }
 
 // SearchToken is one whitespace-delimited term of a multi-token search
-// query, with its optional field prefix already parsed.
+// query, with its optional leading "-" exclusion marker and field prefix
+// already parsed.
 type SearchToken struct {
 	Field SearchField
 	Term  string
+	// Negated is true for a "-"-prefixed exclusion term: the track matches
+	// only when the term does not match.
+	Negated bool
 }
 
 // TokenizeSearch splits raw into AND-ed search tokens.  Whitespace outside
 // double quotes separates tokens; quote characters are dropped and whitespace
 // inside a quoted phrase collapses to a single space so phrases such as
-// "kind of blue" stay one token.  Each token is then parsed with the
-// field-prefix rules of ParseSearchQuery.  Empty terms yield no token; a bare
-// prefix followed by another token (e.g. "g: jazz") carries its field onto
-// that token, while a trailing bare prefix is ignored.
+// "kind of blue" stay one token.  A token whose first character outside
+// quotes is "-" is an exclusion term (e.g. -live, -s:miles, -"bad take", or
+// "-s: miles" carrying the prefix like "s: miles"); a lone "-" is kept as
+// literal text.  Each token is then parsed with the field-prefix rules of
+// ParseSearchQuery.  Empty terms yield no token; a bare prefix followed by
+// another token (e.g. "g: jazz") carries its field onto that token, while a
+// trailing bare prefix is ignored.
 func TokenizeSearch(raw string) []SearchToken {
 	raw = strings.ToLower(strings.TrimSpace(raw))
 	if raw == "" {
@@ -174,32 +181,47 @@ func TokenizeSearch(raw string) []SearchToken {
 	var tokens []SearchToken
 	var buf []byte
 	inQuote := false
+	firstQuoted := false
 	pending := SearchFieldAny
+	pendingNeg := false
 	flush := func() {
+		quoted := firstQuoted
+		firstQuoted = false
 		if len(buf) == 0 {
 			return
 		}
 		text := string(buf)
 		buf = buf[:0]
+		neg := false
+		if !quoted && strings.HasPrefix(text, "-") && len(text) > 1 {
+			neg = true
+			text = text[1:]
+		}
 		field, term := ParseSearchQuery(text)
 		if term == "" {
-			// Bare prefix (e.g. "g:"): carry it to the next token.
+			// Bare prefix (e.g. "g:" or "-g:"): carry it to the next token.
 			if field != SearchFieldAny {
 				pending = field
+				pendingNeg = neg
 			}
 			return
 		}
 		if field == SearchFieldAny && pending != SearchFieldAny {
 			field = pending
+			neg = pendingNeg
 		}
 		// A token with its own prefix supersedes any carried prefix.
 		pending = SearchFieldAny
-		tokens = append(tokens, SearchToken{Field: field, Term: term})
+		pendingNeg = false
+		tokens = append(tokens, SearchToken{Field: field, Term: term, Negated: neg})
 	}
 	for i := 0; i < len(raw); i++ {
 		c := raw[i]
 		switch {
 		case c == '"':
+			if !inQuote && len(buf) == 0 {
+				firstQuoted = true
+			}
 			inQuote = !inQuote
 		case (c == ' ' || c == '\t' || c == '\n' || c == '\r') && !inQuote:
 			flush()
@@ -214,10 +236,28 @@ func TokenizeSearch(raw string) []SearchToken {
 	}
 	flush()
 	// Trim any trailing space left by a quoted phrase ending in whitespace.
-	for i := range tokens {
-		tokens[i].Term = strings.TrimSpace(tokens[i].Term)
+	kept := tokens[:0]
+	for _, tok := range tokens {
+		tok.Term = strings.TrimSpace(tok.Term)
+		if tok.Term == "" {
+			continue
+		}
+		kept = append(kept, tok)
 	}
-	return tokens
+	if len(kept) == 0 {
+		return nil
+	}
+	return kept
+}
+
+// matches reports whether tok is satisfied by t.  A negated token is
+// satisfied when the underlying term does not match.
+func (tok SearchToken) matches(t Track, ascii bool) bool {
+	hit := TrackMatchesQueryPre(t, tok.Field, tok.Term, ascii)
+	if tok.Negated {
+		return !hit
+	}
+	return hit
 }
 
 // TrackMatchesTokens reports whether t matches every token of a parsed
@@ -226,14 +266,14 @@ func TokenizeSearch(raw string) []SearchToken {
 func TrackMatchesTokens(t Track, tokens []SearchToken, ascii []bool) bool {
 	if len(ascii) == len(tokens) {
 		for i := range tokens {
-			if !TrackMatchesQueryPre(t, tokens[i].Field, tokens[i].Term, ascii[i]) {
+			if !tokens[i].matches(t, ascii[i]) {
 				return false
 			}
 		}
 		return true
 	}
 	for _, tok := range tokens {
-		if !TrackMatchesQueryPre(t, tok.Field, tok.Term, IsASCII(tok.Term)) {
+		if !tok.matches(t, IsASCII(tok.Term)) {
 			return false
 		}
 	}
@@ -258,7 +298,14 @@ func TokenASCIIFlags(tokens []SearchToken) []bool {
 // phrase as one term, and a recognised field prefix (s:, a:, t:, f:, g:, y:)
 // is stripped so only the stem is matched.  A blank query matches everything.
 func MatchSubstringTerms(fields []string, raw string) bool {
-	tokens := TokenizeSearch(raw)
+	return SearchTermsMatch(fields, TokenizeSearch(raw))
+}
+
+// SearchTermsMatch reports whether any of fields contains every token term
+// of a parsed query as a case-insensitive substring.  Positive tokens must
+// match at least one field; negated tokens must match none of them.  An empty
+// token list matches everything.
+func SearchTermsMatch(fields []string, tokens []SearchToken) bool {
 	if len(tokens) == 0 {
 		return true
 	}
@@ -275,7 +322,7 @@ func MatchSubstringTerms(fields []string, raw string) bool {
 				break
 			}
 		}
-		if !hit {
+		if hit == tok.Negated {
 			return false
 		}
 	}
