@@ -1330,7 +1330,7 @@ func (a *App) renderRecentOverlay() string {
 			recentTitle += a.searchFilterChip(a.rQuery)
 		}
 		if a.recentDays > 0 {
-			recentTitle += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.recentDays), subtext0, "", true)
+			recentTitle += windowChip(a.recentDays)
 		}
 		titleRows = []string{recentTitle, div}
 	}
@@ -1710,7 +1710,7 @@ func (a *App) renderTopPlayedOverlay() string {
 			title += a.searchFilterChip(a.tpQuery)
 		}
 		if a.tpDays > 0 {
-			title += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.tpDays), subtext0, "", true)
+			title += windowChip(a.tpDays)
 		}
 		titleRows = []string{title, div}
 	}

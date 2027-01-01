@@ -281,12 +281,20 @@ func TestTopPlayedCycleWindow(t *testing.T) {
 	if strings.Contains(out, "Last ") {
 		t.Fatalf("all-time top-played overlay shows window chip:\n%s", out)
 	}
-	// d -> 7 days keeps only t1.
+	// d -> 1 day keeps only t1 (played an hour ago).
 	if cmd := a.handleTopPlayedKey(runeMsg("d")); cmd != nil {
 		t.Fatal("cycle window returned a command")
 	}
-	if a.tpDays != 7 || a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t1" {
+	if a.tpDays != 1 || a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t1" {
 		t.Fatalf("after one d: days=%d view=%d", a.tpDays, a.topPlayedViewLen())
+	}
+	if out := auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), ""); !strings.Contains(out, "Last 1 day") {
+		t.Fatalf("1-day top-played overlay missing singular chip:\n%s", out)
+	}
+	// d -> 7 days still keeps only t1.
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 7 || a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t1" {
+		t.Fatalf("after two d: days=%d view=%d", a.tpDays, a.topPlayedViewLen())
 	}
 	out = auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), "")
 	if !strings.Contains(out, "Last 7 days") || strings.Contains(out, "Blue Moon") {
@@ -303,28 +311,33 @@ func TestTopPlayedCycleWindow(t *testing.T) {
 	// d -> 30 days restores all three (t2, t3 last played 20 days ago).
 	a.handleTopPlayedKey(runeMsg("d"))
 	if a.tpDays != 30 || a.topPlayedViewLen() != 3 {
-		t.Fatalf("after two d: days=%d view=%d, want 30/3", a.tpDays, a.topPlayedViewLen())
+		t.Fatalf("after three d: days=%d view=%d, want 30/3", a.tpDays, a.topPlayedViewLen())
 	}
 	if out := auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), ""); !strings.Contains(out, "Last 30 days") {
 		t.Fatalf("30-day overlay missing chip:\n%s", out)
 	}
-	// d -> 90 -> all.
+	// d -> 90 -> 365 -> all.
 	a.handleTopPlayedKey(runeMsg("d"))
 	if a.tpDays != 90 {
-		t.Fatalf("after three d: days=%d, want 90", a.tpDays)
+		t.Fatalf("after four d: days=%d, want 90", a.tpDays)
+	}
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 365 || a.topPlayedViewLen() != 3 {
+		t.Fatalf("after five d: days=%d view=%d, want 365/3", a.tpDays, a.topPlayedViewLen())
 	}
 	a.handleTopPlayedKey(runeMsg("d"))
 	if a.tpDays != 0 || a.tpWindow != nil {
-		t.Fatalf("after four d: days=%d window=%v", a.tpDays, a.tpWindow)
+		t.Fatalf("after six d: days=%d window=%v", a.tpDays, a.tpWindow)
 	}
 	// Window composes with / filter; cursor/scroll reset on cycle.
-	a.handleTopPlayedKey(runeMsg("d"))
+	a.handleTopPlayedKey(runeMsg("d")) // 1 day
 	a.tpCursor = 0
 	a.ovlScrollRow = 2
-	a.handleTopPlayedKey(runeMsg("d")) // 30 days
+	a.handleTopPlayedKey(runeMsg("d")) // 7 days
 	if a.tpCursor != 0 || a.ovlScrollRow != 0 {
 		t.Fatalf("cursor=%d scroll=%d, want 0/0", a.tpCursor, a.ovlScrollRow)
 	}
+	a.handleTopPlayedKey(runeMsg("d")) // 30 days: t2 (played 20 days ago) enters the window
 	a.handleTopPlayedKey(runeMsg("/"))
 	a.activeOvl = overlayTopPlayedSearch
 	a.searchInput.SetValue("t:Moon")
@@ -391,8 +404,10 @@ func TestTopPlayedCycleWindowRemoveAndSort(t *testing.T) {
 	if a.topPlayedViewLen() != 0 {
 		t.Fatalf("windowed view after removal = %d, want 0", a.topPlayedViewLen())
 	}
-	// Sorting while windowed keeps the window in sync (window all time now).
-	a.handleTopPlayedKey(runeMsg("d")) // 30 days again: t2 visible
+	// Sorting while windowed keeps the window in sync (7-day window: t2 was
+	// played 20 days ago, so move to the 30-day preset first).
+	a.handleTopPlayedKey(runeMsg("d")) // 7 days
+	a.handleTopPlayedKey(runeMsg("d")) // 30 days: t2 visible
 	if a.topPlayedViewLen() != 1 {
 		t.Fatalf("30-day view after removal = %d, want 1", a.topPlayedViewLen())
 	}

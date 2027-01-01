@@ -770,13 +770,22 @@ func TestListeningStatsCycleWindow(t *testing.T) {
 	if strings.Contains(out, "Last ") {
 		t.Fatalf("all-time overlay shows window chip:\n%s", out)
 	}
-	// d -> 7 days: drops the 20-day-old play.
+	// d -> 1 day: only today's plays (none of the seeded plays are today).
 	cmd := a.handleListeningStatsKey(runeMsg("d"))
 	if cmd != nil {
 		t.Fatal("cycle window returned a command")
 	}
+	if a.lsDays != 1 || a.lsStats.TotalPlays != 0 {
+		t.Fatalf("after one d: days=%d plays=%d, want 1/0", a.lsDays, a.lsStats.TotalPlays)
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "Last 1 day") {
+		t.Fatalf("1-day overlay missing singular window chip:\n%s", out)
+	}
+	// d -> 7 days: drops the 20-day-old play.
+	a.handleListeningStatsKey(runeMsg("d"))
 	if a.lsDays != 7 || a.lsStats.TotalPlays != 3 {
-		t.Fatalf("after one d: days=%d plays=%d, want 7/3", a.lsDays, a.lsStats.TotalPlays)
+		t.Fatalf("after two d: days=%d plays=%d, want 7/3", a.lsDays, a.lsStats.TotalPlays)
 	}
 	if len(a.lsStats.TopArtists) != 2 {
 		t.Fatalf("7-day top artists = %+v", a.lsStats.TopArtists)
@@ -796,25 +805,33 @@ func TestListeningStatsCycleWindow(t *testing.T) {
 	// d -> 30 days: includes the old play and shows the 30-day chip.
 	a.handleListeningStatsKey(runeMsg("d"))
 	if a.lsDays != 30 || a.lsStats.TotalPlays != 4 {
-		t.Fatalf("after two d: days=%d plays=%d, want 30/4", a.lsDays, a.lsStats.TotalPlays)
+		t.Fatalf("after three d: days=%d plays=%d, want 30/4", a.lsDays, a.lsStats.TotalPlays)
 	}
 	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); !strings.Contains(out, "Last 30 days") {
 		t.Fatalf("30-day overlay missing chip:\n%s", out)
 	}
-	// d -> 90 days -> all time.
+	// d -> 90 -> 365 -> all time.
 	a.handleListeningStatsKey(runeMsg("d"))
 	if a.lsDays != 90 {
-		t.Fatalf("after three d: days=%d, want 90", a.lsDays)
+		t.Fatalf("after four d: days=%d, want 90", a.lsDays)
+	}
+	a.handleListeningStatsKey(runeMsg("d"))
+	if a.lsDays != 365 {
+		t.Fatalf("after five d: days=%d, want 365", a.lsDays)
+	}
+	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); !strings.Contains(out, "Last 365 days") {
+		t.Fatalf("365-day overlay missing chip:\n%s", out)
 	}
 	a.handleListeningStatsKey(runeMsg("d"))
 	if a.lsDays != 0 {
-		t.Fatalf("after four d: days=%d, want 0 (all time)", a.lsDays)
+		t.Fatalf("after six d: days=%d, want 0 (all time)", a.lsDays)
 	}
 	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); strings.Contains(out, "Last ") {
 		t.Fatalf("all-time overlay still shows window chip:\n%s", out)
 	}
 	// Window composes with the / filter; cursor and scroll reset on cycle.
-	a.handleListeningStatsKey(runeMsg("d"))
+	a.handleListeningStatsKey(runeMsg("d")) // 1 day
+	a.handleListeningStatsKey(runeMsg("d")) // 7 days: seeded plays still in window
 	a.lsCursor = 1
 	a.ovlScrollRow = 1
 	a.handleListeningStatsKey(runeMsg("/"))

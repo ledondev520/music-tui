@@ -189,10 +189,6 @@ func (a *App) cmdClearHistory() tea.Cmd {
 
 // ── Recent overlay filter ────────────────────────────────────────────────────
 
-// recentWindowPresets are the day windows cycled by replay.cycle_window;
-// 0 means all time.
-var recentWindowPresets = []int{0, 7, 30, 90}
-
 // recentClock returns the current time for the recent overlay's day window;
 // tests override it.
 var recentClock = time.Now
@@ -290,14 +286,7 @@ func (a *App) recomputeRecentWindow() {
 // cycleRecentWindow advances recentDays through the window presets and
 // rebuilds the windowed view; cursor and scroll reset to the top.
 func (a *App) cycleRecentWindow() {
-	next := recentWindowPresets[0]
-	for i, d := range recentWindowPresets {
-		if d == a.recentDays {
-			next = recentWindowPresets[(i+1)%len(recentWindowPresets)]
-			break
-		}
-	}
-	a.recentDays = next
+	a.recentDays = cycleWindowPreset(a.recentDays)
 	a.recentCursor = 0
 	a.ovlScrollRow = 0
 	a.recomputeRecentWindow()

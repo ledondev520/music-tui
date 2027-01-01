@@ -62,7 +62,7 @@ func (a *App) renderListeningStatsOverlay() string {
 			title += a.searchFilterChip(a.lsQuery)
 		}
 		if a.lsDays > 0 {
-			title += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.lsDays), subtext0, "", true)
+			title += windowChip(a.lsDays)
 		}
 		titleRows = []string{title, div}
 	}
@@ -158,6 +158,16 @@ func (a *App) renderListeningStatsOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// windowChip renders the title chip shown while a day window is active, e.g.
+// "  Last 7 days" or the singular "  Last 1 day".
+func windowChip(days int) string {
+	label := fmt.Sprintf(T("listening_window_chip"), days)
+	if days == 1 {
+		label = T("listening_window_chip_one")
+	}
+	return ansiStyled("  "+label, subtext0, "", true)
 }
 
 // listeningStatsWeekdayEntries returns the weekday buckets that have plays,

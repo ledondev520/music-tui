@@ -290,12 +290,20 @@ func TestRecentCycleWindow(t *testing.T) {
 	if strings.Contains(out, "Last ") {
 		t.Fatalf("all-time recent overlay shows window chip:\n%s", out)
 	}
-	// d -> 7 days drops the 20-day-old entry.
+	// d -> 1 day: today's two entries only (the 20-day-old entry is dropped).
 	if cmd := a.handleRecentKey(runeMsg("d")); cmd != nil {
 		t.Fatal("cycle window returned a command")
 	}
+	if a.recentDays != 1 || a.recentViewLen() != 2 {
+		t.Fatalf("after one d: days=%d view=%d, want 1/2", a.recentDays, a.recentViewLen())
+	}
+	if out := auditANSI.ReplaceAllString(a.renderRecentOverlay(), ""); !strings.Contains(out, "Last 1 day") {
+		t.Fatalf("1-day recent overlay missing singular chip:\n%s", out)
+	}
+	// d -> 7 days still drops the 20-day-old entry.
+	a.handleRecentKey(runeMsg("d"))
 	if a.recentDays != 7 || a.recentViewLen() != 2 {
-		t.Fatalf("after one d: days=%d view=%d, want 7/2", a.recentDays, a.recentViewLen())
+		t.Fatalf("after two d: days=%d view=%d, want 7/2", a.recentDays, a.recentViewLen())
 	}
 	if a.recentTrackAt(0).ID != "t3" || a.recentTrackAt(1).ID != "t2" {
 		t.Fatalf("windowed order = %s, %s", a.recentTrackAt(0).ID, a.recentTrackAt(1).ID)
@@ -315,28 +323,34 @@ func TestRecentCycleWindow(t *testing.T) {
 	// d -> 30 days restores all three.
 	a.handleRecentKey(runeMsg("d"))
 	if a.recentDays != 30 || a.recentViewLen() != 3 {
-		t.Fatalf("after two d: days=%d view=%d, want 30/3", a.recentDays, a.recentViewLen())
+		t.Fatalf("after three d: days=%d view=%d, want 30/3", a.recentDays, a.recentViewLen())
 	}
 	if out := auditANSI.ReplaceAllString(a.renderRecentOverlay(), ""); !strings.Contains(out, "Last 30 days") {
 		t.Fatalf("30-day overlay missing chip:\n%s", out)
 	}
-	// d -> 90 -> all.
+	// d -> 90 -> 365 -> all.
 	a.handleRecentKey(runeMsg("d"))
 	if a.recentDays != 90 {
-		t.Fatalf("after three d: days=%d, want 90", a.recentDays)
+		t.Fatalf("after four d: days=%d, want 90", a.recentDays)
+	}
+	a.handleRecentKey(runeMsg("d"))
+	if a.recentDays != 365 || a.recentViewLen() != 3 {
+		t.Fatalf("after five d: days=%d view=%d, want 365/3", a.recentDays, a.recentViewLen())
+	}
+	if out := auditANSI.ReplaceAllString(a.renderRecentOverlay(), ""); !strings.Contains(out, "Last 365 days") {
+		t.Fatalf("365-day overlay missing chip:\n%s", out)
 	}
 	a.handleRecentKey(runeMsg("d"))
 	if a.recentDays != 0 || a.recentWindow != nil {
-		t.Fatalf("after four d: days=%d window=%v, want 0/nil", a.recentDays, a.recentWindow)
+		t.Fatalf("after six d: days=%d window=%v, want 0/nil", a.recentDays, a.recentWindow)
 	}
 	// Window composes with / filter; cursor/scroll reset on cycle.
-	a.handleRecentKey(runeMsg("d"))
+	for i := 0; i < 4; i++ { // 1, 7, 30, 90 days
+		a.handleRecentKey(runeMsg("d"))
+	}
 	a.recentCursor = 1
 	a.ovlScrollRow = 2
-	a.handleRecentKey(runeMsg("d")) // 30 days again
-	a.recentCursor = 1
-	a.ovlScrollRow = 2
-	a.handleRecentKey(runeMsg("d")) // 90 days
+	a.handleRecentKey(runeMsg("d")) // 365 days
 	if a.recentCursor != 0 || a.ovlScrollRow != 0 {
 		t.Fatalf("cursor=%d scroll=%d, want 0/0", a.recentCursor, a.ovlScrollRow)
 	}
@@ -362,8 +376,8 @@ func TestRecentCycleWindow(t *testing.T) {
 	a.activeOvl = overlayRecent
 	a.clearRecentFilter()
 	a.handleRecentKey(runeMsg("d"))
-	if a.recentDays != 7 {
-		t.Fatalf("days before close = %d, want 7", a.recentDays)
+	if a.recentDays != 1 {
+		t.Fatalf("days before close = %d, want 1", a.recentDays)
 	}
 	a.closeOverlay()
 	if a.recentDays != 0 || a.recentWindow != nil {

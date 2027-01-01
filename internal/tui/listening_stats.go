@@ -53,9 +53,20 @@ func (a *App) listeningStatsSearchScope() bool {
 	return a.activeOvl == overlayListeningStatsSearch
 }
 
-// listeningStatsWindowPresets are the day windows cycled by
-// listening_stats.cycle_window; 0 means all time.
-var listeningStatsWindowPresets = []int{0, 7, 30, 90}
+// windowPresets are the day windows cycled by the window keys of the recent,
+// most-played and listening-statistics overlays; 0 means all time.
+var windowPresets = []int{0, 1, 7, 30, 90, 365}
+
+// cycleWindowPreset returns the preset after cur in windowPresets (cur not
+// found starts again at the first preset).
+func cycleWindowPreset(cur int) int {
+	for i, d := range windowPresets {
+		if d == cur {
+			return windowPresets[(i+1)%len(windowPresets)]
+		}
+	}
+	return windowPresets[0]
+}
 
 // listeningStatsNow returns the current time for the overlay's days window;
 // tests override it.
@@ -78,14 +89,7 @@ func (a *App) recomputeListeningStats() {
 // cycleListeningStatsWindow advances lsDays through the window presets and
 // recomputes the statistics; cursor and scroll reset to the top.
 func (a *App) cycleListeningStatsWindow() {
-	next := listeningStatsWindowPresets[0]
-	for i, d := range listeningStatsWindowPresets {
-		if d == a.lsDays {
-			next = listeningStatsWindowPresets[(i+1)%len(listeningStatsWindowPresets)]
-			break
-		}
-	}
-	a.lsDays = next
+	a.lsDays = cycleWindowPreset(a.lsDays)
 	a.recomputeListeningStats()
 	a.lsCursor = 0
 	a.ovlScrollRow = 0

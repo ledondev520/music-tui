@@ -126,10 +126,6 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 	return a.cmdRestorePlayStats(undo.entries)
 }
 
-// topPlayedWindowPresets are the day windows cycled by
-// top_played.cycle_window; 0 means all time.
-var topPlayedWindowPresets = []int{0, 7, 30, 90}
-
 // topPlayedClock returns the current time for the overlay's day window;
 // tests override it.
 var topPlayedClock = time.Now
@@ -170,14 +166,7 @@ func (a *App) recomputeTopPlayedWindow() {
 // cycleTopPlayedWindow advances tpDays through the window presets and
 // rebuilds the windowed view; cursor and scroll reset to the top.
 func (a *App) cycleTopPlayedWindow() {
-	next := topPlayedWindowPresets[0]
-	for i, d := range topPlayedWindowPresets {
-		if d == a.tpDays {
-			next = topPlayedWindowPresets[(i+1)%len(topPlayedWindowPresets)]
-			break
-		}
-	}
-	a.tpDays = next
+	a.tpDays = cycleWindowPreset(a.tpDays)
 	a.tpCursor = 0
 	a.ovlScrollRow = 0
 	a.recomputeTopPlayedWindow()
