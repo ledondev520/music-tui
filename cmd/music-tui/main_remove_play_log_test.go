@@ -43,7 +43,7 @@ func TestRunRemovePlayLog(t *testing.T) {
 	}
 	beforeHistory, _ := st.HistoryCount()
 	var out, errOut bytes.Buffer
-	if code := runRemovePlayLog(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, true, &out, &errOut); code != 0 {
+	if code := runRemovePlayLog(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, nil, true, &out, &errOut); code != 0 {
 		t.Fatalf("dry-run code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Would remove 2 play-log entries\n" {
@@ -53,7 +53,7 @@ func TestRunRemovePlayLog(t *testing.T) {
 		t.Fatalf("dry-run changed play log: %d", n)
 	}
 	out.Reset()
-	if code := runRemovePlayLog(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, false, &out, &errOut); code != 0 {
+	if code := runRemovePlayLog(st, []string{"/m/a.mp3", "/m/a.mp3", "/m/unknown.mp3"}, nil, false, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Removed 2 play-log entries\n" {
@@ -73,7 +73,7 @@ func TestRunRemovePlayLog(t *testing.T) {
 		t.Fatalf("a stats after remove = %+v, want 2 plays", stat)
 	}
 	out.Reset()
-	if code := runRemovePlayLog(st, []string{"/m/a.mp3"}, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play-log entries\n" {
+	if code := runRemovePlayLog(st, []string{"/m/a.mp3"}, nil, false, &out, &errOut); code != 0 || out.String() != "Removed 0 play-log entries\n" {
 		t.Fatalf("repeat code=%d out=%q", code, out.String())
 	}
 }

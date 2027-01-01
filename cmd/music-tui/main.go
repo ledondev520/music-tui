@@ -616,18 +616,18 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
-	if len(cli.historyRemove) > 0 {
-		code := runRemoveHistory(st, cli.historyRemove, cli.dryRun, os.Stdout, os.Stderr)
+	if len(cli.historyRemove) > 0 || len(cli.historyRemoveSearch) > 0 {
+		code := runRemoveHistory(st, cli.historyRemove, cli.historyRemoveSearch, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
-	if len(cli.statsRemove) > 0 {
-		code := runRemoveStats(st, cli.statsRemove, cli.dryRun, os.Stdout, os.Stderr)
+	if len(cli.statsRemove) > 0 || len(cli.statsRemoveSearch) > 0 {
+		code := runRemoveStats(st, cli.statsRemove, cli.statsRemoveSearch, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
-	if len(cli.playLogRemove) > 0 {
-		code := runRemovePlayLog(st, cli.playLogRemove, cli.dryRun, os.Stdout, os.Stderr)
+	if len(cli.playLogRemove) > 0 || len(cli.playLogRemoveSearch) > 0 {
+		code := runRemovePlayLog(st, cli.playLogRemove, cli.playLogRemoveSearch, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

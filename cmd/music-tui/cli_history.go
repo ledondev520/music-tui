@@ -56,10 +56,43 @@ func runClearPlayLog(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 	return 0
 }
 
+// trackIDsForPaths maps cleaned library paths to track IDs; unknown paths are
+// ignored.
+func trackIDsForPaths(tracks []library.Track, paths []string) map[string]struct{} {
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	out := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		if id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			out[id] = struct{}{}
+		}
+	}
+	return out
+}
+
+// trackIDsForQueries unions the library track IDs matching each shared-syntax
+// query.
+func trackIDsForQueries(st *store.Store, queries []string) (map[string]struct{}, error) {
+	out := make(map[string]struct{}, len(queries))
+	for _, q := range queries {
+		matched, err := matchLibraryTracks(st, q)
+		if err != nil {
+			return nil, err
+		}
+		for i := range matched {
+			out[matched[i].ID] = struct{}{}
+		}
+	}
+	return out, nil
+}
+
 // runRemoveHistory drops every play-history entry whose track path matches
-// one of paths (cleaned comparison against the library).  Unknown paths and
-// tracks not in the history are skipped silently; cumulative stats are kept.
-func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+// one of paths (cleaned comparison against the library) or whose track
+// matches one of queries.  Unknown paths and tracks not in the history are
+// skipped silently; cumulative stats are kept.
+func runRemoveHistory(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := st.RecentTrackEntries(0)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove history: %v\n", err)
@@ -70,15 +103,14 @@ func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stde
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
 		return 1
 	}
-	idByPath := make(map[string]string, len(tracks))
-	for i := range tracks {
-		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	drop := trackIDsForPaths(tracks, paths)
+	qIDs, err := trackIDsForQueries(st, queries)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
 	}
-	drop := make(map[string]struct{}, len(paths))
-	for _, p := range paths {
-		if id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]; ok {
-			drop[id] = struct{}{}
-		}
+	for id := range qIDs {
+		drop[id] = struct{}{}
 	}
 	matched := make([]string, 0, len(drop))
 	for i := range entries {
@@ -104,28 +136,26 @@ func runRemoveHistory(st *store.Store, paths []string, dryRun bool, stdout, stde
 // tracks whose paths are given (cleaned comparison, repeated paths counted
 // once).  Unknown paths and tracks without log rows are skipped silently;
 // play history and cumulative statistics are left untouched.
-func runRemovePlayLog(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+func runRemovePlayLog(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove play log: %v\n", err)
 		return 1
 	}
-	idByPath := make(map[string]string, len(tracks))
-	for i := range tracks {
-		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	seen := trackIDsForPaths(tracks, paths)
+	qIDs, err := trackIDsForQueries(st, queries)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
 	}
-	seen := make(map[string]struct{}, len(paths))
-	matched := make([]string, 0, len(paths))
-	for _, p := range paths {
-		id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]
-		if !ok {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
+	for id := range qIDs {
 		seen[id] = struct{}{}
-		matched = append(matched, id)
+	}
+	matched := make([]string, 0, len(seen))
+	for i := range tracks {
+		if _, ok := seen[tracks[i].ID]; ok {
+			matched = append(matched, tracks[i].ID)
+		}
 	}
 	rows, err := st.PlayLogRows()
 	if err != nil {
@@ -163,27 +193,27 @@ func runRemovePlayLog(st *store.Store, paths []string, dryRun bool, stdout, stde
 // runRemoveStats drops the cumulative play-statistics rows of every track
 // path that matches a library track with recorded plays.  Unknown paths and
 // tracks without statistics are skipped silently; play history is kept.
-func runRemoveStats(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+func runRemoveStats(st *store.Store, paths, queries []string, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
 		return 1
 	}
-	idByPath := make(map[string]string, len(tracks))
-	for i := range tracks {
-		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	seen := trackIDsForPaths(tracks, paths)
+	qIDs, err := trackIDsForQueries(st, queries)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
 	}
-	seen := make(map[string]struct{}, len(paths))
-	matched := make([]string, 0, len(paths))
-	for _, p := range paths {
-		id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]
-		if !ok {
-			continue
-		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
+	for id := range qIDs {
 		seen[id] = struct{}{}
+	}
+	matched := make([]string, 0, len(seen))
+	for i := range tracks {
+		id := tracks[i].ID
+		if _, ok := seen[id]; !ok {
+			continue
+		}
 		stat, err := st.TrackPlayStats(id)
 		if err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: remove stats: %v\n", err)
