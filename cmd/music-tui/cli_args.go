@@ -374,7 +374,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --play-log                     list every play-log entry newest first and exit\n" +
 			"    --play-log-json                list every play-log entry newest first as JSON and exit\n" +
 			"    --play-log-m3u <path>          write the play-log tracks to an M3U path and exit (with --play-log[-json]; --dry-run previews)\n" +
-			"    --missing-files                print library tracks whose files are missing and exit\n" +
+			"    --missing-files                print library tracks whose files are missing and exit (--export-out exports them)\n" +
 			"    --missing-files-json           print library tracks whose files are missing as JSON and exit\n" +
 			"    --prune-missing                remove library tracks whose files are missing and exit\n" +
 			"    --duplicate-report             print duplicate tracks grouped by artist/album/title and exit (--sort-by identity|count|quality)\n" +
@@ -383,7 +383,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --duplicate-report-m3u-all <path> write every member of every duplicate group to an M3U path and exit (with --duplicate-report[-json]; --dry-run previews)\n" +
 			"  Playlists:\n" +
 			"    --export-playlist <name>       export the named playlist to M3U and exit\n" +
-			"    --export-out <path>            output path for --export-playlist, --search or --list-tracks\n" +
+			"    --export-out <path>            output path for --export-playlist, --search, --list-tracks or --missing-files\n" +
 			"    --absolute                     write absolute track paths in exported M3U files\n" +
 			"    --csv                          write exported playlist tracks as CSV instead of M3U (with --export-playlist or --playlist-tracks and --export-out)\n" +
 			"    --import-playlist <path>       import an M3U file as a new playlist and exit\n" +
@@ -586,8 +586,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listTracksSet := flagProvided(fs, "list-tracks")
 	playlistTracksSet := flagProvided(fs, "playlist-tracks")
 	listTracksJSONSet := flagProvided(fs, "list-tracks-json")
-	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet && !listTracksSet && !playlistTracksSet {
-		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history, --top-played, --list-tracks or --playlist-tracks\n")
+	missingFilesSet := flagProvided(fs, "missing-files")
+	missingFilesJSONSet := flagProvided(fs, "missing-files-json")
+	if *exportOut != "" && *exportPlaylist == "" && !searchProvided && !historySet && !topPlayedSet && !listTracksSet && !playlistTracksSet && !missingFilesSet && !missingFilesJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --export-out requires --export-playlist, --search, --history, --top-played, --list-tracks, --playlist-tracks or --missing-files\n")
 		return cliArgs{code: 2}
 	}
 	if historySet && topPlayedSet {
@@ -1028,8 +1030,6 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		}
 		listeningStatsDaysVal = n
 	}
-	missingFilesSet := flagProvided(fs, "missing-files")
-	missingFilesJSONSet := flagProvided(fs, "missing-files-json")
 	pruneMissingSet := flagProvided(fs, "prune-missing")
 	duplicateReportSet := flagProvided(fs, "duplicate-report")
 	duplicateReportJSONSet := flagProvided(fs, "duplicate-report-json")
@@ -1179,9 +1179,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			(flagProvided(fs, "listening-stats-export-genres") && (listeningStatsSet || listeningStatsJSONSet)) ||
 			(flagProvided(fs, "duplicate-report-m3u") && (duplicateReportSet || duplicateReportJSONSet)) ||
 			(flagProvided(fs, "duplicate-report-m3u-all") && (duplicateReportSet || duplicateReportJSONSet)) ||
-			(flagProvided(fs, "play-log-m3u") && (playLogSet || playLogJSONSet))
+			(flagProvided(fs, "play-log-m3u") && (playLogSet || playLogJSONSet)) ||
+			((missingFilesSet || missingFilesJSONSet) && hasOut)
 		if !hasTarget {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --csv requires an M3U export mode (--export-playlist, --playlist-tracks, --list-tracks, --search, --history or --top-played with --export-out, --export-queue, --export-all-playlists, --listening-stats-export, --duplicate-report-m3u or --play-log-m3u)\n")
+			_, _ = fmt.Fprintf(errOut, "music-tui: --csv requires an M3U export mode (--export-playlist, --playlist-tracks, --list-tracks, --search, --history, --top-played or --missing-files with --export-out, --export-queue, --export-all-playlists, --listening-stats-export, --duplicate-report-m3u or --play-log-m3u)\n")
 			return cliArgs{code: 2}
 		}
 		if flagProvided(fs, "absolute") {
@@ -1244,9 +1245,10 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			((duplicateReportSet || duplicateReportJSONSet) && duplicateReportM3USet) ||
 			((duplicateReportSet || duplicateReportJSONSet) && duplicateReportM3UAllSet) ||
 			((playLogSet || playLogJSONSet) && playLogM3USet) ||
+			((missingFilesSet || missingFilesJSONSet) && strings.TrimSpace(*exportOut) != "") ||
 			exportQueueSet || exportAllSet || exportAlbumsSet || exportArtistsSet || exportGenresSet
 		if !m3uMode {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --absolute requires an M3U export mode (--export-playlist, --search with --export-out, --history with --export-out, --top-played with --export-out, --list-tracks with --export-out, --listening-stats with --listening-stats-export, --export-queue or --export-all-playlists)\n")
+			_, _ = fmt.Fprintf(errOut, "music-tui: --absolute requires an M3U export mode (--export-playlist, --search with --export-out, --history with --export-out, --top-played with --export-out, --list-tracks with --export-out, --missing-files with --export-out, --listening-stats with --listening-stats-export, --export-queue or --export-all-playlists)\n")
 			return cliArgs{code: 2}
 		}
 	}
@@ -1320,7 +1322,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		(!duplicateReportM3USet || (!duplicateReportSet && !duplicateReportJSONSet)) &&
 		(!duplicateReportM3UAllSet || (!duplicateReportSet && !duplicateReportJSONSet)) &&
 		(!playLogM3USet || (!playLogSet && !playLogJSONSet)) &&
-		((!searchProvided && !listTracksSet && !historySet && !topPlayedSet) || strings.TrimSpace(*exportOut) == "") {
+		((!searchProvided && !listTracksSet && !historySet && !topPlayedSet && !missingFilesSet && !missingFilesJSONSet) || strings.TrimSpace(*exportOut) == "") {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --dry-run requires a supported write mode (clear, unset, delete, sort, shuffle, copy, merge, rename, dedupe, queue or playlist mutation)\n")
 		return cliArgs{code: 2}
 	}

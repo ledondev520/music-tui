@@ -658,7 +658,7 @@ pkill xbindkeys; xbindkeys
 | `--listening-stats-export-artists <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把常听艺术家排行中各艺术家的已播放曲目按艺术家排行顺序（同一艺术家内播放次数降序、标题升序、ID 升序）写出为 M3U 并打印 `Exported N tracks to <路径>`；遵守 `--query`、`--listening-stats-days`、`--absolute`、`--csv` 与 `--dry-run`（只打印 `Would export N tracks to <路径>`）；单独使用或与 `--listening-stats-export` 同用报错（退出码 2） |
 | `--listening-stats-export-albums <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把常听专辑排行中各专辑的已播放曲目按专辑排行顺序（同一专辑内播放次数降序、标题升序、ID 升序）写出为 M3U 并打印 `Exported N tracks to <路径>`；遵守 `--query`、`--listening-stats-days`、`--absolute`、`--csv` 与 `--dry-run`（只打印 `Would export N tracks to <路径>`）；单独使用或与 `--listening-stats-export` / `--listening-stats-export-artists` 同用报错（退出码 2） |
 | `--listening-stats-export-genres <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把常听曲风排行中各曲风的已播放曲目按曲风排行顺序（同一曲风内播放次数降序、标题升序、ID 升序）写出为 M3U 并打印 `Exported N tracks to <路径>`；遵守 `--query`、`--listening-stats-days`、`--absolute`、`--csv` 与 `--dry-run`（只打印 `Would export N tracks to <路径>`）；单独使用或与任一其他 `--listening-stats-export*` 同用报错（退出码 2） |
-| `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
+| `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |；配合 `--export-out <路径>` 导出缺失清单（默认 M3U，`--csv` 为 CSV，`--absolute` 可配合 M3U，`--dry-run` 只打印预览） |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |
 | `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON；可用 `--query <查询>` 保留任一成员匹配的组、`--limit <N>` 按组数截断），只读；`--duplicate-report-m3u` / `--duplicate-report-m3u-all` 导出同样遵守 `--sort-by`；`--sort-by identity|count|quality` 按身份 / 成员数降序 / 最佳格式质量升序排序（默认身份序，在 `--limit` 之前生效） |
 | `--duplicate-report-m3u <路径>` | 与 `--duplicate-report` 或 `--duplicate-report-json` 同用：把每个重复组（遵守 `--query` 与 `--limit`）的最佳格式成员按报告顺序写出为扩展 M3U 文件并打印 `Exported N tracks to <路径>`；支持 `--absolute`，`--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2） |
@@ -668,7 +668,7 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--export-playlist <名称>` | 导出歌单为 M3U（可用 `--export-out` 指定路径；`--query <查询>` 只导出匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断，`--absolute` 写绝对路径；支持 `--dry-run` 预览） |
-| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
+| `--export-out <路径>` | `--export-playlist` / `--search` / `--history` / `--top-played` / `--list-tracks` / `--missing-files` / `--playlist-tracks` 的输出路径（配合 `--csv` 时写出 CSV） |
 | `--absolute` | 配合 M3U 导出模式（`--export-playlist` / `--search`+`--export-out` / `--history` / `--top-played` / `--export-queue` / `--export-all-playlists`）把导出的曲目路径写成绝对路径，不改动数据库 |
 | `--csv` | 修饰旗标：配合任一曲目列表导出（`--export-playlist` / `--playlist-tracks` / `--list-tracks` / `--search` / `--history` / `--top-played` 加 `--export-out`，或 `--export-queue`、`--export-all-playlists`、`--listening-stats-export`、`--duplicate-report-m3u`、`--duplicate-report-m3u-all`、`--play-log-m3u`）时把输出改为 UTF-8 CSV（表头 `artist,title,album,album_artist,year,track_number,genre,duration_ms,format,path`，含逗号/引号/换行的字段按 RFC 4180 加引号并转义双引号）；`--export-all-playlists` 写出 `<名称>.csv`；未提供导出目标或与 `--absolute` 同用以退出码 2 退出 |
 | `--import-playlist <路径>` | 导入 M3U 为新歌单（`--import-name` 指定名称；支持 `--dry-run`） |

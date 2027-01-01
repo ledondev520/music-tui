@@ -215,6 +215,30 @@ func runMissingFiles(st *store.Store, query, sortBy string, limit int, stdout, s
 	return 0
 }
 
+// runMissingFilesExport writes the filtered, sorted and limited missing-file
+// tracks to outPath as M3U (or CSV with csv). With dryRun it only prints the
+// preview line.
+func runMissingFilesExport(st *store.Store, outPath, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	missing, err := collectMissingFiles(st)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: missing files: %v\n", err)
+		return 1
+	}
+	missing = filterTracksByQuery(missing, query)
+	sortTracksByField(missing, sortBy)
+	missing = applyLimit(missing, limit)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(missing), outPath)
+		return 0
+	}
+	if err := writeTrackList(outPath, missing, absolute, csv, "missing files"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export missing files: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(missing), outPath)
+	return 0
+}
+
 // missingFileJSON is the per-track object printed by --missing-files-json.
 type missingFileJSON struct {
 	ID       string `json:"id"`

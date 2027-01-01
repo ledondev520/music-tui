@@ -949,7 +949,7 @@ func TestParseArgsSearchExport(t *testing.T) {
 	}
 	out.Reset()
 	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
-	if !strings.Contains(out.String(), "output path for --export-playlist, --search or --list-tracks") {
+	if !strings.Contains(out.String(), "output path for --export-playlist, --search, --list-tracks or --missing-files") {
 		t.Fatalf("help missing updated --export-out description: %q", out.String())
 	}
 	// --export-out alone or with --search-queue (no --search) still fails.

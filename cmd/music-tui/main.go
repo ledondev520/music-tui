@@ -265,6 +265,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.missingFiles && cli.exportOut != "" {
+		code := runMissingFilesExport(st, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.missingFilesJSON && cli.exportOut != "" {
+		code := runMissingFilesExport(st, cli.exportOut, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.missingFiles {
 		code := runMissingFiles(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		_ = st.Close()
