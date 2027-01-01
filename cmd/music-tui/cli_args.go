@@ -19,141 +19,142 @@ import (
 // or an invalid option). On success musicDir is the optional positional
 // music directory argument (empty when absent).
 type cliArgs struct {
-	run                   bool
-	musicDir              string
-	code                  int
-	exportPlaylist        string   // playlist name for --export-playlist mode
-	exportOut             string   // output path for --export-out
-	exportQuery           string   // query filter for --export-playlist
-	absoluteExport        bool     // write absolute track paths in exported M3U files
-	importPlaylist        string   // M3U path for --import-playlist mode
-	importName            string   // optional playlist name for --import-name
-	listPlaylists         bool     // print playlists and exit
-	listPlaylistsJSON     bool     // print playlists as JSON and exit
-	favoritePaths         []string // track paths to add to favorites and exit
-	unfavoritePaths       []string // track paths to remove from favorites and exit
-	listFavorites         bool     // print favorites playlist tracks and exit
-	listFavoritesJSON     bool     // print favorites playlist tracks as JSON and exit
-	clearFavorites        bool     // clear the favorites playlist and exit
-	queuePaths            []string // audio paths to append to the persisted queue
-	queueNextPaths        []string // audio paths to insert at the front of the persisted queue
-	importQueueNext       string   // M3U path whose tracks are inserted at the front of the persisted queue
-	searchQuery           string   // print matching tracks and exit
-	searchQueue           string   // append matching tracks to the queue and exit
-	searchJSON            string   // print matching tracks as JSON and exit
-	trackInfo             string   // track path to describe and exit
-	trackInfoJSON         string   // track path to describe as JSON and exit
-	listTracks            bool     // print every library track and exit
-	listTracksJSON        bool     // print every library track as JSON and exit
-	stats                 bool     // print library statistics and exit
-	statsJSON             bool     // print library statistics as JSON and exit
-	listeningStats        bool     // print listening statistics from the play log and exit
-	listeningStatsJSON    bool     // print listening statistics from the play log as JSON and exit
-	listeningStatsExport  string   // write listened tracks to this M3U path (with --listening-stats[-json])
-	listeningStatsDays    int      // restrict listening stats to the last N UTC days (0 = all)
-	playLog               bool     // list every play-log row and exit
-	playLogJSON           bool     // list every play-log row as JSON and exit
-	playLogM3U            string   // write play-log tracks to this M3U path (with --play-log[-json])
-	csvExport             bool     // write CSV instead of M3U (with --export-playlist / --playlist-tracks and --export-out)
-	missingFiles          bool     // report library tracks whose files are missing and exit
-	missingFilesJSON      bool     // report missing files as JSON and exit
-	pruneMissing          bool     // remove library tracks whose files are missing and exit
-	duplicateReport       bool     // report duplicate tracks and exit
-	duplicateReportJSON   bool     // report duplicate tracks as JSON and exit
-	duplicateReportM3U    string   // write best duplicate members to this M3U path (with --duplicate-report[-json])
-	exportQueue           string   // write the saved queue as M3U and exit
-	queueTracks           bool     // print the saved queue's tracks and exit
-	queueJSON             bool     // print the saved queue as JSON and exit
-	renamePlaylist        string   // playlist name to rename
-	renameTo              string   // new name for --rename-playlist
-	deletePlaylist        string   // playlist name to delete
-	importQueue           string   // M3U path whose tracks are appended to the saved queue
-	syncLibrary           bool     // run an incremental library sync and exit
-	syncJSON              bool     // run an incremental library sync and print JSON and exit
-	playlistTracks        string   // print the named playlist's tracks and exit
-	playlistTracksJSON    string   // print the named playlist's tracks as JSON and exit
-	playlistAdd           string   // playlist name to append --track paths to
-	playlistRemove        string   // playlist name to remove --track paths from
-	playlistAddSearch     string   // playlist name to append query matches to
-	playlistRemoveSearch  string   // playlist name to remove query matches from
-	playlistQuery         string   // query for --playlist-add-search / --playlist-remove-search
-	playlistTrackPaths    []string // audio paths for --playlist-add / --playlist-remove
-	history               bool     // print recently played tracks (or export with --export-out)
-	topPlayed             bool     // print most played tracks (or export with --export-out)
-	historyJSON           bool     // print recently played tracks as JSON and exit
-	historySortField      string   // field to sort --history / --top-played output by
-	historyLimit          int      // max entries printed by --history / --top-played (0 = no limit)
-	historyDays           int      // restrict --history[-json] / --top-played[-json] / --scrobble-export[-json] to the last N UTC days (0 = all)
-	sessionInfo           bool     // print the saved playback session and exit
-	sessionInfoJSON       bool     // print the saved playback session as JSON and exit
-	scrobbleExport        bool     // export play history as oldest-first scrobble lines
-	scrobbleExportJSON    bool     // export play history as oldest-first scrobble JSON
-	topPlayedJSON         bool     // print most played tracks as JSON and exit
-	sortPlaylist          string   // playlist name to sort
-	sortQueue             bool     // sort the persisted play queue and exit
-	shufflePlaylist       string   // playlist name to shuffle
-	reversePlaylist       string   // playlist name to reverse
-	sortBy                string   // sort field for --sort-playlist
-	copyPlaylist          string   // playlist name to duplicate
-	copyTo                string   // optional new name for --copy-playlist
-	mergePlaylist         string   // source playlist name for --merge-playlist
-	playlistDiff          string   // source playlist name for --playlist-diff
-	againstPlaylist       string   // target playlist name for --playlist-diff
-	diffCommon            bool     // show common tracks for --playlist-diff
-	diffOnlyInTarget      bool     // show tracks only in the target playlist for --playlist-diff
-	playlistDiffJSON      string   // source playlist name for --playlist-diff-json
-	intoPlaylist          string   // destination playlist name for --merge-playlist
-	exportAllPlaylists    bool     // export every playlist as M3U and exit
-	exportDir             string   // output directory for --export-all-playlists
-	importAllPlaylists    string   // directory of M3U files to import as playlists
-	clearQueue            bool     // clear the persisted play queue and exit
-	queueRemove           []string // track paths to remove from the persisted queue
-	queuePrune            bool     // remove dangling IDs from the persisted queue
-	queueMove             string   // track path to move within the persisted queue
-	toIndex               int      // zero-based target index for --queue-move
-	queueReverse          bool     // reverse the persisted queue order
-	shuffleQueue          bool     // shuffle the persisted queue order and exit
-	toIndexSet            bool     // whether --to-index was explicitly provided
-	dedupeQueue           bool     // remove duplicate IDs from the persisted queue
-	historyRemove         []string // track paths to remove from the persisted play history
-	statsRemove           []string // track paths to remove from the cumulative play statistics
-	movePlaylist          string   // playlist name to move within the playlist order
-	movePlaylistTrack     string   // playlist name containing a track to move
-	toPosition            int      // zero-based target position for --move-playlist
-	toPositionSet         bool     // whether --to-position was explicitly provided
-	clearHistory          bool     // clear the recently-played history and exit
-	clearStats            bool     // clear cumulative play statistics and exit
-	clearPlayLog          bool     // clear the append-only play log and exit
-	lyricsOffset          string   // track path to set a lyrics offset for
-	lyricsExport          string   // track path to export local lyrics for
-	lyricsExportJSON      string   // track path to export local lyrics as JSON
-	offsetMs              int64    // lyrics offset in milliseconds for --lyrics-offset
-	clearLyricsOffsets    bool     // delete every saved lyrics offset and exit
-	clearLyricsCache      bool     // delete every cached online lyrics entry and exit
-	coverCacheInfo        bool     // print cover cache file count and size
-	clearCoverCache       bool     // delete every cached cover-art file
-	dryRun                bool     // preview the effect of a clear/unset mode without changing data
-	listLyricsOffsets     bool     // print every saved lyrics offset and exit
-	listLyricsOffsetsJSON bool     // print every saved lyrics offset as JSON and exit
-	exportBackup          string   // write a consistent database snapshot to this path
-	importBackup          string   // replace the database with this backup file
-	dedupePlaylist        string   // playlist name to deduplicate
-	dedupeAllPlaylists    bool     // deduplicate every playlist and exit
-	getSetting            string   // setting key to print
-	listSettings          bool     // print all settings as key<TAB>value lines and exit
-	listSettingsJSON      bool     // print all settings as a JSON object and exit
-	printPaths            bool     // print resolved data directories and exit
-	printPathsJSON        bool     // print resolved data directories as JSON and exit
-	completionShell       string   // shell name for --completion and exit
-	completionScript      string   // generated completion script printed before opening the database
-	checkDB               bool     // run database integrity check and exit
-	checkDBJSON           bool     // run database integrity check and print JSON and exit
-	unsetSettings         []string // setting keys to delete
-	setSettings           []string // key=value pairs to write
-	saveQueuePlaylist     string   // playlist name for saving the persisted queue
-	queuePlaylist         string   // playlist name to append to the saved queue
-	queuePlaylistNext     string   // playlist name to insert at the front of the saved queue
-	createPlaylist        string   // name of a new empty playlist to create
+	run                         bool
+	musicDir                    string
+	code                        int
+	exportPlaylist              string   // playlist name for --export-playlist mode
+	exportOut                   string   // output path for --export-out
+	exportQuery                 string   // query filter for --export-playlist
+	absoluteExport              bool     // write absolute track paths in exported M3U files
+	importPlaylist              string   // M3U path for --import-playlist mode
+	importName                  string   // optional playlist name for --import-name
+	listPlaylists               bool     // print playlists and exit
+	listPlaylistsJSON           bool     // print playlists as JSON and exit
+	favoritePaths               []string // track paths to add to favorites and exit
+	unfavoritePaths             []string // track paths to remove from favorites and exit
+	listFavorites               bool     // print favorites playlist tracks and exit
+	listFavoritesJSON           bool     // print favorites playlist tracks as JSON and exit
+	clearFavorites              bool     // clear the favorites playlist and exit
+	queuePaths                  []string // audio paths to append to the persisted queue
+	queueNextPaths              []string // audio paths to insert at the front of the persisted queue
+	importQueueNext             string   // M3U path whose tracks are inserted at the front of the persisted queue
+	searchQuery                 string   // print matching tracks and exit
+	searchQueue                 string   // append matching tracks to the queue and exit
+	searchJSON                  string   // print matching tracks as JSON and exit
+	trackInfo                   string   // track path to describe and exit
+	trackInfoJSON               string   // track path to describe as JSON and exit
+	listTracks                  bool     // print every library track and exit
+	listTracksJSON              bool     // print every library track as JSON and exit
+	stats                       bool     // print library statistics and exit
+	statsJSON                   bool     // print library statistics as JSON and exit
+	listeningStats              bool     // print listening statistics from the play log and exit
+	listeningStatsJSON          bool     // print listening statistics from the play log as JSON and exit
+	listeningStatsExport        string   // write listened tracks to this M3U path (with --listening-stats[-json])
+	listeningStatsExportArtists string   // write top-artist tracks to this M3U path (with --listening-stats[-json])
+	listeningStatsDays          int      // restrict listening stats to the last N UTC days (0 = all)
+	playLog                     bool     // list every play-log row and exit
+	playLogJSON                 bool     // list every play-log row as JSON and exit
+	playLogM3U                  string   // write play-log tracks to this M3U path (with --play-log[-json])
+	csvExport                   bool     // write CSV instead of M3U (with --export-playlist / --playlist-tracks and --export-out)
+	missingFiles                bool     // report library tracks whose files are missing and exit
+	missingFilesJSON            bool     // report missing files as JSON and exit
+	pruneMissing                bool     // remove library tracks whose files are missing and exit
+	duplicateReport             bool     // report duplicate tracks and exit
+	duplicateReportJSON         bool     // report duplicate tracks as JSON and exit
+	duplicateReportM3U          string   // write best duplicate members to this M3U path (with --duplicate-report[-json])
+	exportQueue                 string   // write the saved queue as M3U and exit
+	queueTracks                 bool     // print the saved queue's tracks and exit
+	queueJSON                   bool     // print the saved queue as JSON and exit
+	renamePlaylist              string   // playlist name to rename
+	renameTo                    string   // new name for --rename-playlist
+	deletePlaylist              string   // playlist name to delete
+	importQueue                 string   // M3U path whose tracks are appended to the saved queue
+	syncLibrary                 bool     // run an incremental library sync and exit
+	syncJSON                    bool     // run an incremental library sync and print JSON and exit
+	playlistTracks              string   // print the named playlist's tracks and exit
+	playlistTracksJSON          string   // print the named playlist's tracks as JSON and exit
+	playlistAdd                 string   // playlist name to append --track paths to
+	playlistRemove              string   // playlist name to remove --track paths from
+	playlistAddSearch           string   // playlist name to append query matches to
+	playlistRemoveSearch        string   // playlist name to remove query matches from
+	playlistQuery               string   // query for --playlist-add-search / --playlist-remove-search
+	playlistTrackPaths          []string // audio paths for --playlist-add / --playlist-remove
+	history                     bool     // print recently played tracks (or export with --export-out)
+	topPlayed                   bool     // print most played tracks (or export with --export-out)
+	historyJSON                 bool     // print recently played tracks as JSON and exit
+	historySortField            string   // field to sort --history / --top-played output by
+	historyLimit                int      // max entries printed by --history / --top-played (0 = no limit)
+	historyDays                 int      // restrict --history[-json] / --top-played[-json] / --scrobble-export[-json] to the last N UTC days (0 = all)
+	sessionInfo                 bool     // print the saved playback session and exit
+	sessionInfoJSON             bool     // print the saved playback session as JSON and exit
+	scrobbleExport              bool     // export play history as oldest-first scrobble lines
+	scrobbleExportJSON          bool     // export play history as oldest-first scrobble JSON
+	topPlayedJSON               bool     // print most played tracks as JSON and exit
+	sortPlaylist                string   // playlist name to sort
+	sortQueue                   bool     // sort the persisted play queue and exit
+	shufflePlaylist             string   // playlist name to shuffle
+	reversePlaylist             string   // playlist name to reverse
+	sortBy                      string   // sort field for --sort-playlist
+	copyPlaylist                string   // playlist name to duplicate
+	copyTo                      string   // optional new name for --copy-playlist
+	mergePlaylist               string   // source playlist name for --merge-playlist
+	playlistDiff                string   // source playlist name for --playlist-diff
+	againstPlaylist             string   // target playlist name for --playlist-diff
+	diffCommon                  bool     // show common tracks for --playlist-diff
+	diffOnlyInTarget            bool     // show tracks only in the target playlist for --playlist-diff
+	playlistDiffJSON            string   // source playlist name for --playlist-diff-json
+	intoPlaylist                string   // destination playlist name for --merge-playlist
+	exportAllPlaylists          bool     // export every playlist as M3U and exit
+	exportDir                   string   // output directory for --export-all-playlists
+	importAllPlaylists          string   // directory of M3U files to import as playlists
+	clearQueue                  bool     // clear the persisted play queue and exit
+	queueRemove                 []string // track paths to remove from the persisted queue
+	queuePrune                  bool     // remove dangling IDs from the persisted queue
+	queueMove                   string   // track path to move within the persisted queue
+	toIndex                     int      // zero-based target index for --queue-move
+	queueReverse                bool     // reverse the persisted queue order
+	shuffleQueue                bool     // shuffle the persisted queue order and exit
+	toIndexSet                  bool     // whether --to-index was explicitly provided
+	dedupeQueue                 bool     // remove duplicate IDs from the persisted queue
+	historyRemove               []string // track paths to remove from the persisted play history
+	statsRemove                 []string // track paths to remove from the cumulative play statistics
+	movePlaylist                string   // playlist name to move within the playlist order
+	movePlaylistTrack           string   // playlist name containing a track to move
+	toPosition                  int      // zero-based target position for --move-playlist
+	toPositionSet               bool     // whether --to-position was explicitly provided
+	clearHistory                bool     // clear the recently-played history and exit
+	clearStats                  bool     // clear cumulative play statistics and exit
+	clearPlayLog                bool     // clear the append-only play log and exit
+	lyricsOffset                string   // track path to set a lyrics offset for
+	lyricsExport                string   // track path to export local lyrics for
+	lyricsExportJSON            string   // track path to export local lyrics as JSON
+	offsetMs                    int64    // lyrics offset in milliseconds for --lyrics-offset
+	clearLyricsOffsets          bool     // delete every saved lyrics offset and exit
+	clearLyricsCache            bool     // delete every cached online lyrics entry and exit
+	coverCacheInfo              bool     // print cover cache file count and size
+	clearCoverCache             bool     // delete every cached cover-art file
+	dryRun                      bool     // preview the effect of a clear/unset mode without changing data
+	listLyricsOffsets           bool     // print every saved lyrics offset and exit
+	listLyricsOffsetsJSON       bool     // print every saved lyrics offset as JSON and exit
+	exportBackup                string   // write a consistent database snapshot to this path
+	importBackup                string   // replace the database with this backup file
+	dedupePlaylist              string   // playlist name to deduplicate
+	dedupeAllPlaylists          bool     // deduplicate every playlist and exit
+	getSetting                  string   // setting key to print
+	listSettings                bool     // print all settings as key<TAB>value lines and exit
+	listSettingsJSON            bool     // print all settings as a JSON object and exit
+	printPaths                  bool     // print resolved data directories and exit
+	printPathsJSON              bool     // print resolved data directories as JSON and exit
+	completionShell             string   // shell name for --completion and exit
+	completionScript            string   // generated completion script printed before opening the database
+	checkDB                     bool     // run database integrity check and exit
+	checkDBJSON                 bool     // run database integrity check and print JSON and exit
+	unsetSettings               []string // setting keys to delete
+	setSettings                 []string // key=value pairs to write
+	saveQueuePlaylist           string   // playlist name for saving the persisted queue
+	queuePlaylist               string   // playlist name to append to the saved queue
+	queuePlaylistNext           string   // playlist name to insert at the front of the saved queue
+	createPlaylist              string   // name of a new empty playlist to create
 }
 
 // stringListFlag collects repeated string flag values in order.
@@ -204,6 +205,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	listeningStats := fs.Bool("listening-stats", false, "print listening statistics from the play log and exit")
 	listeningStatsJSON := fs.Bool("listening-stats-json", false, "print listening statistics from the play log as JSON and exit")
 	statsExport := fs.String("listening-stats-export", "", "write the listened tracks to an M3U path (with --listening-stats or --listening-stats-json)")
+	statsExportArtists := fs.String("listening-stats-export-artists", "", "write the top-artist tracks to an M3U path (with --listening-stats or --listening-stats-json)")
 	statsDays := fs.String("listening-stats-days", "", "restrict listening statistics to the last N UTC days (with --listening-stats[-json])")
 	playLog := fs.Bool("play-log", false, "list every play-log entry newest first and exit")
 	playLogJSON := fs.Bool("play-log-json", false, "list every play-log entry newest first as JSON and exit")
@@ -336,6 +338,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --listening-stats              print listening statistics from the play log and exit\n" +
 			"    --listening-stats-json         print listening statistics from the play log as JSON and exit\n" +
 			"    --listening-stats-export <path> write listened tracks to an M3U path and exit (with --listening-stats[-json]; --dry-run previews)\n" +
+			"    --listening-stats-export-artists <path> write top-artist tracks to an M3U path and exit (with --listening-stats[-json]; --dry-run previews)\n" +
 			"    --listening-stats-days <N>     restrict listening statistics to the last N UTC days (with --listening-stats[-json])\n" +
 			"    --play-log                     list every play-log entry newest first and exit\n" +
 			"    --play-log-json                list every play-log entry newest first as JSON and exit\n" +
@@ -907,6 +910,19 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export requires --listening-stats or --listening-stats-json\n")
 		return cliArgs{code: 2}
 	}
+	listeningStatsExportArtistsSet := flagProvided(fs, "listening-stats-export-artists")
+	if listeningStatsExportArtistsSet && strings.TrimSpace(*statsExportArtists) == "" {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export-artists requires a path\n")
+		return cliArgs{code: 2}
+	}
+	if listeningStatsExportArtistsSet && !listeningStatsSet && !listeningStatsJSONSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export-artists requires --listening-stats or --listening-stats-json\n")
+		return cliArgs{code: 2}
+	}
+	if listeningStatsExportSet && listeningStatsExportArtistsSet {
+		_, _ = fmt.Fprintf(errOut, "music-tui: --listening-stats-export cannot be combined with --listening-stats-export-artists\n")
+		return cliArgs{code: 2}
+	}
 	listeningStatsDaysVal := 0
 	listeningStatsDaysSet := flagProvided(fs, "listening-stats-days")
 	if listeningStatsDaysSet {
@@ -1042,6 +1058,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			(historySet && hasOut) || (topPlayedSet && hasOut) ||
 			flagProvided(fs, "export-queue") || flagProvided(fs, "export-all-playlists") ||
 			(flagProvided(fs, "listening-stats-export") && (listeningStatsSet || listeningStatsJSONSet)) ||
+			(flagProvided(fs, "listening-stats-export-artists") && (listeningStatsSet || listeningStatsJSONSet)) ||
 			(flagProvided(fs, "duplicate-report-m3u") && (duplicateReportSet || duplicateReportJSONSet)) ||
 			(flagProvided(fs, "play-log-m3u") && (playLogSet || playLogJSONSet))
 		if !hasTarget {
@@ -1100,6 +1117,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		m3uMode := *exportPlaylist != "" || (searchProvided && strings.TrimSpace(*exportOut) != "") || (listTracksSet && strings.TrimSpace(*exportOut) != "") ||
 			(historySet && strings.TrimSpace(*exportOut) != "") || (topPlayedSet && strings.TrimSpace(*exportOut) != "") ||
 			((listeningStatsSet || listeningStatsJSONSet) && listeningStatsExportSet) ||
+			((listeningStatsSet || listeningStatsJSONSet) && listeningStatsExportArtistsSet) ||
 			((duplicateReportSet || duplicateReportJSONSet) && duplicateReportM3USet) ||
 			((playLogSet || playLogJSONSet) && playLogM3USet) ||
 			exportQueueSet || exportAllSet
@@ -1172,6 +1190,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		!createPlaylistSet && *importPlaylist == "" && !importAllSet && !saveQueuePlaylistSet && !setSettingsSet && !lyricsOffsetSet &&
 		!exportPlaylistSet && !exportQueueSet && !exportAllSet && !syncSet && !exportBackupSet && !importBackupSet &&
 		(!listeningStatsExportSet || (!listeningStatsSet && !listeningStatsJSONSet)) &&
+		(!listeningStatsExportArtistsSet || (!listeningStatsSet && !listeningStatsJSONSet)) &&
 		(!duplicateReportM3USet || (!duplicateReportSet && !duplicateReportJSONSet)) &&
 		(!playLogM3USet || (!playLogSet && !playLogJSONSet)) &&
 		((!searchProvided && !listTracksSet && !historySet && !topPlayedSet) || strings.TrimSpace(*exportOut) == "") {
@@ -1410,7 +1429,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	if len(rest) == 1 {
 		musicDir = rest[0]
 	}
-	return cliArgs{run: true, musicDir: musicDir, code: 0, playLogM3U: *playLogM3U, csvExport: *csvExport, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, favoritePaths: favoritePaths, unfavoritePaths: unfavoritePaths, listFavorites: *listFavorites, listFavoritesJSON: *listFavoritesJSON, clearFavorites: *clearFavorites, queuePaths: queuePaths, queueNextPaths: queueNextPaths, importQueueNext: *importQueueNext, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, listTracks: *listTracks, listTracksJSON: *listTracksJSON, stats: *stats, statsJSON: *statsJSON, listeningStats: *listeningStats, listeningStatsExport: *statsExport, listeningStatsDays: listeningStatsDaysVal, listeningStatsJSON: *listeningStatsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, duplicateReportM3U: *duplicateReportM3U, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, historyDays: historyDaysVal, playLog: *playLog, playLogJSON: *playLogJSON, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, reversePlaylist: *reversePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, statsRemove: statsRemove, clearHistory: *clearHistory, clearStats: *clearStats, clearPlayLog: *clearPlayLog, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
+	return cliArgs{run: true, musicDir: musicDir, code: 0, playLogM3U: *playLogM3U, csvExport: *csvExport, exportPlaylist: *exportPlaylist, exportOut: *exportOut, exportQuery: *exportQuery, absoluteExport: *exportAbsolute, importPlaylist: *importPlaylist, importName: *importName, listPlaylists: *listPlaylists, listPlaylistsJSON: *listPlaylistsJSON, favoritePaths: favoritePaths, unfavoritePaths: unfavoritePaths, listFavorites: *listFavorites, listFavoritesJSON: *listFavoritesJSON, clearFavorites: *clearFavorites, queuePaths: queuePaths, queueNextPaths: queueNextPaths, importQueueNext: *importQueueNext, searchQuery: *search, searchQueue: *searchQueue, searchJSON: *searchJSON, trackInfo: *trackInfo, trackInfoJSON: *trackInfoJSON, listTracks: *listTracks, listTracksJSON: *listTracksJSON, stats: *stats, statsJSON: *statsJSON, listeningStats: *listeningStats, listeningStatsExport: *statsExport, listeningStatsExportArtists: *statsExportArtists, listeningStatsDays: listeningStatsDaysVal, listeningStatsJSON: *listeningStatsJSON, missingFiles: *missingFiles, missingFilesJSON: *missingFilesJSON, pruneMissing: *pruneMissing, duplicateReport: *duplicateReport, duplicateReportJSON: *duplicateReportJSON, duplicateReportM3U: *duplicateReportM3U, exportQueue: *exportQueue, queueTracks: *queueTracks, queueJSON: *queueJSON, renamePlaylist: *renamePlaylist, renameTo: *renameTo, deletePlaylist: *deletePlaylist, importQueue: *importQueue, syncLibrary: *syncLibrary, syncJSON: *syncJSON, playlistTracks: *playlistTracks, playlistTracksJSON: *playlistTracksJSON, playlistAdd: *playlistAdd, playlistRemove: *playlistRemove, playlistAddSearch: *playlistAddSearch, playlistRemoveSearch: *playlistRemoveSearch, playlistQuery: *exportQuery, playlistTrackPaths: playlistTrackPaths, history: *history, topPlayed: *topPlayed, historyJSON: *historyJSON, topPlayedJSON: *topPlayedJSON, historySortField: *historySortField, historyLimit: *historyLimit, historyDays: historyDaysVal, playLog: *playLog, playLogJSON: *playLogJSON, sessionInfo: *sessionInfo, sessionInfoJSON: *sessionInfoJSON, scrobbleExport: *scrobbleExport, scrobbleExportJSON: *scrobbleExportJSON, dryRun: *dryRun, sortPlaylist: *sortPlaylist, movePlaylist: *movePlaylist, movePlaylistTrack: *movePlaylistTrack, toPosition: *toPosition, toPositionSet: toPositionSet, sortQueue: *sortQueue, shufflePlaylist: *shufflePlaylist, reversePlaylist: *reversePlaylist, sortBy: *sortBy, copyPlaylist: *copyPlaylist, copyTo: *copyTo, mergePlaylist: *mergePlaylist, intoPlaylist: *intoPlaylist, playlistDiff: *playlistDiff, playlistDiffJSON: *playlistDiffJSON, againstPlaylist: *againstPlaylist, diffCommon: *diffCommon, diffOnlyInTarget: *diffOnlyInTarget, exportAllPlaylists: *exportAllPlaylists, exportDir: *exportDir, importAllPlaylists: *importAllPlaylists, clearQueue: *clearQueue, queueRemove: queueRemove, queuePrune: *queuePrune, queueMove: *queueMove, toIndex: *toIndex, toIndexSet: toIndexSet, queueReverse: *queueReverse, shuffleQueue: *shuffleQueue, dedupeQueue: *dedupeQueue, historyRemove: historyRemove, statsRemove: statsRemove, clearHistory: *clearHistory, clearStats: *clearStats, clearPlayLog: *clearPlayLog, lyricsOffset: *lyricsOffset, lyricsExport: *lyricsExport, lyricsExportJSON: *lyricsExportJSON, offsetMs: *offsetMs, clearLyricsOffsets: *clearLyricsOffsets, clearLyricsCache: *clearLyricsCache, coverCacheInfo: *coverCacheInfo, clearCoverCache: *clearCoverCache, listLyricsOffsets: *listLyricsOffsets, listLyricsOffsetsJSON: *listLyricsOffsetsJSON, exportBackup: *exportBackup, importBackup: *importBackup, dedupePlaylist: *dedupePlaylist, dedupeAllPlaylists: *dedupeAllPlaylists, getSetting: *getSetting, setSettings: setSettings, listSettings: *listSettings, listSettingsJSON: *listSettingsJSON, printPaths: *printPaths, printPathsJSON: *printPathsJSON, checkDB: *checkDB, checkDBJSON: *checkDBJSON, unsetSettings: unsetSettings, saveQueuePlaylist: *saveQueuePlaylist, queuePlaylist: *queuePlaylist, queuePlaylistNext: *queuePlaylistNext, createPlaylist: *createPlaylist}
 }
 
 // flagProvided reports whether name was explicitly passed on the command line.

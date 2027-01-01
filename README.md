@@ -644,6 +644,7 @@ pkill xbindkeys; xbindkeys
 | `--play-log-m3u <路径>` | 与 `--play-log` 或 `--play-log-json` 同用：把列出的播放记录对应的曲目按新的在前顺序写出为扩展 M3U 文件（重复播放的曲目重复出现；遵守 `--days`、`--query`、`--limit`），打印 `Exported N tracks to <路径>`；支持 `--absolute`，`--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2） |
 | `--play-log` / `--play-log-json` | 按时间倒序列出追加播放日志中曲库仍存在的每一条播放记录（重复播放各占一条）：文本每行 `RFC3339<TAB>艺术家<TAB>标题<TAB>专辑` 并以 `<N> plays` 结尾，JSON 数组字段 `track_id`、`artist`、`title`、`album`、`path`、`duration_ms`、`format`、`played_at`（空日志 `[]`）；支持 `--days <N>`、`--query <查询>` 与 `--limit <N>` |
 | `--listening-stats-export <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把收听统计涉及的已播放曲目（遵守 `--query`；播放次数降序、标题升序、ID 升序）写出为 M3U 文件并打印 `Exported N tracks to <路径>`；配合 `--dry-run` 只打印 `Would export N tracks to <路径>`；单独使用报错（退出码 2），支持 `--absolute` |
+| `--listening-stats-export-artists <路径>` | 与 `--listening-stats` 或 `--listening-stats-json` 同用：把常听艺术家排行中各艺术家的已播放曲目按艺术家排行顺序（同一艺术家内播放次数降序、标题升序、ID 升序）写出为 M3U 并打印 `Exported N tracks to <路径>`；遵守 `--query`、`--listening-stats-days`、`--absolute`、`--csv` 与 `--dry-run`（只打印 `Would export N tracks to <路径>`）；单独使用或与 `--listening-stats-export` 同用报错（退出码 2） |
 | `--missing-files` / `--missing-files-json` | 报告曲库中路径已不存在于磁盘的曲目（`艺术家<TAB>标题<TAB>路径` 加 `<N> missing files` / JSON 数组；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断），只读 |
 | `--prune-missing` | 删除曲库中文件已不存在的曲目，并清理其歌单引用、播放历史、累计统计与歌词偏移（支持 `--dry-run` 预览） |
 | `--duplicate-report` / `--duplicate-report-json` | 报告按 艺术家/专辑/标题 判定的重复曲目组（文本 / JSON；可用 `--query <查询>` 保留任一成员匹配的组、`--limit <N>` 按组数截断），只读 |

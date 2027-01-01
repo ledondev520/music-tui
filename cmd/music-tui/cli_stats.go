@@ -590,6 +590,33 @@ func runListeningStatsExport(st *store.Store, outPath, query string, days int, a
 	return 0
 }
 
+// runListeningStatsExportArtists writes the played tracks of the top ranked
+// artists (restricted to query and days) as an M3U or CSV file at outPath in
+// artist-ranking order, tie-breaking by plays desc, title asc, ID asc.
+func runListeningStatsExportArtists(st *store.Store, outPath, query string, days int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	rows, err := loadListeningStatsRows(st, days)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
+		return 1
+	}
+	artists := store.ListeningStatsArtistTracks(rows, tracks, query)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(artists), outPath)
+		return 0
+	}
+	if err := writeTrackList(outPath, artists, absolute, csv, "listening stats artists"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export listening stats artists: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(artists), outPath)
+	return 0
+}
+
 // playLogEntries loads the play-log rows joined with library tracks,
 // restricted to the days window and the query filter, then truncated to
 // limit rows.  Rows keep newest-first order.
