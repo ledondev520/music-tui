@@ -379,12 +379,6 @@ func saveQueueIDs(st *store.Store, ids []string) error {
 // track or are not queued are skipped silently.  The printed count is the
 // number of queue entries removed.
 func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr io.Writer) int {
-	raw, err := st.GetSetting(store.KeyQueueIDs)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "music-tui: queue remove: %v\n", err)
-		return 1
-	}
-	ids := parseQueueIDs(raw)
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -400,6 +394,53 @@ func runQueueRemove(st *store.Store, paths []string, dryRun bool, stdout, stderr
 			drop[id] = struct{}{}
 		}
 	}
+	return removeQueueIDs(st, drop, dryRun, stdout, stderr)
+}
+
+// runQueueRemovePlaylist combines --queue-remove <path> and
+// --queue-remove-playlist <name> removals: the union of the matched track IDs
+// is dropped from the persisted queue in one pass.
+func runQueueRemovePlaylist(st *store.Store, names, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	idByPath := make(map[string]string, len(tracks))
+	for i := range tracks {
+		idByPath[filepath.Clean(tracks[i].Path)] = tracks[i].ID
+	}
+	drop := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		if id, ok := idByPath[filepath.Clean(strings.TrimSpace(p))]; ok {
+			drop[id] = struct{}{}
+		}
+	}
+	for _, name := range names {
+		pl, ok := lookupPlaylistForCLI(st, name, stderr)
+		if !ok {
+			return 1
+		}
+		plTracks, err := st.GetPlaylistTracks(pl.ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+			return 1
+		}
+		for i := range plTracks {
+			drop[plTracks[i].ID] = struct{}{}
+		}
+	}
+	return removeQueueIDs(st, drop, dryRun, stdout, stderr)
+}
+
+// removeQueueIDs drops every persisted queue entry whose ID is in drop.
+func removeQueueIDs(st *store.Store, drop map[string]struct{}, dryRun bool, stdout, stderr io.Writer) int {
+	raw, err := st.GetSetting(store.KeyQueueIDs)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: queue remove: %v\n", err)
+		return 1
+	}
+	ids := parseQueueIDs(raw)
 	kept := make([]string, 0, len(ids))
 	removed := 0
 	for _, id := range ids {

@@ -724,6 +724,7 @@ pkill xbindkeys; xbindkeys
 | `--import-queue <路径>` | 把 M3U 或 CSV 曲目追加到持久化队列（支持 `--dry-run`） |
 | `--export-queue <路径>` | 把持久化队列导出为 M3U（支持 `--absolute`；`--query <查询>` 只导出仍在曲库且匹配的曲目，`--sort-by <字段>` 只重排库内条目，`--limit <N>` 截断写出条数；支持 `--dry-run` 预览） |
 | `--queue-tracks` / `--queue-json` | 查看持久化队列（文本 / JSON，含缺失条目标记；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序库内条目（缺失条目保持原位，同 `--sort-queue`）、`--limit <N>` 截断） |
+| `--queue-remove-playlist <名称>…` | 从持久化队列移除该歌单全部曲目的队列条目（可重复；未知歌单退出 1；支持 `--dry-run`，可与 `--queue-remove` 组合） |
 | `--queue-remove <路径>` | 从队列移除指定路径（可重复；支持 `--dry-run`） |
 | `--queue-prune` | 移除队列中已不在曲库的条目（支持 `--dry-run`） |
 | `--queue-move <路径> --to-index <下标>` | 移动队列曲目到 0 起始下标（越界自动收敛；支持 `--dry-run`） |

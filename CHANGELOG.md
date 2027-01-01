@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **Remove a playlist's tracks from the queue** — new repeatable `--queue-remove-playlist <name>` drops every queued entry whose track is in the named playlist (unknown playlist exits 1; `--dry-run` previews `Would remove N tracks from the queue`; combinable with `--queue-remove` in one pass; empty names or mode conflicts exit 2).
 - **Lyrics export applies saved offsets** — `--lyrics-export` and `--lyrics-export-json` add the track's saved `lyrics_offset` (clamped ±30000 ms, missing/invalid as 0) to synced timestamps and JSON `time_ms` with negative values clamped to 0, and the JSON object gains an `offset_ms` field; plain-text lyrics are unchanged.
 - **CSV playlist import** — `--import-playlist`, `--import-all-playlists` (scans `.m3u` and `.csv`), `--import-queue` and `--import-queue-next` now accept CSV track lists (`library.ParseTrackListFile` / `ParseCSV`): standard CSV with quoted fields, `path` header column or last column fallback, relative paths resolved against the list file directory, deduped in first-seen order.
 - **Overlay reverse sort** — `O` in the recent (`5`), top-played (`6`) and duplicates (`7`) overlays reverses the current sort order while keeping the cursor on the same track/group, showing `Sort order: desc/asc`; recent and top-played toggles are undoable within 5 seconds (`u`), and the duplicates overlay resets direction on reopen and marks the title badge with `↓`. Help and README key tables list the new bindings.
