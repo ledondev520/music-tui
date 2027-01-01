@@ -728,7 +728,7 @@ func runQueueFromPlaylist(st *store.Store, name string, front bool, query, sortB
 
 // runExportQueue writes the persisted play queue as an extended M3U file in
 // queue order (missing tracks skipped) and prints a one-line summary.
-func runExportQueue(st *store.Store, path, query string, absolute bool, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+func runExportQueue(st *store.Store, path, query string, absolute, csv bool, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	ids, byID, err := queueTrackEntries(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
@@ -746,7 +746,7 @@ func runExportQueue(st *store.Store, path, query string, absolute bool, sortBy s
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(queue), path)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "queue", absolute: absolute}, path, queue); err != nil {
+	if err := writeTrackList(path, queue, absolute, csv, "queue"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export queue: %v\n", err)
 		return 1
 	}

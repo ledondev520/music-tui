@@ -123,7 +123,7 @@ func main() {
 	if cli.searchQuery != "" {
 		var code int
 		if cli.exportOut != "" {
-			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
+			code = runSearchExport(st, cli.searchQuery, cli.exportOut, cli.absoluteExport, cli.csvExport, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		} else {
 			code = runSearchTracks(st, cli.searchQuery, false, false, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
 		}
@@ -151,7 +151,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listTracks {
-		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
+		code := runListTracks(st, cli.exportOut, cli.absoluteExport, cli.csvExport, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -171,12 +171,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listeningStatsExport != "" && (cli.listeningStats || cli.listeningStatsJSON) {
-		code := runListeningStatsExport(st, cli.listeningStatsExport, cli.exportQuery, cli.listeningStatsDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runListeningStatsExport(st, cli.listeningStatsExport, cli.exportQuery, cli.listeningStatsDays, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.playLogM3U != "" && (cli.playLog || cli.playLogJSON) {
-		code := runPlayLogExport(st, cli.playLogM3U, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runPlayLogExport(st, cli.playLogM3U, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -236,7 +236,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.duplicateReportM3U != "" && (cli.duplicateReport || cli.duplicateReportJSON) {
-		code := runDuplicateReportM3U(st, cli.duplicateReportM3U, cli.exportQuery, cli.historyLimit, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runDuplicateReportM3U(st, cli.duplicateReportM3U, cli.exportQuery, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -251,7 +251,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportQueue != "" {
-		code := runExportQueue(st, cli.exportQueue, cli.exportQuery, cli.absoluteExport, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
+		code := runExportQueue(st, cli.exportQueue, cli.exportQuery, cli.absoluteExport, cli.csvExport, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -396,7 +396,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.exportAllPlaylists {
-		code := runExportAllPlaylists(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runExportAllPlaylists(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -571,12 +571,12 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.history {
-		code := runHistory(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runHistory(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.topPlayed {
-		code := runTopPlayed(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runTopPlayed(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

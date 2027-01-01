@@ -210,14 +210,14 @@ func TestRunListeningStatsExport(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "listen.m3u")
 	var out, errOut bytes.Buffer
-	if code := runListeningStatsExport(st, outPath, "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+outPath+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
 		t.Fatalf("dry-run created file: %v", err)
 	}
 	out.Reset()
-	if code := runListeningStatsExport(st, outPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(outPath)
@@ -231,7 +231,7 @@ func TestRunListeningStatsExport(t *testing.T) {
 	// Query filter restricts the exported tracks.
 	out.Reset()
 	filtered := filepath.Join(dir, "miles.m3u")
-	if code := runListeningStatsExport(st, filtered, "s:bill", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
+	if code := runListeningStatsExport(st, filtered, "s:bill", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
 		t.Fatalf("filtered: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if data, _ := os.ReadFile(filtered); strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
@@ -245,7 +245,7 @@ func TestRunListeningStatsExport(t *testing.T) {
 	defer func() { _ = empty.Close() }()
 	out.Reset()
 	emptyPath := filepath.Join(dir, "empty.m3u")
-	if code := runListeningStatsExport(empty, emptyPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runListeningStatsExport(empty, emptyPath, "", 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {
@@ -349,7 +349,7 @@ func TestRunListeningStatsExportDaysWindow(t *testing.T) {
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
 	outPath := filepath.Join(dir, "today.m3u")
-	if code := runListeningStatsExport(st, outPath, "", 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 1, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(outPath)
@@ -360,7 +360,7 @@ func TestRunListeningStatsExportDaysWindow(t *testing.T) {
 		t.Fatalf("windowed m3u = %q", string(data))
 	}
 	out.Reset()
-	if code := runListeningStatsExport(st, outPath, "", 1, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 1, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+outPath+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
@@ -539,14 +539,14 @@ func TestRunPlayLogExport(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "log.m3u")
 	var out, errOut bytes.Buffer
-	if code := runPlayLogExport(st, outPath, "", 0, 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+outPath+"\n" {
+	if code := runPlayLogExport(st, outPath, "", 0, 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+outPath+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
 		t.Fatalf("dry-run created file: %v", err)
 	}
 	out.Reset()
-	if code := runPlayLogExport(st, outPath, "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 3 tracks to "+outPath+"\n" {
+	if code := runPlayLogExport(st, outPath, "", 0, 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 3 tracks to "+outPath+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(outPath)
@@ -561,7 +561,7 @@ func TestRunPlayLogExport(t *testing.T) {
 	// --limit keeps only the newest rows.
 	out.Reset()
 	one := filepath.Join(dir, "one.m3u")
-	if code := runPlayLogExport(st, one, "", 1, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+one+"\n" {
+	if code := runPlayLogExport(st, one, "", 1, 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+one+"\n" {
 		t.Fatalf("limit: code=%d out=%q", code, out.String())
 	}
 	if data, _ := os.ReadFile(one); strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
@@ -570,12 +570,12 @@ func TestRunPlayLogExport(t *testing.T) {
 	// --days and --query compose.
 	out.Reset()
 	today := filepath.Join(dir, "today.m3u")
-	if code := runPlayLogExport(st, today, "", 0, 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+today+"\n" {
+	if code := runPlayLogExport(st, today, "", 0, 1, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+today+"\n" {
 		t.Fatalf("days: code=%d out=%q", code, out.String())
 	}
 	out.Reset()
 	miles := filepath.Join(dir, "miles.m3u")
-	if code := runPlayLogExport(st, miles, "s:miles", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+miles+"\n" {
+	if code := runPlayLogExport(st, miles, "s:miles", 0, 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+miles+"\n" {
 		t.Fatalf("query: code=%d out=%q", code, out.String())
 	}
 	if data, _ := os.ReadFile(miles); strings.Contains(string(data), "/m/b.mp3") || strings.Count(string(data), "/m/a.mp3") != 2 {
@@ -589,7 +589,7 @@ func TestRunPlayLogExport(t *testing.T) {
 	defer func() { _ = empty.Close() }()
 	out.Reset()
 	emptyPath := filepath.Join(dir, "empty.m3u")
-	if code := runPlayLogExport(empty, emptyPath, "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runPlayLogExport(empty, emptyPath, "", 0, 0, false, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty: code=%d out=%q", code, out.String())
 	}
 	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {

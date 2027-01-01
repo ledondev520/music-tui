@@ -130,7 +130,7 @@ func writeM3U(e trackExporter, path string, tracks []library.Track) error {
 // runListTracks prints every library track in library order as
 // "artist<TAB>title<TAB>path" lines followed by "<N> tracks".  With a non-empty
 // outPath it writes the full library as an extended M3U file instead.
-func runListTracks(st *store.Store, outPath string, absolute bool, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+func runListTracks(st *store.Store, outPath string, absolute, csv bool, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	tracks, err := st.AllTracks()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -144,7 +144,7 @@ func runListTracks(st *store.Store, outPath string, absolute bool, query, sortBy
 			_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 			return 0
 		}
-		if err := writeM3U(trackExporter{label: "library", absolute: absolute}, outPath, tracks); err != nil {
+		if err := writeTrackList(outPath, tracks, absolute, csv, "library"); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export library: %v\n", err)
 			return 1
 		}
@@ -185,7 +185,7 @@ func runListTracksJSON(st *store.Store, query, sortBy string, limit int, stdout,
 
 // runSearchExport writes the tracks matching query as an extended M3U file
 // at path and prints a one-line summary.
-func runSearchExport(st *store.Store, query, path string, absolute bool, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+func runSearchExport(st *store.Store, query, path string, absolute, csv bool, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
 	matched, err := matchLibraryTracks(st, query)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
@@ -197,7 +197,7 @@ func runSearchExport(st *store.Store, query, path string, absolute bool, sortBy 
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(matched), path)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "search", absolute: absolute}, path, matched); err != nil {
+	if err := writeTrackList(path, matched, absolute, csv, "search"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export search: %v\n", err)
 		return 1
 	}

@@ -333,6 +333,15 @@ func formatTracksCSV(tracks []library.Track) string {
 	return sb.String()
 }
 
+// writeTrackList writes tracks to path as CSV when csv is true, otherwise as
+// an M3U file via writeM3U with the given exporter label.
+func writeTrackList(outPath string, tracks []library.Track, absolute, csv bool, label string) error {
+	if csv {
+		return writeTracksCSV(outPath, tracks)
+	}
+	return writeM3U(trackExporter{label: label, absolute: absolute}, outPath, tracks)
+}
+
 // writeTracksCSV writes formatTracksCSV(tracks) to path, creating parent
 // directories as needed.
 func writeTracksCSV(path string, tracks []library.Track) error {

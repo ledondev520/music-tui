@@ -584,7 +584,7 @@ func uniqueCLIExportPath(path string) string {
 
 // runExportAllPlaylists writes every playlist as its own M3U file under dir
 // (default: <data dir>/exports), never overwriting existing files.
-func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	pls, err := st.GetPlaylists()
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
@@ -620,8 +620,12 @@ func runExportAllPlaylists(st *store.Store, dir, query, sortBy string, limit int
 			count++
 			continue
 		}
-		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(name)+".m3u"))
-		if err := writeM3U(trackExporter{label: "playlists", absolute: absolute}, path, tracks); err != nil {
+		ext := ".m3u"
+		if csv {
+			ext = ".csv"
+		}
+		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(name)+ext))
+		if err := writeTrackList(path, tracks, absolute, csv, "playlists"); err != nil {
 			_, _ = fmt.Fprintf(stderr, "music-tui: export playlists: %v\n", err)
 			return 1
 		}

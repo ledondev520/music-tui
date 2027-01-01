@@ -46,6 +46,18 @@ func TestParseArgsCSVFlag(t *testing.T) {
 		{"--playlist-tracks", "Road", "--export-out", "/tmp/r.csv", "--csv"},
 		{"--export-playlist", "Road", "--export-out", "/tmp/r.csv", "--csv", "--dry-run"},
 		{"--playlist-tracks", "Road", "--export-out", "/tmp/r.csv", "--csv", "--query", "s:miles", "--sort-by", "title", "--limit", "1"},
+		{"--list-tracks", "--export-out", "/tmp/l.csv", "--csv"},
+		{"--search", "a", "--export-out", "/tmp/s.csv", "--csv"},
+		{"--history", "--export-out", "/tmp/h.csv", "--csv"},
+		{"--top-played", "--export-out", "/tmp/t.csv", "--csv"},
+		{"--export-queue", "/tmp/q.csv", "--csv"},
+		{"--export-all-playlists", "--csv"},
+		{"--listening-stats", "--listening-stats-export", "/tmp/s.csv", "--csv"},
+		{"--listening-stats-json", "--listening-stats-export", "/tmp/s.csv", "--csv"},
+		{"--duplicate-report", "--duplicate-report-m3u", "/tmp/d.csv", "--csv"},
+		{"--duplicate-report-json", "--duplicate-report-m3u", "/tmp/d.csv", "--csv"},
+		{"--play-log", "--play-log-m3u", "/tmp/p.csv", "--csv"},
+		{"--play-log-json", "--play-log-m3u", "/tmp/p.csv", "--csv"},
 	} {
 		cli := parseArgsFull(args, &out, &errOut)
 		if !cli.run || cli.code != 0 || !cli.csvExport {
@@ -55,10 +67,13 @@ func TestParseArgsCSVFlag(t *testing.T) {
 	for _, args := range [][]string{
 		{"--csv"},
 		{"--csv", "--stats"},
-		{"--export-playlist", "Road", "--csv"},
 		{"--playlist-tracks", "Road", "--csv"},
+		{"--export-playlist", "Road", "--csv"},
+		{"--search", "a", "--csv"},
+		{"--list-tracks", "--csv"},
 		{"--export-playlist", "Road", "--export-out", "/tmp/r.csv", "--csv", "--absolute"},
 		{"--playlist-tracks", "Road", "--export-out", "/tmp/r.csv", "--csv", "--absolute"},
+		{"--list-tracks", "--export-out", "/tmp/l.csv", "--csv", "--absolute"},
 	} {
 		var o, e bytes.Buffer
 		got := parseArgsFull(args, &o, &e)
@@ -156,5 +171,114 @@ func TestRunPlaylistTracksCSV(t *testing.T) {
 	out.Reset()
 	if code := runPlaylistTracks(st, "Missing", "", "", "", 0, true, false, &out, &errOut); code != 1 || errOut.Len() == 0 {
 		t.Fatalf("missing playlist: code=%d err=%q", code, errOut.String())
+	}
+}
+
+func TestCSVExportAllModes(t *testing.T) {
+	st := seedCSVStore(t)
+	if err := st.RecordPlayAt("a", time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", time.Date(2026, 12, 31, 11, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	checkCSV := func(label, path, summary string) {
+		t.Helper()
+		if out.String() != summary {
+			t.Fatalf("%s: stdout = %q, want %q (stderr=%q)", label, out.String(), summary, errOut.String())
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s: read: %v", label, err)
+		}
+		if !strings.HasPrefix(string(data), tracksCSVHeader+"\n") {
+			t.Fatalf("%s: csv missing header: %q", label, string(data))
+		}
+		out.Reset()
+		errOut.Reset()
+	}
+	p := filepath.Join(dir, "list.csv")
+	if code := runListTracks(st, p, false, true, "", "title", 1, false, &out, &errOut); code != 0 {
+		t.Fatalf("list-tracks code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("list-tracks", p, "Exported 1 tracks to "+p+"\n")
+	if data, _ := os.ReadFile(p); strings.Count(string(data), "\n") != 2 {
+		t.Fatalf("list-tracks rows = %q", string(data))
+	}
+	p = filepath.Join(dir, "search.csv")
+	if code := runSearchExport(st, "s:miles", p, false, true, "", 0, false, &out, &errOut); code != 0 {
+		t.Fatalf("search code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("search", p, "Exported 1 tracks to "+p+"\n")
+	p = filepath.Join(dir, "history.csv")
+	if code := runHistory(st, p, "", "", 2, 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("history code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("history", p, "Exported 2 tracks to "+p+"\n")
+	p = filepath.Join(dir, "top.csv")
+	if code := runTopPlayed(st, p, "", "title", 1, 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("top-played code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("top-played", p, "Exported 1 tracks to "+p+"\n")
+	p = filepath.Join(dir, "queue.csv")
+	if code := runExportQueue(st, p, "", false, true, "", 0, false, &out, &errOut); code != 0 {
+		t.Fatalf("export-queue code=%d err=%q", code, errOut.String())
+	}
+	// Empty queue still writes a CSV header and reports zero tracks.
+	checkCSV("export-queue", p, "Exported 0 tracks to "+p+"\n")
+	p = filepath.Join(dir, "listen.csv")
+	if code := runListeningStatsExport(st, p, "", 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("listening-stats-export code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("listening-stats-export", p, "Exported 2 tracks to "+p+"\n")
+	p = filepath.Join(dir, "log.csv")
+	if code := runPlayLogExport(st, p, "", 0, 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("play-log-export code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("play-log-export", p, "Exported 2 tracks to "+p+"\n")
+	if data, _ := os.ReadFile(p); strings.Count(string(data), "\n") != 3 {
+		t.Fatalf("play-log rows (one per play) = %q", string(data))
+	}
+	// Duplicate report on a library without duplicates writes a header-only CSV.
+	p = filepath.Join(dir, "dups.csv")
+	if code := runDuplicateReportM3U(st, p, "", 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("duplicate-report-m3u code=%d err=%q", code, errOut.String())
+	}
+	checkCSV("duplicate-report-m3u", p, "Exported 0 tracks to "+p+"\n")
+	// Dry run previews without writing.
+	p = filepath.Join(dir, "dry.csv")
+	if code := runListTracks(st, p, false, true, "", "", 0, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+p+"\n" {
+		t.Fatalf("dry: code=%d out=%q", code, out.String())
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatalf("dry-run wrote %s", p)
+	}
+	// export-all-playlists writes .csv files instead of .m3u.
+	out.Reset()
+	allDir := filepath.Join(dir, "all")
+	if code := runExportAllPlaylists(st, allDir, "", "", 0, false, true, false, &out, &errOut); code != 0 {
+		t.Fatalf("export-all code=%d err=%q", code, errOut.String())
+	}
+	entries, err := os.ReadDir(allDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range entries {
+		if e.Name() == "Road.csv" {
+			found = true
+			data, _ := os.ReadFile(filepath.Join(allDir, e.Name()))
+			if !strings.HasPrefix(string(data), tracksCSVHeader+"\n") {
+				t.Fatalf("Road.csv = %q", string(data))
+			}
+		}
+		if strings.HasSuffix(e.Name(), ".m3u") {
+			t.Fatalf("unexpected m3u file %s", e.Name())
+		}
+	}
+	if !found {
+		t.Fatalf("Road.csv not written: %v", entries)
 	}
 }

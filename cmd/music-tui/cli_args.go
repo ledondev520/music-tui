@@ -1035,9 +1035,17 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 		return cliArgs{code: 2}
 	}
 	if flagProvided(fs, "csv") {
-		hasTarget := (exportPlaylistSet && strings.TrimSpace(*exportPlaylist) != "") || (playlistTracksSet && strings.TrimSpace(*playlistTracks) != "")
-		if !hasTarget || strings.TrimSpace(*exportOut) == "" {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --csv requires --export-playlist or --playlist-tracks together with --export-out\n")
+		hasOut := strings.TrimSpace(*exportOut) != ""
+		hasTarget := (exportPlaylistSet && strings.TrimSpace(*exportPlaylist) != "" && hasOut) ||
+			(playlistTracksSet && strings.TrimSpace(*playlistTracks) != "" && hasOut) ||
+			(listTracksSet && hasOut) || (searchProvided && hasOut) ||
+			(historySet && hasOut) || (topPlayedSet && hasOut) ||
+			flagProvided(fs, "export-queue") || flagProvided(fs, "export-all-playlists") ||
+			(flagProvided(fs, "listening-stats-export") && (listeningStatsSet || listeningStatsJSONSet)) ||
+			(flagProvided(fs, "duplicate-report-m3u") && (duplicateReportSet || duplicateReportJSONSet)) ||
+			(flagProvided(fs, "play-log-m3u") && (playLogSet || playLogJSONSet))
+		if !hasTarget {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --csv requires an M3U export mode (--export-playlist, --playlist-tracks, --list-tracks, --search, --history or --top-played with --export-out, --export-queue, --export-all-playlists, --listening-stats-export, --duplicate-report-m3u or --play-log-m3u)\n")
 			return cliArgs{code: 2}
 		}
 		if flagProvided(fs, "absolute") {

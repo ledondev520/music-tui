@@ -81,7 +81,7 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	qPath := filepath.Join(dir, "q.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runExportQueue(st, qPath, "", false, "", 0, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+qPath+"\n" {
+	if code := runExportQueue(st, qPath, "", false, false, "", 0, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+qPath+"\n" {
 		t.Fatalf("queue code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(qPath); !os.IsNotExist(err) {
@@ -91,34 +91,34 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	sPath := filepath.Join(dir, "s.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runSearchExport(st, "a", sPath, false, "", 1, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+sPath+"\n" {
+	if code := runSearchExport(st, "a", sPath, false, false, "", 1, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+sPath+"\n" {
 		t.Fatalf("search code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Library export.
 	lPath := filepath.Join(dir, "l.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runListTracks(st, lPath, false, "", "", 0, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+lPath+"\n" {
+	if code := runListTracks(st, lPath, false, false, "", "", 0, true, &out, &errOut); code != 0 || out.String() != "Would export 3 tracks to "+lPath+"\n" {
 		t.Fatalf("library code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// History and top played export.
 	hPath := filepath.Join(dir, "h.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runHistory(st, hPath, "", "", 0, 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+hPath+"\n" {
+	if code := runHistory(st, hPath, "", "", 0, 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+hPath+"\n" {
 		t.Fatalf("history code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tPath := filepath.Join(dir, "t.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runTopPlayed(st, tPath, "", "", 0, 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+tPath+"\n" {
+	if code := runTopPlayed(st, tPath, "", "", 0, 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+tPath+"\n" {
 		t.Fatalf("top played code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Export all playlists into a fresh directory (must not be created).
 	allDir := filepath.Join(dir, "out")
 	out.Reset()
 	errOut.Reset()
-	if code := runExportAllPlaylists(st, allDir, "", "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 playlists to "+allDir+"\n" {
+	if code := runExportAllPlaylists(st, allDir, "", "", 0, false, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 playlists to "+allDir+"\n" {
 		t.Fatalf("export all code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(allDir); !os.IsNotExist(err) {

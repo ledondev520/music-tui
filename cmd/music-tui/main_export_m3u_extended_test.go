@@ -165,16 +165,16 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runExportPlaylist(st, "Rel", p, "", "", 0, abs, false, false, o, e)
 		}},
 		{"search", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runSearchExport(st, "t:alpha", p, abs, "", 0, false, o, e)
+			return runSearchExport(st, "t:alpha", p, abs, false, "", 0, false, o, e)
 		}},
 		{"queue", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runExportQueue(st, p, "", abs, "", 0, false, o, e)
+			return runExportQueue(st, p, "", abs, false, "", 0, false, o, e)
 		}},
 		{"history", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runHistory(st, p, "", "", 0, 0, abs, false, o, e)
+			return runHistory(st, p, "", "", 0, 0, abs, false, false, o, e)
 		}},
 		{"top played", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runTopPlayed(st, p, "", "", 0, 0, abs, false, o, e)
+			return runTopPlayed(st, p, "", "", 0, 0, abs, false, false, o, e)
 		}},
 	}
 	if err := st.SetSetting(store.KeyQueueIDs, `["r1","r2"]`); err != nil {
@@ -196,7 +196,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 	// Export all playlists with --absolute.
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
-	if code := runExportAllPlaylists(st, dir, "", "", 0, true, false, &out, &errOut); code != 0 {
+	if code := runExportAllPlaylists(st, dir, "", "", 0, true, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "Rel.m3u"))

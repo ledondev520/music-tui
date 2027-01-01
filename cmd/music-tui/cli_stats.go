@@ -280,7 +280,7 @@ func runPruneMissing(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // runDuplicateReportM3U writes the best-format member of every duplicate
 // group (after query and limit) as an M3U file at outPath.  With dryRun it
 // prints the preview line and writes nothing.
-func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	groups, err := collectDuplicateGroups(st)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: duplicate report: %v\n", err)
@@ -300,7 +300,7 @@ func runDuplicateReportM3U(st *store.Store, outPath, query string, limit int, ab
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(best), outPath)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "duplicate report", absolute: absolute}, outPath, best); err != nil {
+	if err := writeTrackList(outPath, best, absolute, csv, "duplicate report"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export duplicate report: %v\n", err)
 		return 1
 	}
@@ -566,7 +566,7 @@ var listeningStatsClock = time.Now
 // as an M3U file at outPath: played tracks still present in the library in
 // play-count order (plays desc, title asc, ID asc).  With dryRun it prints
 // the preview line and writes nothing.
-func runListeningStatsExport(st *store.Store, outPath, query string, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+func runListeningStatsExport(st *store.Store, outPath, query string, days int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	rows, err := loadListeningStatsRows(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
@@ -582,7 +582,7 @@ func runListeningStatsExport(st *store.Store, outPath, query string, days int, a
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(listened), outPath)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "listening stats", absolute: absolute}, outPath, listened); err != nil {
+	if err := writeTrackList(outPath, listened, absolute, csv, "listening stats"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export listening stats: %v\n", err)
 		return 1
 	}
@@ -624,7 +624,7 @@ func playLogEntries(st *store.Store, query string, limit, days int) ([]store.Pla
 
 // runPlayLogExport writes the tracks listed by --play-log (newest first,
 // honouring --days, --query and --limit, repetitions kept) as an M3U file.
-func runPlayLogExport(st *store.Store, outPath, query string, limit, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+func runPlayLogExport(st *store.Store, outPath, query string, limit, days int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
 	entries, err := playLogEntries(st, query, limit, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: play log: %v\n", err)
@@ -638,7 +638,7 @@ func runPlayLogExport(st *store.Store, outPath, query string, limit, days int, a
 		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
 		return 0
 	}
-	if err := writeM3U(trackExporter{label: "play log", absolute: absolute}, outPath, tracks); err != nil {
+	if err := writeTrackList(outPath, tracks, absolute, csv, "play log"); err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: export play log: %v\n", err)
 		return 1
 	}
