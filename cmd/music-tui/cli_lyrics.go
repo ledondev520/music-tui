@@ -145,6 +145,78 @@ func runLyricsExport(st *store.Store, path string, asJSON bool, stdout, stderr i
 	return 0
 }
 
+// filterSearchHistory decodes the stored search history, keeps entries
+// matching every whitespace-separated substring of query, applies the sort
+// field ("" keeps the stored newest-first order, "text" sorts
+// case-insensitively, "length" by rune count; ties keep the stored order) and
+// truncates to limit (limit <= 0 keeps every entry).
+func filterSearchHistory(st *store.Store, query, sortBy string, limit int) ([]string, error) {
+	raw, err := st.GetSetting(store.KeySearchHistory)
+	if err != nil {
+		return nil, err
+	}
+	entries := store.DecodeSearchHistory(raw)
+	q := strings.TrimSpace(query)
+	if q != "" {
+		kept := make([]string, 0, len(entries))
+		for _, e := range entries {
+			if library.MatchSubstringTerms([]string{e}, q) {
+				kept = append(kept, e)
+			}
+		}
+		entries = kept
+	}
+	switch strings.TrimSpace(sortBy) {
+	case "text":
+		sort.SliceStable(entries, func(i, j int) bool {
+			return strings.ToLower(entries[i]) < strings.ToLower(entries[j])
+		})
+	case "length":
+		sort.SliceStable(entries, func(i, j int) bool {
+			return len([]rune(entries[i])) < len([]rune(entries[j]))
+		})
+	}
+	if limit > 0 && limit < len(entries) {
+		entries = entries[:limit]
+	}
+	return entries, nil
+}
+
+// runListSearchHistory prints the persisted search history (newest first by
+// default) as one query per line followed by "<N> search history entries".
+func runListSearchHistory(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	entries, err := filterSearchHistory(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list search history: %v\n", err)
+		return 1
+	}
+	for _, e := range entries {
+		_, _ = fmt.Fprintf(stdout, "%s\n", e)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d search history entries\n", len(entries))
+	return 0
+}
+
+// runListSearchHistoryJSON prints the persisted search history as a JSON
+// array of strings ([] when empty).
+func runListSearchHistoryJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	entries, err := filterSearchHistory(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list search history: %v\n", err)
+		return 1
+	}
+	if entries == nil {
+		entries = []string{}
+	}
+	data, err := json.MarshalIndent(entries, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list search history: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
 // runClearSearchHistory deletes the persisted search query history setting
 // (search_history) and prints how many entries it held.  Other settings are
 // untouched.

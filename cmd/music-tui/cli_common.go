@@ -70,6 +70,17 @@ func validLyricsOffsetSortBy(field string) bool {
 	return false
 }
 
+// validSearchHistorySortBy reports whether field is one of the sort keys for
+// --list-search-history[-json]: text or length (blank keeps the stored,
+// newest-first order).
+func validSearchHistorySortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "", "text", "length":
+		return true
+	}
+	return false
+}
+
 // validSettingsSortBy reports whether field is one of the sort keys for
 // --list-settings[-json]: key or value.
 func validSettingsSortBy(field string) bool {

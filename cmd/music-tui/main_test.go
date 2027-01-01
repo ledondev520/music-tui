@@ -3334,7 +3334,7 @@ func TestHelpIsGroupedAndComplete(t *testing.T) {
 	flags := []string{
 		"--help", "--version", "--export-playlist", "--export-out", "--import-playlist",
 		"--import-name", "--list-playlists", "--list-playlists-json", "--queue", "--queue-next", "--import-queue-next", "--search",
-		"--search-queue", "--stats", "--stats-json", "--listening-stats", "--listening-stats-json", "--listening-stats-export-artists", "--listening-stats-export-albums", "--listening-stats-export-genres", "--play-log", "--play-log-json", "--play-log-m3u", "--clear-search-history", "--list-tracks", "--list-tracks-json", "--export-queue", "--queue-tracks",
+		"--search-queue", "--stats", "--stats-json", "--listening-stats", "--listening-stats-json", "--listening-stats-export-artists", "--listening-stats-export-albums", "--listening-stats-export-genres", "--play-log", "--play-log-json", "--play-log-m3u", "--clear-search-history", "--list-search-history", "--list-search-history-json", "--list-tracks", "--list-tracks-json", "--export-queue", "--queue-tracks",
 		"--queue-json", "--rename-playlist", "--rename-to", "--delete-playlist", "--import-queue",
 		"--sync", "--playlist-tracks", "--playlist-tracks-json", "--playlist-add",
 		"--playlist-remove", "--track", "--history", "--history-json", "--top-played",

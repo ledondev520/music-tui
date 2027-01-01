@@ -635,6 +635,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listSearchHistory {
+		code := runListSearchHistory(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listSearchHistoryJSON {
+		code := runListSearchHistoryJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.coverCacheInfo {
 		code := runCoverCacheInfo(st, os.Stdout, os.Stderr)
 		_ = st.Close()
