@@ -107,7 +107,7 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 		entries = append(entries, a.tpEntries[idx:]...)
 		a.tpEntries = entries
 		a.tpLoaded = true
-		a.recomputeTopPlayedFilter()
+		a.recomputeTopPlayedWindow()
 		a.tpCursor = undo.cursor
 		a.clampTopPlayedCursor()
 		a.keepTopPlayedCursorVisible()
@@ -117,7 +117,7 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 	}
 	a.tpEntries = append([]store.PlayStatEntry(nil), undo.entries...)
 	a.tpLoaded = true
-	a.refreshTopPlayedFilter()
+	a.recomputeTopPlayedWindow()
 	a.tpCursor = undo.cursor
 	a.clampTopPlayedCursor()
 	a.keepTopPlayedCursorVisible()
@@ -126,15 +126,103 @@ func (a *App) undoTopPlayedRestore() tea.Cmd {
 	return a.cmdRestorePlayStats(undo.entries)
 }
 
-// recomputeTopPlayedFilter rebuilds tpFiltered from tpQuery without trying to
-// keep the previously selected real row, which may have been removed.
+// topPlayedWindowPresets are the day windows cycled by
+// top_played.cycle_window; 0 means all time.
+var topPlayedWindowPresets = []int{0, 7, 30, 90}
+
+// topPlayedClock returns the current time for the overlay's day window;
+// tests override it.
+var topPlayedClock = time.Now
+
+// topPlayedWindowContains reports whether the entry at real index i passes
+// the active day window (entries without a last-played time never pass).
+func topPlayedWindowContains(e store.PlayStatEntry, now time.Time, days int) bool {
+	if days <= 0 {
+		return true
+	}
+	if e.LastPlayedAt.IsZero() {
+		return false
+	}
+	u := now.UTC()
+	since := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
+	return !e.LastPlayedAt.UTC().Before(since)
+}
+
+// recomputeTopPlayedWindow rebuilds tpWindow for tpDays and then recomputes
+// the active search filter without trying to keep the previously selected
+// real row, which may have been removed.
+func (a *App) recomputeTopPlayedWindow() {
+	if a.tpDays <= 0 {
+		a.tpWindow = nil
+	} else {
+		now := topPlayedClock()
+		win := make([]int, 0, len(a.tpEntries))
+		for i := range a.tpEntries {
+			if topPlayedWindowContains(a.tpEntries[i], now, a.tpDays) {
+				win = append(win, i)
+			}
+		}
+		a.tpWindow = win
+	}
+	a.recomputeTopPlayedFilter()
+}
+
+// cycleTopPlayedWindow advances tpDays through the window presets and
+// rebuilds the windowed view; cursor and scroll reset to the top.
+func (a *App) cycleTopPlayedWindow() {
+	next := topPlayedWindowPresets[0]
+	for i, d := range topPlayedWindowPresets {
+		if d == a.tpDays {
+			next = topPlayedWindowPresets[(i+1)%len(topPlayedWindowPresets)]
+			break
+		}
+	}
+	a.tpDays = next
+	a.tpCursor = 0
+	a.ovlScrollRow = 0
+	a.recomputeTopPlayedWindow()
+	a.tpCursor = 0
+	a.ovlScrollRow = 0
+	a.keepTopPlayedCursorVisible()
+}
+
+// topPlayedBaseIndices returns the real indices currently eligible for
+// display before the search filter (windowed when active).
+func (a *App) topPlayedBaseIndices() []int {
+	if a.tpWindow != nil {
+		return a.tpWindow
+	}
+	all := make([]int, len(a.tpEntries))
+	for i := range all {
+		all[i] = i
+	}
+	return all
+}
+
+// topPlayedDisplayedTracks returns the tracks visible in the most-played
+// overlay after the day window and the active search filter, in display
+// order.
+func (a *App) topPlayedDisplayedTracks() []library.Track {
+	out := make([]library.Track, 0, a.topPlayedViewLen())
+	for pos := 0; pos < a.topPlayedViewLen(); pos++ {
+		if idx := a.topPlayedIndexOf(pos); idx >= 0 {
+			out = append(out, a.tpEntries[idx].Track)
+		}
+	}
+	return out
+}
+
+// recomputeTopPlayedFilter rebuilds tpFiltered from tpQuery over the base
+// (windowed) indices without trying to keep the previously selected real
+// row, which may have been removed.
 func (a *App) recomputeTopPlayedFilter() {
 	if a.tpQuery == "" {
 		a.tpFiltered = nil
 		return
 	}
-	idxs := make([]int, 0, len(a.tpEntries))
-	for i := range a.tpEntries {
+	base := a.topPlayedBaseIndices()
+	idxs := make([]int, 0, len(base))
+	for _, i := range base {
 		if a.topPlayedMatches(i, a.tpQuery) {
 			idxs = append(idxs, i)
 		}
@@ -150,6 +238,9 @@ func (a *App) topPlayedViewLen() int {
 	if a.tpFiltered != nil {
 		return len(a.tpFiltered)
 	}
+	if a.tpWindow != nil {
+		return len(a.tpWindow)
+	}
 	return len(a.tpEntries)
 }
 
@@ -161,6 +252,12 @@ func (a *App) topPlayedIndexOf(pos int) int {
 			return -1
 		}
 		return a.tpFiltered[pos]
+	}
+	if a.tpWindow != nil {
+		if pos < 0 || pos >= len(a.tpWindow) {
+			return -1
+		}
+		return a.tpWindow[pos]
 	}
 	if pos < 0 || pos >= len(a.tpEntries) {
 		return -1
@@ -220,8 +317,9 @@ func (a *App) applyTopPlayedFilter() {
 	if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
 		prevReal = a.tpFiltered[a.tpCursor]
 	}
-	idxs := make([]int, 0, len(a.tpEntries))
-	for i := range a.tpEntries {
+	base := a.topPlayedBaseIndices()
+	idxs := make([]int, 0, len(base))
+	for _, i := range base {
 		if a.topPlayedMatches(i, raw) {
 			idxs = append(idxs, i)
 		}
@@ -250,8 +348,9 @@ func (a *App) refreshTopPlayedFilter() {
 	if a.tpFiltered != nil && a.tpCursor >= 0 && a.tpCursor < len(a.tpFiltered) {
 		prevReal = a.tpFiltered[a.tpCursor]
 	}
-	idxs := make([]int, 0, len(a.tpEntries))
-	for i := range a.tpEntries {
+	base := a.topPlayedBaseIndices()
+	idxs := make([]int, 0, len(base))
+	for _, i := range base {
 		if a.topPlayedMatches(i, a.tpQuery) {
 			idxs = append(idxs, i)
 		}
@@ -350,11 +449,9 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			a.keepTopPlayedCursorVisible()
 		}
 	case actionTopPlayedExport:
-		tracks := make([]library.Track, len(a.tpEntries))
-		for i := range a.tpEntries {
-			tracks[i] = a.tpEntries[i].Track
-		}
-		return a.cmdExportTracks(T("top_played_title"), tracks)
+		return a.cmdExportTracks(T("top_played_title"), a.topPlayedDisplayedTracks())
+	case actionTopPlayedCycleWindow:
+		a.cycleTopPlayedWindow()
 	case actionTopPlayedPlaySel:
 		idx := a.topPlayedIndexOf(a.tpCursor)
 		if idx < 0 {
@@ -401,7 +498,7 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 			expected:  a.topPlayedIDs(),
 			expiresAt: time.Now().Add(topPlayedUndoWindow),
 		}
-		a.recomputeTopPlayedFilter()
+		a.recomputeTopPlayedWindow()
 		a.clampTopPlayedCursor()
 		a.keepTopPlayedCursorVisible()
 		a.statusMsg = fmt.Sprintf(T("stats_removed"), title)
@@ -414,6 +511,7 @@ func (a *App) handleTopPlayedAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		entries := append([]store.PlayStatEntry(nil), a.tpEntries...)
 		savedCursor := a.tpCursor
 		a.tpEntries = nil
+		a.tpWindow = nil
 		a.tpFiltered = nil
 		a.tpQuery = ""
 		a.searchInput.SetValue("")

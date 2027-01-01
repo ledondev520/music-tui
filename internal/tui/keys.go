@@ -110,6 +110,8 @@ func (a *App) closeOverlay() {
 			a.applyTopPlayedSortDefault()
 		}
 		a.tpSortUndo = nil
+		a.tpDays = 0
+		a.tpWindow = nil
 	case overlayListeningStats, overlayListeningStatsSearch:
 		// Drop the raw play-log snapshot and the filter; the next open
 		// reloads fresh data.
@@ -383,10 +385,12 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionTopPlayed:
 		a.activeOvl = overlayTopPlayed
 		a.ovlScrollRow = 0
+		a.tpDays = 0
+		a.tpWindow = nil
 		if a.tpQuery != "" {
 			a.searchInput.SetValue(a.tpQuery)
 		}
-		a.refreshTopPlayedFilter()
+		a.recomputeTopPlayedWindow()
 		a.clampTopPlayedCursor()
 		a.keepTopPlayedCursorVisible()
 		return a.cmdLoadTopPlayed(), true

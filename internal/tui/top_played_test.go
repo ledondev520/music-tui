@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -242,5 +243,161 @@ func TestTopPlayedKeymapAndREADME(t *testing.T) {
 	}
 	if !strings.Contains(table, "Top played") {
 		t.Fatal("README missing top played section")
+	}
+}
+
+func TestTopPlayedCycleWindow(t *testing.T) {
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	oldClock := topPlayedClock
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	topPlayedClock = func() time.Time { return now }
+	t.Cleanup(func() { topPlayedClock = oldClock })
+	a, st := newTopPlayedApp(t)
+	// Move t2's last play 20 days back so the 7-day window drops it, and give
+	// t3 only an old play too.
+	if err := st.ClearPlayStats(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t1", now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t2", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t3", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t3", now.AddDate(0, 0, -20).Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	a.handleKey(runeMsg("6"))
+	a.Update(a.cmdLoadTopPlayed()())
+	a.activeOvl = overlayTopPlayed
+	if a.tpDays != 0 || a.topPlayedViewLen() != 3 {
+		t.Fatalf("initial days=%d view=%d", a.tpDays, a.topPlayedViewLen())
+	}
+	out := auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), "")
+	if strings.Contains(out, "Last ") {
+		t.Fatalf("all-time top-played overlay shows window chip:\n%s", out)
+	}
+	// d -> 7 days keeps only t1.
+	if cmd := a.handleTopPlayedKey(runeMsg("d")); cmd != nil {
+		t.Fatal("cycle window returned a command")
+	}
+	if a.tpDays != 7 || a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t1" {
+		t.Fatalf("after one d: days=%d view=%d", a.tpDays, a.topPlayedViewLen())
+	}
+	out = auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), "")
+	if !strings.Contains(out, "Last 7 days") || strings.Contains(out, "Blue Moon") {
+		t.Fatalf("7-day top-played overlay wrong:\n%s", out)
+	}
+	// Windowed export only contains t1.
+	msg := a.handleTopPlayedKey(runeMsg("w"))().(playlistExportedMsg)
+	if msg.err != nil {
+		t.Fatalf("windowed export err = %v", msg.err)
+	}
+	if data, _ := os.ReadFile(msg.path); strings.Contains(string(data), "/m/2.mp3") || !strings.Contains(string(data), "/m/1.mp3") {
+		t.Fatalf("windowed m3u = %q", string(data))
+	}
+	// d -> 30 days restores all three (t2, t3 last played 20 days ago).
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 30 || a.topPlayedViewLen() != 3 {
+		t.Fatalf("after two d: days=%d view=%d, want 30/3", a.tpDays, a.topPlayedViewLen())
+	}
+	if out := auditANSI.ReplaceAllString(a.renderTopPlayedOverlay(), ""); !strings.Contains(out, "Last 30 days") {
+		t.Fatalf("30-day overlay missing chip:\n%s", out)
+	}
+	// d -> 90 -> all.
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 90 {
+		t.Fatalf("after three d: days=%d, want 90", a.tpDays)
+	}
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 0 || a.tpWindow != nil {
+		t.Fatalf("after four d: days=%d window=%v", a.tpDays, a.tpWindow)
+	}
+	// Window composes with / filter; cursor/scroll reset on cycle.
+	a.handleTopPlayedKey(runeMsg("d"))
+	a.tpCursor = 0
+	a.ovlScrollRow = 2
+	a.handleTopPlayedKey(runeMsg("d")) // 30 days
+	if a.tpCursor != 0 || a.ovlScrollRow != 0 {
+		t.Fatalf("cursor=%d scroll=%d, want 0/0", a.tpCursor, a.ovlScrollRow)
+	}
+	a.handleTopPlayedKey(runeMsg("/"))
+	a.activeOvl = overlayTopPlayedSearch
+	a.searchInput.SetValue("t:Moon")
+	a.applyTopPlayedFilter()
+	if a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t2" {
+		t.Fatalf("filtered windowed view = %d", a.topPlayedViewLen())
+	}
+	// Key resolution: d is not cycle_window in the search input scope.
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch}, runeMsg("d"), a); ok && got == actionTopPlayedCycleWindow {
+		t.Fatalf("d in search input resolved to cycle_window")
+	}
+	if got, ok := registry.Resolve([]Scope{scopeOverlayTopPlayed}, runeMsg("d"), a); !ok || got != actionTopPlayedCycleWindow {
+		t.Fatalf("d in top-played overlay resolved to %q (ok=%v)", got, ok)
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Cycle most-played window") {
+		t.Fatal("README key table missing top-played cycle window action")
+	}
+	// Closing resets the window to all time.
+	a.activeOvl = overlayTopPlayed
+	a.clearTopPlayedFilter()
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.tpDays != 90 {
+		t.Fatalf("days before close = %d, want 90", a.tpDays)
+	}
+	a.closeOverlay()
+	if a.tpDays != 0 || a.tpWindow != nil {
+		t.Fatalf("after close: days=%d window=%v", a.tpDays, a.tpWindow)
+	}
+	// Re-opening resets a lingering window too.
+	a.tpDays = 30
+	a.handleKey(runeMsg("6"))
+	if a.tpDays != 0 || a.tpWindow != nil {
+		t.Fatalf("after reopen: days=%d window=%v", a.tpDays, a.tpWindow)
+	}
+}
+
+func TestTopPlayedCycleWindowRemoveAndSort(t *testing.T) {
+	oldClock := topPlayedClock
+	now := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	topPlayedClock = func() time.Time { return now }
+	t.Cleanup(func() { topPlayedClock = oldClock })
+	a, st := newTopPlayedApp(t)
+	if err := st.ClearPlayStats(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t1", now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("t2", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	a.handleKey(runeMsg("6"))
+	a.Update(a.cmdLoadTopPlayed()())
+	a.activeOvl = overlayTopPlayed
+	a.handleTopPlayedKey(runeMsg("d"))
+	if a.topPlayedViewLen() != 1 {
+		t.Fatalf("windowed view = %d", a.topPlayedViewLen())
+	}
+	// Removing the windowed entry removes the right underlying row.
+	a.handleTopPlayedKey(runeMsg("x"))
+	if len(a.tpEntries) != 1 || a.tpEntries[0].Track.ID != "t2" {
+		t.Fatalf("after removing windowed entry: %+v", a.tpEntries)
+	}
+	if a.topPlayedViewLen() != 0 {
+		t.Fatalf("windowed view after removal = %d, want 0", a.topPlayedViewLen())
+	}
+	// Sorting while windowed keeps the window in sync (window all time now).
+	a.handleTopPlayedKey(runeMsg("d")) // 30 days again: t2 visible
+	if a.topPlayedViewLen() != 1 {
+		t.Fatalf("30-day view after removal = %d, want 1", a.topPlayedViewLen())
+	}
+	a.handleTopPlayedKey(runeMsg("o"))
+	if a.tpDays != 30 || a.topPlayedViewLen() != 1 || a.topPlayedAt(0).Track.ID != "t2" {
+		t.Fatalf("after sort: days=%d view=%d", a.tpDays, a.topPlayedViewLen())
 	}
 }

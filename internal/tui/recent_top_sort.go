@@ -338,7 +338,7 @@ func (a *App) applyTopPlayedSort(order topPlayedSortOrder) {
 		sorted[i] = a.tpEntries[src]
 	}
 	a.tpEntries = sorted
-	a.refreshTopPlayedFilter()
+	a.recomputeTopPlayedWindow()
 	a.focusTopPlayedTrackID(selectedID)
 }
 
@@ -552,7 +552,7 @@ func (a *App) undoTopPlayedSort() bool {
 	}
 	a.tpEntries = entries
 	a.tpSort = topPlayedSortCount
-	a.refreshTopPlayedFilter()
+	a.recomputeTopPlayedWindow()
 	a.focusTopPlayedTrackID(cursorID)
 	a.keepTopPlayedCursorVisible()
 	a.statusMsg = T("sort_restored")
@@ -614,6 +614,6 @@ func (a *App) applyTopPlayedSortDefault() {
 		sorted[i] = a.tpEntries[src]
 	}
 	a.tpEntries = sorted
-	a.refreshTopPlayedFilter()
+	a.recomputeTopPlayedWindow()
 	a.clampTopPlayedCursor()
 }

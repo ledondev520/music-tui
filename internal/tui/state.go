@@ -497,6 +497,8 @@ type TopPlayedState struct {
 	tpLoaded    bool
 	tpFiltered  []int // positions into tpEntries passing tpQuery; nil = unfiltered
 	tpQuery     string
+	tpDays      int   // day window in UTC days (0 = all time)
+	tpWindow    []int // positions into tpEntries passing tpDays; nil when tpDays == 0
 	undoTopPlay *undoTopPlayed
 	// tpSort is the overlay's display order cycle (top_played.sort).  It is
 	// reset to the default (play count) when the overlay closes.

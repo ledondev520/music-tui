@@ -389,7 +389,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if len(msg.entries) > 0 {
 			a.undoTopPlay = nil
 		}
-		a.refreshTopPlayedFilter()
+		a.recomputeTopPlayedWindow()
 		a.clampTopPlayedCursor()
 		if a.activeOvl == overlayTopPlayed {
 			a.keepTopPlayedCursorVisible()

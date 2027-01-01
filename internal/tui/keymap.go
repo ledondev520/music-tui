@@ -160,6 +160,7 @@ const (
 	actionTopPlayedUndoClear          ActionID = "top_played.undo_clear"
 	actionTopPlayedSort               ActionID = "top_played.sort"
 	actionTopPlayedExport             ActionID = "top_played.export_m3u"
+	actionTopPlayedCycleWindow        ActionID = "top_played.cycle_window"
 	actionDuplicatesClose             ActionID = "duplicates.close"
 	actionDuplicatesPlaySel           ActionID = "duplicates.play_selected"
 	actionDuplicatesQueueAppend       ActionID = "duplicates.queue_append"
@@ -501,6 +502,8 @@ var keyBindings = []Binding{
 	b(actionTopPlayedUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_top_played_undo_clear", groupObject, 46,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedExport, []string{"w"}, "w", "w", "hint_playlist_export", "action_top_played_export", groupObject, 39,
+		allScopes(scopeOverlayTopPlayed)),
+	b(actionTopPlayedCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_top_played_cycle_window", groupObject, 37,
 		allScopes(scopeOverlayTopPlayed)),
 	b(actionTopPlayedSort, []string{"o"}, "o", "o", "hint_sort", "action_top_played_sort", groupObject, 40,
 		allScopes(scopeOverlayTopPlayed)),

@@ -1709,6 +1709,9 @@ func (a *App) renderTopPlayedOverlay() string {
 		if a.tpQuery != "" {
 			title += a.searchFilterChip(a.tpQuery)
 		}
+		if a.tpDays > 0 {
+			title += ansiStyled("  "+fmt.Sprintf(T("listening_window_chip"), a.tpDays), subtext0, "", true)
+		}
 		titleRows = []string{title, div}
 	}
 
