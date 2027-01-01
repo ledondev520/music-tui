@@ -376,6 +376,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.favoriteGroup) > 0 {
+		code := runFavoriteGroup(st, cli.favoriteGroup, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.unfavoriteSearch) > 0 {
 		code := runFavoriteSearchMutation(st, cli.unfavoriteSearch, false, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

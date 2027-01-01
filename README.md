@@ -741,6 +741,7 @@ pkill xbindkeys; xbindkeys
 | `--favorite <路径>` / `--unfavorite <路径>` | 把曲库曲目加入 / 移出内置收藏歌单（可重复；只统计成员变化，支持 `--dry-run` 预览 `Would favorite N tracks` / `Would unfavorite N tracks`） |
 | `--favorite-search <查询>…` / `--unfavorite-search <查询>…` | 按共享搜索语义（字段前缀、引号短语、`-` 排除词项）匹配曲库曲目，多条查询取并集去重，批量加入 / 移出内置收藏歌单（加入时跳过已收藏，移出时只移除已收藏），打印 `Favorited N tracks` / `Unfavorited N tracks`；支持 `--dry-run` 仅打印预览；空查询、两旗标同用、与 `--favorite` / `--unfavorite` 或其他一次性模式组合时退出 2 |
 | `--favorite-playlist <名称>` / `--unfavorite-playlist <名称>` | 把指定歌单全部曲目加入 / 移出内置收藏歌单（仅统计成员变化），打印 `Favorited N tracks` / `Unfavorited N tracks`；支持 `--dry-run` 预览；未知歌单退出 1，名称为空或与其它收藏模式及其他一次性模式组合退出 2 |
+| `--favorite-group <字段>=<值>` | 可重复选择器（字段 `artist` / `album` / `genre` / `album_artist`，不区分大小写；多条取并集去重），按 TUI 分组 `L` 规则切换收藏：并集内任一曲目已收藏则移除全部已收藏成员（`Unfavorited N tracks`），否则全部加入（`Favorited N tracks`）；支持 `--dry-run` 预览 `Would favorite/unfavorite N tracks` |
 | `--list-favorites` / `--list-favorites-json` | 列出收藏歌单曲目（文本 / JSON，结构与 `--playlist-tracks[-json]` 相同；可用 `--query` / `--sort-by` / `--limit` 与 `--export-out <路径>` 导出 M3U/CSV（`--absolute` / `--csv` / `--dry-run` 支持）；空收藏输出空结果不报错） |
 | `--clear-favorites` | 清空收藏歌单曲目（支持 `--dry-run` 预览 `Would clear N favorites`） |
 

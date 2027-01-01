@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"strings"
 
+	"github.com/lonsty/music-tui/internal/library"
 	"github.com/lonsty/music-tui/internal/store"
 )
 
@@ -165,4 +167,100 @@ func runListFavorites(st *store.Store, outPath, query, sortBy string, limit int,
 // runListFavoritesJSON prints the favorites playlist tracks as JSON.
 func runListFavoritesJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
 	return runPlaylistTracksJSON(st, store.FavoritesPlaylistID, query, sortBy, limit, stdout, stderr)
+}
+
+// favoriteGroupSelector is one --favorite-group <field>=<value> selector.
+type favoriteGroupSelector struct {
+	field string
+	value string
+}
+
+// parseFavoriteGroupSelectors validates and parses --favorite-group values.
+// field is lower-cased and must be artist, album, genre or album_artist;
+// value is trimmed and must be non-empty.
+func parseFavoriteGroupSelectors(raw []string) ([]favoriteGroupSelector, error) {
+	if len(raw) == 0 {
+		return nil, fmt.Errorf("--favorite-group requires <field>=<value>")
+	}
+	out := make([]favoriteGroupSelector, 0, len(raw))
+	for _, item := range raw {
+		field, value, ok := strings.Cut(item, "=")
+		field = strings.ToLower(strings.TrimSpace(field))
+		value = strings.TrimSpace(value)
+		if !ok || field == "" || value == "" {
+			return nil, fmt.Errorf("--favorite-group requires <field>=<value>")
+		}
+		switch field {
+		case "artist", "album", "genre", "album_artist":
+		default:
+			return nil, fmt.Errorf("--favorite-group: unknown field %q (artist, album, genre, album_artist)", field)
+		}
+		out = append(out, favoriteGroupSelector{field: field, value: value})
+	}
+	return out, nil
+}
+
+// favoriteGroupMatches reports whether tr matches sel using the same labels
+// as the TUI listening-stats groups: artist falls back to album artist,
+// album / genre / artist comparisons are case-insensitive and album_artist
+// compares the raw album artist case-insensitively.
+func favoriteGroupMatches(tr *library.Track, sel favoriteGroupSelector) bool {
+	switch sel.field {
+	case "artist":
+		return strings.EqualFold(store.ListeningStatsArtistLabel(tr), sel.value)
+	case "album":
+		return strings.EqualFold(store.ListeningStatsAlbumLabel(tr), sel.value)
+	case "genre":
+		return strings.EqualFold(store.ListeningStatsGenreLabel(tr), sel.value)
+	case "album_artist":
+		return strings.EqualFold(strings.TrimSpace(tr.AlbumArtist), sel.value)
+	}
+	return false
+}
+
+// runFavoriteGroup toggles Favorites for the union of tracks matched by the
+// --favorite-group selectors, mirroring the TUI group toggle: when any
+// selected track is already favorited every favorited member is removed;
+// otherwise every selected track is added.  Prints the favorite membership
+// summary (or its dry-run preview) counting only membership changes.
+func runFavoriteGroup(st *store.Store, rawSelectors []string, dryRun bool, stdout, stderr io.Writer) int {
+	selectors, err := parseFavoriteGroupSelectors(rawSelectors)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: %v\n", err)
+		return 1
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+		return 1
+	}
+	seen := make(map[string]struct{})
+	ids := make([]string, 0)
+	anyFav := false
+	for i := range tracks {
+		matched := false
+		for _, sel := range selectors {
+			if favoriteGroupMatches(&tracks[i], sel) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		if _, dup := seen[tracks[i].ID]; dup {
+			continue
+		}
+		seen[tracks[i].ID] = struct{}{}
+		ids = append(ids, tracks[i].ID)
+		in, err := st.IsTrackInPlaylist(store.FavoritesPlaylistID, tracks[i].ID)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: favorites: %v\n", err)
+			return 1
+		}
+		if in {
+			anyFav = true
+		}
+	}
+	return applyFavoriteMembership(st, ids, !anyFav, dryRun, stdout, stderr)
 }
