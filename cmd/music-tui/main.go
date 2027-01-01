@@ -391,6 +391,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistInsertSearch != "" {
+		code := runPlaylistInsertSearch(st, cli.playlistInsertSearch, cli.playlistQuery, cli.sortBy, cli.historyLimit, cli.playlistInsertPosition, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playlistInsert != "" {
 		code := runPlaylistInsertTracks(st, cli.playlistInsert, cli.playlistTrackPaths, cli.playlistInsertPosition, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

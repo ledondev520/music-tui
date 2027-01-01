@@ -1370,6 +1370,36 @@ func runPlaylistInsertTracks(st *store.Store, name string, paths []string, posit
 	if !ok {
 		return 1
 	}
+	return insertPlaylistTrackIDs(st, pl, ids, position, dryRun, stdout, stderr)
+}
+
+// runPlaylistInsertSearch matches library tracks with query (sorted by
+// sortBy and truncated to limit), then inserts them into the named playlist
+// starting at position like --playlist-insert.
+func runPlaylistInsertSearch(st *store.Store, name, query, sortBy string, limit, position int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	matched, err := matchLibraryTracks(st, query)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load library: %v\n", err)
+		return 1
+	}
+	sortTracksByField(matched, sortBy)
+	matched = applyLimit(matched, limit)
+	ids := make([]string, len(matched))
+	for i := range matched {
+		ids[i] = matched[i].ID
+	}
+	return insertPlaylistTrackIDs(st, pl, ids, position, dryRun, stdout, stderr)
+}
+
+// insertPlaylistTrackIDs inserts the given track IDs into pl starting at
+// position (clamped to the playlist end), skipping IDs already in the
+// playlist and reporting the inserted count.  Shared by --playlist-insert and
+// --playlist-insert-search.
+func insertPlaylistTrackIDs(st *store.Store, pl store.Playlist, ids []string, position int, dryRun bool, stdout, stderr io.Writer) int {
 	at := position
 	if at < 0 {
 		at = 0
