@@ -1501,6 +1501,18 @@ func orderedTrackIDs(tx *sql.Tx, playlistID string) ([]string, error) {
 	return ids, rows.Err()
 }
 
+// ClearPlaylistTracks removes every track row from playlistID in one
+// statement and returns how many rows were deleted.  The playlist itself is
+// kept.
+func (s *Store) ClearPlaylistTracks(playlistID string) (int, error) {
+	res, err := s.db.Exec(`DELETE FROM playlist_tracks WHERE playlist_id = ?`, playlistID)
+	if err != nil {
+		return 0, fmt.Errorf("clear playlist tracks: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 // PlaylistTrackCount returns the number of tracks in a playlist.
 // Returns 0 for an unknown playlist ID.
 func (s *Store) PlaylistTrackCount(playlistID string) (int, error) {

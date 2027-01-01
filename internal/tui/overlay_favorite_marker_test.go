@@ -172,3 +172,51 @@ func TestQueueOverlayFavoriteMarkerFooterUnchangedAndNarrow(t *testing.T) {
 		}
 	}
 }
+
+func TestDuplicatesOverlayFavoriteMarker(t *testing.T) {
+	oldProf := lipgloss.ColorProfile()
+	t.Cleanup(func() { lipgloss.SetColorProfile(oldProf) })
+	lipgloss.SetColorProfile(termenv.Ascii)
+	oldLang, oldIcons := ActiveLang(), ActiveIconSet()
+	t.Cleanup(func() { SetLang(oldLang); setIconSet(oldIcons) })
+	SetLang(LangEN)
+	setIconSet(iconSetNerdFont)
+
+	st := openActionTestStore(t)
+	tracks := []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Blue", Artist: "Miles", Album: "Kind", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "b", Path: "/m/b.flac", Title: "Blue", Artist: "Miles", Album: "Kind", FileFormat: "FLAC", Duration: time.Minute},
+		{ID: "c", Path: "/m/c.mp3", Title: "Green", Artist: "Bill", Album: "Portrait", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "d", Path: "/m/d.wav", Title: "Green", Artist: "Bill", Album: "Portrait", FileFormat: "WAV", Duration: time.Minute},
+	}
+	for i := range tracks {
+		if err := st.UpsertTrack(tracks[i], int64(i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.EnsureFavorites(); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddTrackToPlaylist(store.FavoritesPlaylistID, "d", 0); err != nil {
+		t.Fatal(err)
+	}
+	a := testApp(tracks...)
+	a.st = st
+	a.W, a.H = 100, 30
+	a.handleKey(runeMsg("7"))
+	// Unloaded favorites set: no heart.
+	if out := auditANSI.ReplaceAllString(a.renderDuplicatesOverlay(), ""); strings.Contains(out, iconHeartFilled()) {
+		t.Fatalf("unloaded duplicates overlay shows heart:\n%s", out)
+	}
+	a.Update(a.cmdLoadFavoritesSet()())
+	out := auditANSI.ReplaceAllString(a.renderDuplicatesOverlay(), "")
+	// Group order: Green (best d, favorited) first, then Blue (best b).
+	greenRow := lineOf(out, "Portrait")
+	blueRow := lineOf(out, "Kind")
+	if !strings.Contains(greenRow, iconHeartFilled()+" ") {
+		t.Fatalf("favorited group missing heart: %q", greenRow)
+	}
+	if strings.Contains(blueRow, iconHeartFilled()) {
+		t.Fatalf("non-favorited group has heart: %q", blueRow)
+	}
+}

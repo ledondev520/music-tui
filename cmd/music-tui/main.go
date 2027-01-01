@@ -265,6 +265,31 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if len(cli.favoritePaths) > 0 {
+		code := runFavoriteTracks(st, cli.favoritePaths, true, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if len(cli.unfavoritePaths) > 0 {
+		code := runFavoriteTracks(st, cli.unfavoritePaths, false, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.clearFavorites {
+		code := runClearFavorites(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listFavorites {
+		code := runListFavorites(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listFavoritesJSON {
+		code := runListFavoritesJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playlistAdd != "" {
 		code := runPlaylistAddTracks(st, cli.playlistAdd, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

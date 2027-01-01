@@ -1938,9 +1938,16 @@ func (a *App) renderDuplicatesOverlay() string {
 		if numW < 2 {
 			numW = 2
 		}
+		// Favorite heart column (best member's state) when the favorites set
+		// is loaded, matching the recent / top-played overlays.
+		favMark, favOK := a.favoriteMark(best.ID)
+		favW := 0
+		if favOK {
+			favW = 2
+		}
 		statsW := strWidth(stats)
 		labelW := strWidth(label)
-		textW := numW + 2 + labelW
+		textW := favW + numW + 2 + labelW
 		rowW := textW + 2 + statsW
 		selected := i == a.dupCursor
 		fg, bg := subtext0, ""
@@ -1948,6 +1955,9 @@ func (a *App) renderDuplicatesOverlay() string {
 			fg, bg = text, surface0
 		}
 		writeRow := func(b *strings.Builder) {
+			if favOK {
+				b.WriteString(favMark)
+			}
 			writeQueueNum(b, num)
 			b.WriteString("  ")
 			b.WriteString(label)
