@@ -279,8 +279,8 @@ func filterPlayStatEntries(entries []store.PlayStatEntry, query string) []store.
 // runHistory prints the recently-played history newest first (or exports it
 // as M3U with --export-out).  A non-empty query filters entries first and a
 // non-empty sortField re-orders them by that shared field.
-func runHistory(st *store.Store, outPath, query, sortField string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
-	entries, err := st.RecentTrackEntries(0)
+func runHistory(st *store.Store, outPath, query, sortField string, limit, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	entries, err := loadHistoryEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
 		return 1
@@ -383,8 +383,8 @@ type topPlayedJSONEntry struct {
 
 // runHistoryJSON prints the recently played tracks as a JSON array in the
 // same newest-first order as --history.  An empty history prints [].
-func runHistoryJSON(st *store.Store, query, sortField string, limit int, stdout, stderr io.Writer) int {
-	entries, err := st.RecentTrackEntries(0)
+func runHistoryJSON(st *store.Store, query, sortField string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := loadHistoryEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: history: %v\n", err)
 		return 1
@@ -453,8 +453,22 @@ func runTopPlayedJSON(st *store.Store, query, sortField string, limit int, stdou
 }
 
 // scrobbleEntries returns the play history ordered oldest-first.
-func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
+// historyClock returns the current time for the history days window; tests
+// override it.
+var historyClock = time.Now
+
+// loadHistoryEntries reads the recent-play history, restricted to the last
+// days UTC days when days > 0.
+func loadHistoryEntries(st *store.Store, days int) ([]store.RecentEntry, error) {
 	entries, err := st.RecentTrackEntries(0)
+	if err != nil {
+		return nil, err
+	}
+	return store.FilterRecentDays(entries, historyClock(), days), nil
+}
+
+func scrobbleEntries(st *store.Store, days int) ([]store.RecentEntry, error) {
+	entries, err := loadHistoryEntries(st, days)
 	if err != nil {
 		return nil, err
 	}
@@ -466,8 +480,8 @@ func scrobbleEntries(st *store.Store) ([]store.RecentEntry, error) {
 
 // runScrobbleExport prints one "artist<TAB>title<TAB>album<TAB>played_at"
 // line per history entry ordered oldest-first, followed by "<N> plays".
-func runScrobbleExport(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
-	entries, err := scrobbleEntries(st)
+func runScrobbleExport(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := scrobbleEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1
@@ -498,8 +512,8 @@ type scrobbleJSONEntry struct {
 
 // runScrobbleExportJSON prints the history entries as a JSON array ordered
 // oldest-first; empty history prints [].
-func runScrobbleExportJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
-	entries, err := scrobbleEntries(st)
+func runScrobbleExportJSON(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := scrobbleEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: scrobble export: %v\n", err)
 		return 1

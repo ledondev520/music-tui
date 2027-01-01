@@ -171,7 +171,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runExportQueue(st, p, "", abs, "", 0, false, o, e)
 		}},
 		{"history", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runHistory(st, p, "", "", 0, abs, false, o, e)
+			return runHistory(st, p, "", "", 0, 0, abs, false, o, e)
 		}},
 		{"top played", func(p string, abs bool, o, e *bytes.Buffer) int {
 			return runTopPlayed(st, p, "", "", 0, abs, false, o, e)

@@ -210,6 +210,26 @@ func (s *Store) ClearHistory() error {
 	return nil
 }
 
+// FilterRecentDays restricts recent-history entries to the last days UTC
+// days: today counts as day 1, so days == 1 keeps only entries played on
+// today's UTC date.  Entries with a zero timestamp are dropped when a window
+// is active; days <= 0 returns entries unchanged.
+func FilterRecentDays(entries []RecentEntry, now time.Time, days int) []RecentEntry {
+	if days <= 0 {
+		return entries
+	}
+	u := now.UTC()
+	since := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
+	out := make([]RecentEntry, 0, len(entries))
+	for _, e := range entries {
+		if e.PlayedAt.IsZero() || e.PlayedAt.UTC().Before(since) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
 // PlayHistoryEntry is one play-history row as restored by
 // RestorePlayHistory: the track ID and its original play timestamp.
 type PlayHistoryEntry struct {

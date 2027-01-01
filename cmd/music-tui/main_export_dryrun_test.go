@@ -105,7 +105,7 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	hPath := filepath.Join(dir, "h.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runHistory(st, hPath, "", "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+hPath+"\n" {
+	if code := runHistory(st, hPath, "", "", 0, 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+hPath+"\n" {
 		t.Fatalf("history code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	tPath := filepath.Join(dir, "t.m3u")

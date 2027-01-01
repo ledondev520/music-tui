@@ -1520,7 +1520,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
 	// Empty history.
-	if code := runHistory(st, "", "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", "", 0, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("empty code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "0 history entries\n" {
@@ -1535,7 +1535,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistory(st, "", "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", "", 0, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t" + t1.Add(time.Hour).Format(time.RFC3339) + "\n" +
@@ -1547,7 +1547,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	// Export to M3U in the same (newest-first) order.
 	path := filepath.Join(t.TempDir(), "h.m3u")
 	out.Reset()
-	if code := runHistory(st, path, "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runHistory(st, path, "", "", 0, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code = %d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 2 tracks to "+path+"\n" {
@@ -1564,7 +1564,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 	empty := openTestStore(t)
 	emptyPath := filepath.Join(t.TempDir(), "empty.m3u")
 	out.Reset()
-	if code := runHistory(empty, emptyPath, "", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runHistory(empty, emptyPath, "", "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty export code=%d out=%q", code, out.String())
 	}
 }
@@ -2889,38 +2889,38 @@ func TestRunHistoryTopSort(t *testing.T) {
 		return ls
 	}
 	// Title: Alpha(b), Beta(a), Delta(d), Gamma(c).
-	ls := lines(t, func() { _ = runHistory(st, "", "", "title", 0, false, false, &out, &errOut) })
+	ls := lines(t, func() { _ = runHistory(st, "", "", "title", 0, 0, false, false, &out, &errOut) })
 	if len(ls) != 5 || !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") || ls[4] != "4 history entries" {
 		t.Fatalf("title order = %q", ls)
 	}
 	// Artist: X (d, a — stable keeps d newer) then Amy (c, b — c newer) then Zed? Zed==X? a has artist Zed, d has X, so order: Amy(c,b), X(d), Zed(a).
-	ls = lines(t, func() { _ = runHistory(st, "", "", "artist", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "artist", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
 		t.Fatalf("artist order = %q", ls)
 	}
 	// Duration: b(1), c(2), a(3), d(4).
-	ls = lines(t, func() { _ = runHistory(st, "", "", "duration", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "duration", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tGamma\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("duration order = %q", ls)
 	}
 	// Year: empty c last, then 1999(b), 2001(a), 2005(d).
-	ls = lines(t, func() { _ = runHistory(st, "", "", "year", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "year", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
 		t.Fatalf("year order = %q", ls)
 	}
 	// Format: FLAC(c) < MP3(a,b) < WAV(d) byte order; stable within MP3 keeps a newer than b.
-	ls = lines(t, func() { _ = runHistory(st, "", "", "format", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "format", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("format order = %q", ls)
 	}
 	// Album: empty(c) first, One(b), Two(a), Zed(d).
-	ls = lines(t, func() { _ = runHistory(st, "", "", "album", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "album", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tGamma\t") || !strings.Contains(ls[1], "\tAlpha\t") || !strings.Contains(ls[2], "\tBeta\t") || !strings.Contains(ls[3], "\tDelta\t") {
 		t.Fatalf("album order = %q", ls)
 	}
 	// JSON uses the same order as text.
 	out.Reset()
-	if code := runHistoryJSON(st, "", "title", 0, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", "title", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d", code)
 	}
 	var hv []historyJSONEntry
@@ -2934,7 +2934,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 	}
 	// Export with sort writes the same sorted order.
 	path := filepath.Join(t.TempDir(), "h.m3u")
-	ls = lines(t, func() { _ = runHistory(st, path, "", "title", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, path, "", "title", 0, 0, false, false, &out, &errOut) })
 	if len(ls) != 1 || !strings.HasPrefix(ls[0], "Exported 4 tracks to ") {
 		t.Fatalf("export summary = %q", ls)
 	}
@@ -2947,7 +2947,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 		t.Fatalf("exported = %v, want %v", paths, wantPaths)
 	}
 	// Default order unchanged when sortField is empty.
-	ls = lines(t, func() { _ = runHistory(st, "", "", "", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runHistory(st, "", "", "", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tDelta\t") || !strings.Contains(ls[3], "\tBeta\t") {
 		t.Fatalf("default order = %q", ls)
 	}
@@ -2979,7 +2979,7 @@ func TestRunHistoryTopSort(t *testing.T) {
 func TestRunHistoryJSON(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runHistoryJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runHistoryJSON(st, "", "", 0, 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	t1 := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -2994,7 +2994,7 @@ func TestRunHistoryJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistoryJSON(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []historyJSONEntry
@@ -3024,7 +3024,7 @@ func TestRunHistoryJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runHistoryJSON(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
@@ -4702,7 +4702,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	// Default order newest first: c, b, a; limit 2 keeps c, b.
-	if code := runHistory(st, "", "", "", 2, false, false, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", "", 2, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("history code=%d stderr=%q", code, errOut.String())
 	}
 	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
@@ -4713,7 +4713,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// Sort by title first then limit: Alpha, Beta.
 	out.Reset()
-	if code := runHistory(st, "", "", "title", 2, false, false, &out, &errOut); code != 0 {
+	if code := runHistory(st, "", "", "title", 2, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("sorted history code=%d", code)
 	}
 	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
@@ -4722,7 +4722,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// JSON limit 2 after title sort.
 	out.Reset()
-	if code := runHistoryJSON(st, "", "title", 2, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "", "title", 2, 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d", code)
 	}
 	var hv []historyJSONEntry
@@ -4919,11 +4919,11 @@ func TestParseArgsScrobbleExport(t *testing.T) {
 func TestRunScrobbleExport(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runScrobbleExport(st, "", 0, &out, &errOut); code != 0 || out.String() != "0 plays\n" {
+	if code := runScrobbleExport(st, "", 0, 0, &out, &errOut); code != 0 || out.String() != "0 plays\n" {
 		t.Fatalf("empty code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runScrobbleExportJSON(st, "", 0, 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty json code=%d out=%q", code, out.String())
 	}
 	t1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -4935,7 +4935,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runScrobbleExport(st, "", 0, &out, &errOut); code != 0 {
+	if code := runScrobbleExport(st, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	// Oldest first: a (t1) then c (t2).  Seed track c has AlbumArtist Comp Artist and no Album.
@@ -4946,7 +4946,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatalf("lines = %q", lines)
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "", 0, &out, &errOut); code != 0 {
+	if code := runScrobbleExportJSON(st, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
 	}
 	var got []scrobbleJSONEntry
@@ -4967,7 +4967,7 @@ func TestRunScrobbleExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	_ = runScrobbleExport(st, "", 0, &out, &errOut)
+	_ = runScrobbleExport(st, "", 0, 0, &out, &errOut)
 	lines = strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
 	if len(lines) != 4 || lines[0] != "Y\tDelta\tZed\t2025-12-31T23:00:00Z" || lines[3] != "3 plays" {
 		t.Fatalf("lines with album = %q", lines)
@@ -5633,5 +5633,119 @@ func TestRunDuplicateReportM3U(t *testing.T) {
 	abs := filepath.Join(dir, "abs.m3u")
 	if code := runDuplicateReportM3U(st, abs, "", 0, true, false, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "Exported 3 tracks to ") {
 		t.Fatalf("absolute: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestParseArgsHistoryDays(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, tc := range []struct {
+		args []string
+		days int
+	}{
+		{[]string{"--history", "--days", "7"}, 7},
+		{[]string{"--history-json", "--days", "1"}, 1},
+		{[]string{"--scrobble-export", "--days", "30"}, 30},
+		{[]string{"--scrobble-export-json", "--days", "14", "--query", "miles"}, 14},
+		{[]string{"--history", "--days", "7", "--export-out", "/tmp/h.m3u"}, 7},
+	} {
+		cli := parseArgsFull(tc.args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.historyDays != tc.days {
+			t.Fatalf("%v: cli = %+v stderr=%q", tc.args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--days", "7"},
+		{"--days", "7", "--stats"},
+		{"--top-played", "--days", "7"},
+		{"--history", "--days", "0"},
+		{"--history", "--days", "-3"},
+		{"--history", "--days", "abc"},
+		{"--history", "--days"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--days <n>") {
+		t.Fatal("help missing --days")
+	}
+}
+
+func TestRunHistoryDaysWindow(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "hist.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", Album: "Kind", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", Album: "Portrait", FileFormat: "MP3", Duration: time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldClock := historyClock
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	historyClock = func() time.Time { return now }
+	t.Cleanup(func() { historyClock = oldClock })
+	// RecordPlayAt writes the recent history entry for each play.
+	if err := st.RecordPlayAt("a", now.AddDate(0, 0, -10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", now.Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runHistory(st, "", "", "", 0, 1, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("days=1 code=%d stderr=%q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Beta") || strings.Contains(out.String(), "Alpha") || !strings.HasSuffix(out.String(), "1 history entries\n") {
+		t.Fatalf("days=1 stdout = %q", out.String())
+	}
+	out.Reset()
+	if code := runHistory(st, "", "", "", 0, 30, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 history entries\n") {
+		t.Fatalf("days=30 code=%d out=%q", code, out.String())
+	}
+	// JSON honours the window and composes with --query.
+	out.Reset()
+	if code := runHistoryJSON(st, "s:miles", "", 0, 30, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"id": "a"`) || strings.Contains(out.String(), `"id": "b"`) {
+		t.Fatalf("json days=30 query = %q", out.String())
+	}
+	out.Reset()
+	if code := runHistoryJSON(st, "", "", 0, 1, &out, &errOut); code != 0 || strings.Contains(out.String(), `"id": "a"`) || !strings.Contains(out.String(), `"id": "b"`) {
+		t.Fatalf("json days=1 = %q", out.String())
+	}
+	// Scrobble exports honour the window too.
+	out.Reset()
+	if code := runScrobbleExport(st, "", 0, 1, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || strings.Contains(out.String(), "Alpha") {
+		t.Fatalf("scrobble days=1 = %q", out.String())
+	}
+	out.Reset()
+	if code := runScrobbleExportJSON(st, "", 0, 1, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"title": "Beta"`) || strings.Contains(out.String(), `"title": "Alpha"`) {
+		t.Fatalf("scrobble json days=1 = %q", out.String())
+	}
+	out.Reset()
+	if code := runScrobbleExportJSON(st, "", 0, 30, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"title": "Alpha"`) || !strings.Contains(out.String(), `"title": "Beta"`) {
+		t.Fatalf("scrobble json days=30 = %q", out.String())
+	}
+	// M3U export of history follows the window.
+	out.Reset()
+	m3u := filepath.Join(t.TempDir(), "h.m3u")
+	if code := runHistory(st, m3u, "", "", 0, 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+		t.Fatalf("history export days=1: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(m3u); strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
+		t.Fatalf("history m3u = %q", string(data))
+	}
+	// A window excluding everything yields empty results.
+	historyClock = func() time.Time { return now.AddDate(0, 0, 60) }
+	out.Reset()
+	if code := runHistory(st, "", "", "", 0, 1, false, false, &out, &errOut); code != 0 || out.String() != "0 history entries\n" {
+		t.Fatalf("stale days=1 = %q", out.String())
 	}
 }

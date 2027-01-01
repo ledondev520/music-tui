@@ -711,11 +711,11 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := runHistory(st, "", "s:X", "", 0, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 history entries\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+	if code := runHistory(st, "", "s:X", "", 0, 0, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 history entries\n") || !strings.Contains(out.String(), "\tAlpha\t") {
 		t.Fatalf("history query code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := runHistoryJSON(st, "t:bet", "", 0, &out, &errOut); code != 0 {
+	if code := runHistoryJSON(st, "t:bet", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("history json code=%d", code)
 	}
 	var harr []historyJSONEntry
@@ -725,7 +725,7 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	dir := t.TempDir()
 	m3u := filepath.Join(dir, "h.m3u")
 	out.Reset()
-	if code := runHistory(st, m3u, "s:X", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+	if code := runHistory(st, m3u, "s:X", "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
 		t.Fatalf("history export code=%d out=%q", code, out.String())
 	}
 	data, _ := os.ReadFile(m3u)
@@ -747,11 +747,11 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	}
 	// Scrobble export filters to the one history entry for Alpha.
 	out.Reset()
-	if code := runScrobbleExport(st, "s:X", 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || !strings.Contains(out.String(), "Alpha") {
+	if code := runScrobbleExport(st, "s:X", 0, 0, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 plays\n") || !strings.Contains(out.String(), "Alpha") {
 		t.Fatalf("scrobble code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "t:bet", 0, &out, &errOut); code != 0 {
+	if code := runScrobbleExportJSON(st, "t:bet", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("scrobble json code=%d", code)
 	}
 	var sarr []scrobbleJSONEntry

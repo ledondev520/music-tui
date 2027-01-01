@@ -161,7 +161,7 @@ func TestRunListQueryExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runScrobbleExport(st, "", 2, &out, &errOut); code != 0 {
+	if code := runScrobbleExport(st, "", 2, 0, &out, &errOut); code != 0 {
 		t.Fatalf("scrobble limit code=%d", code)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
@@ -169,7 +169,7 @@ func TestRunListQueryExtra(t *testing.T) {
 		t.Fatalf("scrobble limit out=%q", out.String())
 	}
 	out.Reset()
-	if code := runScrobbleExportJSON(st, "", 1, &out, &errOut); code != 0 {
+	if code := runScrobbleExportJSON(st, "", 1, 0, &out, &errOut); code != 0 {
 		t.Fatalf("scrobble json limit code=%d", code)
 	}
 	var sc []scrobbleJSONEntry

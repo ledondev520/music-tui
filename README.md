@@ -688,6 +688,7 @@ pkill xbindkeys; xbindkeys
 | 选项 | 说明 |
 |------|------|
 | `--history` / `--history-json` | 最近播放（默认最新在前；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断；`--export-out` 配合 `--dry-run` 预览） |
+| `--days <N>` | 与 `--history`、`--history-json`、`--scrobble-export` 或 `--scrobble-export-json` 同用：只保留最近 `N` 个 UTC 日内（今日计为第 1 天，时间戳为零的条目排除）的播放历史条目，再应用 `--query`、`--sort-by`、`--limit` 与 `--export-out` M3U 导出；`N` 须为正整数，单独使用报错（退出码 2） |
 | `--top-played` / `--top-played-json` | 最常播放（默认播放次数降序；文本 / JSON；可配合 `--export-out`；`--query <查询>` 过滤、`--sort-by-field` 排序、`--limit` 截断；`--export-out` 配合 `--dry-run` 预览） |
 | `--sort-by-field <字段>` | 对最近播放 / 最常播放按 `title`、`artist`、`album`、`format`、`year`、`duration` 稳定排序 |
 | `--limit <N>` | 仅输出 `--history` / `--top-played` 排序后，或 `--list-tracks[-json]` / `--search[-json]` / `--queue-tracks` / `--queue-json` / `--playlist-tracks[-json]` / `--export-playlist` / `--export-queue` / `--export-all-playlists` 过滤排序后的前 N 条（摘要计数与导出随截断结果） |
