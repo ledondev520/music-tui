@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"strconv"
@@ -106,9 +107,12 @@ type App struct {
 	// sleepEnd is the absolute deadline of an active sleep timer; zero means
 	// no timer is armed.  sleepPresetIdx remembers which preset (0=off,
 	// 1=15m, 2=30m, 3=60m) is active so cycling advances predictably.
-	sleepEnd          time.Time
-	sleepPresetIdx    int
-	windowTitle       string    // last window title sent to the terminal (OSC 2)
+	sleepEnd       time.Time
+	sleepPresetIdx int
+	windowTitle    string // last window title sent to the terminal (OSC 2)
+
+	// clipboardOut receives OSC 52 clipboard sequences; nil means os.Stdout.
+	clipboardOut      io.Writer
 	libScanFromReload bool      // true when the current scan was triggered by Ctrl+R (not startup)
 	quitArmedAt       time.Time // first q press; a second q within the window quits
 

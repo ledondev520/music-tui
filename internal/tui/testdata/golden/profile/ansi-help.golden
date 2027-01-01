@@ -1,6 +1,5 @@
                                                                                                     
                                                                                                     
-                                                                                                    
            [95m╭────────────────────────────────────────────────────────────────────────────╮[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m│[0m  [1;95m󰋼 Keyboard shortcuts[0m                                                      [95m│[0m           
@@ -59,6 +58,7 @@
            [95m│[0m    [1;94m❮c❯[0m             [95mJump to playing track[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮[❯[0m             [95mLyrics earlier (0.5s)[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮]❯[0m             [95mLyrics later (0.5s)[0m                                     [95m│[0m           
+           [95m│[0m    [1;94m❮y❯[0m             [95mCopy track path[0m                                         [95m│[0m           
            [95m│[0m    [1;94m❮L❯[0m             [95mToggle like / Favorites[0m                                 [95m│[0m           
            [95m│[0m    [1;94m❮e❯[0m             [95mAdd to queue tail[0m                                       [95m│[0m           
            [95m│[0m    [1;94m❮E❯[0m             [95mPlay next[0m                                               [95m│[0m           

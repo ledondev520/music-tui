@@ -132,6 +132,7 @@ const (
 	actionGroupExportAllM3U           ActionID = "library.export_all_groups_m3u"
 	actionTrackInfo                   ActionID = "library.track_info"
 	actionLike                        ActionID = "library.like"
+	actionCopyPath                    ActionID = "library.copy_path"
 	actionFavoritesOnly               ActionID = "library.only_favorites"
 	actionQueueAppend                 ActionID = "queue.append"
 	actionQueueInsert                 ActionID = "queue.insert_next"
@@ -472,6 +473,8 @@ var keyBindings = []Binding{
 	b(actionTrackInfo, []string{"i"}, "i", "i", "hint_info", "action_track_info", groupObject, 52,
 		allScopes(scopeLocalTracks, scopePlaylistTracks, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed, scopeOverlayDuplicates, scopeOverlayListeningStats)),
 	b(actionLike, []string{"L"}, "L", "L", "hint_like_toggle", "action_like", groupObject, 51,
+		allScopes(scopeTracklist, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed, scopeOverlayDuplicates, scopeOverlayListeningStats)),
+	b(actionCopyPath, []string{"y"}, "y", "y", "hint_copy_path", "action_copy_path", groupObject, 51,
 		allScopes(scopeTracklist, scopeGroup, scopeOverlayQueue, scopeOverlayRecent, scopeOverlayTopPlayed, scopeOverlayDuplicates, scopeOverlayListeningStats)),
 	b(actionFavoritesOnly, []string{"F"}, "F", "F", "hint_favorites_only", "action_favorites_only", groupObject, 49,
 		allScopes(scopeLocalTracks, scopeLocalGroups, scopeGroup)),

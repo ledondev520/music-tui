@@ -1,6 +1,5 @@
                                                                                                     
                                                                                                     
-                                                                                                    
            ╭────────────────────────────────────────────────────────────────────────────╮           
            │                                                                            │           
            │  󰋼 Keyboard shortcuts                                                      │           
@@ -59,6 +58,7 @@
            │    ❮c❯             Jump to playing track                                   │           
            │    ❮[❯             Lyrics earlier (0.5s)                                   │           
            │    ❮]❯             Lyrics later (0.5s)                                     │           
+           │    ❮y❯             Copy track path                                         │           
            │    ❮L❯             Toggle like / Favorites                                 │           
            │    ❮e❯             Add to queue tail                                       │           
            │    ❮E❯             Play next                                               │           

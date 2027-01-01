@@ -559,6 +559,8 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 			return a.cmdToggleFavorite(*target), true
 		}
 		return nil, true
+	case actionCopyPath:
+		return a.copyPath(), true
 	case actionViewTracks:
 		return a.setLibraryView(libraryViewTracks), true
 	case actionViewAlbums:
