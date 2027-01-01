@@ -115,6 +115,26 @@ func applyLimitSettings(pairs []settingPair, limit int) []settingPair {
 	return pairs
 }
 
+// validAlbumListSortBy reports whether field is one of the sort keys for
+// --list-albums[-json]: artist, album, tracks or duration.
+func validAlbumListSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "artist", "album", "tracks", "duration":
+		return true
+	}
+	return false
+}
+
+// validArtistListSortBy reports whether field is one of the sort keys for
+// --list-artists[-json]: name, albums, tracks or duration.
+func validArtistListSortBy(field string) bool {
+	switch strings.TrimSpace(field) {
+	case "name", "albums", "tracks", "duration":
+		return true
+	}
+	return false
+}
+
 // validPlaylistSortBy reports whether field is one of the sort keys for
 // --list-playlists[-json]: name, tracks, duration or added.
 func validPlaylistSortBy(field string) bool {

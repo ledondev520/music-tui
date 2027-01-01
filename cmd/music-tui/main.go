@@ -105,6 +105,26 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.listAlbums {
+		code := runListAlbums(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listAlbumsJSON {
+		code := runListAlbumsJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listArtists {
+		code := runListArtists(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.listArtistsJSON {
+		code := runListArtistsJSON(st, cli.exportQuery, cli.sortBy, cli.historyLimit, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.queuePaths) > 0 {
 		code := runQueueTracks(st, cli.queuePaths, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

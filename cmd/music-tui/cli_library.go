@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -385,6 +386,294 @@ func runTrackInfoJSON(st *store.Store, path string, stdout, stderr io.Writer) in
 	data, err := json.MarshalIndent(res, "", "  ")
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: track info: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// albumListGroup is one album group printed by --list-albums[-json].
+type albumListGroup struct {
+	Artist     string `json:"artist"`
+	Album      string `json:"album"`
+	Tracks     int    `json:"tracks"`
+	DurationMs int64  `json:"duration_ms"`
+	BestFormat string `json:"best_format"`
+}
+
+// artistListGroup is one artist group printed by --list-artists[-json].
+type artistListGroup struct {
+	Artist     string `json:"artist"`
+	Albums     int    `json:"albums"`
+	Tracks     int    `json:"tracks"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+func albumListKey(artist, album string) string {
+	return strings.ToLower(artist) + "\x00" + strings.ToLower(album)
+}
+
+// collectAlbumGroups aggregates tracks into album groups keyed by the same
+// identity as the TUI album view (album artist falling back to artist, plus
+// album, case-insensitive), preserving the order of tracks.  BestFormat is
+// the highest-quality member format.
+func collectAlbumGroups(tracks []library.Track) []albumListGroup {
+	out := make([]albumListGroup, 0)
+	index := map[string]int{}
+	quality := make([]int, 0)
+	for i := range tracks {
+		tr := &tracks[i]
+		artist := library.SanitizeDisplayText(tr.AlbumArtist)
+		if artist == "" {
+			artist = cliTrackArtist(tr)
+		}
+		album := library.SanitizeDisplayText(tr.Album)
+		key := albumListKey(artist, album)
+		q := library.QualityOf(tr.Format())
+		if j, ok := index[key]; ok {
+			out[j].Tracks++
+			out[j].DurationMs += tr.Duration.Milliseconds()
+			if q > quality[j] {
+				quality[j] = q
+				out[j].BestFormat = jsonTrackFormat(tr)
+			}
+			continue
+		}
+		index[key] = len(out)
+		quality = append(quality, q)
+		out = append(out, albumListGroup{
+			Artist:     artist,
+			Album:      album,
+			Tracks:     1,
+			DurationMs: tr.Duration.Milliseconds(),
+			BestFormat: jsonTrackFormat(tr),
+		})
+	}
+	return out
+}
+
+// collectArtistGroups aggregates tracks by artist (falling back to album
+// artist) and records the distinct album count.
+func collectArtistGroups(tracks []library.Track) []artistListGroup {
+	out := make([]artistListGroup, 0)
+	index := map[string]int{}
+	seenAlbums := make([]map[string]struct{}, 0)
+	for i := range tracks {
+		tr := &tracks[i]
+		name := cliTrackArtist(tr)
+		key := strings.ToLower(name)
+		album := strings.ToLower(library.SanitizeDisplayText(tr.Album))
+		if j, ok := index[key]; ok {
+			out[j].Tracks++
+			out[j].DurationMs += tr.Duration.Milliseconds()
+			if album != "" {
+				if _, dup := seenAlbums[j][album]; !dup {
+					seenAlbums[j][album] = struct{}{}
+					out[j].Albums++
+				}
+			}
+			continue
+		}
+		index[key] = len(out)
+		set := map[string]struct{}{}
+		albums := 0
+		if album != "" {
+			set[album] = struct{}{}
+			albums = 1
+		}
+		seenAlbums = append(seenAlbums, set)
+		out = append(out, artistListGroup{
+			Artist:     name,
+			Albums:     albums,
+			Tracks:     1,
+			DurationMs: tr.Duration.Milliseconds(),
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].Artist) < strings.ToLower(out[j].Artist)
+	})
+	return out
+}
+
+// filterAlbumGroups keeps the album groups whose artist or album match the
+// shared substring query grammar.
+func filterAlbumGroups(groups []albumListGroup, query string) []albumListGroup {
+	if strings.TrimSpace(query) == "" {
+		return groups
+	}
+	out := make([]albumListGroup, 0, len(groups))
+	for _, g := range groups {
+		if library.MatchSubstringTerms([]string{g.Artist, g.Album}, query) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// filterArtistGroups keeps the artist groups whose artist name or any member
+// album name matches the shared substring query grammar.
+func filterArtistGroups(groups []artistListGroup, tracks []library.Track, query string) []artistListGroup {
+	if strings.TrimSpace(query) == "" {
+		return groups
+	}
+	albumsByArtist := map[string][]string{}
+	for i := range tracks {
+		name := strings.ToLower(cliTrackArtist(&tracks[i]))
+		album := library.SanitizeDisplayText(tracks[i].Album)
+		if album != "" {
+			albumsByArtist[name] = append(albumsByArtist[name], album)
+		}
+	}
+	out := make([]artistListGroup, 0, len(groups))
+	for _, g := range groups {
+		fields := append([]string{g.Artist}, albumsByArtist[strings.ToLower(g.Artist)]...)
+		if library.MatchSubstringTerms(fields, query) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// sortAlbumGroups sorts album groups in place by the requested field; ties
+// keep the original order.
+func sortAlbumGroups(groups []albumListGroup, sortBy string) {
+	switch strings.TrimSpace(sortBy) {
+	case "artist":
+		sort.SliceStable(groups, func(i, j int) bool {
+			ai, aj := strings.ToLower(groups[i].Artist), strings.ToLower(groups[j].Artist)
+			if ai != aj {
+				return ai < aj
+			}
+			return strings.ToLower(groups[i].Album) < strings.ToLower(groups[j].Album)
+		})
+	case "album":
+		sort.SliceStable(groups, func(i, j int) bool {
+			ai, aj := strings.ToLower(groups[i].Album), strings.ToLower(groups[j].Album)
+			if ai != aj {
+				return ai < aj
+			}
+			return strings.ToLower(groups[i].Artist) < strings.ToLower(groups[j].Artist)
+		})
+	case "tracks":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].Tracks > groups[j].Tracks })
+	case "duration":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].DurationMs > groups[j].DurationMs })
+	}
+}
+
+// sortArtistGroups sorts artist groups in place by the requested field; ties
+// keep the original order.
+func sortArtistGroups(groups []artistListGroup, sortBy string) {
+	switch strings.TrimSpace(sortBy) {
+	case "name":
+		sort.SliceStable(groups, func(i, j int) bool {
+			return strings.ToLower(groups[i].Artist) < strings.ToLower(groups[j].Artist)
+		})
+	case "albums":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].Albums > groups[j].Albums })
+	case "tracks":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].Tracks > groups[j].Tracks })
+	case "duration":
+		sort.SliceStable(groups, func(i, j int) bool { return groups[i].DurationMs > groups[j].DurationMs })
+	}
+}
+
+func applyLimitAlbums(groups []albumListGroup, limit int) []albumListGroup {
+	if limit > 0 && limit < len(groups) {
+		return groups[:limit]
+	}
+	return groups
+}
+
+func applyLimitArtists(groups []artistListGroup, limit int) []artistListGroup {
+	if limit > 0 && limit < len(groups) {
+		return groups[:limit]
+	}
+	return groups
+}
+
+func loadAlbumListGroups(st *store.Store, query, sortBy string, limit int) ([]albumListGroup, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	groups := filterAlbumGroups(collectAlbumGroups(tracks), query)
+	sortAlbumGroups(groups, sortBy)
+	return applyLimitAlbums(groups, limit), nil
+}
+
+func loadArtistListGroups(st *store.Store, query, sortBy string, limit int) ([]artistListGroup, error) {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return nil, err
+	}
+	groups := collectArtistGroups(tracks)
+	groups = filterArtistGroups(groups, tracks, query)
+	sortArtistGroups(groups, sortBy)
+	return applyLimitArtists(groups, limit), nil
+}
+
+// runListAlbums prints one tab-separated album group per line followed by
+// "<N> albums".
+func runListAlbums(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, err := loadAlbumListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list albums: %v\n", err)
+		return 1
+	}
+	for _, g := range groups {
+		_, _ = fmt.Fprintf(stdout, "%s\t%s\t%d\t%d\t%s\n", g.Artist, g.Album, g.Tracks, g.DurationMs, g.BestFormat)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d albums\n", len(groups))
+	return 0
+}
+
+// runListAlbumsJSON prints the album groups as a JSON array ([] when empty).
+func runListAlbumsJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, err := loadAlbumListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list albums: %v\n", err)
+		return 1
+	}
+	if groups == nil {
+		groups = []albumListGroup{}
+	}
+	data, err := json.MarshalIndent(groups, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list albums: %v\n", err)
+		return 1
+	}
+	_, _ = stdout.Write(append(data, '\n'))
+	return 0
+}
+
+// runListArtists prints one tab-separated artist group per line followed by
+// "<N> artists".
+func runListArtists(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, err := loadArtistListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list artists: %v\n", err)
+		return 1
+	}
+	for _, g := range groups {
+		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%d\t%d\n", g.Artist, g.Albums, g.Tracks, g.DurationMs)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d artists\n", len(groups))
+	return 0
+}
+
+// runListArtistsJSON prints the artist groups as a JSON array ([]).
+func runListArtistsJSON(st *store.Store, query, sortBy string, limit int, stdout, stderr io.Writer) int {
+	groups, err := loadArtistListGroups(st, query, sortBy, limit)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list artists: %v\n", err)
+		return 1
+	}
+	out := make([]artistListGroup, 0, len(groups))
+	out = append(out, groups...)
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: list artists: %v\n", err)
 		return 1
 	}
 	_, _ = stdout.Write(append(data, '\n'))
