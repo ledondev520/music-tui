@@ -406,6 +406,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playlistPrepend != "" {
+		code := runPlaylistPrepend(st, cli.playlistPrepend, cli.playlistTrackPaths, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playlistInsertSearch != "" {
 		code := runPlaylistInsertSearch(st, cli.playlistInsertSearch, cli.playlistQuery, cli.sortBy, cli.historyLimit, cli.playlistInsertPosition, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
@@ -498,6 +503,11 @@ func main() {
 	}
 	if cli.mergePlaylist != "" {
 		code := runMergePlaylist(st, cli.mergePlaylist, cli.intoPlaylist, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.prependPlaylist != "" {
+		code := runPrependPlaylist(st, cli.prependPlaylist, cli.intoPlaylist, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

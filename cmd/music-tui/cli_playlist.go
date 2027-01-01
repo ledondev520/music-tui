@@ -1729,4 +1729,160 @@ func runExportPlaylist(st *store.Store, name, outPath, query, sortBy string, lim
 	return 0
 }
 
-// resolveMusicDir returns a sensible default music directory.
+// runPlaylistPrepend inserts the library tracks matching paths at the front
+// of the named playlist, preserving argument order and skipping tracks
+// already present.
+func runPlaylistPrepend(st *store.Store, name string, paths []string, dryRun bool, stdout, stderr io.Writer) int {
+	pl, ok := lookupPlaylistForCLI(st, name, stderr)
+	if !ok {
+		return 1
+	}
+	ids, ok := resolveCLITrackIDs(st, paths, stderr)
+	if !ok {
+		return 1
+	}
+	return prependPlaylistTrackIDs(st, pl, ids, dryRun, stdout, stderr)
+}
+
+// prependPlaylistTrackIDs inserts ids at the head of pl in order, skipping
+// duplicates and IDs already in the playlist.  Prints the Prepended/Would
+// prepend summary.
+func prependPlaylistTrackIDs(st *store.Store, pl store.Playlist, ids []string, dryRun bool, stdout, stderr io.Writer) int {
+	seen := make(map[string]struct{}, len(ids))
+	inserted := 0
+	pos := 0
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		in, err := st.IsTrackInPlaylist(pl.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist prepend: %v\n", err)
+			return 1
+		}
+		if in {
+			continue
+		}
+		if dryRun {
+			inserted++
+			pos++
+			continue
+		}
+		ok, err := st.InsertTrackAtPosition(pl.ID, id, pos)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: playlist prepend: %v\n", err)
+			return 1
+		}
+		if ok {
+			inserted++
+			pos++
+		}
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would prepend %d tracks to %s\n", inserted, pl.Name)
+		return 0
+	}
+	_, _ = fmt.Fprintf(stdout, "Prepended %d tracks to %s\n", inserted, pl.Name)
+	return 0
+}
+
+// runPrependPlaylist inserts the source playlist's tracks (filtered, sorted
+// and limited) at the front of the destination playlist, skipping tracks
+// already there.  A missing destination is created under that name (unique
+// suffix on collision) with the source tracks.
+func runPrependPlaylist(st *store.Store, srcName, dstName, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+	src, ok := lookupPlaylistForCLI(st, srcName, stderr)
+	if !ok {
+		return 1
+	}
+	srcTracks, err := st.GetPlaylistTracks(src.ID)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
+		return 1
+	}
+	srcTracks = filterTracksByQuery(srcTracks, query)
+	sortTracksByField(srcTracks, sortBy)
+	srcTracks = applyLimit(srcTracks, limit)
+	ids := make([]string, len(srcTracks))
+	for i := range srcTracks {
+		ids[i] = srcTracks[i].ID
+	}
+	dstNameTrim := strings.TrimSpace(dstName)
+	if strings.EqualFold(dstNameTrim, store.FavoritesPlaylistID) {
+		dst := store.Playlist{ID: store.FavoritesPlaylistID, Name: store.FavoritesPlaylistID}
+		if dryRun {
+			n := len(ids)
+			if _, err := st.GetPlaylistByName(store.FavoritesPlaylistID); err == nil {
+				n = countMissingPlaylistTracks(st, dst.ID, srcTracks)
+				if n < 0 {
+					_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: write failed\n")
+					return 1
+				}
+			}
+			_, _ = fmt.Fprintf(stdout, "Would prepend %d tracks into %s\n", n, dst.Name)
+			return 0
+		}
+		if err := st.EnsureFavorites(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: %v\n", err)
+			return 1
+		}
+		return prependPlaylistTrackIDs(st, dst, ids, false, stdout, stderr)
+	}
+	dst, ok := lookupPlaylistForCLI(st, dstNameTrim, stderr)
+	if !ok {
+		if dryRun {
+			unique, err := st.UniquePlaylistName(dstNameTrim)
+			if err != nil {
+				_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: %v\n", err)
+				return 1
+			}
+			_, _ = fmt.Fprintf(stdout, "Would prepend %d tracks into %s\n", len(ids), unique)
+			return 0
+		}
+		pl, count, err := st.CreatePlaylistFromTrackIDs(dstNameTrim, ids)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Prepended %d tracks into %s\n", count, pl.Name)
+		return 0
+	}
+	if dryRun {
+		added := countMissingPlaylistTracks(st, dst.ID, srcTracks)
+		if added < 0 {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: write failed\n")
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "Would prepend %d tracks into %s\n", added, dst.Name)
+		return 0
+	}
+	seen := make(map[string]struct{}, len(ids))
+	added := 0
+	pos := 0
+	for _, id := range ids {
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		in, err := st.IsTrackInPlaylist(dst.ID, id)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: %v\n", err)
+			return 1
+		}
+		if in {
+			continue
+		}
+		ok, err := st.InsertTrackAtPosition(dst.ID, id, pos)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prepend playlist: %v\n", err)
+			return 1
+		}
+		if ok {
+			added++
+			pos++
+		}
+	}
+	_, _ = fmt.Fprintf(stdout, "Prepended %d tracks into %s\n", added, dst.Name)
+	return 0
+}

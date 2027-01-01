@@ -718,6 +718,7 @@ pkill xbindkeys; xbindkeys
 | `--remove-missing-from-playlist <名称>` | 删除指定歌单中曲目已不在曲库的孤立行并打印 `Removed N missing tracks from <歌单名>`；支持 `--dry-run` 仅打印 `Would remove ...` 预览；未知歌单退出 1，名称为空或与其它一次性模式组合退出 2 |
 | `--remove-missing-from-all-playlists` | 对全部非收藏歌单移除孤立行，逐个输出有缺失的歌单行并打印汇总 `Removed N missing tracks from M playlists`；支持 `--dry-run` |
 | `--trim-playlist <名称> --to-position <下标>` | 移除歌单从 0 起始下标及之后的全部曲目（下标为负退出 2，超过歌单长度时移除 0 首）并打印 `Removed N tracks from <歌单名>`；支持 `--dry-run` 仅打印 `Would remove N tracks from <歌单名>` 预览 |
+| `--playlist-prepend <名称> --track <路径>…` | 把曲库中对应曲目按参数顺序插入歌单头部（位置 0，跳过已在歌单中的曲目），打印 `Prepended N tracks to <名称>`；支持 `--dry-run` 预览 `Would prepend ...` |
 | `--playlist-add <名称> --track <路径>…` / `--playlist-remove <名称> --track <路径>…` | 向歌单追加 / 从歌单移除曲目（支持 `--dry-run`） |
 | `--playlist-insert <名称> --track <路径>… --to-position <下标>` | 把曲库中对应曲目按参数顺序插入歌单从 0 起始的下标位置（每插入一首位置顺延一位，越界夹紧到末尾），跳过已在歌单中的曲目，打印 `Inserted N tracks into <歌单名> at position <下标+1>`；支持 `--dry-run` 仅打印预览；未知歌单/路径退出 1，缺少名称、`--track` 或 `--to-position` 退出 2 |
 | `--playlist-insert-search <名称> --query <查询> --to-position <下标>` | 按共享查询语义匹配曲库曲目（可用 `--sort-by <字段>` 排序、`--limit <N>` 截断），按顺序插入歌单从 0 起始的下标位置（越界夹紧到末尾），跳过已在歌单中的曲目，打印 `Inserted N tracks into <歌单名> at position <下标+1>`；支持 `--dry-run` 仅打印 `Would insert ...` 预览；未知歌单退出 1，缺少名称、`--query`、`--to-position`、下标为负或与其它歌单增删模式及其他一次性模式组合时退出 2 |
@@ -731,6 +732,7 @@ pkill xbindkeys; xbindkeys
 | `--shuffle-playlist <名称>` | 随机重排歌单（支持 `--dry-run`） |
 | `--reverse-playlist <名称>` | 反转歌单曲目顺序（支持 `--dry-run`） |
 | `--copy-playlist <名称> [--copy-to <新名>]` | 复制歌单（支持 `--dry-run`） |
+| `--prepend-playlist <源> --into-playlist <目标>` | 把源歌单曲目按顺序插入目标歌单头部（跳过已在目标中的曲目；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断；目标不存在时创建并追加重名后缀），打印 `Prepended N tracks into <目标>`；支持 `--dry-run` 预览 `Would prepend N tracks into <目标>` |
 | `--merge-playlist <源> --into-playlist <目标>` | 把源歌单曲目追加到目标歌单（跳过重复；可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序与 `--limit <N>` 截断后再合并；目标不存在时以合并子集新建；支持 `--dry-run` 仅打印 `Would merge N tracks into <目标>` 预览） |
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目（可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--playlist-diff-json <源> --against-playlist <目标>` | 同 `--playlist-diff`，输出 JSON 对象（`source` / `target` / `mode` / `count` / `tracks`；支持 `--query` / `--sort-by` / `--limit`） |
