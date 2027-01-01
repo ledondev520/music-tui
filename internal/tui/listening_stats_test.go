@@ -707,3 +707,44 @@ func TestListeningStatsStreakRows(t *testing.T) {
 		t.Fatalf("empty overlay shows streak rows:\n%s", out)
 	}
 }
+
+func TestListeningStatsWeekdaySection(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// t1 x2 on Wed 2026-12-30, t2 x1 on Thu 2026-12-31.
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	dayIdx := strings.Index(out, "By day")
+	wdIdx := strings.Index(out, "By weekday")
+	topIdx := strings.Index(out, "Top tracks")
+	wedIdx := strings.Index(out, "Wed")
+	thuIdx := strings.Index(out, "Thu")
+	if dayIdx < 0 || wdIdx < dayIdx || topIdx < wdIdx || wedIdx < wdIdx || thuIdx < wedIdx || topIdx < thuIdx {
+		t.Fatalf("weekday section order wrong: day=%d wd=%d wed=%d thu=%d top=%d\n%s", dayIdx, wdIdx, wedIdx, thuIdx, topIdx, out)
+	}
+	if strings.Contains(out, "Mon") || strings.Contains(out, "Sun") {
+		t.Fatalf("weekday section lists unplayed days:\n%s", out)
+	}
+	if got := listeningStatsWeekdayRows(a.lsStats); got != 3 {
+		t.Fatalf("weekday rows = %d, want 3 (heading + Wed + Thu)", got)
+	}
+	// Filter to t1 (Miles, Wed only): Thu row disappears.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	if !strings.Contains(out, "By weekday") || !strings.Contains(out, "Wed") || strings.Contains(out, "Thu") {
+		t.Fatalf("filtered weekday section wrong:\n%s", out)
+	}
+	// Empty log drops the section entirely.
+	a.lsQuery = ""
+	a.lsRows = nil
+	a.recomputeListeningStats()
+	if got := listeningStatsWeekdayRows(a.lsStats); got != 0 {
+		t.Fatalf("empty weekday rows = %d", got)
+	}
+	if out := a.renderListeningStatsOverlay(); strings.Contains(out, "By weekday") {
+		t.Fatalf("empty overlay shows weekday section:\n%s", out)
+	}
+}

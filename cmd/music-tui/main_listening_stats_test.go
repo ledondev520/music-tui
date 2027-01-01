@@ -81,6 +81,8 @@ func TestRunListeningStats(t *testing.T) {
 		"Longest streak: 2 days",
 		"2026-12-31\t1\t0:02:00",
 		"2026-12-30\t2\t0:06:00",
+		"Weekday: Wed\t2\t0:06:00",
+		"Weekday: Thu\t1\t0:02:00",
 		"Top: Miles\tAlpha\t2",
 		"Top: Bill\tBeta\t1",
 		"Top artist: Miles\t2",
@@ -97,7 +99,7 @@ func TestRunListeningStats(t *testing.T) {
 	if code := runListeningStats(st, "s:miles", 1, &out, &errOut); code != 0 {
 		t.Fatalf("filtered code=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "Total plays: 2") || strings.Contains(out.String(), "2026-12-31\t") || strings.Contains(out.String(), "Bill") {
+	if !strings.Contains(out.String(), "Total plays: 2") || strings.Contains(out.String(), "2026-12-31\t") || strings.Contains(out.String(), "Bill") || strings.Contains(out.String(), "Weekday: Thu") || !strings.Contains(out.String(), "Weekday: Wed\t2") {
 		t.Fatalf("filtered stdout = %q", out.String())
 	}
 	// Empty log prints zeros and '-' busiest day.
@@ -137,6 +139,9 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if len(got.TopAlbums) != 2 || got.TopAlbums[0].Album != "Kind" || got.TopAlbums[0].Artist != "Miles" || got.TopAlbums[0].Plays != 2 {
 		t.Fatalf("top albums = %+v", got.TopAlbums)
 	}
+	if len(got.Weekdays) != 7 || got.Weekdays[0].Weekday != "Mon" || got.Weekdays[2].Weekday != "Wed" || got.Weekdays[2].Plays != 2 || got.Weekdays[2].DurationMs != 6*60*1000 || got.Weekdays[3].Plays != 1 {
+		t.Fatalf("weekdays = %+v", got.Weekdays)
+	}
 	if got.CurrentStreak != 0 || got.LongestStreak != 2 {
 		t.Fatalf("streaks = %d/%d, want 0/2", got.CurrentStreak, got.LongestStreak)
 	}
@@ -161,7 +166,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	if code := runListeningStatsJSON(empty, "", 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
-	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) {
+	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) || !strings.Contains(out.String(), `"weekdays": [`) || !strings.Contains(out.String(), `"weekday": "Sun"`) {
 		t.Fatalf("empty json = %s", out.String())
 	}
 }

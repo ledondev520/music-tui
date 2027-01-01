@@ -383,3 +383,59 @@ func TestStoreListeningStatsCurrentStreakUsesClock(t *testing.T) {
 		t.Fatalf("stale streaks = %d/%d, want 0/2", res.CurrentStreak, res.LongestStreak)
 	}
 }
+
+func TestStoreListeningStatsWeekdays(t *testing.T) {
+	st := openHistoryStore(t)
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/music/a.mp3", Title: "Alpha", Artist: "Miles", Duration: 3 * time.Minute},
+		{ID: "b", Path: "/music/b.mp3", Title: "Beta", Artist: "Bill", Duration: 2 * time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 2026-12-30 is a Wednesday, 2026-12-31 a Thursday, 2027-01-03 a Sunday.
+	wed := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	for i, call := range []struct {
+		id string
+		at time.Time
+	}{{"a", wed}, {"a", wed.Add(time.Hour)}, {"b", wed.AddDate(0, 0, 1)}, {"a", time.Date(2027, 1, 3, 10, 0, 0, 0, time.UTC)}} {
+		if err := st.RecordPlayAt(call.id, call.at); err != nil {
+			t.Fatalf("play %d: %v", i, err)
+		}
+	}
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := AggregateListeningStats(rows, tracks, "", 0)
+	if len(res.Weekdays) != 7 {
+		t.Fatalf("weekdays = %+v, want 7 buckets", res.Weekdays)
+	}
+	wantPlays := [7]int{0, 0, 2, 1, 0, 0, 1}
+	wantDur := [7]int64{0, 0, 6 * 60000, 2 * 60000, 0, 0, 3 * 60000}
+	for i, w := range res.Weekdays {
+		if w.Weekday != ListeningStatsWeekdayLabels[i] || w.Plays != wantPlays[i] || w.DurationMs != wantDur[i] {
+			t.Fatalf("weekday[%d] = %+v, want %s plays=%d dur=%d", i, w, ListeningStatsWeekdayLabels[i], wantPlays[i], wantDur[i])
+		}
+	}
+	// Zero timestamps are excluded from weekday buckets but still counted.
+	rows = append(rows, PlayHistoryEntry{TrackID: "a"})
+	zero := AggregateListeningStats(rows, tracks, "", 0)
+	if zero.TotalPlays != 5 || zero.Weekdays[2].Plays != 2 {
+		t.Fatalf("zero-timestamp aggregate = total %d wed %d", zero.TotalPlays, zero.Weekdays[2].Plays)
+	}
+	// Query filter narrows weekday buckets.
+	filtered := AggregateListeningStats(rows[:len(rows)-1], tracks, "s:bill", 0)
+	if filtered.Weekdays[2].Plays != 0 || filtered.Weekdays[3].Plays != 1 {
+		t.Fatalf("filtered weekdays = %+v", filtered.Weekdays)
+	}
+	empty := AggregateListeningStats(nil, tracks, "", 0)
+	if len(empty.Weekdays) != 7 || empty.Weekdays[0].Weekday != "Mon" {
+		t.Fatalf("empty weekdays = %+v", empty.Weekdays)
+	}
+}

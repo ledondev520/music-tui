@@ -553,6 +553,12 @@ func runListeningStats(st *store.Store, query string, limit int, stdout, stderr 
 	for _, d := range res.Days {
 		_, _ = fmt.Fprintf(stdout, "%s\t%d\t%s\n", d.Date, d.Plays, formatTotalDuration(time.Duration(d.DurationMs)*time.Millisecond))
 	}
+	for _, w := range res.Weekdays {
+		if w.Plays == 0 {
+			continue
+		}
+		_, _ = fmt.Fprintf(stdout, "Weekday: %s\t%d\t%s\n", w.Weekday, w.Plays, formatTotalDuration(time.Duration(w.DurationMs)*time.Millisecond))
+	}
 	for _, t := range res.TopTracks {
 		_, _ = fmt.Fprintf(stdout, "Top: %s\t%s\t%d\n", t.Artist, t.Title, t.Plays)
 	}

@@ -127,7 +127,17 @@ func (a *App) listeningStatsHeaderRows() int {
 	if a.lsStats.TotalPlays == 0 {
 		return 0
 	}
-	return 5 + 1 + len(a.lsStats.Days) + 1
+	return 5 + 1 + len(a.lsStats.Days) + listeningStatsWeekdayRows(a.lsStats) + 1
+}
+
+// listeningStatsWeekdayRows returns the body rows of the "By weekday"
+// section: heading plus played weekday rows, or 0 when none played.
+func listeningStatsWeekdayRows(stats store.ListeningStats) int {
+	n := len(listeningStatsWeekdayEntries(stats))
+	if n == 0 {
+		return 0
+	}
+	return 1 + n
 }
 
 // listeningStatsArtistRows returns the body rows rendered after the top-track

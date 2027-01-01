@@ -30,6 +30,17 @@ type ListeningStatsTopArtist struct {
 	Plays  int    `json:"plays"`
 }
 
+// ListeningStatsWeekday is one UTC weekday bucket (Monday first).
+type ListeningStatsWeekday struct {
+	Weekday    string `json:"weekday"`
+	Plays      int    `json:"plays"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+// ListeningStatsWeekdayLabels are the Monday-first weekday labels used by
+// ListeningStatsWeekday.
+var ListeningStatsWeekdayLabels = [7]string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+
 // ListeningStatsTopAlbum is one entry of the top-albums ranking.
 type ListeningStatsTopAlbum struct {
 	Artist string `json:"artist"`
@@ -47,6 +58,7 @@ type ListeningStats struct {
 	TopTracks       []ListeningStatsTopTrack  `json:"top_tracks"`
 	TopArtists      []ListeningStatsTopArtist `json:"top_artists"`
 	TopAlbums       []ListeningStatsTopAlbum  `json:"top_albums"`
+	Weekdays        []ListeningStatsWeekday   `json:"weekdays"`
 	CurrentStreak   int                       `json:"current_streak"`
 	LongestStreak   int                       `json:"longest_streak"`
 }
@@ -106,6 +118,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 	albumPlays := make(map[string]int)
 	albumNames := make(map[string]string)
 	albumArtist := make(map[string]string)
+	weekdays := weekdayBuckets()
 	for _, r := range rows {
 		tr, ok := match(r.TrackID)
 		if !ok {
@@ -139,6 +152,11 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		}
 		d.Plays++
 		d.DurationMs += tr.Duration.Milliseconds()
+		if !r.PlayedAt.IsZero() {
+			wi := (int(r.PlayedAt.UTC().Weekday()) + 6) % 7
+			weekdays[wi].Plays++
+			weekdays[wi].DurationMs += tr.Duration.Milliseconds()
+		}
 		counts[r.TrackID]++
 		res.TotalPlays++
 		res.TotalDurationMs += tr.Duration.Milliseconds()
@@ -227,6 +245,7 @@ func AggregateListeningStats(rows []PlayHistoryEntry, tracks []library.Track, qu
 		albums = albums[:ListeningStatsTopLimit]
 	}
 	res.TopAlbums = albums
+	res.Weekdays = weekdays
 	res.CurrentStreak, res.LongestStreak = listeningStatsStreaks(res.Days, listeningStatsNow().UTC())
 	if limit > 0 && limit < len(res.Days) {
 		res.Days = res.Days[:limit]
@@ -254,7 +273,17 @@ func emptyListeningStats() ListeningStats {
 		TopTracks:  []ListeningStatsTopTrack{},
 		TopArtists: []ListeningStatsTopArtist{},
 		TopAlbums:  []ListeningStatsTopAlbum{},
+		Weekdays:   weekdayBuckets(),
 	}
+}
+
+// weekdayBuckets returns seven zeroed Monday-first weekday buckets.
+func weekdayBuckets() []ListeningStatsWeekday {
+	out := make([]ListeningStatsWeekday, 7)
+	for i := range out {
+		out[i].Weekday = ListeningStatsWeekdayLabels[i]
+	}
+	return out
 }
 
 // listeningStatsStreaks returns the current and longest runs of

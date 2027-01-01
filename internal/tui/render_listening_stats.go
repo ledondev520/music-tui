@@ -69,7 +69,7 @@ func (a *App) renderListeningStatsOverlay() string {
 	// for the visible window.
 	var header []string
 	if stats.TotalPlays > 0 {
-		header = make([]string, 0, 6+len(stats.Days)+1)
+		header = make([]string, 0, 7+len(stats.Days)+len(stats.Weekdays)+1)
 		header = append(header,
 			renderListeningStatsPair(T("listening_total_plays"), fmt.Sprintf("%d", stats.TotalPlays), "", innerW, fast, tc),
 			renderListeningStatsPair(T("listening_total_time"), store.FormatListeningStatsDuration(stats.TotalDurationMs), "", innerW, fast, tc),
@@ -81,6 +81,13 @@ func (a *App) renderListeningStatsOverlay() string {
 		for _, d := range stats.Days {
 			header = append(header, renderListeningStatsPair(d.Date, fmt.Sprintf("%d", d.Plays),
 				store.FormatListeningStatsDuration(d.DurationMs), innerW, fast, tc))
+		}
+		if wd := listeningStatsWeekdayEntries(stats); len(wd) > 0 {
+			header = append(header, renderListeningStatsSection(T("listening_by_weekday"), fast, tc))
+			for _, w := range wd {
+				header = append(header, renderListeningStatsPair(listeningStatsWeekdayName(w.Weekday), fmt.Sprintf("%d", w.Plays),
+					store.FormatListeningStatsDuration(w.DurationMs), innerW, fast, tc))
+			}
 		}
 		header = append(header, renderListeningStatsSection(T("listening_top_tracks"), fast, tc))
 	}
@@ -148,6 +155,40 @@ func (a *App) renderListeningStatsOverlay() string {
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
 	return a.renderScrollableOverlayLazy(titleRows, total, rowAt, hintRows, innerW)
+}
+
+// listeningStatsWeekdayEntries returns the weekday buckets that have plays,
+// in Monday-first order.
+func listeningStatsWeekdayEntries(stats store.ListeningStats) []store.ListeningStatsWeekday {
+	out := make([]store.ListeningStatsWeekday, 0, 7)
+	for _, w := range stats.Weekdays {
+		if w.Plays > 0 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// listeningStatsWeekdayName maps a store weekday label to its localized
+// display name, falling back to the English label.
+func listeningStatsWeekdayName(label string) string {
+	switch label {
+	case "Mon":
+		return T("weekday_mon")
+	case "Tue":
+		return T("weekday_tue")
+	case "Wed":
+		return T("weekday_wed")
+	case "Thu":
+		return T("weekday_thu")
+	case "Fri":
+		return T("weekday_fri")
+	case "Sat":
+		return T("weekday_sat")
+	case "Sun":
+		return T("weekday_sun")
+	}
+	return label
 }
 
 // listeningStreakLabel formats a streak day count with localized singular
