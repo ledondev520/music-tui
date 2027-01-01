@@ -122,6 +122,7 @@ func (a *App) closeOverlay() {
 		a.lsStats = store.ListeningStats{}
 		a.lsLoaded = false
 		a.lsCursor = 0
+		a.undoPlayLog = nil
 		a.searchInput.SetValue("")
 		a.searchInput.Blur()
 	}

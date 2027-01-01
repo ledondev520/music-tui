@@ -175,6 +175,8 @@ const (
 	actionListeningStatsExport        ActionID = "listening_stats.export_m3u"
 	actionListeningStatsExportArtists ActionID = "listening_stats.export_artists_m3u"
 	actionListeningStatsCycleWindow   ActionID = "listening_stats.cycle_window"
+	actionListeningStatsClearPlayLog  ActionID = "listening_stats.clear_playlog"
+	actionListeningStatsUndoClear     ActionID = "listening_stats.undo_clear"
 	actionTopPlayed                   ActionID = "library.top_played"
 	actionDuplicatesOpen              ActionID = "library.duplicate_report"
 	actionListeningStatsOpen          ActionID = "library.listening_stats"
@@ -532,6 +534,10 @@ var keyBindings = []Binding{
 	b(actionListeningStatsExportArtists, []string{"W"}, "W", "W", "hint_playlist_export", "action_listening_stats_export_artists", groupObject, 36,
 		allScopes(scopeOverlayListeningStats)),
 	b(actionListeningStatsCycleWindow, []string{"d"}, "d", "d", "hint_window", "action_listening_stats_cycle_window", groupObject, 37,
+		allScopes(scopeOverlayListeningStats)),
+	b(actionListeningStatsClearPlayLog, []string{"C"}, "C", "C", "action_listening_stats_clear", "action_listening_stats_clear", groupObject, 38,
+		allScopes(scopeOverlayListeningStats)),
+	b(actionListeningStatsUndoClear, []string{"u"}, "u", "u", "hint_undo", "action_listening_stats_undo_clear", groupObject, 38,
 		allScopes(scopeOverlayListeningStats)),
 	b(actionPlaylistNew, []string{"N"}, "N", "N", "hint_playlist_new", "action_new_playlist", groupObject, 46,
 		allScopes(scopePlaylistList, scopeOverlayAddList)),

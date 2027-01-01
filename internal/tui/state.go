@@ -535,6 +535,19 @@ type ListeningStatsState struct {
 	// memory.  Dropped when the overlay closes.
 	lsRows   []store.PlayHistoryEntry
 	lsTracks []library.Track
+	// undoPlayLog is the 5-second undo snapshot for listening_stats.clear_playlog.
+	undoPlayLog *undoPlayLog
+}
+
+// undoPlayLog is the snapshot restored by listening_stats.undo_clear: the
+// full play-log rows before the clear, plus the cursor and scroll position.
+// expectedEmpty is true when the clear succeeded and the log should still be
+// empty for the undo to apply.
+type undoPlayLog struct {
+	rows      []store.PlayHistoryEntry
+	cursor    int
+	scroll    int
+	expiresAt time.Time
 }
 
 // undoOverlaySort snapshots a recent/top-played overlay sort so u can put

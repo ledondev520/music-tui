@@ -953,3 +953,120 @@ func TestListeningStatsCycleWindowResetsCursorAndScroll(t *testing.T) {
 		t.Fatalf("open did not reset lsDays: %d", a.lsDays)
 	}
 }
+
+func TestListeningStatsClearPlayLogAndUndo(t *testing.T) {
+	a, st := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	if a.lsStats.TotalPlays != 3 {
+		t.Fatalf("initial total plays = %d, want 3", a.lsStats.TotalPlays)
+	}
+	// Search input state: C is typed as a query character, not a clear.
+	a.handleKey(runeMsg("/"))
+	cmd := a.handleKey(runeMsg("C"))
+	if a.activeOvl != overlayListeningStatsSearch || a.searchInput.Value() != "C" {
+		t.Fatalf("search input C: ovl=%v value=%q", a.activeOvl, a.searchInput.Value())
+	}
+	if got, ok := registry.Resolve([]Scope{scopeInputSearch, scopeGlobal}, runeMsg("C"), a); ok && got == actionListeningStatsClearPlayLog {
+		t.Fatalf("C in search input resolved to clear play log")
+	}
+	_ = cmd
+	a.searchInput.SetValue("")
+	a.activeOvl = overlayListeningStats
+	a.clearListeningStatsFilter()
+
+	// Clear from the overlay: in-memory stats empty, store cleared, status set.
+	clearCmd := a.handleListeningStatsKey(runeMsg("C"))
+	if clearCmd == nil {
+		t.Fatal("C returned nil cmd")
+	}
+	if a.lsStats.TotalPlays != 0 || len(a.lsStats.Days) != 0 || len(a.lsStats.TopTracks) != 0 {
+		t.Fatalf("stats after clear = %+v", a.lsStats)
+	}
+	if a.statusMsg != T("playlog_cleared") {
+		t.Fatalf("status = %q", a.statusMsg)
+	}
+	a.Update(clearCmd())
+	if n, _ := st.PlayLogCount(); n != 0 {
+		t.Fatalf("store play log count after clear = %d", n)
+	}
+	if h, _ := st.HistoryCount(); h != 2 {
+		t.Fatalf("history count after clear = %d, want 2 (untouched)", h)
+	}
+	if stat, _ := st.TrackPlayStats("t1"); stat.PlayCount != 2 {
+		t.Fatalf("track stats after clear = %+v, want 2 plays", stat)
+	}
+
+	// Undo within the window restores rows, stats and store.
+	undoCmd := a.handleListeningStatsKey(runeMsg("u"))
+	if undoCmd == nil {
+		t.Fatal("u returned nil cmd")
+	}
+	if a.lsStats.TotalPlays != 3 || len(a.lsRows) != 3 {
+		t.Fatalf("stats after undo = %+v rows=%d", a.lsStats, len(a.lsRows))
+	}
+	if !strings.Contains(a.statusMsg, "3") {
+		t.Fatalf("undo status = %q", a.statusMsg)
+	}
+	a.Update(undoCmd())
+	rows, err := st.PlayLogRows()
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("store rows after undo = %+v err=%v", rows, err)
+	}
+	if rows[0].PlayedAt.UTC().Format(time.RFC3339) != "2026-12-31T09:00:00Z" {
+		t.Fatalf("restored newest row = %+v", rows[0])
+	}
+}
+
+func TestListeningStatsClearPlayLogExpiredAndEmpty(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// Expired undo: clear, but the snapshot is stale/expired.
+	a.handleListeningStatsKey(runeMsg("C"))
+	if a.undoPlayLog == nil {
+		t.Fatal("missing undo snapshot")
+	}
+	a.undoPlayLog.expiresAt = time.Now().Add(-time.Second)
+	if cmd := a.handleListeningStatsKey(runeMsg("u")); cmd != nil {
+		t.Fatal("expired undo returned cmd")
+	}
+	if a.statusMsg != T("undo_expired") || a.lsStats.TotalPlays != 0 {
+		t.Fatalf("after expired undo status=%q plays=%d", a.statusMsg, a.lsStats.TotalPlays)
+	}
+	// Empty log: C is a no-op.
+	a.statusMsg = ""
+	if cmd := a.handleListeningStatsKey(runeMsg("C")); cmd != nil {
+		t.Fatal("clear on empty log returned cmd")
+	}
+	if a.statusMsg != "" {
+		t.Fatalf("clear on empty log set status %q", a.statusMsg)
+	}
+}
+
+func TestListeningStatsClearPlayLogRespectsFilterWindow(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	openListeningStats(t, a)
+	// Filter to Miles (t1, 2 plays), clear, then undo: filter and window stay.
+	a.handleKey(runeMsg("/"))
+	for _, ch := range "s:miles" {
+		a.handleKey(runeMsg(string(ch)))
+	}
+	a.activeOvl = overlayListeningStats
+	if a.lsQuery != "s:miles" {
+		t.Fatalf("query after typing = %q", a.lsQuery)
+	}
+	// No window (days=0): all 2 plays visible.
+	a.handleListeningStatsKey(runeMsg("C"))
+	if a.lsStats.TotalPlays != 0 {
+		t.Fatalf("after clear plays=%d", a.lsStats.TotalPlays)
+	}
+	a.handleListeningStatsKey(runeMsg("u"))
+	if a.lsStats.TotalPlays != 2 || a.lsQuery != "s:miles" {
+		t.Fatalf("after undo query=%q plays=%d", a.lsQuery, a.lsStats.TotalPlays)
+	}
+	if table := ReadmeKeyTables(); !strings.Contains(table, "Clear play log") || !strings.Contains(table, "Undo clear play log") {
+		t.Fatalf("README key table missing clear/undo bindings")
+	}
+}

@@ -702,3 +702,61 @@ func TestFilterPlayStatDays(t *testing.T) {
 		t.Fatalf("nil = %v", ids(got))
 	}
 }
+
+func TestRestorePlayLogRoundTrip(t *testing.T) {
+	st := openHistoryStore(t)
+	t1 := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	for _, call := range []struct {
+		id string
+		at time.Time
+	}{{"a", t1}, {"a", t1}, {"b", t2}} {
+		if err := st.RecordPlayAt(call.id, call.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before) != 3 {
+		t.Fatalf("before = %+v", before)
+	}
+	if _, err := st.ClearPlayLog(); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := st.PlayLogCount(); n != 0 {
+		t.Fatalf("count after clear = %d", n)
+	}
+	if err := st.RestorePlayLog(before); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	after, err := st.PlayLogRows()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("after = %+v, want %+v", after, before)
+	}
+	for i := range before {
+		if after[i].TrackID != before[i].TrackID || !after[i].PlayedAt.Equal(before[i].PlayedAt) {
+			t.Fatalf("after[%d] = %+v, want %+v", i, after[i], before[i])
+		}
+	}
+	// Zero timestamps stay zero and empty track IDs are skipped.
+	if err := st.RestorePlayLog([]PlayHistoryEntry{{TrackID: ""}, {TrackID: "z"}}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := st.PlayLogRows()
+	if len(rows) != 4 || rows[len(rows)-1].TrackID != "z" || !rows[len(rows)-1].PlayedAt.IsZero() {
+		t.Fatalf("zero-timestamp restore rows = %+v", rows)
+	}
+	// Empty restore is a no-op.
+	if err := st.RestorePlayLog(nil); err != nil {
+		t.Fatal(err)
+	}
+	// History and stats are untouched by RestorePlayLog.
+	if n, _ := st.HistoryCount(); n != 2 {
+		t.Fatalf("history count = %d, want 2", n)
+	}
+}

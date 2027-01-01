@@ -201,6 +201,42 @@ func (s *Store) ClearPlayLog() (int, error) {
 	return int(n), nil
 }
 
+// RestorePlayLog reinserts play-log rows with their original timestamps in
+// one transaction.  rows are expected newest first (the PlayLogRows order);
+// they are inserted oldest first so tied timestamps keep their relative
+// order under (played_at DESC, id DESC).  Zero timestamps stay zero.  Other
+// tables are not modified.
+func (s *Store) RestorePlayLog(rows []PlayHistoryEntry) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("restore play log begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for i := len(rows) - 1; i >= 0; i-- {
+		e := rows[i]
+		if e.TrackID == "" {
+			continue
+		}
+		var ts int64
+		if !e.PlayedAt.IsZero() {
+			ts = e.PlayedAt.UnixNano()
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO play_log(track_id, played_at) VALUES (?, ?)`,
+			e.TrackID, ts,
+		); err != nil {
+			return fmt.Errorf("restore play log insert: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
+
 // ClearHistory removes every play-history row.  Tracks, playlists and
 // settings are unaffected.
 func (s *Store) ClearHistory() error {
