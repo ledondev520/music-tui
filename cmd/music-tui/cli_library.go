@@ -680,6 +680,138 @@ func runListArtistsJSON(st *store.Store, query, sortBy string, limit int, stdout
 	return 0
 }
 
+// exportGroupsDir resolves the destination directory for group exports: the
+// explicit dir when non-empty, otherwise <data dir>/exports (or the temp
+// directory fallback).
+func exportGroupsDir(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		if d, err := store.DataDir(); err == nil {
+			dir = filepath.Join(d, "exports")
+		} else {
+			dir = filepath.Join(os.TempDir(), "exports")
+		}
+	}
+	return filepath.Clean(strings.TrimSpace(dir))
+}
+
+// writeGroupExportDir writes one file per named track list into dir, using
+// unique "-N" suffixes so existing files are never overwritten.  Tracks are
+// written as M3U (or CSV with the shared header when csv is true).
+func writeGroupExportDir(dir string, names []string, tracks [][]library.Track, absolute, csv bool, label string) error {
+	for i := range names {
+		ext := ".m3u"
+		if csv {
+			ext = ".csv"
+		}
+		path := uniqueCLIExportPath(filepath.Join(dir, library.SanitizeFilename(names[i])+ext))
+		if err := writeTrackList(path, tracks[i], absolute, csv, label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// albumGroupExportName returns the export base name for an album group:
+// "<artist> - <album>", using "Unknown Album" when the album is blank.
+func albumGroupExportName(g albumListGroup) string {
+	album := g.Album
+	if album == "" {
+		album = "Unknown Album"
+	}
+	return g.Artist + " - " + album
+}
+
+// albumGroupTracks returns the tracks of album group g in library order.
+func albumGroupTracks(tracks []library.Track, g albumListGroup) []library.Track {
+	key := albumListKey(g.Artist, g.Album)
+	out := make([]library.Track, 0, g.Tracks)
+	for i := range tracks {
+		tr := &tracks[i]
+		artist := library.SanitizeDisplayText(tr.AlbumArtist)
+		if artist == "" {
+			artist = cliTrackArtist(tr)
+		}
+		if albumListKey(artist, library.SanitizeDisplayText(tr.Album)) == key {
+			out = append(out, *tr)
+		}
+	}
+	return out
+}
+
+// runExportAlbumGroups writes one M3U (or CSV) file per album group into
+// dir, honoring query, sortBy and limit.
+func runExportAlbumGroups(st *store.Store, dir, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export albums: %v\n", err)
+		return 1
+	}
+	groups := filterAlbumGroups(collectAlbumGroups(tracks), query)
+	sortAlbumGroups(groups, sortBy)
+	groups = applyLimitAlbums(groups, limit)
+	dir = exportGroupsDir(dir)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d albums to %s\n", len(groups), dir)
+		return 0
+	}
+	names := make([]string, len(groups))
+	lists := make([][]library.Track, len(groups))
+	for i, g := range groups {
+		names[i] = albumGroupExportName(g)
+		lists[i] = albumGroupTracks(tracks, g)
+	}
+	if err := writeGroupExportDir(dir, names, lists, absolute, csv, "albums"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export albums: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d albums to %s\n", len(groups), dir)
+	return 0
+}
+
+// artistGroupTracks returns the tracks of the artist group named artist in
+// library order (artist falling back to album artist).
+func artistGroupTracks(tracks []library.Track, artist string) []library.Track {
+	key := strings.ToLower(artist)
+	out := make([]library.Track, 0)
+	for i := range tracks {
+		if strings.ToLower(cliTrackArtist(&tracks[i])) == key {
+			out = append(out, tracks[i])
+		}
+	}
+	return out
+}
+
+// runExportArtistGroups writes one M3U (or CSV) file per artist group into
+// dir, honoring query, sortBy and limit.
+func runExportArtistGroups(st *store.Store, dir, query, sortBy string, limit int, absolute, csv, dryRun bool, stdout, stderr io.Writer) int {
+	tracks, err := st.AllTracks()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export artists: %v\n", err)
+		return 1
+	}
+	groups := collectArtistGroups(tracks)
+	groups = filterArtistGroups(groups, tracks, query)
+	sortArtistGroups(groups, sortBy)
+	groups = applyLimitArtists(groups, limit)
+	dir = exportGroupsDir(dir)
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d artists to %s\n", len(groups), dir)
+		return 0
+	}
+	names := make([]string, len(groups))
+	lists := make([][]library.Track, len(groups))
+	for i, g := range groups {
+		names[i] = g.Artist
+		lists[i] = artistGroupTracks(tracks, g.Artist)
+	}
+	if err := writeGroupExportDir(dir, names, lists, absolute, csv, "artists"); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export artists: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d artists to %s\n", len(groups), dir)
+	return 0
+}
+
 // runSync performs an incremental library sync of dir and prints a one-line
 // summary.  A missing or non-directory root fails without touching the
 // database.  Non-fatal parse errors are reported as warnings and the sync

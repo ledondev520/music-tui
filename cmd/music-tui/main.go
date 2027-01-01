@@ -430,6 +430,16 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.exportAlbums {
+		code := runExportAlbumGroups(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.exportArtists {
+		code := runExportArtistGroups(st, cli.exportDir, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.absoluteExport, cli.csvExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.importAllPlaylists != "" {
 		code := runImportAllPlaylists(st, cli.importAllPlaylists, cli.importName, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

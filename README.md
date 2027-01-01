@@ -684,6 +684,8 @@ pkill xbindkeys; xbindkeys
 | `--playlist-diff <源> --against-playlist <目标>` | 比较两个歌单：默认列出仅源歌单有的曲目，`--common` 列出交集，`--only-in-target` 列出仅目标歌单有的曲目（可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--playlist-diff-json <源> --against-playlist <目标>` | 同 `--playlist-diff`，输出 JSON 对象（`source` / `target` / `mode` / `count` / `tracks`；支持 `--query` / `--sort-by` / `--limit`） |
 | `--export-all-playlists [--export-dir <目录>]` | 批量导出全部歌单到目录（不覆盖已有文件；可配合 `--query <查询>` 过滤、`--sort-by <字段>` 排序、`--limit <N>` 截断每个歌单；支持 `--dry-run` 预览） |
+| `--export-albums [--export-dir <目录>]` | 按与 TUI 专辑视图相同的分组键把每个专辑写出为 `<目录>/<艺术家> - <专辑>.m3u`（默认数据目录 `exports`，不覆盖已有文件而追加 `-2`、`-3` 后缀），打印 `Exported N albums to <目录>`；支持 `--query`、`--sort-by artist|album|tracks|duration`、`--limit`、`--absolute`、`--csv` 与 `--dry-run`（`Would export N albums to <目录>`） |
+| `--export-artists [--export-dir <目录>]` | 按曲目艺术家（回退专辑艺术家）聚合，把每位艺术家的全部曲目写出为 `<目录>/<艺术家>.m3u`（不覆盖，后缀规则同上），打印 `Exported N artists to <目录>`；修饰旗标同 `--export-albums`（`--sort-by name|albums|tracks|duration`，`--dry-run` 打印 `Would export N artists to <目录>`） |
 | `--import-all-playlists <目录>` | 批量导入目录内全部 M3U 为新歌单（支持 `--import-name <模板>` 自定义命名与 `--dry-run`） |
 | `--dedupe-playlist <名称>` / `--dedupe-all-playlists` | 去除单个 / 全部歌单重复曲目（支持 `--dry-run`） |
 | `--create-playlist <名称> [--track <路径>…] [--query <查询>]` | 新建歌单（给出 `--track` 时按参数顺序、或给出 `--query` 时按曲库默认顺序匹配的曲目预置新歌单并输出 `Created playlist <名称> (<N> tracks)`；`--query` 模式可用 `--sort-by <字段>` 排序、`--limit <N>` 截断，`--track` 模式不受影响；`--track` 与 `--query` 互斥；支持 `--dry-run`） |
