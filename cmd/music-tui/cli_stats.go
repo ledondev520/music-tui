@@ -932,3 +932,97 @@ func runListeningStatsJSON(st *store.Store, query string, limit, days int, stdou
 	_, _ = stdout.Write(append(data, '\n'))
 	return 0
 }
+
+// dbOrphansResult is the JSON shape printed by --db-orphans-json.
+type dbOrphansResult struct {
+	PlaylistTracks int `json:"playlist_tracks"`
+	PlayHistory    int `json:"play_history"`
+	TrackStats     int `json:"track_stats"`
+	PlayLog        int `json:"play_log"`
+	LyricsOffsets  int `json:"lyrics_offsets"`
+	Total          int `json:"total"`
+}
+
+func orphanReportToJSON(r store.OrphanReport) dbOrphansResult {
+	return dbOrphansResult{
+		PlaylistTracks: r.PlaylistTracks,
+		PlayHistory:    r.PlayHistory,
+		TrackStats:     r.TrackStats,
+		PlayLog:        r.PlayLog,
+		LyricsOffsets:  r.LyricsOffsets,
+		Total:          r.Total(),
+	}
+}
+
+// runDBOrphans prints the orphan row counts (text or JSON).  Read-only.
+func runDBOrphans(st *store.Store, asJSON bool, stdout, stderr io.Writer) int {
+	rep, err := st.OrphanCounts()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: db orphans: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		data, err := json.MarshalIndent(orphanReportToJSON(rep), "", "  ")
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: db orphans: %v\n", err)
+			return 1
+		}
+		_, _ = stdout.Write(append(data, '\n'))
+		return 0
+	}
+	if rep.Total() == 0 {
+		_, _ = fmt.Fprintln(stdout, "No orphan rows")
+		return 0
+	}
+	_, _ = fmt.Fprintf(stdout, "Playlist tracks: %d\nHistory: %d\nPlay stats: %d\nPlay log: %d\nLyrics offsets: %d\n%d orphan rows\n",
+		rep.PlaylistTracks, rep.PlayHistory, rep.TrackStats, rep.PlayLog, rep.LyricsOffsets, rep.Total())
+	return 0
+}
+
+// runPruneOrphans deletes every orphan row (or previews the count with
+// dryRun).
+func runPruneOrphans(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		rep, err := st.OrphanCounts()
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "music-tui: prune orphans: %v\n", err)
+			return 1
+		}
+		if rep.Total() == 0 {
+			_, _ = fmt.Fprintln(stdout, "No orphan rows")
+			return 0
+		}
+		_, _ = fmt.Fprintf(stdout, "Would remove %d orphan rows\n", rep.Total())
+		return 0
+	}
+	rep, err := st.OrphanCounts()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: prune orphans: %v\n", err)
+		return 1
+	}
+	if rep.Total() == 0 {
+		_, _ = fmt.Fprintln(stdout, "No orphan rows")
+		return 0
+	}
+	removed, err := st.PruneOrphans()
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: prune orphans: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Removed %d orphan rows\n", removed)
+	return 0
+}
+
+// runVacuumDB compacts the database file (or previews with dryRun).
+func runVacuumDB(st *store.Store, dryRun bool, stdout, stderr io.Writer) int {
+	if dryRun {
+		_, _ = fmt.Fprintln(stdout, "Would vacuum database")
+		return 0
+	}
+	if err := st.Vacuum(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: vacuum db: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintln(stdout, "Vacuumed database")
+	return 0
+}

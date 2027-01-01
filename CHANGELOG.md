@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- **CLI database maintenance** — read-only `--db-orphans` / `--db-orphans-json` count rows referencing deleted tracks (playlist entries, history, stats, play log, lyrics offsets); `--prune-orphans` deletes them in one transaction (`--dry-run` previews); `--vacuum-db` compacts the SQLite file (`--dry-run` previews)
 - **TUI add-to-playlist overlay search** — pressing `/` (`library.search`) inside the add-to-playlist picker filters the displayed playlists with the shared search syntax; navigation and confirm act on the displayed rows, Esc clears the filter before closing, the title shows the query chip, no match shows an empty state, and the README gain a dedicated add-to-playlist key table
 - **TUI playlist favorites-only filter** — `F` (`library.only_favorites`) now binds in the playlist track level too, toggling a session-only favorites filter for the current playlist (combines with `/`, shows the `Favorites only` chip and status, `Esc` clears it before returning to the playlist list, leaving or opening another playlist resets it, and the persisted Local `favorites_only` setting is untouched)
 - feat(cli): prepend tracks to a playlist with `--playlist-prepend`, and prepend one playlist into another with `--prepend-playlist` (with `--query`, `--sort-by`, `--limit`, `--dry-run`).

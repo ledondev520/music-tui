@@ -840,6 +840,9 @@ pkill xbindkeys; xbindkeys
 | `--unset-setting <键>…` | 删除设置项（可重复） |
 | `--export-backup <路径>` / `--import-backup <路径>` | 导出一致性数据库快照 / 校验后整体恢复数据库（均支持 `--dry-run` 预览） |
 | `--check-db` / `--check-db-json` | 运行 SQLite 完整性检查并输出摘要（文本 / JSON），损坏时退出 1 |
+| `--db-orphans` / `--db-orphans-json` | 只读统计指向已删除曲目的孤儿记录（playlist_tracks、play_history、track_stats、play_log 行及 `lyrics_offset.*` 设置键），文本输出逐类计数与 `N orphan rows`（无孤儿输出 `No orphan rows`），JSON 输出五类计数与 `total` |
+| `--prune-orphans` | 在一个事务内删除全部孤儿记录，打印 `Removed N orphan rows`（无孤儿打印 `No orphan rows`）；支持 `--dry-run` 只打印 `Would remove N orphan rows` |
+| `--vacuum-db` | 执行 SQLite `VACUUM` 压缩数据库文件并打印 `Vacuumed database`；支持 `--dry-run` 只打印 `Would vacuum database` |
 
 ---
 

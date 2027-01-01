@@ -586,6 +586,26 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.dbOrphans {
+		code := runDBOrphans(st, false, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.dbOrphansJSON {
+		code := runDBOrphans(st, true, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.pruneOrphans {
+		code := runPruneOrphans(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
+	if cli.vacuumDB {
+		code := runVacuumDB(st, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if len(cli.setSettings) > 0 {
 		code := runSetSettings(st, cli.setSettings, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()

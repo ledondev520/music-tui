@@ -738,42 +738,115 @@ func (s *Store) PruneMissing(existingPaths map[string]struct{}) (int, error) {
 		}
 	}
 
-	// Drop playlist references to tracks that no longer exist so playlist
-	// counts and duplicate checks do not see orphaned rows.  This also cleans
-	// up orphans that predate a sync where no track was pruned.
-	if _, err := s.db.Exec(
-		`DELETE FROM playlist_tracks WHERE track_id NOT IN (SELECT id FROM tracks)`,
-	); err != nil {
-		return deleted, err
-	}
-
-	// Drop play-history rows for removed tracks so the recent list never
-	// points at tracks that no longer exist.
-	if _, err := s.db.Exec(
-		`DELETE FROM play_history WHERE track_id NOT IN (SELECT id FROM tracks)`,
-	); err != nil {
-		return deleted, err
-	}
-
-	// Drop cumulative play stats for removed tracks as well.
-	if _, err := s.db.Exec(
-		`DELETE FROM track_stats WHERE track_id NOT IN (SELECT id FROM tracks)`,
-	); err != nil {
-		return deleted, err
-	}
-
-	// Drop per-track settings (e.g. persisted lyrics offsets) whose track ID
-	// no longer exists so the settings table does not grow unboundedly as
-	// tracks are removed or moved.
-	prefix := KeyLyricsOffsetPrefix
-	if _, err := s.db.Exec(
-		`DELETE FROM settings
-		 WHERE key LIKE ? AND SUBSTR(key, ?) NOT IN (SELECT id FROM tracks)`,
-		prefix+"%", len(prefix)+1,
-	); err != nil {
-		return deleted, err
+	// Drop references to tracks that no longer exist (playlist rows, history,
+	// stats, play log and per-track settings such as lyrics offsets).
+	for _, st := range orphanDeleteStatements() {
+		if _, err := s.db.Exec(st.sql, st.args...); err != nil {
+			return deleted, err
+		}
 	}
 	return deleted, nil
+}
+
+// OrphanReport counts rows in tables keyed by track ID that point at tracks
+// no longer present in the library.
+type OrphanReport struct {
+	PlaylistTracks int `json:"playlist_tracks"`
+	PlayHistory    int `json:"play_history"`
+	TrackStats     int `json:"track_stats"`
+	PlayLog        int `json:"play_log"`
+	LyricsOffsets  int `json:"lyrics_offsets"`
+}
+
+// Total returns the total number of orphan rows across all categories.
+func (r OrphanReport) Total() int {
+	return r.PlaylistTracks + r.PlayHistory + r.TrackStats + r.PlayLog + r.LyricsOffsets
+}
+
+// OrphanCounts reports how many rows reference tracks that no longer exist
+// in the library.  It is read-only.
+func (s *Store) OrphanCounts() (OrphanReport, error) {
+	var r OrphanReport
+	tables := []struct {
+		table string
+		dst   *int
+	}{
+		{"playlist_tracks", &r.PlaylistTracks},
+		{"play_history", &r.PlayHistory},
+		{"track_stats", &r.TrackStats},
+		{"play_log", &r.PlayLog},
+	}
+	for _, t := range tables {
+		if err := s.db.QueryRow(
+			`SELECT COUNT(*) FROM ` + t.table + ` WHERE track_id NOT IN (SELECT id FROM tracks)`,
+		).Scan(t.dst); err != nil {
+			return OrphanReport{}, fmt.Errorf("count orphan %s: %w", t.table, err)
+		}
+	}
+	prefix := KeyLyricsOffsetPrefix
+	if err := s.db.QueryRow(
+		`SELECT COUNT(*) FROM settings
+		 WHERE key LIKE ? AND SUBSTR(key, ?) NOT IN (SELECT id FROM tracks)`,
+		prefix+"%", len(prefix)+1,
+	).Scan(&r.LyricsOffsets); err != nil {
+		return OrphanReport{}, fmt.Errorf("count orphan lyrics offsets: %w", err)
+	}
+	return r, nil
+}
+
+// orphanDeleteStatements are the DELETE statements removing rows that
+// reference tracks no longer in the library, in the same order as
+// OrphanReport fields.  They are shared by PruneOrphans and PruneMissing.
+func orphanDeleteStatements() []struct {
+	sql  string
+	args []any
+} {
+	prefix := KeyLyricsOffsetPrefix
+	return []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM playlist_tracks WHERE track_id NOT IN (SELECT id FROM tracks)`, nil},
+		{`DELETE FROM play_history WHERE track_id NOT IN (SELECT id FROM tracks)`, nil},
+		{`DELETE FROM track_stats WHERE track_id NOT IN (SELECT id FROM tracks)`, nil},
+		{`DELETE FROM play_log WHERE track_id NOT IN (SELECT id FROM tracks)`, nil},
+		{`DELETE FROM settings
+		  WHERE key LIKE ? AND SUBSTR(key, ?) NOT IN (SELECT id FROM tracks)`,
+			[]any{prefix + "%", len(prefix) + 1}},
+	}
+}
+
+// PruneOrphans deletes every row that references a track no longer in the
+// library (playlist entries, history, stats, play log and per-track lyrics
+// offsets) in one transaction.  It returns the number of deleted rows.
+func (s *Store) PruneOrphans() (int, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, fmt.Errorf("prune orphans begin: %w", err)
+	}
+	total := 0
+	for _, st := range orphanDeleteStatements() {
+		res, err := tx.Exec(st.sql, st.args...)
+		if err != nil {
+			_ = tx.Rollback()
+			return 0, fmt.Errorf("prune orphans: %w", err)
+		}
+		n, _ := res.RowsAffected()
+		total += int(n)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("prune orphans commit: %w", err)
+	}
+	return total, nil
+}
+
+// Vacuum rebuilds the database file, reclaiming free pages left by deleted
+// rows.  It does not change any logical data.
+func (s *Store) Vacuum() error {
+	if _, err := s.db.Exec(`VACUUM`); err != nil {
+		return fmt.Errorf("vacuum: %w", err)
+	}
+	return nil
 }
 
 // deleteTracksInSQL returns a DELETE statement with n bound path parameters,
