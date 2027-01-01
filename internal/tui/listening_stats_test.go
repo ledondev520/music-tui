@@ -1121,3 +1121,63 @@ func TestListeningStatsHourSection(t *testing.T) {
 		t.Fatalf("empty hour rows = %d", got)
 	}
 }
+
+func TestListeningStatsTopTracksFavoriteMarks(t *testing.T) {
+	a, _ := newListeningStatsApp(t)
+	lipgloss.SetColorProfile(termenv.Ascii)
+	a.W, a.H = 100, 60
+	openListeningStats(t, a)
+	// Favorites not loaded: no favorite mark column (unchanged layout).
+	if out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), ""); strings.Contains(out, iconHeartFilled()) {
+		t.Fatalf("unexpected favorite mark before set loaded:\n%s", out)
+	}
+	// Load favorites with t1 (the first top track) favorited.
+	a.favoriteSetReady = true
+	a.favoriteSet = map[string]struct{}{"t1": {}}
+	out := auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	lines := strings.Split(out, "\n")
+	heart := iconHeartFilled()
+	var alphaLine, betaLine, milesLine string
+	for _, ln := range lines {
+		switch {
+		case strings.Contains(ln, "Alpha · Miles"):
+			alphaLine = ln
+		case strings.Contains(ln, "Beta · Bill"):
+			betaLine = ln
+		case strings.TrimSpace(strings.Trim(ln, "│ ")) == "1  Miles                                                       2 plays":
+			milesLine = ln
+		case strings.Contains(ln, "1  Miles") && strings.HasSuffix(strings.TrimSpace(ln), "2 plays    │"):
+			if !strings.Contains(ln, "·") {
+				milesLine = ln
+			}
+		}
+	}
+	if alphaLine == "" || betaLine == "" || milesLine == "" {
+		t.Fatalf("missing rows:\nalpha=%q\nbeta=%q\nmiles=%q\n%s", alphaLine, betaLine, milesLine, out)
+	}
+	if !strings.Contains(alphaLine, heart+"   1  Alpha") {
+		t.Fatalf("favorited top-track row missing heart before number: %q", alphaLine)
+	}
+	if strings.Contains(betaLine, heart) || !strings.Contains(betaLine, "   2  Beta · Bill") {
+		t.Fatalf("unfavorited top-track row wrong: %q", betaLine)
+	}
+	// Artist section rows do not gain a favorite column.
+	if strings.Contains(milesLine, heart) || !strings.Contains(milesLine, " 1  Miles") {
+		t.Fatalf("artist row should not show favorite mark: %q", milesLine)
+	}
+	// Toggling the like updates the mark immediately without reopening.
+	a.handleKey(runeMsg("L"))
+	a.setFavoriteMembership("t1", false)
+	out = auditANSI.ReplaceAllString(a.renderListeningStatsOverlay(), "")
+	for _, ln := range strings.Split(out, "\n") {
+		if strings.Contains(ln, "Alpha · Miles") && strings.Contains(ln, heart) {
+			t.Fatalf("heart not removed after unlike: %q", ln)
+		}
+	}
+	// Every overlay line stays inside the screen width (no wrapping/overflow).
+	for _, ln := range strings.Split(out, "\n") {
+		if w := strWidth(ln); w > a.W {
+			t.Fatalf("line wider than screen: %d > %d: %q", w, a.W, ln)
+		}
+	}
+}

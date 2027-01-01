@@ -131,7 +131,8 @@ func (a *App) renderListeningStatsOverlay() string {
 			if selected {
 				fg, bg = text, surface0
 			}
-			return renderListeningStatsTopRow(i+1, label, playsLabel, innerW, profile, fg, bg, selected)
+			favMark, favOK := a.favoriteMark(tr.ID)
+			return renderListeningStatsTopRow(i+1, label, playsLabel, innerW, profile, fg, bg, selected, favMark, favOK)
 		}
 		i -= len(stats.TopTracks)
 		if len(stats.TopArtists) > 0 {
@@ -141,7 +142,7 @@ func (a *App) renderListeningStatsOverlay() string {
 			i--
 			if i < len(stats.TopArtists) {
 				ar := stats.TopArtists[i]
-				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false)
+				return renderListeningStatsTopRow(i+1, ar.Artist, listeningStatsPlaysLabel(ar.Plays), innerW, profile, subtext0, "", false, "", false)
 			}
 			i -= len(stats.TopArtists)
 		}
@@ -156,7 +157,7 @@ func (a *App) renderListeningStatsOverlay() string {
 				if ab.Artist != "" {
 					label += " · " + ab.Artist
 				}
-				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false)
+				return renderListeningStatsTopRow(i+1, label, listeningStatsPlaysLabel(ab.Plays), innerW, profile, subtext0, "", false, "", false)
 			}
 			i -= len(stats.TopAlbums)
 		}
@@ -171,7 +172,7 @@ func (a *App) renderListeningStatsOverlay() string {
 			return ""
 		}
 		ge := stats.TopGenres[gi]
-		return renderListeningStatsTopRow(gi+1, ge.Genre, listeningStatsPlaysLabel(ge.Plays), innerW, profile, subtext0, "", false)
+		return renderListeningStatsTopRow(gi+1, ge.Genre, listeningStatsPlaysLabel(ge.Plays), innerW, profile, subtext0, "", false, "", false)
 	}
 
 	hintRows := []string{div, a.renderFooterChips(scopeOverlayListeningStats)}
@@ -340,18 +341,25 @@ func renderListeningStatsPair(label, value, trailing string, innerW int, fast, t
 
 // renderListeningStatsTopRow renders one numbered top-track row with a
 // right-aligned play count, matching the highlight style of other overlays.
-func renderListeningStatsTopRow(num int, label, playsLabel string, innerW int, profile, fg, bg string, selected bool) string {
+func renderListeningStatsTopRow(num int, label, playsLabel string, innerW int, profile, fg, bg string, selected bool, favMark string, favOK bool) string {
 	numW := digitsWidth(num)
 	if numW < 2 {
 		numW = 2
 	}
 	labelW := strWidth(label)
 	playsW := strWidth(playsLabel)
-	rowW := numW + 2 + labelW + 2 + playsW
+	favW := 0
+	if favOK {
+		favW = 2
+	}
+	rowW := favW + numW + 2 + labelW + 2 + playsW
 	var row strings.Builder
 	row.Grow(innerW + 64)
 	if profile == "TrueColor" {
 		writeStyledOpen(&row, fg, bg, selected)
+	}
+	if favOK {
+		row.WriteString(favMark)
 	}
 	row.WriteByte(' ')
 	if numW > 2 {
