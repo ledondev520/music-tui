@@ -277,6 +277,7 @@ func runSortQueue(st *store.Store, field string, dryRun bool, stdout, stderr io.
 	}
 	if len(present) > 1 {
 		library.SortTracks(present, library.ParseSortOrder(field))
+		reverseIfSortDesc(present)
 		sorted := append([]string(nil), ids...)
 		for k, slot := range slots {
 			sorted[slot] = present[k].ID
@@ -834,6 +835,7 @@ func queueListEntries(ids []string, byID map[string]library.Track, query, sortBy
 				tracks[i] = out[i].track
 			}
 			library.SortTracks(tracks, library.ParseSortOrder(field))
+			reverseIfSortDesc(tracks)
 			for i := range out {
 				out[i] = queueListEntry{id: tracks[i].ID, track: tracks[i], present: true}
 			}
@@ -853,6 +855,7 @@ func queueListEntries(ids []string, byID map[string]library.Track, query, sortBy
 	}
 	if field != "" && len(present) > 1 {
 		library.SortTracks(present, library.ParseSortOrder(field))
+		reverseIfSortDesc(present)
 		for k, slot := range slots {
 			out[slot] = queueListEntry{id: present[k].ID, track: present[k], present: true}
 		}

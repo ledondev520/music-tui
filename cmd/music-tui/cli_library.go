@@ -537,6 +537,7 @@ func filterArtistGroups(groups []artistListGroup, tracks []library.Track, query 
 // sortAlbumGroups sorts album groups in place by the requested field; ties
 // keep the original order.
 func sortAlbumGroups(groups []albumListGroup, sortBy string) {
+	defer func() { reverseIfSortDesc(groups) }()
 	switch strings.TrimSpace(sortBy) {
 	case "artist":
 		sort.SliceStable(groups, func(i, j int) bool {
@@ -564,6 +565,7 @@ func sortAlbumGroups(groups []albumListGroup, sortBy string) {
 // sortArtistGroups sorts artist groups in place by the requested field; ties
 // keep the original order.
 func sortArtistGroups(groups []artistListGroup, sortBy string) {
+	defer func() { reverseIfSortDesc(groups) }()
 	switch strings.TrimSpace(sortBy) {
 	case "name":
 		sort.SliceStable(groups, func(i, j int) bool {
@@ -928,6 +930,7 @@ func filterGenreGroups(groups []genreListGroup, tracks []library.Track, query st
 // sortGenreGroups sorts genre groups in place by the requested field; ties
 // keep the original (genre-name) order.
 func sortGenreGroups(groups []genreListGroup, sortBy string) {
+	defer func() { reverseIfSortDesc(groups) }()
 	switch strings.TrimSpace(sortBy) {
 	case "name":
 		sort.SliceStable(groups, func(i, j int) bool {
@@ -1144,5 +1147,6 @@ func applyLimit(tracks []library.Track, limit int) []library.Track {
 func sortTracksByField(tracks []library.Track, sortBy string) {
 	if field := strings.TrimSpace(sortBy); field != "" {
 		library.SortTracks(tracks, library.ParseSortOrder(field))
+		reverseIfSortDesc(tracks)
 	}
 }

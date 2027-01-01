@@ -30,6 +30,7 @@ func runSortPlaylist(st *store.Store, name, field string, dryRun bool, stdout, s
 	}
 	if len(tracks) > 1 {
 		library.SortTracks(tracks, library.ParseSortOrder(field))
+		reverseIfSortDesc(tracks)
 		ids := make([]string, len(tracks))
 		for i := range tracks {
 			ids[i] = tracks[i].ID

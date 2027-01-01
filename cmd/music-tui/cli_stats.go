@@ -138,6 +138,7 @@ func collectDuplicateGroups(st *store.Store) ([]duplicateTrackGroup, error) {
 // descending and quality by best-format quality ascending; ties keep the
 // identity order.
 func sortDuplicateGroups(groups []duplicateTrackGroup, field string) []duplicateTrackGroup {
+	defer func() { reverseIfSortDesc(groups) }()
 	switch strings.TrimSpace(field) {
 	case "count":
 		sort.SliceStable(groups, func(i, j int) bool {

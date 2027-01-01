@@ -176,6 +176,7 @@ func filterSearchHistory(st *store.Store, query, sortBy string, limit int) ([]st
 			return len([]rune(entries[i])) < len([]rune(entries[j]))
 		})
 	}
+	reverseIfSortDesc(entries)
 	if limit > 0 && limit < len(entries) {
 		entries = entries[:limit]
 	}
@@ -359,6 +360,7 @@ func sortLyricsOffsetEntries(entries []lyricsOffsetEntry, sortBy string) {
 			return entries[i].TrackID < entries[j].TrackID
 		})
 	}
+	reverseIfSortDesc(entries)
 }
 
 // lyricsOffsetPathLess is the default ordering predicate for two entries:

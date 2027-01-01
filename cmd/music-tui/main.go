@@ -70,6 +70,7 @@ func main() {
 		code := runImportBackup(dbPath, cli.importBackup, cli.dryRun, os.Stdout, os.Stderr)
 		os.Exit(code)
 	}
+	sortDesc = cli.sortDesc
 	st, err := store.Open(dbPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to open database: %v\n", err)

@@ -123,9 +123,11 @@ func sortSettingsPairs(pairs []settingPair, sortBy string) {
 			}
 			return pairs[i].key < pairs[j].key
 		})
+		reverseIfSortDesc(pairs)
 		return
 	}
 	sort.SliceStable(pairs, func(i, j int) bool { return pairs[i].key < pairs[j].key })
+	reverseIfSortDesc(pairs)
 }
 
 // applyLimitSettings keeps the first limit settings; non-positive keeps all.
@@ -245,6 +247,7 @@ func sortPlaylistList(pls []store.Playlist, sortBy string) {
 			return a.Before(b)
 		})
 	}
+	reverseIfSortDesc(pls)
 }
 
 // applyLimitPlaylists keeps the first limit playlists; a non-positive limit

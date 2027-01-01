@@ -302,6 +302,7 @@ func sortHistoryEntries(entries []store.RecentEntry, field string) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		return compareHistoryTracks(field, entries[i].Track, entries[j].Track) < 0
 	})
+	reverseIfSortDesc(entries)
 }
 
 // sortTopPlayedEntries stably sorts entries by field in place.
@@ -312,6 +313,7 @@ func sortTopPlayedEntries(entries []store.PlayStatEntry, field string) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		return compareHistoryTracks(field, entries[i].Track, entries[j].Track) < 0
 	})
+	reverseIfSortDesc(entries)
 }
 
 // filterRecentEntries keeps the history entries whose track matches query
