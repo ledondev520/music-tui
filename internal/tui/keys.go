@@ -328,6 +328,9 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 	case actionOffsetLater:
 		a.adjustLyricsOffset(+lyricsOffsetStep)
 		return nil, true
+	case actionResetLyricsOffset:
+		a.resetLyricsOffset()
+		return nil, true
 	case actionSleepTimer:
 		a.cycleSleepTimer()
 		return nil, true

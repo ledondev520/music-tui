@@ -101,27 +101,28 @@ const (
 	actionBrowseUp    ActionID = "lyrics.browse_up"
 	actionBrowseDown  ActionID = "lyrics.browse_down"
 
-	actionNext          ActionID = "playback.next"
-	actionPrev          ActionID = "playback.prev"
-	actionSeekBack      ActionID = "playback.seek_back"
-	actionSeekForward   ActionID = "playback.seek_forward"
-	actionVolumeUp      ActionID = "playback.volume_up"
-	actionVolumeDown    ActionID = "playback.volume_down"
-	actionMute          ActionID = "playback.mute"
-	actionMode          ActionID = "playback.mode"
-	actionChip          ActionID = "playback.chip"
-	actionLofiDown      ActionID = "playback.lofi_down"
-	actionLofiUp        ActionID = "playback.lofi_up"
-	actionOffsetEarlier ActionID = "lyrics.offset_earlier"
-	actionOffsetLater   ActionID = "lyrics.offset_later"
-	actionSleepTimer    ActionID = "playback.sleep_timer"
-	actionSleepCancel   ActionID = "playback.sleep_cancel"
-	actionMediaPlay     ActionID = "global.media_play"
-	actionMediaStop     ActionID = "global.media_stop"
-	actionMediaNext     ActionID = "global.media_next"
-	actionMediaPrev     ActionID = "global.media_prev"
-	actionMediaVolDown  ActionID = "global.media_vol_down"
-	actionMediaVolUp    ActionID = "global.media_vol_up"
+	actionNext              ActionID = "playback.next"
+	actionPrev              ActionID = "playback.prev"
+	actionSeekBack          ActionID = "playback.seek_back"
+	actionSeekForward       ActionID = "playback.seek_forward"
+	actionVolumeUp          ActionID = "playback.volume_up"
+	actionVolumeDown        ActionID = "playback.volume_down"
+	actionMute              ActionID = "playback.mute"
+	actionMode              ActionID = "playback.mode"
+	actionChip              ActionID = "playback.chip"
+	actionLofiDown          ActionID = "playback.lofi_down"
+	actionLofiUp            ActionID = "playback.lofi_up"
+	actionOffsetEarlier     ActionID = "lyrics.offset_earlier"
+	actionOffsetLater       ActionID = "lyrics.offset_later"
+	actionResetLyricsOffset ActionID = "lyrics.reset_offset"
+	actionSleepTimer        ActionID = "playback.sleep_timer"
+	actionSleepCancel       ActionID = "playback.sleep_cancel"
+	actionMediaPlay         ActionID = "global.media_play"
+	actionMediaStop         ActionID = "global.media_stop"
+	actionMediaNext         ActionID = "global.media_next"
+	actionMediaPrev         ActionID = "global.media_prev"
+	actionMediaVolDown      ActionID = "global.media_vol_down"
+	actionMediaVolUp        ActionID = "global.media_vol_up"
 
 	actionSearch                      ActionID = "library.search"
 	actionClearFilter                 ActionID = "library.clear_filter"
@@ -446,6 +447,8 @@ var keyBindings = []Binding{
 		allScopes(scopeFullscreen)),
 	b(actionOffsetLater, []string{"]", "."}, "] / .", "[ ]", "hint_offset", "action_offset_later", groupPlayback, 63,
 		allScopes(scopeFullscreen)),
+	b(actionResetLyricsOffset, []string{"Z"}, "Z", "Z", "hint_offset_reset", "action_reset_offset", groupPlayback, 63,
+		allScopes(scopeFullscreen, scopeTracklist)),
 	b(actionOffsetEarlier, []string{"["}, "[", "[ ]", "hint_offset", "action_offset_earlier", groupPlayback, 62,
 		allScopes(scopeTracklist)),
 	b(actionOffsetLater, []string{"]"}, "]", "[ ]", "hint_offset", "action_offset_later", groupPlayback, 61,

@@ -78,6 +78,26 @@ func (a *App) adjustLyricsOffset(delta time.Duration) {
 	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
 }
 
+// resetLyricsOffset clears the current track's timing offset, refreshes the
+// lyric highlight and removes the persisted offset setting.
+func (a *App) resetLyricsOffset() {
+	if a.currentTrack == nil {
+		return
+	}
+	if !a.synced || len(a.lines) == 0 {
+		a.statusMsg = T("lyrics_offset_synced_only")
+		a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+		return
+	}
+	a.offset = 0
+	a.syncLyricsActive()
+	if a.st != nil {
+		_, _ = a.st.DeleteSettings(lyricsOffsetKey(a.currentTrack.ID))
+	}
+	a.statusMsg = T("lyrics_offset_reset")
+	a.statusMsgExpiry = time.Now().Add(statusMsgDuration)
+}
+
 // formatLyricsOffsetBadge renders the compact persistent offset badge shown
 // in the status bar and fullscreen lyrics header.  A zero offset yields "".
 func formatLyricsOffsetBadge(d time.Duration) string {

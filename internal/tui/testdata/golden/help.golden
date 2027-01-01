@@ -55,6 +55,7 @@
            │    ❮PgDn / Ctrl+D❯  Page down                                              │           
            │    ❮PgUp / Ctrl+U❯  Page up                                                │           
            │    ❮c❯             Jump to playing track                                   │           
+           │    ❮Z❯             Reset lyrics offset                                     │           
            │    ❮[❯             Lyrics earlier (0.5s)                                   │           
            │    ❮]❯             Lyrics later (0.5s)                                     │           
            │    ❮y❯             Copy track path                                         │           
@@ -116,5 +117,4 @@
            │    Close this panel                                                        │           
            │                                                                            │           
            ╰────────────────────────────────────────────────────────────────────────────╯           
-                                                                                                    
                                                                                                     

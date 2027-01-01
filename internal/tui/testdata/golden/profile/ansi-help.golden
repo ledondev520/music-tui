@@ -55,6 +55,7 @@
            [95m│[0m    [1;94m❮PgDn / Ctrl+D❯[0m  [95mPage down[0m                                              [95m│[0m           
            [95m│[0m    [1;94m❮PgUp / Ctrl+U❯[0m  [95mPage up[0m                                                [95m│[0m           
            [95m│[0m    [1;94m❮c❯[0m             [95mJump to playing track[0m                                   [95m│[0m           
+           [95m│[0m    [1;94m❮Z❯[0m             [95mReset lyrics offset[0m                                     [95m│[0m           
            [95m│[0m    [1;94m❮[❯[0m             [95mLyrics earlier (0.5s)[0m                                   [95m│[0m           
            [95m│[0m    [1;94m❮]❯[0m             [95mLyrics later (0.5s)[0m                                     [95m│[0m           
            [95m│[0m    [1;94m❮y❯[0m             [95mCopy track path[0m                                         [95m│[0m           
@@ -116,5 +117,4 @@
            [95m│[0m  [94m  Close this panel[0m                                                        [95m│[0m           
            [95m│[0m                                                                            [95m│[0m           
            [95m╰────────────────────────────────────────────────────────────────────────────╯[0m           
-                                                                                                    
                                                                                                     
