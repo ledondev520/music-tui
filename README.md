@@ -714,7 +714,7 @@ pkill xbindkeys; xbindkeys
 | `--playlist-insert <名称> --track <路径>… --to-position <下标>` | 把曲库中对应曲目按参数顺序插入歌单从 0 起始的下标位置（每插入一首位置顺延一位，越界夹紧到末尾），跳过已在歌单中的曲目，打印 `Inserted N tracks into <歌单名> at position <下标+1>`；支持 `--dry-run` 仅打印预览；未知歌单/路径退出 1，缺少名称、`--track` 或 `--to-position` 退出 2 |
 | `--playlist-insert-search <名称> --query <查询> --to-position <下标>` | 按共享查询语义匹配曲库曲目（可用 `--sort-by <字段>` 排序、`--limit <N>` 截断），按顺序插入歌单从 0 起始的下标位置（越界夹紧到末尾），跳过已在歌单中的曲目，打印 `Inserted N tracks into <歌单名> at position <下标+1>`；支持 `--dry-run` 仅打印 `Would insert ...` 预览；未知歌单退出 1，缺少名称、`--query`、`--to-position`、下标为负或与其它歌单增删模式及其他一次性模式组合时退出 2 |
 | `--playlist-add-search <名称> --query <查询>` / `--playlist-remove-search <名称> --query <查询>` | 按与 `--search` 相同的查询语义把匹配曲目加入 / 移出歌单（跳过已存在 / 未在歌单中的曲目；可用 `--sort-by <字段>` 排序、`--limit <N>` 截断；支持 `--dry-run`） |
-| `--query <查询>` | 配合 `--export-playlist` / `--export-queue` / `--export-all-playlists` / `--playlist-tracks` / `--playlist-tracks-json` / `--list-tracks[-json]` / `--queue-tracks[-json]` 筛选输出曲目（队列与队列列表仅保留仍在曲库且匹配的条目），配合 `--playlist-add-search` / `--playlist-remove-search` / `--playlist-insert-search` 按查询增删插入，或配合 `--queue-insert-search` 按查询插入队列指定位置，配合 `--queue-playlist[-next]` 按查询整单入队，或配合 `--create-playlist` 按查询预置新歌单曲目（与 `--track` 互斥） |
+| `--query <查询>` | 配合 `--export-playlist` / `--export-queue` / `--export-all-playlists` / `--playlist-tracks` / `--playlist-tracks-json` / `--list-tracks[-json]` / `--queue-tracks[-json]` 筛选输出曲目（队列与队列列表仅保留仍在曲库且匹配的条目），配合 `--playlist-add-search` / `--playlist-remove-search` / `--playlist-insert-search` 按查询增删插入，或配合 `--queue-insert-search` 按查询插入队列指定位置，或配合 `--queue-playlist-insert` 过滤后把歌单曲目插入队列指定位置，配合 `--queue-playlist[-next]` 按查询整单入队，或配合 `--create-playlist` 按查询预置新歌单曲目（与 `--track` 互斥） |
 | `--sort-playlist <名称> --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`genre`、`artist_album`）重排并写回歌单（支持 `--dry-run`） |
 | `--move-playlist <名称> --to-position <下标>` | 把歌单移动到 0 起始位置（越界夹紧；内置收藏不可移动；支持 `--dry-run`） |
 | `--move-playlist-track <名称> --track <路径> --to-position <下标>` | 把歌单中指定曲目移动到 0 起始位置（越界夹紧；支持 `--dry-run`） |
@@ -759,6 +759,7 @@ pkill xbindkeys; xbindkeys
 | `--shuffle-queue` | 随机重排持久化队列（含缺失条目，Fisher-Yates；支持 `--dry-run`） |
 | `--dedupe-queue` | 移除持久化队列中的重复条目（保留首次出现顺序，含悬空 ID；支持 `--dry-run`） |
 | `--queue-playlist <名称>` | 把歌单曲目按顺序追加到队列末尾，跳过已在队列的曲目（支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断） |
+| `--queue-playlist-insert <名称> --to-index <下标>` | 按歌单顺序取曲目（可用 `--query <查询>` 过滤、`--sort-by <字段>` 排序与 `--limit <N>` 截断），跳过已在队列中的曲目，插入持久化队列的 0 起始下标（越界夹紧到 `[0, 队列长度]`），打印 `Inserted N tracks into the queue at position <下标+1>`；支持 `--dry-run` 仅打印 `Would insert ...` 预览；未知歌单退出 1，缺少名称或 `--to-index`、下标为负或与其他队列写模式组合时退出 2 |
 | `--queue-playlist-next <名称>` | 把歌单曲目中尚未入队的曲目按顺序插入队头（下一批播放；支持 `--dry-run`；可配合 `--query <查询>` 只入队匹配曲目，`--sort-by <字段>` 排序、`--limit <N>` 截断） |
 | `--sort-queue --sort-by <字段>` | 按字段（`title`、`album`、`year`、`duration`、`format`、`added`、`genre`、`artist_album`）稳定排序队列中仍在曲库的条目，缺失条目保持原位置（支持 `--dry-run`） |
 | `--clear-queue` | 清空持久化队列 |

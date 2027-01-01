@@ -780,19 +780,43 @@ func runShuffleQueue(st *store.Store, dryRun bool, stdout, stderr io.Writer) int
 // skipping IDs already queued.  front=false appends to the tail; front=true
 // inserts the fresh IDs (in playlist order) at the head of the queue.  It
 // prints "Queued N tracks from <name>".
-func runQueueFromPlaylist(st *store.Store, name string, front bool, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+// preparePlaylistForQueue resolves the named playlist and returns its tracks
+// after applying the optional query filter, sort field and limit.
+func preparePlaylistForQueue(st *store.Store, name, query, sortBy string, limit int, stderr io.Writer) (store.Playlist, []library.Track, bool) {
 	pl, ok := lookupPlaylistForCLI(st, name, stderr)
 	if !ok {
-		return 1
+		return store.Playlist{}, nil, false
 	}
 	tracks, err := st.GetPlaylistTracks(pl.ID)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: load playlist: %v\n", err)
-		return 1
+		return store.Playlist{}, nil, false
 	}
 	tracks = filterTracksByQuery(tracks, query)
 	sortTracksByField(tracks, sortBy)
 	tracks = applyLimit(tracks, limit)
+	return pl, tracks, true
+}
+
+// runQueuePlaylistInsert inserts the playlist's (filtered, sorted, limited)
+// tracks that are not already queued at the zero-based queue index.
+func runQueuePlaylistInsert(st *store.Store, name, query, sortBy string, limit, index int, dryRun bool, stdout, stderr io.Writer) int {
+	_, tracks, ok := preparePlaylistForQueue(st, name, query, sortBy, limit, stderr)
+	if !ok {
+		return 1
+	}
+	ids := make([]string, len(tracks))
+	for i := range tracks {
+		ids[i] = tracks[i].ID
+	}
+	return insertQueueIDs(st, ids, index, dryRun, stdout, stderr)
+}
+
+func runQueueFromPlaylist(st *store.Store, name string, front bool, query, sortBy string, limit int, dryRun bool, stdout, stderr io.Writer) int {
+	pl, tracks, ok := preparePlaylistForQueue(st, name, query, sortBy, limit, stderr)
+	if !ok {
+		return 1
+	}
 	if !front {
 		ids := make([]string, len(tracks))
 		for i := range tracks {

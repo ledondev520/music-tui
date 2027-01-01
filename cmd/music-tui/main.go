@@ -601,6 +601,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.queuePlaylistInsert != "" {
+		code := runQueuePlaylistInsert(st, cli.queuePlaylistInsert, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.toIndex, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.queuePlaylist != "" {
 		code := runQueueFromPlaylist(st, cli.queuePlaylist, false, cli.exportQuery, cli.sortBy, cli.historyLimit, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
