@@ -230,6 +230,27 @@ func FilterRecentDays(entries []RecentEntry, now time.Time, days int) []RecentEn
 	return out
 }
 
+// FilterPlayStatDays restricts cumulative play-statistic entries to the
+// last days UTC days by their last play time: today counts as day 1, so
+// days == 1 keeps only entries last played on today's UTC date.  Entries
+// without a last-played time are dropped when a window is active; days <= 0
+// returns entries unchanged.
+func FilterPlayStatDays(entries []PlayStatEntry, now time.Time, days int) []PlayStatEntry {
+	if days <= 0 {
+		return entries
+	}
+	u := now.UTC()
+	since := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
+	out := make([]PlayStatEntry, 0, len(entries))
+	for _, e := range entries {
+		if e.LastPlayedAt.IsZero() || e.LastPlayedAt.UTC().Before(since) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
 // PlayHistoryEntry is one play-history row as restored by
 // RestorePlayHistory: the track ID and its original play timestamp.
 type PlayHistoryEntry struct {

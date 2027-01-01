@@ -79,7 +79,7 @@ type cliArgs struct {
 	historyJSON           bool     // print recently played tracks as JSON and exit
 	historySortField      string   // field to sort --history / --top-played output by
 	historyLimit          int      // max entries printed by --history / --top-played (0 = no limit)
-	historyDays           int      // restrict --history[-json] / --scrobble-export[-json] to the last N UTC days (0 = all)
+	historyDays           int      // restrict --history[-json] / --top-played[-json] / --scrobble-export[-json] to the last N UTC days (0 = all)
 	sessionInfo           bool     // print the saved playback session and exit
 	sessionInfoJSON       bool     // print the saved playback session as JSON and exit
 	scrobbleExport        bool     // export play history as oldest-first scrobble lines
@@ -221,7 +221,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 	historyJSON := fs.Bool("history-json", false, "print recently played tracks as JSON and exit")
 	historySortField := fs.String("sort-by-field", "", "field to sort --history / --top-played output by (title, artist, album, format, year, duration)")
 	historyLimit := fs.Int("limit", 0, "limit output to the first n entries (--history / --top-played and read-only list modes)")
-	historyDaysFlag := fs.Int("days", 0, "restrict --history[-json] and --scrobble-export[-json] to the last N UTC days")
+	historyDaysFlag := fs.Int("days", 0, "restrict --history[-json], --top-played[-json] and --scrobble-export[-json] to the last N UTC days")
 	sessionInfo := fs.Bool("session", false, "print the saved playback session and exit")
 	sessionInfoJSON := fs.Bool("session-json", false, "print the saved playback session as JSON and exit")
 	scrobbleExport := fs.Bool("scrobble-export", false, "export play history as oldest-first online-scrobbler lines and exit")
@@ -410,7 +410,7 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			"    --top-played                   print most played tracks and exit\n" +
 			"    --top-played-json              print most played tracks as JSON and exit\n" +
 			"    --sort-by-field <field>        sort --history / --top-played by title, artist, album, format, year or duration\n" +
-			"    --days <n>                     restrict --history[-json] / --scrobble-export[-json] to the last n UTC days\n" +
+			"    --days <n>                     restrict --history[-json] / --top-played[-json] / --scrobble-export[-json] to the last n UTC days\n" +
 			"    --limit <n>                    limit --history / --top-played / --scrobble-export / --playlist-diff, --search-queue / --queue-playlist[-next] / --create-playlist / --playlist-add-search / --playlist-remove-search, read-only list output or --missing-files / --list-settings to the first n entries\n" +
 			"    --remove-history <path>        remove a track path from the recently-played history (repeatable)\n" +
 			"    --remove-stats <path>          remove a track path from the cumulative play statistics (repeatable)\n" +
@@ -508,8 +508,8 @@ func parseArgsFull(args []string, out, errOut io.Writer) cliArgs {
 			_, _ = fmt.Fprintf(errOut, "music-tui: --days requires a positive integer\n")
 			return cliArgs{code: 2}
 		}
-		if !historySet && !historyJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet {
-			_, _ = fmt.Fprintf(errOut, "music-tui: --days requires --history, --history-json, --scrobble-export or --scrobble-export-json\n")
+		if !historySet && !historyJSONSet && !topPlayedSet && !topPlayedJSONSet && !scrobbleExportSet && !scrobbleExportJSONSet {
+			_, _ = fmt.Fprintf(errOut, "music-tui: --days requires --history, --history-json, --top-played, --top-played-json, --scrobble-export or --scrobble-export-json\n")
 			return cliArgs{code: 2}
 		}
 		historyDaysVal = *historyDaysFlag

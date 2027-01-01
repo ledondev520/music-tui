@@ -111,7 +111,7 @@ func TestRunExportDryRunPreviewsDoNotWrite(t *testing.T) {
 	tPath := filepath.Join(dir, "t.m3u")
 	out.Reset()
 	errOut.Reset()
-	if code := runTopPlayed(st, tPath, "", "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+tPath+"\n" {
+	if code := runTopPlayed(st, tPath, "", "", 0, 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+tPath+"\n" {
 		t.Fatalf("top played code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	// Export all playlists into a fresh directory (must not be created).

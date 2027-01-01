@@ -666,3 +666,39 @@ func TestFilterRecentDays(t *testing.T) {
 		t.Fatalf("nil = %v", ids(got))
 	}
 }
+
+func TestFilterPlayStatDays(t *testing.T) {
+	now := time.Date(2027, 1, 10, 8, 0, 0, 0, time.UTC)
+	mk := func(id string, last time.Time) PlayStatEntry {
+		return PlayStatEntry{Track: library.Track{ID: id}, PlayCount: 1, LastPlayedAt: last}
+	}
+	entries := []PlayStatEntry{
+		mk("today", time.Date(2027, 1, 10, 1, 0, 0, 0, time.UTC)),
+		mk("yesterday", time.Date(2027, 1, 9, 23, 59, 0, 0, time.UTC)),
+		mk("edge7", time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC)),
+		mk("out7", time.Date(2027, 1, 3, 23, 59, 59, 0, time.UTC)),
+		mk("zero", time.Time{}),
+	}
+	ids := func(in []PlayStatEntry) []string {
+		out := make([]string, len(in))
+		for i := range in {
+			out[i] = in[i].Track.ID
+		}
+		return out
+	}
+	if got := FilterPlayStatDays(entries, now, 0); len(got) != len(entries) {
+		t.Fatalf("days=0 = %v", ids(got))
+	}
+	if got := ids(FilterPlayStatDays(entries, now, 1)); len(got) != 1 || got[0] != "today" {
+		t.Fatalf("days=1 = %v", got)
+	}
+	if got := ids(FilterPlayStatDays(entries, now, 2)); len(got) != 2 || got[1] != "yesterday" {
+		t.Fatalf("days=2 = %v", got)
+	}
+	if got := ids(FilterPlayStatDays(entries, now, 7)); len(got) != 3 || got[2] != "edge7" {
+		t.Fatalf("days=7 = %v", got)
+	}
+	if got := FilterPlayStatDays(nil, now, 3); len(got) != 0 {
+		t.Fatalf("nil = %v", ids(got))
+	}
+}

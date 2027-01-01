@@ -561,7 +561,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.topPlayed {
-		code := runTopPlayed(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runTopPlayed(st, cli.exportOut, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
@@ -571,7 +571,7 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.topPlayedJSON {
-		code := runTopPlayedJSON(st, cli.exportQuery, cli.historySortField, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runTopPlayedJSON(st, cli.exportQuery, cli.historySortField, cli.historyLimit, cli.historyDays, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

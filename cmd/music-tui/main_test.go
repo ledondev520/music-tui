@@ -1572,7 +1572,7 @@ func TestRunHistoryPrintsAndExports(t *testing.T) {
 func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runTopPlayed(st, "", "", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
+	if code := runTopPlayed(st, "", "", "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "0 tracks\n" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -1587,7 +1587,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runTopPlayed(st, "", "", "", 0, false, false, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, "", "", "", 0, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("code = %d stderr=%q", code, errOut.String())
 	}
 	want := "X\tAlpha\t/m/a.mp3\t5\nComp Artist\tGamma\t/m/c.mp3\t2\n2 tracks\n"
@@ -1596,7 +1596,7 @@ func TestRunTopPlayedPrintsAndExports(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "t.m3u")
 	out.Reset()
-	if code := runTopPlayed(st, path, "", "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
+	if code := runTopPlayed(st, path, "", "", 0, 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+path+"\n" {
 		t.Fatalf("export code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	paths, err := library.ParseM3U(path)
@@ -2957,12 +2957,12 @@ func TestRunHistoryTopSort(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ls = lines(t, func() { _ = runTopPlayed(st, "", "", "title", 0, false, false, &out, &errOut) })
+	ls = lines(t, func() { _ = runTopPlayed(st, "", "", "title", 0, 0, false, false, &out, &errOut) })
 	if !strings.Contains(ls[0], "\tAlpha\t") || !strings.Contains(ls[1], "\tBeta\t") || !strings.Contains(ls[2], "\tDelta\t") || !strings.Contains(ls[3], "\tGamma\t") {
 		t.Fatalf("top title order = %q", ls)
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, "", "artist", 0, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", "artist", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("top json code=%d", code)
 	}
 	var tv []topPlayedJSONEntry
@@ -3038,7 +3038,7 @@ func TestRunHistoryJSON(t *testing.T) {
 func TestRunTopPlayedJSON(t *testing.T) {
 	st, _ := seedPlaylistCLIStore(t)
 	var out, errOut bytes.Buffer
-	if code := runTopPlayedJSON(st, "", "", 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+	if code := runTopPlayedJSON(st, "", "", 0, 0, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
 		t.Fatalf("empty code=%d out=%q stderr=%q", code, out.String(), errOut.String())
 	}
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -3053,7 +3053,7 @@ func TestRunTopPlayedJSON(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got []topPlayedJSONEntry
@@ -3081,7 +3081,7 @@ func TestRunTopPlayedJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, "", "", 0, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	got = nil
@@ -4734,7 +4734,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// Top played: a(4), b(2), c(1); limit 1 after title sort picks Alpha (a).
 	out.Reset()
-	if code := runTopPlayed(st, "", "", "title", 1, false, false, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, "", "", "title", 1, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("top code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "X\tAlpha\t/m/a.mp3\t4\n1 tracks\n" {
@@ -4743,7 +4743,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	// Export M3U with sort + limit contains only the first sorted entry.
 	path := filepath.Join(t.TempDir(), "t.m3u")
 	out.Reset()
-	if code := runTopPlayed(st, path, "", "title", 1, false, false, &out, &errOut); code != 0 {
+	if code := runTopPlayed(st, path, "", "title", 1, 0, false, false, &out, &errOut); code != 0 {
 		t.Fatalf("export code=%d stderr=%q", code, errOut.String())
 	}
 	if out.String() != "Exported 1 tracks to "+path+"\n" {
@@ -4758,7 +4758,7 @@ func TestRunHistoryLimit(t *testing.T) {
 	}
 	// Limit larger than entry count is a no-op; JSON top limit works.
 	out.Reset()
-	if code := runTopPlayedJSON(st, "", "title", 2, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "", "title", 2, 0, &out, &errOut); code != 0 {
 		t.Fatalf("top json code=%d", code)
 	}
 	var tv []topPlayedJSONEntry
@@ -5708,7 +5708,7 @@ func TestParseArgsHistoryDays(t *testing.T) {
 	for _, args := range [][]string{
 		{"--days", "7"},
 		{"--days", "7", "--stats"},
-		{"--top-played", "--days", "7"},
+		{"--listening-stats", "--days", "7"},
 		{"--history", "--days", "0"},
 		{"--history", "--days", "-3"},
 		{"--history", "--days", "abc"},
@@ -5878,5 +5878,92 @@ func TestCompletionValueCandidates(t *testing.T) {
 	}
 	if strings.Contains(partial, "compadd") {
 		t.Fatalf("zsh script emitted candidates for absent flags:\n%s", partial)
+	}
+}
+
+func TestParseArgsTopPlayedDays(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, args := range [][]string{
+		{"--top-played", "--days", "7"},
+		{"--top-played-json", "--days", "1"},
+		{"--top-played", "--days", "30", "--query", "miles"},
+		{"--top-played", "--days", "14", "--export-out", "/tmp/top.m3u"},
+	} {
+		cli := parseArgsFull(args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.historyDays == 0 {
+			t.Fatalf("%v: cli = %+v stderr=%q", args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--top-played", "--days", "0"},
+		{"--top-played-json", "--days", "-1"},
+		{"--top-played", "--days", "abc"},
+		{"--days", "7", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+}
+
+func TestRunTopPlayedDaysWindow(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "top.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	for _, tr := range []library.Track{
+		{ID: "a", Path: "/m/a.mp3", Title: "Alpha", Artist: "Miles", FileFormat: "MP3", Duration: time.Minute},
+		{ID: "b", Path: "/m/b.mp3", Title: "Beta", Artist: "Bill", FileFormat: "MP3", Duration: time.Minute},
+	} {
+		if err := st.UpsertTrack(tr, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldClock := historyClock
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	historyClock = func() time.Time { return now }
+	t.Cleanup(func() { historyClock = oldClock })
+	if err := st.RecordPlayAt("a", now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPlayAt("b", now.AddDate(0, 0, -20)); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := runTopPlayed(st, "", "", "", 0, 1, false, false, &out, &errOut); code != 0 {
+		t.Fatalf("days=1 code=%d stderr=%q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Alpha") || strings.Contains(out.String(), "Beta") || !strings.HasSuffix(out.String(), "1 tracks\n") {
+		t.Fatalf("days=1 stdout = %q", out.String())
+	}
+	out.Reset()
+	if code := runTopPlayed(st, "", "", "", 0, 30, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "2 tracks\n") {
+		t.Fatalf("days=30 code=%d out=%q", code, out.String())
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, "", "", 0, 1, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"id": "a"`) || strings.Contains(out.String(), `"id": "b"`) {
+		t.Fatalf("json days=1 = %q", out.String())
+	}
+	out.Reset()
+	if code := runTopPlayedJSON(st, "s:bill", "", 0, 30, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"id": "b"`) || strings.Contains(out.String(), `"id": "a"`) {
+		t.Fatalf("json days=30 query = %q", out.String())
+	}
+	// M3U export follows the window.
+	out.Reset()
+	m3u := filepath.Join(t.TempDir(), "top.m3u")
+	if code := runTopPlayed(st, m3u, "", "", 0, 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+m3u+"\n" {
+		t.Fatalf("export days=1: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if data, _ := os.ReadFile(m3u); strings.Contains(string(data), "/m/b.mp3") || !strings.Contains(string(data), "/m/a.mp3") {
+		t.Fatalf("top m3u = %q", string(data))
+	}
+	// A stale window excludes everything.
+	historyClock = func() time.Time { return now.AddDate(0, 0, 60) }
+	out.Reset()
+	if code := runTopPlayedJSON(st, "", "", 0, 1, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "[]" {
+		t.Fatalf("stale json = %q", out.String())
 	}
 }

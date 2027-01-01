@@ -174,7 +174,7 @@ func TestAbsoluteExportAcrossModes(t *testing.T) {
 			return runHistory(st, p, "", "", 0, 0, abs, false, o, e)
 		}},
 		{"top played", func(p string, abs bool, o, e *bytes.Buffer) int {
-			return runTopPlayed(st, p, "", "", 0, abs, false, o, e)
+			return runTopPlayed(st, p, "", "", 0, 0, abs, false, o, e)
 		}},
 	}
 	if err := st.SetSetting(store.KeyQueueIDs, `["r1","r2"]`); err != nil {

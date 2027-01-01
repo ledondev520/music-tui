@@ -320,8 +320,8 @@ func runHistory(st *store.Store, outPath, query, sortField string, limit, days i
 
 // runTopPlayed prints the most-played tracks ordered by play count (or
 // exports them as M3U with --export-out).
-func runTopPlayed(st *store.Store, outPath, query, sortField string, limit int, absolute, dryRun bool, stdout, stderr io.Writer) int {
-	entries, err := st.TopPlayedTracks(0)
+func runTopPlayed(st *store.Store, outPath, query, sortField string, limit, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	entries, err := loadTopPlayedEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
 		return 1
@@ -418,8 +418,8 @@ func runHistoryJSON(st *store.Store, query, sortField string, limit, days int, s
 
 // runTopPlayedJSON prints the most-played tracks as a JSON array in the same
 // play-count-descending order as --top-played.  No statistics prints [].
-func runTopPlayedJSON(st *store.Store, query, sortField string, limit int, stdout, stderr io.Writer) int {
-	entries, err := st.TopPlayedTracks(0)
+func runTopPlayedJSON(st *store.Store, query, sortField string, limit, days int, stdout, stderr io.Writer) int {
+	entries, err := loadTopPlayedEntries(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: top played: %v\n", err)
 		return 1
@@ -465,6 +465,16 @@ func loadHistoryEntries(st *store.Store, days int) ([]store.RecentEntry, error) 
 		return nil, err
 	}
 	return store.FilterRecentDays(entries, historyClock(), days), nil
+}
+
+// loadTopPlayedEntries reads the cumulative play statistics, restricted to
+// the last days UTC days by last play time when days > 0.
+func loadTopPlayedEntries(st *store.Store, days int) ([]store.PlayStatEntry, error) {
+	entries, err := st.TopPlayedTracks(0)
+	if err != nil {
+		return nil, err
+	}
+	return store.FilterPlayStatDays(entries, historyClock(), days), nil
 }
 
 func scrobbleEntries(st *store.Store, days int) ([]store.RecentEntry, error) {

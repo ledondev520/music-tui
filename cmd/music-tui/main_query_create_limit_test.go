@@ -734,11 +734,11 @@ func TestRunHistoryQueryFilter(t *testing.T) {
 	}
 	// Top played: query s:X keeps Alpha (2 plays); limit 1 still yields 1.
 	out.Reset()
-	if code := runTopPlayed(st, "", "s:X", "", 1, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
+	if code := runTopPlayed(st, "", "s:X", "", 1, 0, false, false, &out, &errOut); code != 0 || !strings.HasSuffix(out.String(), "1 tracks\n") || !strings.Contains(out.String(), "\tAlpha\t") {
 		t.Fatalf("top query code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := runTopPlayedJSON(st, "t:alp", "", 0, &out, &errOut); code != 0 {
+	if code := runTopPlayedJSON(st, "t:alp", "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("top json code=%d", code)
 	}
 	var tarr []topPlayedJSONEntry
