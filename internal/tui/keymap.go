@@ -78,6 +78,8 @@ const (
 	actionAddTracksToggle    ActionID = "playlist.add_tracks_toggle"
 	actionSearchPlay         ActionID = "library.search_play"
 	actionSearchCancel       ActionID = "library.search_cancel"
+	actionSearchHistPrev     ActionID = "library.search_history_prev"
+	actionSearchHistNext     ActionID = "library.search_history_next"
 	actionSettingsEdit       ActionID = "settings.edit"
 	actionSettingsCommit     ActionID = "settings.commit"
 	actionSettingsCancel     ActionID = "settings.cancel"
@@ -335,6 +337,10 @@ var keyBindings = []Binding{
 		allScopes(scopeInputName)),
 	b(actionAddTracksToggle, []string{"enter"}, "Enter", "Enter", "hint_add_remove", "action_add_track", groupPrimary, 90,
 		allScopes(scopeInputAddTracks)),
+	b(actionSearchHistPrev, []string{"ctrl+p"}, "Ctrl+P", "Ctrl+P", "action_search_history_prev", "action_search_history_prev", groupNav, 72,
+		allScopes(scopeInputSearch)),
+	b(actionSearchHistNext, []string{"ctrl+n"}, "Ctrl+N", "Ctrl+N", "action_search_history_next", "action_search_history_next", groupNav, 71,
+		allScopes(scopeInputSearch)),
 	b(actionSearchPlay, []string{"enter"}, "Enter", "Enter", "hint_play", "action_play", groupPrimary, 90,
 		allScopes(scopeInputSearch)),
 	b(actionSettingsEdit, []string{"enter"}, "Enter", "Enter", "settings_edit", "action_settings_edit", groupPrimary, 90,

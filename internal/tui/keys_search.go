@@ -28,6 +28,16 @@ func (a *App) playlistListSearchScope() bool {
 }
 
 func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
+	switch action {
+	case actionSearchHistPrev:
+		a.searchHistoryStep(true)
+		return nil
+	case actionSearchHistNext:
+		a.searchHistoryStep(false)
+		return nil
+	case actionSearchPlay:
+		a.recordSearchQuery(a.searchInput.Value())
+	}
 	if a.playlistSearchScope() {
 		return a.handlePlaylistSearchAction(action, msg)
 	}
@@ -119,6 +129,72 @@ func (a *App) handleSearchAction(action ActionID, msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	return a.forwardToInput(msg, []Scope{scopeInputSearch})
+}
+
+// searchHistoryLimit caps the per-session search history ring.
+const searchHistoryLimit = 50
+
+// recordSearchQuery remembers a committed query: trimmed, non-empty and
+// de-duplicated (moved to the front), capped at searchHistoryLimit.
+func (a *App) recordSearchQuery(raw string) {
+	q := strings.TrimSpace(raw)
+	if q == "" {
+		return
+	}
+	out := make([]string, 0, len(a.searchHistory)+1)
+	out = append(out, q)
+	for _, prev := range a.searchHistory {
+		if prev != q {
+			out = append(out, prev)
+		}
+	}
+	if len(out) > searchHistoryLimit {
+		out = out[:searchHistoryLimit]
+	}
+	a.searchHistory = out
+	a.resetSearchHistoryCursor()
+}
+
+// resetSearchHistoryCursor returns browsing to the live draft.
+func (a *App) resetSearchHistoryCursor() {
+	a.searchHistIdx = -1
+	a.searchHistDraft = ""
+}
+
+// searchHistoryStep moves through recorded queries: back (older) or forward
+// (newer, finally restoring the draft).  Filling the input re-evaluates the
+// active scope filter.
+func (a *App) searchHistoryStep(older bool) {
+	n := len(a.searchHistory)
+	if n == 0 {
+		return
+	}
+	if older {
+		if a.searchHistIdx == -1 {
+			a.searchHistDraft = a.searchInput.Value()
+			a.searchHistIdx = 0
+		} else if a.searchHistIdx < n-1 {
+			a.searchHistIdx++
+		} else {
+			return
+		}
+		a.searchInput.SetValue(a.searchHistory[a.searchHistIdx])
+		a.searchInput.CursorEnd()
+		a.applySearchInputValue()
+		return
+	}
+	if a.searchHistIdx <= -1 {
+		return
+	}
+	if a.searchHistIdx == 0 {
+		a.searchHistIdx = -1
+		a.searchInput.SetValue(a.searchHistDraft)
+	} else {
+		a.searchHistIdx--
+		a.searchInput.SetValue(a.searchHistory[a.searchHistIdx])
+	}
+	a.searchInput.CursorEnd()
+	a.applySearchInputValue()
 }
 
 // handlePlaylistSearchAction is the playlist-scoped counterpart of

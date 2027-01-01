@@ -45,6 +45,12 @@ type App struct {
 
 	// ── Search ───────────────────────────────────────────────────────────────
 	searchInput textinput.Model
+	// searchHistory is the per-session ring of committed queries (newest
+	// first, de-duplicated); searchHistIdx is -1 while editing the draft and
+	// 0..len-1 while browsing, with searchHistDraft holding the draft text.
+	searchHistory   []string
+	searchHistIdx   int
+	searchHistDraft string
 	// savedLocalQuery holds the Local tab's query while the Playlist tab is
 	// active, because the shared searchInput is reused for playlist search.
 	savedLocalQuery string

@@ -426,6 +426,7 @@ func (a *App) globalAction(action ActionID, msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 		return nil, true
 	case actionSearch:
+		a.resetSearchHistoryCursor()
 		if a.activeOvl == overlayQueue {
 			// Queue overlay search: reuse the shared input to filter the
 			// displayed queue rows without touching queue order.
@@ -661,53 +662,7 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		// bubbles can scroll long queries horizontally with the cursor visible.
 		a.syncSearchInputWidth(a.trackListInnerW())
 		a.searchInput, cmd = a.searchInput.Update(msg)
-		if a.queueSearchScope() {
-			// Queue overlay search: filter displayed queue rows only.
-			a.applyQueueFilter()
-			a.keepQueueCursorVisible()
-			break
-		}
-		if a.recentSearchScope() {
-			// Recent overlay search: filter displayed history rows only.
-			a.applyRecentFilter()
-			a.keepRecentCursorVisible()
-			break
-		}
-		if a.topPlayedSearchScope() {
-			a.applyTopPlayedFilter()
-			a.keepTopPlayedCursorVisible()
-			break
-		}
-		if a.duplicatesSearchScope() {
-			a.applyDuplicatesFilter()
-			a.keepDuplicatesCursorVisible()
-			break
-		}
-		if a.listeningStatsSearchScope() {
-			a.applyListeningStatsFilter()
-			a.keepListeningStatsCursorVisible()
-			break
-		}
-		if a.playlistSearchScope() {
-			// Playlist-scoped search: filter plTracks only.
-			a.applyPlaylistFilter()
-			a.syncPlaylistTrackMarquee()
-			break
-		}
-		if a.playlistListSearchScope() {
-			// Playlist list-scoped search: filter playlists only.
-			a.applyPlaylistListFilter()
-			a.syncPlaylistRowMarquee()
-			break
-		}
-		// Only switch to the flat search view while a query is present; an
-		// emptied query keeps the search input open (the previous view is
-		// restored only when the search is cancelled or the filter is cleared).
-		if strings.TrimSpace(a.searchInput.Value()) != "" {
-			a.syncSearchLibraryView(true)
-		}
-		a.applyFilter()
-		a.syncRowMarquee()
+		a.applySearchInputValue()
 	case scopeInputAddTracks:
 		// Only reset the cursor when the query actually changed: arrow keys
 		// and other navigation-only updates must keep the selected row.
@@ -730,6 +685,58 @@ func (a *App) forwardToInput(msg tea.KeyMsg, scopes []Scope) tea.Cmd {
 		}
 	}
 	return cmd
+}
+
+// applySearchInputValue re-evaluates the active search scope after the
+// shared search input text changed (typing or a history recall).
+func (a *App) applySearchInputValue() {
+	if a.queueSearchScope() {
+		// Queue overlay search: filter displayed queue rows only.
+		a.applyQueueFilter()
+		a.keepQueueCursorVisible()
+		return
+	}
+	if a.recentSearchScope() {
+		// Recent overlay search: filter displayed history rows only.
+		a.applyRecentFilter()
+		a.keepRecentCursorVisible()
+		return
+	}
+	if a.topPlayedSearchScope() {
+		a.applyTopPlayedFilter()
+		a.keepTopPlayedCursorVisible()
+		return
+	}
+	if a.duplicatesSearchScope() {
+		a.applyDuplicatesFilter()
+		a.keepDuplicatesCursorVisible()
+		return
+	}
+	if a.listeningStatsSearchScope() {
+		a.applyListeningStatsFilter()
+		a.keepListeningStatsCursorVisible()
+		return
+	}
+	if a.playlistSearchScope() {
+		// Playlist-scoped search: filter plTracks only.
+		a.applyPlaylistFilter()
+		a.syncPlaylistTrackMarquee()
+		return
+	}
+	if a.playlistListSearchScope() {
+		// Playlist list-scoped search: filter playlists only.
+		a.applyPlaylistListFilter()
+		a.syncPlaylistRowMarquee()
+		return
+	}
+	// Only switch to the flat search view while a query is present; an
+	// emptied query keeps the search input open (the previous view is
+	// restored only when the search is cancelled or the filter is cleared).
+	if strings.TrimSpace(a.searchInput.Value()) != "" {
+		a.syncSearchLibraryView(true)
+	}
+	a.applyFilter()
+	a.syncRowMarquee()
 }
 
 // reloadLibrary starts an incremental scan of the current music directory.

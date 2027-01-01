@@ -276,6 +276,7 @@ func ReadmeKeyTables() string {
 		{"歌单列表 / Playlists", []Scope{scopePlaylistList}},
 		{"歌单曲目 / Playlist tracks", []Scope{scopePlaylistTracks, scopeTracklist}},
 		{"全屏 / Fullscreen", []Scope{scopeFullscreen}},
+		{"搜索输入 / Search input", []Scope{scopeInputSearch}},
 		{"队列浮层 / Queue", []Scope{scopeOverlayQueue}},
 		{"最近播放 / Recent", []Scope{scopeOverlayRecent}},
 		{"最常播放 / Top played", []Scope{scopeOverlayTopPlayed}},

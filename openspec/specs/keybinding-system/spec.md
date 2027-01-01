@@ -1120,3 +1120,14 @@ Albums / Artists 分组视图 SHALL NOT 把仅属于曲目列表的 ActionID 加
 - **THEN** 标题窗口标签依次显示 `Last 1 day`、`Last 7 days`、`Last 30 days`、`Last 90 days`、`Last 365 days`
 - **WHEN** 再按一次
 - **THEN** 恢复全部时间且标题不再显示窗口标签
+
+### Requirement: 搜索历史键位
+
+键位注册表 SHALL 在搜索输入作用域把 `library.search_history_prev` 绑定到 `Ctrl+P`、把 `library.search_history_next` 绑定到 `Ctrl+N`；帮助浮层与 README 生成键位表 SHALL 列出这两个绑定。其他作用域 SHALL NOT 把这些键解析为搜索历史动作。
+
+#### Scenario: 搜索输入中解析
+
+- **WHEN** 搜索输入框打开且用户按 `Ctrl+P` 或 `Ctrl+N`
+- **THEN** 分别解析为 `library.search_history_prev` 与 `library.search_history_next`
+- **WHEN** 用户在普通曲目列表按 `Ctrl+P`
+- **THEN** 解析结果不是 `library.search_history_prev`
