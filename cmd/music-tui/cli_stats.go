@@ -622,6 +622,30 @@ func playLogEntries(st *store.Store, query string, limit, days int) ([]store.Pla
 	return entries, nil
 }
 
+// runPlayLogExport writes the tracks listed by --play-log (newest first,
+// honouring --days, --query and --limit, repetitions kept) as an M3U file.
+func runPlayLogExport(st *store.Store, outPath, query string, limit, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	entries, err := playLogEntries(st, query, limit, days)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: play log: %v\n", err)
+		return 1
+	}
+	tracks := make([]library.Track, len(entries))
+	for i := range entries {
+		tracks[i] = entries[i].Track
+	}
+	if dryRun {
+		_, _ = fmt.Fprintf(stdout, "Would export %d tracks to %s\n", len(tracks), outPath)
+		return 0
+	}
+	if err := writeM3U(trackExporter{label: "play log", absolute: absolute}, outPath, tracks); err != nil {
+		_, _ = fmt.Fprintf(stderr, "music-tui: export play log: %v\n", err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stdout, "Exported %d tracks to %s\n", len(tracks), outPath)
+	return 0
+}
+
 // playLogJSONEntry is one play-log row printed by --play-log-json.
 type playLogJSONEntry struct {
 	TrackID  string  `json:"track_id"`

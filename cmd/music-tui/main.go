@@ -175,6 +175,11 @@ func main() {
 		_ = st.Close()
 		os.Exit(code)
 	}
+	if cli.playLogM3U != "" && (cli.playLog || cli.playLogJSON) {
+		code := runPlayLogExport(st, cli.playLogM3U, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		_ = st.Close()
+		os.Exit(code)
+	}
 	if cli.playLog {
 		code := runPlayLog(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
 		_ = st.Close()
