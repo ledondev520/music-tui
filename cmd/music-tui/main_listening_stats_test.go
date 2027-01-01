@@ -70,7 +70,7 @@ func TestParseArgsListeningStats(t *testing.T) {
 func TestRunListeningStats(t *testing.T) {
 	st := seedListeningStatsStore(t)
 	var out, errOut bytes.Buffer
-	if code := runListeningStats(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListeningStats(st, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	want := strings.Join([]string{
@@ -96,7 +96,7 @@ func TestRunListeningStats(t *testing.T) {
 	}
 	// Query restricts plays to matching tracks; limit truncates day rows.
 	out.Reset()
-	if code := runListeningStats(st, "s:miles", 1, &out, &errOut); code != 0 {
+	if code := runListeningStats(st, "s:miles", 1, 0, &out, &errOut); code != 0 {
 		t.Fatalf("filtered code=%d stderr=%q", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), "Total plays: 2") || strings.Contains(out.String(), "2026-12-31\t") || strings.Contains(out.String(), "Bill") || strings.Contains(out.String(), "Weekday: Thu") || !strings.Contains(out.String(), "Weekday: Wed\t2") {
@@ -109,7 +109,7 @@ func TestRunListeningStats(t *testing.T) {
 	}
 	defer func() { _ = empty.Close() }()
 	out.Reset()
-	if code := runListeningStats(empty, "", 0, &out, &errOut); code != 0 {
+	if code := runListeningStats(empty, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d stderr=%q", code, errOut.String())
 	}
 	if !strings.Contains(out.String(), "Total plays: 0") || !strings.Contains(out.String(), "Busiest day: -") || !strings.Contains(out.String(), "Current streak: 0 days") || !strings.Contains(out.String(), "Longest streak: 0 days") {
@@ -120,7 +120,7 @@ func TestRunListeningStats(t *testing.T) {
 func TestRunListeningStatsJSON(t *testing.T) {
 	st := seedListeningStatsStore(t)
 	var out, errOut bytes.Buffer
-	if code := runListeningStatsJSON(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListeningStatsJSON(st, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var got listeningStatsResult
@@ -147,7 +147,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	}
 	// Limit truncates days; top tracks unaffected; empty log yields [] and null.
 	out.Reset()
-	if code := runListeningStatsJSON(st, "", 1, &out, &errOut); code != 0 {
+	if code := runListeningStatsJSON(st, "", 1, 0, &out, &errOut); code != 0 {
 		t.Fatalf("limit code=%d", code)
 	}
 	got = listeningStatsResult{}
@@ -163,7 +163,7 @@ func TestRunListeningStatsJSON(t *testing.T) {
 	}
 	defer func() { _ = empty.Close() }()
 	out.Reset()
-	if code := runListeningStatsJSON(empty, "", 0, &out, &errOut); code != 0 {
+	if code := runListeningStatsJSON(empty, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("empty code=%d", code)
 	}
 	if !strings.Contains(out.String(), `"days": []`) || !strings.Contains(out.String(), `"busiest_day": null`) || !strings.Contains(out.String(), `"top_artists": []`) || !strings.Contains(out.String(), `"top_albums": []`) || !strings.Contains(out.String(), `"current_streak": 0`) || !strings.Contains(out.String(), `"longest_streak": 0`) || !strings.Contains(out.String(), `"weekdays": [`) || !strings.Contains(out.String(), `"weekday": "Sun"`) {
@@ -210,14 +210,14 @@ func TestRunListeningStatsExport(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "listen.m3u")
 	var out, errOut bytes.Buffer
-	if code := runListeningStatsExport(st, outPath, "", false, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 0, false, true, &out, &errOut); code != 0 || out.String() != "Would export 2 tracks to "+outPath+"\n" {
 		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
 		t.Fatalf("dry-run created file: %v", err)
 	}
 	out.Reset()
-	if code := runListeningStatsExport(st, outPath, "", false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
+	if code := runListeningStatsExport(st, outPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 2 tracks to "+outPath+"\n" {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	data, err := os.ReadFile(outPath)
@@ -231,7 +231,7 @@ func TestRunListeningStatsExport(t *testing.T) {
 	// Query filter restricts the exported tracks.
 	out.Reset()
 	filtered := filepath.Join(dir, "miles.m3u")
-	if code := runListeningStatsExport(st, filtered, "s:bill", false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
+	if code := runListeningStatsExport(st, filtered, "s:bill", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+filtered+"\n" {
 		t.Fatalf("filtered: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if data, _ := os.ReadFile(filtered); strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
@@ -245,10 +245,122 @@ func TestRunListeningStatsExport(t *testing.T) {
 	defer func() { _ = empty.Close() }()
 	out.Reset()
 	emptyPath := filepath.Join(dir, "empty.m3u")
-	if code := runListeningStatsExport(empty, emptyPath, "", false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
+	if code := runListeningStatsExport(empty, emptyPath, "", 0, false, false, &out, &errOut); code != 0 || out.String() != "Exported 0 tracks to "+emptyPath+"\n" {
 		t.Fatalf("empty: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if data, _ := os.ReadFile(emptyPath); string(data) != "#EXTM3U\n" {
 		t.Fatalf("empty m3u = %q", string(data))
+	}
+}
+
+func TestParseArgsListeningStatsDays(t *testing.T) {
+	var out, errOut bytes.Buffer
+	for _, tc := range []struct {
+		args []string
+		days int
+	}{
+		{[]string{"--listening-stats", "--listening-stats-days", "7"}, 7},
+		{[]string{"--listening-stats-json", "--listening-stats-days", "1"}, 1},
+		{[]string{"--listening-stats", "--listening-stats-days", "30", "--query", "miles"}, 30},
+		{[]string{"--listening-stats", "--listening-stats-days", "14", "--listening-stats-export", "/tmp/w.m3u", "--dry-run"}, 14},
+	} {
+		cli := parseArgsFull(tc.args, &out, &errOut)
+		if !cli.run || cli.code != 0 || cli.listeningStatsDays != tc.days {
+			t.Fatalf("%v: cli = %+v stderr=%q", tc.args, cli, errOut.String())
+		}
+	}
+	for _, args := range [][]string{
+		{"--listening-stats-days", "7"},
+		{"--listening-stats", "--listening-stats-days", "0"},
+		{"--listening-stats", "--listening-stats-days", "-1"},
+		{"--listening-stats", "--listening-stats-days", "abc"},
+		{"--listening-stats", "--listening-stats-days"},
+		{"--listening-stats-days", "7", "--stats"},
+	} {
+		var o, e bytes.Buffer
+		got := parseArgsFull(args, &o, &e)
+		if got.run || got.code != 2 || e.Len() == 0 {
+			t.Fatalf("%v: expected exit 2, got %+v stderr=%q", args, got, e.String())
+		}
+	}
+	out.Reset()
+	_ = parseArgsFull([]string{"--help"}, &out, &errOut)
+	if !strings.Contains(out.String(), "--listening-stats-days") {
+		t.Fatal("help missing --listening-stats-days")
+	}
+}
+
+func TestRunListeningStatsDaysWindow(t *testing.T) {
+	st := seedListeningStatsStore(t)
+	// Pin the clock so "today" is 2026-12-31 UTC: the seeded plays are on
+	// 2026-12-30 (two of Alpha) and 2026-12-31 (one of Beta).
+	oldClock := listeningStatsClock
+	listeningStatsClock = func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { listeningStatsClock = oldClock })
+
+	var out, errOut bytes.Buffer
+	if code := runListeningStats(st, "", 0, 1, &out, &errOut); code != 0 {
+		t.Fatalf("days=1 code=%d stderr=%q", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "Total plays: 1") || strings.Contains(out.String(), "2026-12-30\t") || strings.Contains(out.String(), "Miles") || !strings.Contains(out.String(), "Top: Bill\tBeta\t1") {
+		t.Fatalf("days=1 stdout = %q", out.String())
+	}
+	out.Reset()
+	if code := runListeningStats(st, "", 0, 2, &out, &errOut); code != 0 {
+		t.Fatalf("days=2 code=%d stderr=%q", code, errOut.String())
+	}
+	// The aggregate streaks use the real clock (today is 2027-01-01), so only
+	// the windowed totals and buckets are asserted here.
+	if !strings.Contains(out.String(), "Total plays: 3") || !strings.Contains(out.String(), "Longest streak: 2 days") || !strings.Contains(out.String(), "Weekday: Wed") {
+		t.Fatalf("days=2 stdout = %q", out.String())
+	}
+	// JSON honours the window, and composes with --query.
+	out.Reset()
+	if code := runListeningStatsJSON(st, "s:bill", 0, 1, &out, &errOut); code != 0 {
+		t.Fatalf("json code=%d stderr=%q", code, errOut.String())
+	}
+	var got listeningStatsResult
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.TotalPlays != 1 || len(got.TopTracks) != 1 || got.TopTracks[0].ID != "b" || len(got.Days) != 1 || got.Days[0].Date != "2026-12-31" {
+		t.Fatalf("windowed json = %+v", got)
+	}
+	// A window that excludes every play yields the empty payload.
+	out.Reset()
+	listeningStatsClock = func() time.Time { return time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC) }
+	if code := runListeningStatsJSON(st, "", 0, 1, &out, &errOut); code != 0 {
+		t.Fatalf("stale json code=%d", code)
+	}
+	got = listeningStatsResult{}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.TotalPlays != 0 || got.BusiestDay != nil || len(got.Days) != 0 || len(got.Weekdays) != 7 {
+		t.Fatalf("stale json = %+v", got)
+	}
+}
+
+func TestRunListeningStatsExportDaysWindow(t *testing.T) {
+	st := seedListeningStatsStore(t)
+	oldClock := listeningStatsClock
+	listeningStatsClock = func() time.Time { return time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { listeningStatsClock = oldClock })
+	dir := t.TempDir()
+	var out, errOut bytes.Buffer
+	outPath := filepath.Join(dir, "today.m3u")
+	if code := runListeningStatsExport(st, outPath, "", 1, false, false, &out, &errOut); code != 0 || out.String() != "Exported 1 tracks to "+outPath+"\n" {
+		t.Fatalf("export: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "/m/a.mp3") || !strings.Contains(string(data), "/m/b.mp3") {
+		t.Fatalf("windowed m3u = %q", string(data))
+	}
+	out.Reset()
+	if code := runListeningStatsExport(st, outPath, "", 1, false, true, &out, &errOut); code != 0 || out.String() != "Would export 1 tracks to "+outPath+"\n" {
+		t.Fatalf("dry: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

@@ -439,3 +439,52 @@ func TestStoreListeningStatsWeekdays(t *testing.T) {
 		t.Fatalf("empty weekdays = %+v", empty.Weekdays)
 	}
 }
+
+func TestFilterPlayLogDays(t *testing.T) {
+	now := time.Date(2027, 1, 10, 15, 30, 0, 0, time.UTC)
+	day := func(d int, h int) time.Time {
+		return time.Date(2027, 1, d, h, 0, 0, 0, time.UTC)
+	}
+	rows := []PlayHistoryEntry{
+		{TrackID: "a", PlayedAt: day(10, 1)},                      // today (day 1)
+		{TrackID: "a", PlayedAt: day(9, 23)},                      // yesterday (day 2)
+		{TrackID: "b", PlayedAt: day(4, 0)},                       // exactly 6 days back: within 7 days
+		{TrackID: "b", PlayedAt: day(3, 23)},                      // just outside 7 days
+		{TrackID: "a", PlayedAt: day(4, 0).Add(-time.Nanosecond)}, // outside 7 days
+		{TrackID: "z"}, // zero timestamp: dropped when windowed
+	}
+	ids := func(in []PlayHistoryEntry) []string {
+		out := make([]string, len(in))
+		for i, r := range in {
+			out[i] = r.TrackID
+		}
+		return out
+	}
+	if got := FilterPlayLogDays(rows, now, 0); len(got) != len(rows) {
+		t.Fatalf("days=0 filtered to %v", ids(got))
+	}
+	if got := ids(FilterPlayLogDays(rows, now, -3)); len(got) != len(rows) {
+		t.Fatalf("negative days filtered to %v", got)
+	}
+	if got := ids(FilterPlayLogDays(rows, now, 1)); len(got) != 1 || got[0] != "a" {
+		t.Fatalf("days=1 = %v", got)
+	}
+	if got := ids(FilterPlayLogDays(rows, now, 2)); len(got) != 2 {
+		t.Fatalf("days=2 = %v", got)
+	}
+	if got := ids(FilterPlayLogDays(rows, now, 7)); len(got) != 3 || got[2] != "b" {
+		t.Fatalf("days=7 = %v", got)
+	}
+	if got := FilterPlayLogDays(nil, now, 3); len(got) != 0 {
+		t.Fatalf("nil rows = %v", ids(got))
+	}
+	// A local-time zone offset still compares in UTC.
+	loc := time.FixedZone("UTC+8", 8*3600)
+	edge := []PlayHistoryEntry{{TrackID: "x", PlayedAt: time.Date(2027, 1, 9, 7, 30, 0, 0, loc)}} // 2027-01-08 23:30 UTC
+	if got := ids(FilterPlayLogDays(edge, now, 2)); len(got) != 0 {
+		t.Fatalf("local zone row leaked into 2-day window: %v", got)
+	}
+	if got := ids(FilterPlayLogDays(edge, now, 3)); len(got) != 1 {
+		t.Fatalf("local zone row missing from 3-day window: %v", got)
+	}
+}

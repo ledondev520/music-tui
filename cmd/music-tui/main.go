@@ -171,17 +171,17 @@ func main() {
 		os.Exit(code)
 	}
 	if cli.listeningStatsExport != "" && (cli.listeningStats || cli.listeningStatsJSON) {
-		code := runListeningStatsExport(st, cli.listeningStatsExport, cli.exportQuery, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
+		code := runListeningStatsExport(st, cli.listeningStatsExport, cli.exportQuery, cli.listeningStatsDays, cli.absoluteExport, cli.dryRun, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listeningStats {
-		code := runListeningStats(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListeningStats(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}
 	if cli.listeningStatsJSON {
-		code := runListeningStatsJSON(st, cli.exportQuery, cli.historyLimit, os.Stdout, os.Stderr)
+		code := runListeningStatsJSON(st, cli.exportQuery, cli.historyLimit, cli.listeningStatsDays, os.Stdout, os.Stderr)
 		_ = st.Close()
 		os.Exit(code)
 	}

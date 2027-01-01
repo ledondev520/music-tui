@@ -44,7 +44,7 @@ func TestRunClearPlayLog(t *testing.T) {
 	}
 	// Play log is empty but history and cumulative stats survive.
 	out.Reset()
-	if code := runListeningStatsJSON(st, "", 0, &out, &errOut); code != 0 {
+	if code := runListeningStatsJSON(st, "", 0, 0, &out, &errOut); code != 0 {
 		t.Fatalf("json code=%d", code)
 	}
 	var got listeningStatsResult

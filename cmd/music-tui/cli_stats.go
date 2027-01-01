@@ -502,16 +502,41 @@ type listeningStatsResult = store.ListeningStats
 
 // computeListeningStats delegates to Store.ListeningStats (UTC day buckets,
 // newest first, top 5 tracks, optional query and day limit).
-func computeListeningStats(st *store.Store, query string, limit int) (listeningStatsResult, error) {
-	return st.ListeningStats(query, limit)
+func computeListeningStats(st *store.Store, query string, limit, days int) (listeningStatsResult, error) {
+	if days <= 0 {
+		return st.ListeningStats(query, limit)
+	}
+	rows, err := loadListeningStatsRows(st, days)
+	if err != nil {
+		return listeningStatsResult{}, err
+	}
+	tracks, err := st.AllTracks()
+	if err != nil {
+		return listeningStatsResult{}, err
+	}
+	return store.AggregateListeningStats(rows, tracks, query, limit), nil
 }
+
+// loadListeningStatsRows reads the play log, restricted to the last days UTC
+// days when days > 0.
+func loadListeningStatsRows(st *store.Store, days int) ([]store.PlayHistoryEntry, error) {
+	rows, err := st.PlayLogRows()
+	if err != nil {
+		return nil, err
+	}
+	return store.FilterPlayLogDays(rows, listeningStatsClock(), days), nil
+}
+
+// listeningStatsClock returns the current time for the days window; tests
+// override it.
+var listeningStatsClock = time.Now
 
 // runListeningStatsExport writes the listened tracks (restricted to query)
 // as an M3U file at outPath: played tracks still present in the library in
 // play-count order (plays desc, title asc, ID asc).  With dryRun it prints
 // the preview line and writes nothing.
-func runListeningStatsExport(st *store.Store, outPath, query string, absolute, dryRun bool, stdout, stderr io.Writer) int {
-	rows, err := st.PlayLogRows()
+func runListeningStatsExport(st *store.Store, outPath, query string, days int, absolute, dryRun bool, stdout, stderr io.Writer) int {
+	rows, err := loadListeningStatsRows(st, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
 		return 1
@@ -535,8 +560,8 @@ func runListeningStatsExport(st *store.Store, outPath, query string, absolute, d
 }
 
 // runListeningStats prints the aggregated listening statistics as text.
-func runListeningStats(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
-	res, err := computeListeningStats(st, query, limit)
+func runListeningStats(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	res, err := computeListeningStats(st, query, limit, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
 		return 1
@@ -572,8 +597,8 @@ func runListeningStats(st *store.Store, query string, limit int, stdout, stderr 
 }
 
 // runListeningStatsJSON prints the aggregated listening statistics as JSON.
-func runListeningStatsJSON(st *store.Store, query string, limit int, stdout, stderr io.Writer) int {
-	res, err := computeListeningStats(st, query, limit)
+func runListeningStatsJSON(st *store.Store, query string, limit, days int, stdout, stderr io.Writer) int {
+	res, err := computeListeningStats(st, query, limit, days)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "music-tui: listening stats: %v\n", err)
 		return 1

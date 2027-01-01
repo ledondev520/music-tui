@@ -67,6 +67,26 @@ type ListeningStats struct {
 // current streak is still alive; tests override it.
 var listeningStatsNow = time.Now
 
+// FilterPlayLogDays restricts play-log rows to the last days UTC days:
+// today counts as day 1, so days == 1 keeps only rows on today's UTC date.
+// Rows with a zero timestamp are dropped when a window is active; days <= 0
+// returns rows unchanged.
+func FilterPlayLogDays(rows []PlayHistoryEntry, now time.Time, days int) []PlayHistoryEntry {
+	if days <= 0 {
+		return rows
+	}
+	u := now.UTC()
+	since := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
+	out := make([]PlayHistoryEntry, 0, len(rows))
+	for _, r := range rows {
+		if r.PlayedAt.IsZero() || r.PlayedAt.UTC().Before(since) {
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
 // ListeningStatsTopLimit is the number of top tracks reported.
 const ListeningStatsTopLimit = 5
 
